@@ -22,8 +22,18 @@ from pydantic import BaseModel, ValidationError
 
 from platform_core.model_gateway.api import require_enabled
 
-from . import injection, instruction_guard, policy, risk, schema_check
+from . import injection, instruction_guard, policy, risk, schema_check, specialist_writes
 from .errors import CONTEXT, ToolDenied
+from .specialist_access import SpecialistAccessGuard, is_shared_account
+from .specialist_gateway import (
+	UNRECORDED_MODEL_CALL_CODE,
+	RegisteredToolRunner,
+	SpecialistGatewayGuard,
+	message_snapshot,
+	record_action,
+	restore_messages,
+	target_fields,
+)
 from .tools import results
 
 if TYPE_CHECKING:
@@ -38,6 +48,7 @@ USER_IDENTITY_MODES_BY_CONNECTION: dict[str, frozenset[str]] = {
 VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
 SHORT_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 SPECIALIST_SWITCH_CONFIG_KEY = "ai_specialist_switches"
+SPECIALIST_DISABLE_REASON_CONFIG_KEY = "ai_specialist_disable_reasons"
 MAX_TIMEOUT_SECONDS = 600.0
 MAX_ALLOWED_COST = Decimal("1000000")
 MAX_DESTINATION_CHARS = 255
@@ -57,9 +68,21 @@ SPECIALIST_DECLARATION_KEYS = frozenset(
 		"max_cost",
 		"fallback_specialist",
 		"enabled",
+		"tools",
 	}
 )
 SPECIALIST_MARKER_KEYS = SPECIALIST_DECLARATION_KEYS - {"output_schema"}
+MAX_DECLARED_TOOLS = 64
+MAX_TOOL_TEXT_CHARS = 255
+# CC-P367: a specialist that declares a tool running code of these kinds is not registered.
+# Words are matched on the tool name and description, split at every non-letter character.
+CODE_EXECUTION_WORDS: dict[str, frozenset[str]] = {
+	"Python": frozenset({"python", "python3", "ipython", "py", "jupyter", "pyexec"}),
+	"SQL": frozenset({"sql", "rawsql", "mysql", "psql", "sqlite", "sqlcmd", "tsql", "plsql"}),
+	"shell": frozenset(
+		{"shell", "bash", "sh", "zsh", "ksh", "powershell", "pwsh", "cmd", "exec", "kabuk"}
+	),
+}
 
 
 @dataclass(frozen=True)
@@ -77,6 +100,7 @@ class SpecialistProfile:
 	max_cost: Decimal
 	fallback_specialist: str | None = None
 	enabled: bool = True
+	tools: tuple[str, ...] = ()
 
 	def carries_user_identity(self) -> bool:
 		"""Return true when the declared propagation mode can carry the user's identity."""
@@ -99,6 +123,7 @@ class SpecialistProfile:
 			"max_cost": format(self.max_cost, "f"),
 			"fallback_specialist": self.fallback_specialist,
 			"enabled": self.enabled,
+			"tools": list(self.tools),
 		}
 
 
@@ -110,21 +135,78 @@ class SpecialistSwitchStore(Protocol):
 	def set_override(self, specialist_name: str, enabled: bool) -> None: ...
 
 
+def _stored_site_config() -> dict[str, Any]:
+	"""The configuration as it is on disk now, not the copy this request started with."""
+	return frappe.get_site_config(cached=False)
+
+
+def _store_site_value(config_key: str, config_value: dict[str, Any]) -> None:
+	from frappe.installer import update_site_config
+
+	update_site_config(config_key, config_value, validate=False)
+
+
+def _site_config_lock():
+	from frappe.utils.synchronization import filelock
+
+	return filelock(SPECIALIST_SWITCH_CONFIG_KEY)
+
+
+def blamed_tool_name(tool: AiTool, denied: ToolDenied) -> str:
+	"""Name the declared fallback when it caused the denial, otherwise the called specialist."""
+	profile = tool.specialist
+	if profile is not None and denied.tool_name and denied.tool_name == profile.fallback_specialist:
+		return denied.tool_name
+	return tool.name
+
+
+def refresh_switches() -> None:
+	"""Read the stored switches into the configuration of this request.
+
+	Frappe keeps the configuration in the memory of each web process for up to a minute. A
+	specialist closed in another process or thread must count at once.
+	"""
+	stored = _stored_site_config()
+	for config_key in (SPECIALIST_SWITCH_CONFIG_KEY, SPECIALIST_DISABLE_REASON_CONFIG_KEY):
+		if config_key in stored:
+			frappe.local.conf[config_key] = stored[config_key]
+
+
 class SiteConfigSpecialistSwitchStore:
-	"""Read and write specialist switches in the current company site's configuration."""
+	"""Read and write specialist switches in the current company site's configuration file.
+
+	Frappe rebuilds `frappe.conf` for every request, so a change only in memory would be lost.
+	A change reads the file again under a lock. Two changes at the same time both stay.
+	"""
 
 	def __init__(
 		self,
 		config_reader: Callable[[], dict[str, Any]] | None = None,
 		cache_reset: Callable[[], None] | None = None,
 	) -> None:
-		self._config_reader = config_reader or (lambda: frappe.conf)
+		self._config_reader = config_reader or (lambda: frappe.local.conf)
 		self._cache_reset = cache_reset
 
-	def get_override(self, specialist_name: str) -> bool | None:
+	def _read_map(self, config_key: str) -> Mapping[str, Any]:
 		site_config = self._config_reader()
-		switches = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY) if isinstance(site_config, Mapping) else None
-		if not isinstance(switches, Mapping) or specialist_name not in switches:
+		stored = site_config.get(config_key) if isinstance(site_config, Mapping) else None
+		return stored if isinstance(stored, Mapping) else {}
+
+	def _change(self, config_key: str, specialist_name: str, new_state: bool | str | None) -> None:
+		with _site_config_lock():
+			stored = _stored_site_config().get(config_key)
+			updated = dict(stored) if isinstance(stored, Mapping) else {}
+			if new_state is None:
+				updated.pop(specialist_name, None)
+			else:
+				updated[specialist_name] = new_state
+			_store_site_value(config_key, updated)
+		if self._cache_reset is not None:
+			self._cache_reset()
+
+	def get_override(self, specialist_name: str) -> bool | None:
+		switches = self._read_map(SPECIALIST_SWITCH_CONFIG_KEY)
+		if specialist_name not in switches:
 			return None
 		stored = switches[specialist_name]
 		return stored if isinstance(stored, bool) else bool(stored)
@@ -132,13 +214,14 @@ class SiteConfigSpecialistSwitchStore:
 	def set_override(self, specialist_name: str, enabled: bool) -> None:
 		if not isinstance(enabled, bool):
 			raise ValueError("enabled must be true or false")
-		site_config = self._config_reader()
-		existing = site_config.get(SPECIALIST_SWITCH_CONFIG_KEY)
-		updated = dict(existing) if isinstance(existing, Mapping) else {}
-		updated[specialist_name] = enabled
-		site_config[SPECIALIST_SWITCH_CONFIG_KEY] = updated
-		if self._cache_reset is not None:
-			self._cache_reset()
+		self._change(SPECIALIST_SWITCH_CONFIG_KEY, specialist_name, enabled)
+
+	def get_disable_reason(self, specialist_name: str) -> str | None:
+		stored_code = self._read_map(SPECIALIST_DISABLE_REASON_CONFIG_KEY).get(specialist_name)
+		return stored_code if isinstance(stored_code, str) and stored_code else None
+
+	def set_disable_reason(self, specialist_name: str, reason_code: str | None) -> None:
+		self._change(SPECIALIST_DISABLE_REASON_CONFIG_KEY, specialist_name, reason_code or None)
 
 
 class IdentityPropagationPolicy(Protocol):
@@ -153,9 +236,8 @@ class SessionIdentityPropagationPolicy:
 	def can_propagate(self, active_user: str | None, profile: SpecialistProfile) -> bool:
 		if not profile.carries_user_identity():
 			return False
-		if not isinstance(active_user, str) or not active_user.strip() or active_user == "Guest":
-			return False
-		return True
+		# A shared account such as the administrator never stands in for the user (CC-P368).
+		return not is_shared_account(active_user)
 
 
 def resolve_output_schema(
@@ -199,6 +281,45 @@ def _normalize_fallback_name(
 	if normalized == full_name:
 		raise ValueError(f"{full_name}: fallback_specialist cannot point to the same specialist")
 	return normalized
+
+
+def code_execution_kind(tool_text: str) -> str | None:
+	"""Return `Python`, `SQL` or `shell` when the text names a tool that runs such code."""
+	words = set(re.split(r"[^0-9a-z]+", tool_text.casefold()))
+	for kind, kind_words in CODE_EXECUTION_WORDS.items():
+		if words & kind_words:
+			return kind
+	return None
+
+
+def validate_declared_tools(full_name: str, raw_tools: Any) -> tuple[str, ...]:
+	"""Check the tools a specialist says it uses. Python, SQL and shell tools are refused (CC-P367)."""
+	if raw_tools is None:
+		return ()
+	if not isinstance(raw_tools, (list, tuple)) or len(raw_tools) > MAX_DECLARED_TOOLS:
+		raise ValueError(f"{full_name}: tools must be a list of at most {MAX_DECLARED_TOOLS} entries")
+	names: list[str] = []
+	for entry in raw_tools:
+		if isinstance(entry, str):
+			tool_name, tool_description = entry.strip(), ""
+		elif isinstance(entry, Mapping) and set(entry) <= {"name", "description"}:
+			tool_name = entry.get("name").strip() if isinstance(entry.get("name"), str) else ""
+			raw_description = entry.get("description", "")
+			if not isinstance(raw_description, str):
+				raise ValueError(f"{full_name}: a tool description must be text")
+			tool_description = raw_description.strip()
+		else:
+			raise ValueError(f"{full_name}: every tools entry must be a name or a name and description")
+		if not tool_name or len(tool_name) > MAX_TOOL_TEXT_CHARS or len(tool_description) > MAX_TOOL_TEXT_CHARS:
+			raise ValueError(f"{full_name}: every tool needs a name of at most {MAX_TOOL_TEXT_CHARS} characters")
+		kind = code_execution_kind(f"{tool_name} {tool_description}")
+		if kind is not None:
+			raise ValueError(
+				f"{full_name}: declared tool {tool_name!r} runs {kind} code. "
+				"A specialist with a tool that runs Python, SQL or shell commands is not registered."
+			)
+		names.append(tool_name)
+	return tuple(names)
 
 
 def build_specialist_profile(
@@ -324,6 +445,7 @@ def build_specialist_profile(
 	raw_enabled = declaration.get("enabled", True)
 	if not isinstance(raw_enabled, bool):
 		raise ValueError(f"{full_name}: enabled must be a boolean")
+	declared_tools = validate_declared_tools(full_name, declaration.get("tools"))
 
 	profile = SpecialistProfile(
 		non_goals=tuple(non_goals),
@@ -337,6 +459,7 @@ def build_specialist_profile(
 		max_cost=max_cost,
 		fallback_specialist=fallback_specialist,
 		enabled=raw_enabled,
+		tools=declared_tools,
 	)
 	return profile, resolved_output
 
@@ -358,6 +481,9 @@ class SpecialistRegistry:
 		self._user_reader = user_reader
 		self._switch_store = switch_store or SiteConfigSpecialistSwitchStore()
 		self._identity_policy = identity_policy or SessionIdentityPropagationPolicy()
+
+	def active_user(self) -> str | None:
+		return self._user_reader()
 
 	def find_tool(self, specialist_name: str) -> AiTool | None:
 		return next((tool for tool in self._tools_loader() if tool.name == specialist_name), None)
@@ -397,6 +523,16 @@ class SpecialistRegistry:
 				).format(tool.name),
 			)
 		if not self.is_switch_enabled(tool):
+			reason_getter = getattr(self._switch_store, "get_disable_reason", None)
+			stored_reason = reason_getter(tool.name) if callable(reason_getter) else None
+			if stored_reason == UNRECORDED_MODEL_CALL_CODE:
+				return (
+					UNRECORDED_MODEL_CALL_CODE,
+					_(
+						"Specialist {0} was closed because it reported a model call outside the model gateway.",
+						context=CONTEXT,
+					).format(tool.name),
+				)
 			return (
 				"specialist_disabled",
 				_("Specialist {0} is switched off.", context=CONTEXT).format(tool.name),
@@ -435,6 +571,7 @@ class SpecialistRegistry:
 			"fallback_specialist": profile.fallback_specialist,
 			"enabled": switch_enabled,
 			"declared_enabled": profile.enabled,
+			"tools": list(profile.tools),
 			"active": inactive is None,
 			"disabled_code": inactive[0] if inactive is not None else None,
 			"disabled_reason": inactive[1] if inactive is not None else None,
@@ -463,6 +600,21 @@ class SpecialistRegistry:
 		if tool is None:
 			raise frappe.DoesNotExistError(_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name))
 		self._switch_store.set_override(tool.name, enabled)
+		reason_setter = getattr(self._switch_store, "set_disable_reason", None)
+		if callable(reason_setter):
+			reason_setter(tool.name, None)
+		refreshed = self.find_specialist_tool(specialist_name) or tool
+		return self.describe(refreshed)
+
+	def close_for_reason(self, specialist_name: str, reason_code: str) -> dict[str, Any]:
+		"""Switch off a specialist and persist the fixed closure reason code on the site."""
+		tool = self.find_specialist_tool(specialist_name)
+		if tool is None:
+			raise frappe.DoesNotExistError(_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name))
+		self._switch_store.set_override(tool.name, False)
+		reason_setter = getattr(self._switch_store, "set_disable_reason", None)
+		if callable(reason_setter):
+			reason_setter(tool.name, reason_code)
 		refreshed = self.find_specialist_tool(specialist_name) or tool
 		return self.describe(refreshed)
 
@@ -484,11 +636,27 @@ class SpecialistOrchestrator:
 		site_ai_guard: Callable[[], None] = require_enabled,
 		clock: Callable[[], float] = time.monotonic,
 		proposal_opener: Callable[..., tuple[dict[str, Any], Any]] | None = None,
+		access_guard: SpecialistAccessGuard | None = None,
+		gateway_call_verifier: Callable[..., bool] | None = None,
+		conversation_reader: Callable[[], str | None] | None = None,
 	) -> None:
 		self._registry = specialist_registry
+		# Every specialist read and every proposal for a specialist write runs through this guard,
+		# from the conductor and from MCP (CC-P368). `proposals` runs an approved write later.
+		self._access_guard = access_guard or SpecialistAccessGuard()
 		self._site_ai_guard = site_ai_guard
 		self._clock = clock
 		self._proposal_opener = proposal_opener
+		self._gateway_guard = SpecialistGatewayGuard(
+			specialist_registry,
+			gateway_call_verifier=gateway_call_verifier,
+			conversation_reader=conversation_reader,
+		)
+		self._tool_runner = RegisteredToolRunner(
+			specialist_registry,
+			site_ai_guard=site_ai_guard,
+			proposal_opener=proposal_opener,
+		)
 
 	def list_specialists(self, *, include_inactive: bool = False) -> list[dict[str, Any]]:
 		return self._registry.list_specialists(include_inactive=include_inactive)
@@ -499,59 +667,181 @@ class SpecialistOrchestrator:
 	def set_specialist_enabled(self, specialist_name: str, enabled: bool) -> dict[str, Any]:
 		return self._registry.set_enabled(specialist_name, enabled)
 
+	def call_tool(
+		self,
+		tool_name: str,
+		raw_arguments: Mapping[str, Any] | None = None,
+	) -> Any:
+		"""Run a registered non-specialist AI tool and record its step in the active conversation."""
+		return self._tool_runner.run(tool_name, raw_arguments)
+
 	def delegate(
 		self,
 		specialist_name: str,
 		raw_arguments: Mapping[str, Any] | None = None,
 		*,
 		use_fallback: bool = True,
+		cost_sink: Callable[[Decimal], None] | None = None,
 	) -> dict[str, Any]:
 		"""Validate and run one specialist call.
 
 		`use_fallback=False` lets a caller such as the conductor (CC-P364) own the retry and
-		fallback order itself.
+		fallback order itself. `cost_sink` receives every cost a read specialist reports, so the
+		conductor can hold one cost limit for the whole request (CC-P365).
+		While the specialist runs, no approval is accepted (CC-P369).
 		"""
+		with specialist_writes.running(specialist_name):
+			return self._delegate(
+				specialist_name, raw_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+			)
+
+	def _delegate(
+		self,
+		specialist_name: str,
+		raw_arguments: Mapping[str, Any] | None,
+		*,
+		use_fallback: bool,
+		cost_sink: Callable[[Decimal], None] | None,
+	) -> dict[str, Any]:
+		"""Validate, run and record one specialist call under the active conversation."""
+		wall_started = time.monotonic()
+		had_prior_writes = bool(getattr(getattr(frappe, "db", None), "transaction_writes", 0))
+		earlier_messages = message_snapshot()
 		tool = self._registry.find_specialist_tool(specialist_name)
 		if tool is None:
+			record_action(
+				"call",
+				decision="denied",
+				deny_reason="unknown_tool",
+				started=wall_started,
+				commit=not had_prior_writes,
+			)
 			raise ToolDenied(
 				"unknown_tool",
 				_("Specialist {0} was not found.", context=CONTEXT).format(specialist_name),
 			)
-		inactive = self._registry.inactive_status(tool)
-		if inactive is not None:
-			raise ToolDenied(inactive[0], inactive[1])
-		if not self._registry.has_required_role(tool):
-			raise ToolDenied(
-				"role_required",
-				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
-			)
-		self._site_ai_guard()
+		stage = "preview" if tool.kind == "write" else "call"
+		validated_arguments: dict[str, Any] | None = None
+		targets = target_fields(raw_arguments)
 		try:
-			validated_arguments = tool.arguments.model_validate(dict(raw_arguments or {})).model_dump()
-		except ValidationError as validation_error:
-			raise ToolDenied("invalid_arguments", str(validation_error)) from None
-		if instruction_guard.blocks_call(
-			validated_arguments,
-			destructive=tool.destructive,
-			billable=tool.billable,
-		):
-			raise ToolDenied(
-				"suspicious_instruction",
-				_(
-					"A suspicious instruction was found in the tool arguments. The call was stopped.",
-					context=CONTEXT,
-				),
+			inactive = self._registry.inactive_status(tool)
+			if inactive is not None:
+				raise ToolDenied(inactive[0], inactive[1])
+			if not self._registry.has_required_role(tool):
+				raise ToolDenied(
+					"role_required",
+					_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
+				)
+			try:
+				self._site_ai_guard()
+			except frappe.PermissionError:
+				record_action(
+					stage,
+					decision="denied",
+					deny_reason="ai_disabled",
+					tool=tool.name,
+					tool_class=tool.tool_class,
+					started=wall_started,
+					commit=not had_prior_writes,
+				)
+				raise
+			try:
+				validated_arguments = tool.arguments.model_validate(dict(raw_arguments or {})).model_dump()
+			except ValidationError as validation_error:
+				raise ToolDenied("invalid_arguments", str(validation_error)) from None
+			if instruction_guard.blocks_call(
+				validated_arguments,
+				destructive=tool.destructive,
+				billable=tool.billable,
+			):
+				targets = {"target_doctype": None, "target_name": None}
+				raise ToolDenied(
+					"suspicious_instruction",
+					_(
+						"A suspicious instruction was found in the tool arguments. The call was stopped.",
+						context=CONTEXT,
+					),
+				)
+			if tool.kind == "write":
+				preview_reply, proposal_doc = self.open_write_proposal(tool, validated_arguments)
+				record_action(
+					"preview",
+					decision="allowed",
+					tool=tool.name,
+					tool_class=tool.tool_class,
+					arguments=validated_arguments,
+					proposal=getattr(proposal_doc, "name", None),
+					approval_state=getattr(proposal_doc, "status", None),
+					target_doctype=getattr(proposal_doc, "target_doctype", None),
+					target_name=getattr(proposal_doc, "target_name", None),
+					started=wall_started,
+					commit=not had_prior_writes,
+				)
+				return preview_reply
+			self._access_guard.check_arguments(validated_arguments)
+			specialist_output, executed_tool = self._execute_read_with_tool(
+				tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
 			)
-		if tool.kind == "write":
-			injection.require_clean(validated_arguments)
-			opener = self._proposal_opener
-			if opener is None:
-				from . import proposals
+			if not had_prior_writes:
+				frappe.db.rollback()
+			record_action(
+				"call",
+				decision="allowed",
+				tool=executed_tool.name,
+				tool_class=executed_tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			return specialist_output
+		except ToolDenied as denied:
+			if not had_prior_writes:
+				frappe.db.rollback()
+			restore_messages(earlier_messages)
+			record_action(
+				stage,
+				decision="denied",
+				deny_reason=denied.code,
+				tool=blamed_tool_name(tool, denied),
+				tool_class=tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			raise
+		except frappe.PermissionError:
+			raise
+		except Exception:
+			if not had_prior_writes:
+				frappe.db.rollback()
+			restore_messages(earlier_messages)
+			record_action(
+				stage,
+				decision="error",
+				deny_reason="internal_error",
+				tool=tool.name,
+				tool_class=tool.tool_class,
+				arguments=validated_arguments,
+				started=wall_started,
+				commit=not had_prior_writes,
+				**targets,
+			)
+			raise
 
-				opener = proposals.open_proposal
-			preview_reply, _proposal_doc = opener(tool, validated_arguments)
-			return preview_reply
-		return self.execute_read_tool(tool, validated_arguments, use_fallback=use_fallback)
+	def open_write_proposal(
+		self, tool: AiTool, validated_arguments: dict[str, Any]
+	) -> tuple[dict[str, Any], Any]:
+		"""Open the proposal of a write specialist. Return the preview reply and the proposal record."""
+		self._access_guard.check_arguments(validated_arguments)
+		injection.require_clean(validated_arguments)
+		opener = self._proposal_opener
+		if opener is None:
+			from . import proposals
+
+			opener = proposals.open_proposal
+		return self._access_guard.open_write(lambda: opener(tool, validated_arguments))
 
 	def execute_read_tool(
 		self,
@@ -559,8 +849,36 @@ class SpecialistOrchestrator:
 		validated_arguments: dict[str, Any],
 		*,
 		use_fallback: bool = True,
+		cost_sink: Callable[[Decimal], None] | None = None,
 	) -> Any:
 		"""Run a read specialist with time/cost ceilings, output schema validation and fallback."""
+		specialist_output, _executed_tool = self._execute_read_with_tool(
+			tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+		)
+		return specialist_output
+
+	def _execute_read_with_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool,
+		cost_sink: Callable[[Decimal], None] | None,
+	) -> tuple[Any, AiTool]:
+		"""Run the read, or its fallback. Return the output and the tool that gave it."""
+		with specialist_writes.running(tool.name):
+			return self._execute_read_tool(
+				tool, validated_arguments, use_fallback=use_fallback, cost_sink=cost_sink
+			)
+
+	def _execute_read_tool(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		*,
+		use_fallback: bool,
+		cost_sink: Callable[[Decimal], None] | None,
+	) -> tuple[Any, AiTool]:
 		inactive = self._registry.inactive_status(tool)
 		if inactive is not None:
 			raise ToolDenied(inactive[0], inactive[1])
@@ -569,8 +887,9 @@ class SpecialistOrchestrator:
 				"role_required",
 				_("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name),
 			)
+		self._access_guard.check_arguments(validated_arguments)
 		try:
-			return self._run_single_read(tool, validated_arguments)
+			return self._run_single_read(tool, validated_arguments, cost_sink), tool
 		except _SpecialistLimitExceeded as primary_failure:
 			fallback_tool = self._eligible_fallback(tool) if use_fallback else None
 			if fallback_tool is None:
@@ -580,7 +899,7 @@ class SpecialistOrchestrator:
 			except ValidationError:
 				raise ToolDenied(primary_failure.code, primary_failure.message) from None
 			try:
-				return self._run_single_read(fallback_tool, fallback_arguments)
+				return self._run_single_read(fallback_tool, fallback_arguments, cost_sink), fallback_tool
 			except _SpecialistLimitExceeded as fallback_failure:
 				raise ToolDenied(fallback_failure.code, fallback_failure.message) from None
 
@@ -599,11 +918,25 @@ class SpecialistOrchestrator:
 			return None
 		return candidate
 
-	def _run_single_read(self, tool: AiTool, validated_arguments: dict[str, Any]) -> Any:
+	def _run_single_read(
+		self,
+		tool: AiTool,
+		validated_arguments: dict[str, Any],
+		cost_sink: Callable[[Decimal], None] | None = None,
+	) -> Any:
 		profile = tool.specialist
 		started_at = self._clock()
+
+		def call_handler() -> Any:
+			handler_output = tool.handler(**validated_arguments)
+			# The cost is spent now, also when a later time, access or cost check refuses the reply.
+			reported_cost = self._reported_cost(tool, handler_output)
+			if cost_sink is not None and reported_cost is not None:
+				cost_sink(reported_cost)
+			return handler_output
+
 		try:
-			raw_output = tool.handler(**validated_arguments)
+			raw_output = self._access_guard.run(call_handler)
 		except TimeoutError:
 			raise _SpecialistLimitExceeded(
 				"specialist_timeout",
@@ -615,7 +948,8 @@ class SpecialistOrchestrator:
 				"specialist_timeout",
 				_("Specialist {0} exceeded its time limit.", context=CONTEXT).format(tool.name),
 			)
-		cleaned_output = self._check_and_strip_cost(tool, raw_output)
+		verified_output = self._gateway_guard.verify_and_strip(tool, raw_output)
+		cleaned_output = self._check_and_strip_cost(tool, verified_output)
 		if tool.output_schema is not None:
 			structured = cleaned_output if isinstance(cleaned_output, dict) else {"result": cleaned_output}
 			if schema_check.problems(structured, tool.output_schema, "output"):
@@ -625,20 +959,25 @@ class SpecialistOrchestrator:
 				)
 		return cleaned_output
 
+	@staticmethod
+	def _reported_cost(tool: AiTool, raw_output: Any) -> Decimal | None:
+		"""Return the valid `_cost` of a specialist reply. A missing or invalid cost gives None."""
+		if tool.specialist is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
+			return None
+		raw_cost = raw_output["_cost"]
+		try:
+			cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
+		except InvalidOperation:
+			return None
+		return cost if cost.is_finite() and cost >= 0 else None
+
 	def _check_and_strip_cost(self, tool: AiTool, raw_output: Any) -> Any:
 		profile = tool.specialist
 		if profile is None or not isinstance(raw_output, dict) or "_cost" not in raw_output:
 			return raw_output
-		cleaned = dict(raw_output)
-		raw_cost = cleaned.pop("_cost")
-		try:
-			reported_cost = raw_cost if isinstance(raw_cost, Decimal) else Decimal(str(raw_cost))
-		except InvalidOperation:
-			raise ToolDenied(
-				"invalid_specialist_output",
-				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
-			) from None
-		if not reported_cost.is_finite() or reported_cost < Decimal("0"):
+		cleaned = {key: entry for key, entry in raw_output.items() if key != "_cost"}
+		reported_cost = self._reported_cost(tool, raw_output)
+		if reported_cost is None:
 			raise ToolDenied(
 				"invalid_specialist_output",
 				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(tool.name),
@@ -664,5 +1003,6 @@ __all__ = [
 	"SpecialistRegistry",
 	"SpecialistSwitchStore",
 	"build_specialist_profile",
+	"code_execution_kind",
 	"resolve_output_schema",
 ]

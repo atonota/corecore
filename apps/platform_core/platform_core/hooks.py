@@ -25,6 +25,8 @@ before_request = [
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
 	# CC-53: a direct call into a closed module is refused before Frappe runs it.
 	"platform_core.shell.app_modules.guard_closed_module_request",
+	# CC-P395: Builder's assistant stays closed until its model call shows in the gateway ledger.
+	"platform_core.ai.builder_assistant_api.guard_bob_requests",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# CC-P215: a linked user who has not accepted the current terms gets 403 on the panel and the API.
@@ -255,6 +257,8 @@ ai_write_closed_doctypes = [
 	"PLT Parental Consent",
 	# CC-P329: a country review is opened only by the purchase check in country_check.
 	"PLT Country Review",
+	# CC-P433: delivery results are written only by the notification channels.
+	"PLT Notification Delivery",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -262,6 +266,7 @@ ai_write_closed_doctypes = [
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
 	{"doctype": "PLT Discovery State", "filter_by": "user"},
+	{"doctype": "PLT Notification Delivery", "filter_by": "recipient"},  # CC-P433
 	{
 		"doctype": "PLT AI Action Log",
 		"filter_by": "user",
@@ -333,8 +338,16 @@ website_user_allowed_methods = [
 	"platform_core.api.shell.get_bootstrap",
 	# CC-P272: the reply holds only a language and region suggestion built from request headers.
 	"platform_core.api.locale.suggest_locale",
+	# CC-P445: the reply holds only published guest Wiki pages. The search text is not stored.
+	"platform_core.api.articles.search_public_articles",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
+	# CC-P623 (PUBLIC-06): signed time-limited draft and snapshot page previews isolated from live pages.
+	"platform_core.api.shell.create_page_preview_link",
+	"platform_core.api.shell.open_page_preview",
+	# CC-P618 (PUBLIC-01): public published page projection and authenticated source summary.
+	"platform_core.api.shell.get_public_page",
+	"platform_core.api.shell.get_public_page_source",
 	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
@@ -350,6 +363,7 @@ website_user_allowed_methods = [
 	"platform_core.api.invoices.download_invoice",
 	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
 	"platform_core.api.support.create_ticket",
+	"platform_core.api.support.get_ticket",
 	"platform_core.api.support.add_reply",
 	"platform_core.api.support.upload_attachment_chunk",
 	"platform_core.api.support.update_ticket",
@@ -374,6 +388,8 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.export_list",
 	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
 	"platform_core.api.collection.list_records",
+	# CC-P411: module views open only with existing fields the user may read.
+	"platform_core.api.collection.list_views",
 	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
 	"platform_core.api.collection.save_record",
 	# CC-82: a child table order names every row once. The record lock checks the write right first.
@@ -430,7 +446,7 @@ website_user_allowed_methods = [
 	"logout",
 	"frappe.desk.search.search_link",
 	# AI access layer: an end user talks to the layer and decides on their own proposals.
-	# `purge_logs` is for the System Manager role and stays off this list.
+	# `purge_logs` and `set_specialist_enabled` are for the System Manager role and stay off this list.
 	"platform_core.api.ai.mcp",
 	"platform_core.api.ai.mcp_resource_metadata",
 	"platform_core.api.ai.issue_agent_token",
@@ -477,6 +493,8 @@ website_user_allowed_methods = [
 	# CC-P228: the panel's audit records and their CSV export. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_audit_records",
 	"platform_core.api.access.export_audit_records",
+	# CC-P433: notification delivery results. The endpoint refuses everyone but the two manager roles.
+	"platform_core.api.notification_deliveries.list_notification_deliveries",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
@@ -518,6 +536,10 @@ ai_tools = [
 	"platform_core.mobile.ai_tools.declarations",
 	# AI tools of the access rule engine (D-9).
 	"platform_core.access.ai_tools.declare",
+	# CC-P623 (PUBLIC-06): read tool issuing signed time-limited draft page preview links.
+	"platform_core.shell.ai_tools.declare",
+	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
+	"platform_core.shell.public_page_ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -525,6 +547,9 @@ clear_cache = [
 	"platform_core.shell.cache.clear_cache",
 	"platform_core.subscription.subscription_update_hook",
 ]
+
+# CC-P433: Frappe's Log Settings clean-up removes expired delivery results. This app adds no scheduled job.
+default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).

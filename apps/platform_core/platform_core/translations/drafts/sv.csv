@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,Ingen behörighet att ta bort utgångna
 No permission to read audit records.,Ingen behörighet att läsa granskningsposter.,platform_core.access,needs_review
 The audit record filters are invalid: {0},Filtren för granskningsposter är ogiltiga: {0},platform_core.access,needs_review
 Not permitted.,Inte tillåtet.,platform_core.support,needs_review
-Support is unavailable on this site.,Support är inte tillgänglig på den här webbplatsen.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Ange en giltig identifierare för supportärendet.,platform_core.support,needs_review
 Enter a reply message.,Ange ett svarsmeddelande.,platform_core.support,needs_review
 Reply message is too long.,Svarsmeddelandet är för långt.,platform_core.support,needs_review

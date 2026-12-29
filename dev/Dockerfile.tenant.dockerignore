@@ -38,3 +38,4 @@
 !deploy/
 !deploy/images/
 !deploy/images/tenant-requirements.lock.txt
+!deploy/images/tenant-trial-requirements.lock.txt

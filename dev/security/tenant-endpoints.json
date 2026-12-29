@@ -59,6 +59,33 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.draft_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.probe_bob",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.publish_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_api_key",
       "methods": [
         "POST"
@@ -320,6 +347,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.ai.set_specialist_enabled",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only; kept off website_user_allowed_methods (hooks.py)."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.call_action",
       "methods": [
         "POST"
@@ -579,6 +615,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.list_views",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P411 module list views (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
     },
     {
       "route": "/api/method/platform_core.api.collection.save_record",
@@ -1455,6 +1500,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.articles.search_public_articles",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P445 guest search of published guest Wiki pages. No page calls it yet (apps/platform_core/platform_core/api/articles.py)."
+    },
+    {
       "route": "/api/method/platform_core.api.locale.suggest_locale",
       "methods": [
         "GET"
@@ -1471,6 +1525,42 @@
       "access": "guest",
       "source": "spa",
       "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.create_page_preview_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) issues a signed time-limited preview address for a draft page or snapshot. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.open_page_preview",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P623 (PUBLIC-06) opens a signed draft or snapshot preview isolated from live publication and public caches. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.get_public_page_source",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P618 (PUBLIC-01) reads the company site's single selected public page source summary for an authorized company member. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
@@ -1834,6 +1924,15 @@
       "evidence": "In website_user_allowed_methods (CC-P315). Verifies active site, company membership and Helpdesk create permission, reads customer language and time zone from user settings, and routes the ticket to a follow-the-sun support queue from configuration with Idempotency-Key deduplication. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.get_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P385). Returns HTTP 503 when Helpdesk is not installed, then verifies active site, company membership, ticket ownership and read and write permission before returning the ticket with its public Helpdesk Communication messages. Internal comments are excluded. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.support.update_ticket",
       "methods": [
         "POST"
@@ -2176,6 +2275,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py (CC-P244). Frappe Desk calls the original notification_log.mark_all_as_read path; only the member's own rows are marked."
     },
     {
+      "route": "/api/method/platform_core.pending_approvals.list_pending_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P410 one paged list of the records the signed-in user can approve now, across every module (contracts/platform_core-approvals.openapi.yaml). The panel screen is out of scope, so no frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.web_push.delete_web_push_subscription",
       "methods": [
         "POST"
@@ -2237,6 +2345,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.notification_deliveries.list_notification_deliveries",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for CC-P433 (contracts/platform_core-notification-deliveries.openapi.yaml). Only the two manager roles read; rows are narrowed to the caller's companies. No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.api.access.list_audit_records",

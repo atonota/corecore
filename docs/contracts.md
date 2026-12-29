@@ -26,6 +26,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-articles.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reports.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-signature-verification.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
@@ -42,6 +43,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-notification-deliveries.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -52,6 +54,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-support.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -334,12 +337,13 @@ Token ile gelen istek oturum kaydı taşımaz. Bu yüzden token ile gelen istek 
 
 300 saniye, press_tr hesap silmedeki `REAUTHENTICATION_TTL` değeriyle aynıdır.
 
-Liste şu dokuz yöntemdir:
+Liste şu on yöntemdir:
 
 - `platform_core.api.access.set_field_level`
 - `platform_core.api.access.set_level_access`
 - `platform_core.api.ai.approve_proposal`
 - `platform_core.api.ai.purge_logs`
+- `platform_core.api.ai.set_specialist_enabled`
 - `platform_core.api.identity_console.add_return_address`
 - `platform_core.api.identity_console.invite_member`
 - `platform_core.api.model.save_connection`
@@ -1037,6 +1041,7 @@ Karar sitesinin AI bölümü de geçerlidir. Sayfalar `src/content/docs/ai-*.md`
 | `platform_core.api.ai.reject_proposal` | POST | İnsan oturumu | Öneriyi reddeder. |
 | `platform_core.api.ai.resolve_proposal` | POST | İnsan oturumu | Sonucu bilinmeyen öneriyi kapatır. |
 | `platform_core.api.ai.purge_logs` | POST | “System Manager” rolü | Saklama süresi dolan günlükleri elle siler. Yıkıcıdır. |
+| `platform_core.api.ai.set_specialist_enabled` | POST | “System Manager” rolü | Bir yapay zekâ uzmanını bu sitede açar ya da kapatır. |
 
 - `list_proposals` yanıtı bir nesnedir: `proposals` ve `has_next_page`. İstek `start` alır. Süzme ve sayfalama veritabanında yapılır.
 - Öneri `created_at` ve `expires_at` taşır. Zaman sitenin saat dilimiyle ve farkıyla ISO 8601 biçiminde döner.
@@ -1304,6 +1309,11 @@ Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
 `GET /api/method/platform_core.api.app_modules.get_manifest`
 
 Sunucu, sitenin geçerli oturum çerezini ister. İstek alanı gerekmez.
+İstemci isterse `version` alanıyla gereken liste sürümünü yazar (CC-P464).
+`version` göndermeyen istemci ve `version=1` gönderen istemci aynı alanları alır.
+Sunucu bilinmeyen istek alanlarını ve bildirimdeki bilinmeyen anahtarları yok sayar.
+Desteklenmeyen sürüm 400 kodu ve `UnsupportedManifestVersion` hatasıyla reddedilir.
+Hata iletisi desteklenen sürümleri yazar. Sunucu bu durumda uygulama verisi okumaz.
 Sunucu yanıtı `Cache-Control: private, no-store` ile gönderir.
 Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 

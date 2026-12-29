@@ -1,12 +1,21 @@
 ERPNext is not installed on this site. The {0} record was not created.,Bu sitede ERPNext kurulu değil. {0} kaydı oluşturulmadı.,
 This operation key was used with other values. Make a new key and try again.,Bu işlem anahtarı başka değerlerle kullanıldı. Yeni bir anahtar oluşturup tekrar deneyin.,
+ERB Operation,ERPNext İşlemi,
 Operation Key,İşlem anahtarı,ERB Operation
 Record Kind,Kayıt türü,ERB Operation
 Module,Modül,ERB Operation
 Request Digest,İstek özeti,ERB Operation
 Document Type,Belge türü,ERB Operation
 Document Name,Belge adı,ERB Operation
+"One row per operation key. The name is the key, so one key opens at most one ERPNext record.","Her işlem anahtarı için tek satır. Satırın adı anahtardır, böylece bir anahtar en çok bir ERPNext kaydı açar.",
+Operation key the module sent. A lowercase UUID 4 that is unique on the site.,Modülün gönderdiği işlem anahtarı. Sitede tekil olan küçük harfli UUID 4 değeri.,ERB Operation
+"Record kind from the SDK contract, for example sales_invoice.","SDK sözleşmesindeki kayıt türü, örneğin sales_invoice.",ERB Operation
+Technical name of the module that sent the request.,İsteği gönderen modülün teknik adı.,ERB Operation
+SHA-256 of the checked request. The same key with other values is refused.,Denetlenmiş isteğin SHA-256 özeti. Başka değerlerle gelen aynı anahtar reddedilir.,ERB Operation
+ERPNext document type opened for the key.,Anahtar için açılan ERPNext belge türü.,ERB Operation
+ERPNext document opened for the key.,Anahtar için açılan ERPNext belgesi.,ERB Operation
 Only a signed-in human may approve sending a request for quotation.,Teklif isteğinin gönderilmesini yalnız oturum açmış bir insan onaylayabilir.,
+Only a signed-in human may submit a purchasing document.,Satınalma belgesini yalnız oturum açmış bir insan onaylayabilir.,
 A submitted request for quotation cannot be marked unapproved.,Onaylanmış bir teklif isteği onaysız duruma alınamaz.,
 Cancelled requests for quotation cannot be sent.,İptal edilmiş teklif istekleri gönderilemez.,
 The request for quotation must be approved before opening a supplier quotation.,Tedarikçi teklifi açılmadan önce teklif isteği onaylanmalıdır.,

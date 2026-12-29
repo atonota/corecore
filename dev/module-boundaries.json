@@ -54,7 +54,12 @@
       "platform_core.identity",
       "platform_core.shell"
     ],
-    "platform_core.privacy": []
+    "erpnext_bridge.erpnext_bridge.doctype": [],
+    "platform_core.privacy": [],
+    "platform_core.sdk.doctype": [],
+    "press_tr.press_billing.doctype": [],
+    "press_tr.press_tr_mcp.doctype": [],
+    "press_tr_finance.press_finance.doctype": []
   },
   "public_paths": {
     "press_tr.support": [
@@ -202,7 +207,136 @@
       "platform_core.shell.approved_extensions.approved_extensions",
       "platform_core.shell.core_compatibility.CoreCompatibility",
       "platform_core.shell.core_compatibility.core_compatibility",
-      "platform_core.shell.http.require_session"
+      "platform_core.shell.http.require_session",
+      "platform_core.shell.manifest_version.required_manifest_version"
     ]
+  },
+  "upstream_writers": [
+    "frappe",
+    "erpnext"
+  ],
+  "domains": {
+    "identity": {
+      "term": "Identity: the idpass-verified sign-in account of a user, its link to the site User and its membership in a Company of the tenant.",
+      "writer": "platform_core.identity",
+      "doctypes": [
+        "PLT Identity Link",
+        "PLT Identity Deletion",
+        "PLT Organization Membership"
+      ],
+      "commands": [
+        "platform_core.api.identity.provision",
+        "platform_core.api.identity.set_enabled",
+        "platform_core.api.identity.change_email",
+        "platform_core.api.identity.anonymize_user",
+        "platform_core.api.identity.invite_user",
+        "platform_core.api.identity.switch_company"
+      ],
+      "events": [
+        "PLT Identity Link.after_insert",
+        "PLT Identity Link.on_update",
+        "PLT Organization Membership.on_update",
+        "PLT Identity Deletion.after_insert"
+      ]
+    },
+    "tenant": {
+      "term": "Tenant: the customer that owns one site. A tenant may hold several Company records. A Company is never a tenant.",
+      "writer": "platform_core.shell",
+      "doctypes": [
+        "PLT Tenant Settings",
+        "PLT Tenant Branding"
+      ],
+      "commands": [
+        "PUT /api/resource/PLT Tenant Settings/PLT Tenant Settings",
+        "PUT /api/resource/PLT Tenant Branding/PLT Tenant Branding"
+      ],
+      "events": [
+        "PLT Tenant Settings.on_update",
+        "PLT Tenant Branding.on_update"
+      ]
+    },
+    "person": {
+      "term": "Person: a natural person known to the tenant, recorded as a Contact. A person may have no sign-in identity.",
+      "writer": "frappe",
+      "erasure_adapters": [
+        "platform_core.identity",
+        "press_tr.press_identity"
+      ],
+      "doctypes": [
+        "Contact"
+      ],
+      "commands": [
+        "POST /api/resource/Contact",
+        "PUT /api/resource/Contact/{name}"
+      ],
+      "events": [
+        "Contact.after_insert",
+        "Contact.on_update",
+        "Contact.on_trash"
+      ]
+    },
+    "crm": {
+      "term": "Customer relationship: a Lead, an Opportunity and the Customer a Company sells to. Other domains link to the Customer and keep their own fields.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Customer",
+        "Lead",
+        "Opportunity"
+      ],
+      "commands": [
+        "POST /api/resource/Customer",
+        "PUT /api/resource/Customer/{name}",
+        "POST /api/resource/Lead",
+        "erpnext.crm.doctype.lead.lead.make_customer"
+      ],
+      "events": [
+        "Customer.after_insert",
+        "Customer.on_update",
+        "Lead.on_update",
+        "Opportunity.on_update"
+      ]
+    },
+    "collection": {
+      "term": "Collection: money a Company receives from a Customer against an invoice. A collection record links to the Customer and never adds fields to it.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Payment Entry",
+        "Payment Request",
+        "Dunning"
+      ],
+      "commands": [
+        "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+        "POST /api/resource/Payment Entry",
+        "POST /api/resource/Payment Request"
+      ],
+      "events": [
+        "Payment Entry.on_submit",
+        "Payment Entry.on_cancel",
+        "Payment Request.on_update"
+      ]
+    },
+    "accounting": {
+      "term": "Accounting: the books of one Company, the legal entity inside a tenant site. Each Company keeps its own accounts and ledger.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Company",
+        "Account",
+        "Journal Entry",
+        "GL Entry",
+        "Sales Invoice"
+      ],
+      "commands": [
+        "POST /api/resource/Journal Entry",
+        "POST /api/resource/Sales Invoice",
+        "POST /api/resource/Account"
+      ],
+      "events": [
+        "Company.on_update",
+        "Journal Entry.on_submit",
+        "Journal Entry.on_cancel",
+        "Sales Invoice.on_submit",
+        "Sales Invoice.on_cancel"
+      ]
+    }
   }
 }

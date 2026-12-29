@@ -1576,7 +1576,6 @@ No permission to remove expired uploads.,Ingen tillatelse til å fjerne utløpte
 No permission to read audit records.,Ingen tillatelse til å lese revisjonsposter.,platform_core.access,needs_review
 The audit record filters are invalid: {0},Filtrene for revisjonsposter er ugyldige: {0},platform_core.access,needs_review
 Not permitted.,Ikke tillatt.,platform_core.support,needs_review
-Support is unavailable on this site.,Støtte er utilgjengelig på dette nettstedet.,platform_core.support,needs_review
 Enter a valid support ticket identifier.,Skriv inn en gyldig identifikator for supportsaken.,platform_core.support,needs_review
 Enter a reply message.,Skriv inn en svarmelding.,platform_core.support,needs_review
 Reply message is too long.,Svarmeldingen er for lang.,platform_core.support,needs_review

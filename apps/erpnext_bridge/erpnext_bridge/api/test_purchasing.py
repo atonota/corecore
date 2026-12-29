@@ -1,383 +1,211 @@
 # SPDX-License-Identifier: MIT
-"""Authorization regression tests for `erpnext_bridge.api.purchasing` endpoints (CC-P383)."""
+"""Endpoint authorization tests for `erpnext_bridge.api.purchasing` (CC-P383).
+
+The trial site keeps two companies. A guest and a buyer of the other company open or change nothing.
+"""
 
 from __future__ import annotations
 
 import copy
-import importlib
-import importlib.util
-import json
 import sys
-import types
-import unittest
-import uuid
-from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-CORE_ROOT = REPO_ROOT / "apps" / "platform_core"
-BRIDGE_ROOT = REPO_ROOT / "apps" / "erpnext_bridge"
-for app_root in (CORE_ROOT, BRIDGE_ROOT):
-	if str(app_root) not in sys.path:
-		sys.path.insert(0, str(app_root))
+from platform_core.tests.test_cc_p383 import (
+	COMPANY_ALPHA,
+	OTHER_COMPANY_BUYER,
+	QUOTED_RATES,
+	RFQ_ITEMS,
+	SUPPLIER_EMAIL,
+	SUPPLIER_NAME,
+	FakePermissionError,
+	PurchasingTrialCase,
+	PurchasingTrialSite,
+	fresh_key,
+)
 
-FOREIGN_COMPANY = "Foreign Company Alpha"
-CALLER_COMPANY = "Caller Company Beta"
-FOREIGN_SUPPLIER = "Foreign Supplier Alpha"
-FOREIGN_EMAIL = "quotes@alpha-supplier.example.test"
-RESTRICTED_CALLER = "buyer@beta.example.test"
-CSRF_TOKEN = uuid.uuid4().hex
-SAMPLE_LINES = [{"item_code": "PART-001", "qty": "2", "description": "Sensor module"}]
-
-
-def _has_real_frappe() -> bool:
-	loaded = sys.modules.get("frappe")
-	if loaded is not None:
-		return getattr(loaded, "__file__", None) is not None
-	return importlib.util.find_spec("frappe") is not None
+from erpnext_bridge import purchasing
 
 
-REAL_FRAPPE = _has_real_frappe()
+class TestPurchasingEndpointAccess(PurchasingTrialCase):
+	"""Verify guest denial and foreign company denial of every purchasing endpoint."""
 
+	def assert_refused(self, site: PurchasingTrialSite, user: str, action: str, **params) -> None:
+		"""Call the endpoint as `user`. It must raise a permission error and leave every record as it was."""
+		site.user = user
+		before = copy.deepcopy(site.tables)
+		sent_before = len(site.sent_emails)
+		with self.assertRaises(FakePermissionError):
+			self.call_bridge(site, action, **params)
+		self.assertEqual(site.tables, before)
+		self.assertEqual(len(site.sent_emails), sent_before)
 
-class _PermissionError(PermissionError):
-	http_status_code = 403
-
-
-class _ValidationError(ValueError):
-	http_status_code = 417
-
-
-class _DuplicateEntryError(RuntimeError):
-	pass
-
-
-class _StoredDocument(dict):
-	"""In-memory document used to verify that denied calls never mutate foreign records."""
-
-	def __init__(self, fields: dict[str, object], writes: list[tuple[str, str]]):
-		super().__init__(fields)
-		self._writes = writes
-
-	def __getattr__(self, key: str) -> object:
-		try:
-			return self[key]
-		except KeyError as missing:
-			raise AttributeError(key) from missing
-
-	def insert(self, ignore_permissions: bool = False):
-		self._writes.append(("insert", str(self.get("doctype"))))
-		return self
-
-	def save(self, ignore_permissions: bool = False):
-		self._writes.append(("save", str(self.get("name"))))
-		return self
-
-	def submit(self):
-		self._writes.append(("submit", str(self.get("name"))))
-		return self
-
-
-def _load_purchasing_api():
-	if REAL_FRAPPE:
-		return importlib.import_module("erpnext_bridge.api.purchasing")
-
-	def whitelist(*_args: object, **_kwargs: object):
-		return lambda fn: fn
-
-	def throw(message: str, exc: type[BaseException] = _ValidationError) -> None:
-		raise exc(message)
-
-	stand_in = types.ModuleType("frappe")
-	stand_in.__dict__.update(
-		{
-			"whitelist": whitelist,
-			"_": lambda text, context=None: str(text),
-			"throw": throw,
-			"PermissionError": _PermissionError,
-			"ValidationError": _ValidationError,
-			"DuplicateEntryError": _DuplicateEntryError,
-			"session": SimpleNamespace(**{"user": "Guest", "data": {}}),
-			"local": SimpleNamespace(site="cc-p383.example.test"),
-		}
-	)
-	with patch.dict(sys.modules, {"frappe": stand_in}):
-		return importlib.import_module("erpnext_bridge.api.purchasing")
-
-
-class PurchasingEndpointAuthorizationTest(unittest.TestCase):
-	"""Verify guest and cross-company denials across all six purchasing endpoints."""
-
-	def setUp(self) -> None:
-		self.purchasing_api = _load_purchasing_api()
-		self.writes: list[tuple[str, str]] = []
-		self.records: dict[tuple[str, str], dict[str, object]] = {
-			("Request for Quotation", "PUR-RFQ-FOREIGN-001"): {
-				"doctype": "Request for Quotation",
-				"name": "PUR-RFQ-FOREIGN-001",
-				"company": FOREIGN_COMPANY,
-				"docstatus": 0,
-				"suppliers": [
-					{
-						"supplier": FOREIGN_SUPPLIER,
-						"email_id": FOREIGN_EMAIL,
-						"send_email": 0,
-					}
-				],
-				"items": [{"name": "ROW-1", "item_code": "PART-001", "qty": 2.0}],
-			},
-			("Request for Quotation", "PUR-RFQ-FOREIGN-002"): {
-				"doctype": "Request for Quotation",
-				"name": "PUR-RFQ-FOREIGN-002",
-				"company": FOREIGN_COMPANY,
-				"docstatus": 1,
-				"suppliers": [
-					{
-						"supplier": FOREIGN_SUPPLIER,
-						"email_id": FOREIGN_EMAIL,
-						"send_email": 1,
-					}
-				],
-				"items": [{"name": "ROW-1", "item_code": "PART-001", "qty": 2.0}],
-			},
-			("Supplier Quotation", "PUR-SQTN-FOREIGN-001"): {
-				"doctype": "Supplier Quotation",
-				"name": "PUR-SQTN-FOREIGN-001",
-				"company": FOREIGN_COMPANY,
-				"supplier": FOREIGN_SUPPLIER,
-				"docstatus": 1,
-				"items": [{"name": "ROW-1", "item_code": "PART-001", "qty": 2.0, "rate": 500.0}],
-			},
-			("Purchase Order", "PUR-ORD-FOREIGN-001"): {
-				"doctype": "Purchase Order",
-				"name": "PUR-ORD-FOREIGN-001",
-				"company": FOREIGN_COMPANY,
-				"supplier": FOREIGN_SUPPLIER,
-				"docstatus": 1,
-				"items": [{"name": "ROW-1", "item_code": "PART-001", "qty": 2.0, "rate": 500.0}],
-			},
-			("Purchase Invoice", "ACC-PINV-FOREIGN-001"): {
-				"doctype": "Purchase Invoice",
-				"name": "ACC-PINV-FOREIGN-001",
-				"company": FOREIGN_COMPANY,
-				"supplier": FOREIGN_SUPPLIER,
-				"docstatus": 0,
-				"update_stock": 0,
-				"items": [{"name": "ROW-1", "item_code": "PART-001", "qty": 2.0, "rate": 500.0}],
-			},
+	def new_request(self) -> dict[str, object]:
+		return {
+			"company": COMPANY_ALPHA,
+			"supplier": SUPPLIER_NAME,
+			"supplier_email": SUPPLIER_EMAIL,
+			"schedule_date": "2027-01-20",
+			"items": RFQ_ITEMS,
+			"operation_key": fresh_key(),
 		}
 
-	def _fake_frappe(self, caller: str) -> SimpleNamespace:
-		records = self.records
-		writes = self.writes
+	def seed_request(self, site: PurchasingTrialSite, *, approved: bool = False) -> str:
+		request_name = self.call_bridge(site, "create_request_for_quotation", **self.new_request())["name"]
+		if approved:
+			self.call_bridge(
+				site, "decide_request_for_quotation", request_for_quotation=request_name, approved=True
+			)
+		return request_name
 
-		def throw(message: str, exc: type[BaseException] = _ValidationError) -> None:
-			raise exc(message)
+	def seed_draft_quotation(self, site: PurchasingTrialSite) -> str:
+		return self.call_bridge(
+			site,
+			"create_supplier_quotation_from_rfq",
+			request_for_quotation=self.seed_request(site, approved=True),
+			supplier=SUPPLIER_NAME,
+			rates=QUOTED_RATES,
+			operation_key=fresh_key(),
+		)["name"]
 
-		def has_permission(doctype: str, ptype: str = "read", doc=None, user=None, throw: bool = False) -> bool:
-			actor = user or caller
-			if actor in ("", "Guest"):
-				allowed = False
-			elif doctype == "Company" and doc is not None:
-				company_name = doc["name"] if isinstance(doc, dict) else str(doc)
-				allowed = company_name == CALLER_COMPANY
-			elif isinstance(doc, dict) and doc.get("company"):
-				allowed = doc["company"] == CALLER_COMPANY
-			else:
-				allowed = True
-			if not allowed and throw:
-				raise _PermissionError("Access denied.")
-			return allowed
+	def seed_order(self, site: PurchasingTrialSite) -> str:
+		order_name = self.call_bridge(
+			site,
+			"create_purchase_order_from_quotation",
+			supplier_quotation=self.seed_submitted_quotation(site),
+			schedule_date="2027-01-25",
+			operation_key=fresh_key(),
+		)["name"]
+		self.call_bridge(site, "submit_purchasing_document", doctype="Purchase Order", name=order_name)
+		return order_name
 
-		def get_doc(arg1, arg2=None, for_update: bool = False):
-			if isinstance(arg1, dict):
-				return _StoredDocument(copy.deepcopy(arg1), writes)
-			stored = records[(str(arg1), str(arg2))]
-			return _StoredDocument(copy.deepcopy(stored), writes)
+	def refuse_new_request(self, user: str) -> None:
+		self.assert_refused(PurchasingTrialSite(), user, "create_request_for_quotation", **self.new_request())
 
-		def unexpected_mapper(*_args: object, **_kwargs: object):
-			raise AssertionError("ERPNext mapper must not run on an unauthorized call.")
+	def refuse_decision(self, user: str) -> None:
+		site = PurchasingTrialSite()
+		request_name = self.seed_request(site)
+		for approved in (True, False):
+			self.assert_refused(
+				site,
+				user,
+				"decide_request_for_quotation",
+				request_for_quotation=request_name,
+				approved=approved,
+			)
 
-		headers = {"X-Frappe-CSRF-Token": CSRF_TOKEN}
-		request_state = SimpleNamespace(method="POST", headers=headers)
-		session_state = SimpleNamespace(**{"user": caller, "data": {"csrf_token": CSRF_TOKEN}})
-		db_state = SimpleNamespace(
-			get_value=lambda *_args, **_kwargs: None,
-			savepoint=lambda _name: writes.append(("savepoint", _name)),
-			rollback=lambda **_kwargs: None,
-		)
-		return SimpleNamespace(
-			PermissionError=_PermissionError,
-			ValidationError=_ValidationError,
-			DuplicateEntryError=_DuplicateEntryError,
-			session=session_state,
-			local=SimpleNamespace(
-				site="cc-p383.example.test",
-				request=request_state,
-				yz_agent=False,
-				mcp_oauth=False,
-			),
-			db=db_state,
-			_=lambda text, context=None: str(text),
-			throw=throw,
-			parse_json=lambda raw: json.loads(raw) if isinstance(raw, str) else raw,
-			get_installed_apps=lambda: ["frappe", "erpnext", "platform_core", "erpnext_bridge"],
-			get_request_header=lambda header_name, default=None: headers.get(header_name, default),
-			has_permission=has_permission,
-			get_doc=get_doc,
-			new_doc=lambda doctype: _StoredDocument({"doctype": doctype}, writes),
-			get_attr=lambda _dotted_path: unexpected_mapper,
+	def refuse_supplier_quotation(self, user: str) -> None:
+		site = PurchasingTrialSite()
+		request_name = self.seed_request(site, approved=True)
+		self.assert_refused(
+			site,
+			user,
+			"create_supplier_quotation_from_rfq",
+			request_for_quotation=request_name,
+			supplier=SUPPLIER_NAME,
+			rates=QUOTED_RATES,
+			operation_key=fresh_key(),
 		)
 
-	def test_create_request_for_quotation_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.create_request_for_quotation(
-				company=FOREIGN_COMPANY,
-				supplier=FOREIGN_SUPPLIER,
-				supplier_email=FOREIGN_EMAIL,
-				schedule_date="2027-01-20",
-				items=SAMPLE_LINES,
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
+	def refuse_purchase_order(self, user: str) -> None:
+		site = PurchasingTrialSite()
+		quotation_name = self.seed_submitted_quotation(site)
+		self.assert_refused(
+			site,
+			user,
+			"create_purchase_order_from_quotation",
+			supplier_quotation=quotation_name,
+			operation_key=fresh_key(),
+		)
 
-	def test_create_request_for_quotation_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.create_request_for_quotation(
-				company=FOREIGN_COMPANY,
-				supplier=FOREIGN_SUPPLIER,
-				supplier_email=FOREIGN_EMAIL,
-				schedule_date="2027-01-20",
-				items=SAMPLE_LINES,
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_COMPANY, str(denied.exception))
+	def refuse_purchase_invoice(self, user: str) -> None:
+		site = PurchasingTrialSite()
+		order_name = self.seed_order(site)
+		self.assert_refused(
+			site,
+			user,
+			"create_purchase_invoice_from_order",
+			purchase_order=order_name,
+			operation_key=fresh_key(),
+		)
 
-	def test_decide_request_for_quotation_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.decide_request_for_quotation(
-				request_for_quotation="PUR-RFQ-FOREIGN-001",
-				approved=True,
-			)
-		self.assertEqual(self.writes, [])
+	def refuse_submission(self, user: str) -> None:
+		site = PurchasingTrialSite()
+		quotation_name = self.seed_draft_quotation(site)
+		self.assert_refused(
+			site, user, "submit_purchasing_document", doctype="Supplier Quotation", name=quotation_name
+		)
 
-	def test_decide_request_for_quotation_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.decide_request_for_quotation(
-				request_for_quotation="PUR-RFQ-FOREIGN-001",
-				approved=True,
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_EMAIL, str(denied.exception))
+	def test_only_a_human_session_submits(self):
+		"""A token, an AI session and a session without a CSRF token cannot submit a draft."""
+		site = PurchasingTrialSite()
+		quotation_name = self.seed_draft_quotation(site)
+		draft = {"doctype": "Supplier Quotation", "name": quotation_name}
+		site.request_headers["Authorization"] = "token trial"
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
+		del site.request_headers["Authorization"]
+		site.yz_agent = True
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
+		site.yz_agent, site.csrf_token = False, None
+		self.assert_refused(site, site.user, "submit_purchasing_document", **draft)
 
-	def test_create_supplier_quotation_from_rfq_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.create_supplier_quotation_from_rfq(
-				request_for_quotation="PUR-RFQ-FOREIGN-002",
-				supplier=FOREIGN_SUPPLIER,
-				rates={"PART-001": "500.00"},
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
+	def test_background_job_is_not_a_human_session(self):
+		"""Without an HTTP request nobody sits in front of the call, so the approval check refuses it."""
+		site = PurchasingTrialSite()
+		runtime = site.frappe_module()
+		runtime.local.request = None
+		with patch.dict(sys.modules, {"frappe": runtime}):
+			service = purchasing.ErpnextPurchasingService(frappe_module=runtime, gateway=object())
+			with self.assertRaises(FakePermissionError):
+				service.require_human_session()
 
-	def test_create_supplier_quotation_from_rfq_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.create_supplier_quotation_from_rfq(
-				request_for_quotation="PUR-RFQ-FOREIGN-002",
-				supplier=FOREIGN_SUPPLIER,
-				rates={"PART-001": "500.00"},
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_COMPANY, str(denied.exception))
+	def test_guest_is_refused_before_doctype_permission_lookup(self):
+		"""Even if Guest received a role grant, the endpoint refuses Guest before consulting DocPerm."""
+		site = PurchasingTrialSite()
+		site.grants["Guest"] = {("Request for Quotation", "create"), ("Company", "read"), ("Supplier", "read")}
+		self.assert_refused(site, "Guest", "create_request_for_quotation", **self.new_request())
 
-	def test_create_purchase_order_from_quotation_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.create_purchase_order_from_quotation(
-				supplier_quotation="PUR-SQTN-FOREIGN-001",
-				schedule_date="2027-01-25",
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
+	def test_create_request_for_quotation_guest_denied(self):
+		self.refuse_new_request("Guest")
 
-	def test_create_purchase_order_from_quotation_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.create_purchase_order_from_quotation(
-				supplier_quotation="PUR-SQTN-FOREIGN-001",
-				schedule_date="2027-01-25",
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_COMPANY, str(denied.exception))
+	def test_create_request_for_quotation_foreign_data_denied(self):
+		self.refuse_new_request(OTHER_COMPANY_BUYER)
 
-	def test_create_purchase_invoice_from_order_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.create_purchase_invoice_from_order(
-				purchase_order="PUR-ORD-FOREIGN-001",
-				bill_no="TED-001",
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
+	def test_decide_request_for_quotation_guest_denied(self):
+		self.refuse_decision("Guest")
 
-	def test_create_purchase_invoice_from_order_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.create_purchase_invoice_from_order(
-				purchase_order="PUR-ORD-FOREIGN-001",
-				bill_no="TED-001",
-				operation_key=str(uuid.uuid4()),
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_COMPANY, str(denied.exception))
+	def test_decide_request_for_quotation_foreign_data_denied(self):
+		self.refuse_decision(OTHER_COMPANY_BUYER)
 
-	def test_submit_purchasing_document_guest_denied(self) -> None:
-		fake_frappe = self._fake_frappe("Guest")
-		with patch.object(self.purchasing_api, "frappe", fake_frappe), self.assertRaises(_PermissionError):
-			self.purchasing_api.submit_purchasing_document(
-				doctype="Purchase Invoice",
-				name="ACC-PINV-FOREIGN-001",
-			)
-		self.assertEqual(self.writes, [])
+	def test_create_supplier_quotation_from_rfq_guest_denied(self):
+		self.refuse_supplier_quotation("Guest")
 
-	def test_submit_purchasing_document_foreign_data_denied(self) -> None:
-		fake_frappe = self._fake_frappe(RESTRICTED_CALLER)
-		with (
-			patch.object(self.purchasing_api, "frappe", fake_frappe),
-			self.assertRaises(_PermissionError) as denied,
-		):
-			self.purchasing_api.submit_purchasing_document(
-				doctype="Purchase Invoice",
-				name="ACC-PINV-FOREIGN-001",
-			)
-		self.assertEqual(self.writes, [])
-		self.assertNotIn(FOREIGN_COMPANY, str(denied.exception))
+	def test_create_supplier_quotation_from_rfq_foreign_data_denied(self):
+		self.refuse_supplier_quotation(OTHER_COMPANY_BUYER)
+
+	def test_create_purchase_order_from_quotation_guest_denied(self):
+		self.refuse_purchase_order("Guest")
+
+	def test_create_purchase_order_from_quotation_foreign_data_denied(self):
+		self.refuse_purchase_order(OTHER_COMPANY_BUYER)
+
+	def test_create_purchase_invoice_from_order_guest_denied(self):
+		self.refuse_purchase_invoice("Guest")
+
+	def test_create_purchase_invoice_from_order_foreign_data_denied(self):
+		self.refuse_purchase_invoice(OTHER_COMPANY_BUYER)
+
+	def test_submit_purchasing_document_guest_denied(self):
+		self.refuse_submission("Guest")
+
+	def test_submit_purchasing_document_foreign_data_denied(self):
+		self.refuse_submission(OTHER_COMPANY_BUYER)
+
+
+# The shared base class holds no test. Hide it, so a test loader does not list it here.
+del PurchasingTrialCase
 
 
 if __name__ == "__main__":
+	import unittest
+
 	unittest.main()

@@ -20,6 +20,8 @@ Each test runs on its own isolated `cc-p363` trial site in memory with two fake 
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import csv
 import importlib
 import importlib.util
@@ -263,6 +265,8 @@ class CcP363TrialSite:
 		self.logged_errors: list[tuple[str, str]] = []
 		self.action_logs: list[dict[str, object]] = []
 		self.conf: dict[str, object] = {}
+		# What the site configuration file holds. It outlives a request.
+		self.site_file: dict[str, object] = {}
 		self.language = "en"
 		self.installed_apps = ["frappe", "platform_core"]
 		self.user_roles: dict[str, list[str]] = {
@@ -326,6 +330,15 @@ class CcP363TrialSite:
 		self.declarations.append(dict(declaration))
 		self.frappe.local.yz_tools = None
 
+	def stored_config(self, **_options) -> dict[str, object]:
+		"""The configuration as a new request reads it: the start values and the site file."""
+		return copy.deepcopy({**self.conf, **self.site_file})
+
+	def _update_site_file(self, config_key: str, config_value: object, **_options) -> None:
+		"""Like Frappe: write the site file and the configuration of this thread only."""
+		self.site_file[config_key] = copy.deepcopy(config_value)
+		self.frappe.local.conf[config_key] = config_value
+
 	def build_orchestrator(self):
 		"""Construct `SpecialistOrchestrator` with constructor-injected site services."""
 		specialist_registry = self.specialists.SpecialistRegistry(
@@ -333,7 +346,7 @@ class CcP363TrialSite:
 			roles_reader=self.frappe.get_roles,
 			user_reader=lambda: self.frappe.session.user,
 			switch_store=self.specialists.SiteConfigSpecialistSwitchStore(
-				config_reader=lambda: self.frappe.conf,
+				config_reader=lambda: self.frappe.local.conf,
 				cache_reset=self.registry.clear_tool_cache,
 			),
 			identity_policy=self.specialists.SessionIdentityPropagationPolicy(),
@@ -564,9 +577,12 @@ class CcP363TrialSite:
 				lang=self.language,
 				module_app={},
 				yz_tools=None,
+				message_log=[],
 				response_headers={},
 				request_ip="127.0.0.1",
+				conf=self.conf,
 			),
+			get_site_config=self.stored_config,
 			session=SimpleNamespace(
 				user=self.current_user,
 				sid="cc-p363-session",
@@ -585,7 +601,8 @@ class CcP363TrialSite:
 				set_value=lambda *_a, **_k: None,
 				delete_value=lambda *_a, **_k: None,
 			),
-			clear_messages=lambda: None,
+			flags=SimpleNamespace(mute_messages=False, error_message=None),
+			clear_messages=lambda: setattr(site.frappe.local, "message_log", []),
 			get_attr=self._resolve_attr,
 			get_hooks=read_hooks,
 			get_installed_apps=lambda: list(site.installed_apps),
@@ -611,6 +628,12 @@ class CcP363TrialSite:
 			{
 				"platform_core.api": api_pkg,
 				"frappe": frappe_root,
+				"frappe.installer": _make_module(
+					"frappe.installer", update_site_config=self._update_site_file
+				),
+				"frappe.utils.synchronization": _make_module(
+					"frappe.utils.synchronization", filelock=lambda *_a, **_k: contextlib.nullcontext()
+				),
 				"frappe.rate_limiter": _make_module("frappe.rate_limiter", rate_limit=passthrough_decorator),
 				"frappe.sessions": _make_module(
 					"frappe.sessions",

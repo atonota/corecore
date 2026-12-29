@@ -141,7 +141,7 @@ Failure Code,Hata Kodu,
 Fixed provider failure code recorded when an attempt outcome is uncertain.,Geçit denemenin sonucu bilinmiyorsa bu hata kodunu yazar.,
 Attempt result before a manager reconciled the cost.,Yönetici tutarı doğrulamadan önceki deneme sonucu.,
 Previous Result,Önceki Sonuç,
-PLT AI Route Target,PLT Yapay Zekâ Yol Hedefi,
+PLT AI Route Target,Yapay Zekâ Yol Hedefi,
 Model record used by this route target.,Bu hedefin kullandığı model kaydı.,
 API connection used by this route target.,Bu hedefin kullandığı API bağlantısı.,
 Stores a provider account and its optional monthly spending limit.,Sağlayıcı hesabını ve varsa aylık harcama sınırını tutar.,
@@ -1074,6 +1074,7 @@ This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişt
 New task: {title},Yeni iş: {title},platform_core.notification
 You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {title}. Son gün: {due_date}.,platform_core.notification
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
+The notification delivery record could not be saved.,Bildirimin teslim kaydı kaydedilemedi.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 This module is not available in the market of this company.,Bu modül bu şirketin pazarında kullanılamaz.,platform_core.market_gate
@@ -1730,6 +1731,7 @@ The receiver address is not allowed. Use a public HTTPS address.,Alıcı adresin
 "Event name, company and receiver address are required.","Olay adı, şirket ve alıcı adresi zorunludur.",platform_core.webhooks
 The undelivered notification was not found.,Teslim edilemeyen bildirim bulunamadı.,platform_core.webhooks
 This notification is already queued or already redelivered.,Bu bildirim zaten sırada ya da yeniden gönderildi.,platform_core.webhooks
+No permission to receive the events of this company.,Bu şirketin olaylarını alma izniniz yok.,platform_core.webhooks
 Event Name,Olay Adı,PLT Event Subscription
 Company,Şirket,PLT Event Subscription
 Receiver URL,Alıcı Adresi,PLT Event Subscription
@@ -1779,7 +1781,7 @@ No permission to remove expired uploads.,Süresi dolan yüklemeleri silme yetkin
 No permission to read audit records.,Denetim kayıtlarını okuma izniniz yok.,platform_core.access
 The audit record filters are invalid: {0},Denetim kaydı süzgeçleri geçersiz: {0},platform_core.access
 Not permitted.,Bu işlem için yetkiniz yok.,platform_core.support
-Support is unavailable on this site.,Bu sitede destek hizmeti kullanılamıyor.,platform_core.support
+Helpdesk is not installed on this site. Support tickets are unavailable.,Bu sitede Helpdesk kurulu değil. Destek kayıtları kullanılamıyor.,platform_core.support
 Enter a valid support ticket identifier.,Geçerli bir destek kaydı kimliği girin.,platform_core.support
 Enter a reply message.,Bir yanıt metni girin.,platform_core.support
 Reply message is too long.,Yanıt metni çok uzun.,platform_core.support
@@ -2262,6 +2264,40 @@ PLT Mobile Delivery,Mobil Teslim,
 PLT Mobile Installation,Mobil Kurulum,
 PLT Mobile Operation,Mobil İşlem,
 PLT Mobile Sequence,Mobil Sıra,
+PLT Module Payment,Modül Ödemesi,
+Automation Flow,Otomasyon Akışı,
+Automation Trigger Queue,Otomasyon Tetikleme Kuyruğu,
+Background Task,Arka Plan Görevi,
+Company,Şirket,
+DuckDB Sync,DuckDB Eşitlemesi,
+RQ Worker,RQ İşçisi,
+Workflow State,İş Akışı Durumu,
+Branch,Görev Bölümü,
+Driver,Sürücü,
+Item,Ürün,
+Task Type,Görev Türü,
+Attachment Queue,Ek Kuyruğu,
+Automation Event Subscription,Otomasyon Olay Aboneliği,
+Automation Run,Otomasyon Çalışması,
+Automation Settings,Otomasyon Ayarları,
+Custom Icon,Özel Simge,
+Custom Sidebar,Özel Kenar Çubuğu,
+Custom Workspace,Özel Çalışma Alanı,
+DocShare,Belge Paylaşımı,
+DocType Settings Map,DocType Ayar Eşlemesi,
+Dock,Kısayol Çubuğu,
+Notification Type,Bildirim Türü,
+Print Format Snippet,Yazdırma Formatı Parçası,
+Sidebar Item Type,Kenar Çubuğu Öğe Türü,
+Slack Webhook URL,Slack Web Kancası Adresi,
+Web Form Request,Web Formu İsteği,
+Geo,Coğrafya,
+AI,Yapay Zekâ,
+Access,Erişim,
+Idempotency,Tekrar Koruması,
+Identity,Kimlik,
+Model Gateway,Model geçidi,
+Shell,Panel,
 PLT Organization Membership,Kuruluş üyeliği,
 PLT Organization Sign-in Policy,Kuruluş giriş kuralı,
 PLT Parental Consent,Veli onayı,
@@ -2339,4 +2375,92 @@ Could you tell me more about what you need?,Neye ihtiyacınız olduğunu biraz d
 Here are the results of your request.,İsteğinizin sonuçları aşağıdadır.,platform_core.ai
 The result of the write for task {0} is unknown. It was not tried again. Please check the record.,{0} görevindeki yazmanın sonucu bilinmiyor. Yazma yeniden denenmedi. Lütfen kaydı kontrol edin.,platform_core.ai
 Task {0} was skipped because an earlier step failed.,Önceki bir adım başarısız olduğu için {0} görevi atlandı.,platform_core.ai
+Task {0} was not run because an earlier specialist reply contained a command. The command was treated as data.,Önceki bir uzman yanıtında komut bulunduğu için {0} görevi çalıştırılmadı. Komut yalnız veri olarak ele alındı.,platform_core.ai
 Task {0} could not be completed because specialist {1} is not available.,{1} uzmanı kullanılamadığı için {0} görevi tamamlanamadı.,platform_core.ai
+The request stopped because it reached its step limit.,İstek adım sınırına ulaştığı için durdu.,platform_core.ai
+The request stopped because it reached its time limit.,İstek süre sınırına ulaştığı için durdu.,platform_core.ai
+The request stopped because it reached its cost limit.,İstek maliyet sınırına ulaştığı için durdu.,platform_core.ai
+Task {0} was not run because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not run because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not run because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi çalıştırılmadı.,platform_core.ai
+Task {0} was not completed because the request reached its step limit.,İstek adım sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its time limit.,İstek süre sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+Task {0} was not completed because the request reached its cost limit.,İstek maliyet sınırına ulaştığı için {0} görevi tamamlanamadı.,platform_core.ai
+No permission to preview this page.,Bu sayfayı önizleme izniniz yok.,platform_core.shell.page_preview
+This preview address is not valid.,Bu önizleme adresi geçerli değil.,platform_core.shell.page_preview
+This preview address has expired.,Bu önizleme adresinin süresi doldu.,platform_core.shell.page_preview
+Unsupported page document type for preview.,Bu belge türü sayfa önizlemesi için desteklenmiyor.,platform_core.shell.page_preview
+Snapshots are supported only for Builder pages.,Anlık görüntüler yalnız sayfa oluşturucu sayfalarında desteklenir.,platform_core.shell.page_preview
+No Builder snapshot document type is installed on this site.,Bu sitede sayfa oluşturucu anlık görüntü türü kurulu değil.,platform_core.shell.page_preview
+The selected snapshot does not belong to this page.,Seçilen anlık görüntü bu sayfaya ait değil.,platform_core.shell.page_preview
+Enter a valid page document type and record name.,Geçerli bir sayfa belge türü ve kayıt adı girin.,platform_core.shell.page_preview
+Enter a valid snapshot identifier.,Geçerli bir anlık görüntü kimliği girin.,platform_core.shell.page_preview
+Preview lifetime must be between 30 and 3600 seconds.,Önizleme süresi 30 ile 3600 saniye arasında olmalıdır.,platform_core.shell.page_preview
+The page name is too long for a preview address.,Sayfa adı önizleme adresi için çok uzun.,platform_core.shell.page_preview
+This page uses a template. The preview cannot show it.,Bu sayfa şablon kullanıyor. Önizleme bu sayfayı gösteremez.,platform_core.shell.page_preview
+Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
+The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
+The page cursor is not valid. Open the list again.,Sayfa imleci geçerli değil. Listeyi yeniden açın.,platform_core.approvals
+Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
+No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
+Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page
+Enter a valid language tag.,Geçerli bir dil etiketi girin.,platform_core.shell.public_page
+The configured public page source is not valid.,Yapılandırılan herkese açık sayfa kaynağı geçerli değil.,platform_core.shell.public_page
+"A specialist must run as the signed-in user, not a shared account.",Uzman ortak bir hesapla değil oturum açmış kullanıcıyla çalışmalıdır.,platform_core.ai
+The specialist tried to act as another user. The call was stopped.,Uzman başka bir kullanıcı olarak çalışmayı denedi. Çağrı durduruldu.,platform_core.ai
+Task {0} found no record.,{0} görevi kayıt bulamadı.,platform_core.ai
+Task {0} was stopped because its input contained a suspicious instruction.,Girdisinde şüpheli bir komut bulunduğu için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because its input was not valid.,Girdisi geçerli olmadığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} tried to act as another user.,{1} uzmanı başka bir kullanıcı gibi davranmayı denediği için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because specialist {1} prepared an invalid preview.,{1} uzmanı geçersiz bir önizleme hazırladığı için {0} görevi durduruldu.,platform_core.ai
+Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.,Önceki bir işlemin sonucu bilinmediği için {0} görevi durduruldu. Önce bir kişi o işlemi kontrol etmelidir.,platform_core.ai
+"The DocType is not valid.","Kayıt türü geçerli değil.",
+"The DocType has no list views.","Bu kayıt türünün liste görünümü yok.",
+The result count must be between 1 and {0}.,Sonuç sayısı 1 ile {0} arasında olmalıdır.,platform_core.api.articles
+The search text must be at most {0} characters.,Arama metni en çok {0} karakter olmalıdır.,platform_core.api.articles
+Manifest version {0} is not supported. Supported versions: {1}.,{0} liste sürümü desteklenmiyor. Desteklenen sürümler: {1}.,
+Unsupported manifest version,Desteklenmeyen liste sürümü,
+A module version is required.,Modül sürümü gerekli.,platform_core.sdk
+Invalid module definition.,Geçersiz modül tanımı.,platform_core.sdk
+The field is closed to suggestions.,Alan öneriye kapalı.,platform_core.sdk
+The record has changed.,Kayıt değişti.,platform_core.sdk
+Invalid suggestion.,Geçersiz öneri.,platform_core.sdk
+Invalid text.,Geçersiz metin.,platform_core.sdk
+Invalid record.,Geçersiz kayıt.,platform_core.sdk
+The linked record is not accessible.,İlişkili kayıt erişilebilir değil.,platform_core.sdk
+Invalid cell.,Geçersiz hücre.,platform_core.sdk
+The target row was not found.,Hedef satır bulunamadı.,platform_core.sdk
+Field is closed to option suggestions,Alan seçenek önerisine kapalı,platform_core.sdk
+Field is closed to suggestions,Alan öneriye kapalı,platform_core.sdk
+File is not readable,Dosya okunamıyor,platform_core.sdk
+Field unavailable,Alan kullanılamıyor,platform_core.sdk
+Unsupported component,Desteklenmeyen bileşen,platform_core.sdk
+Invalid field,Geçersiz alan,platform_core.sdk
+Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk
+The Builder assistant is closed on this site. Edit the page by hand.,Builder yardımcısı bu sitede kapalı. Sayfayı elle düzenleyin.,platform_core.ai
+You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
+The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
+You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
+You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
+PLT Notification Delivery,Bildirim Teslimi,
+Event Key,Olay Anahtarı,PLT Notification Delivery
+Delivery ID,Teslim Kimliği,PLT Notification Delivery
+Channel,Kanal,PLT Notification Delivery
+Recipient,Alıcı,PLT Notification Delivery
+Company,Şirket,PLT Notification Delivery
+Status,Durum,PLT Notification Delivery
+Delivered,Ulaştı,PLT Notification Delivery
+Sent,Gönderildi,PLT Notification Delivery
+Failed,Başarısız,PLT Notification Delivery
+Unknown,Bilinmiyor,PLT Notification Delivery
+Reason Code,Neden Kodu,PLT Notification Delivery
+Sent At,Gönderim Zamanı,PLT Notification Delivery
+Status At,Durum Zamanı,PLT Notification Delivery
+Expires On,Son Saklama Günü,PLT Notification Delivery
+Legal Basis,Hukuki Dayanak,PLT Notification Delivery
+Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification
+The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
+The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
+The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
+Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
+The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai

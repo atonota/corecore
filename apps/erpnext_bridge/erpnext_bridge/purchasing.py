@@ -178,7 +178,7 @@ class ErpnextPurchasingService:
 		"""Check that the current user may access `company_name` on this tenant site."""
 		self._frappe.has_permission(COMPANY_DOCTYPE, "read", doc=company_name, throw=True)
 
-	def require_human_session(self) -> None:
+	def require_human_session(self, refusal: str | None = None) -> None:
 		"""Allow only a signed-in human browser session; refuse guests, AI agents and token headers."""
 		frappe = self._frappe
 		local_ctx = getattr(frappe, "local", None)
@@ -186,26 +186,28 @@ class ErpnextPurchasingService:
 		session_user = getattr(session_obj, "user", None)
 		header_reader = getattr(frappe, "get_request_header", None)
 		auth_header = header_reader("Authorization") if callable(header_reader) else None
+		refusal = refusal or frappe._("Only a signed-in human may approve sending a request for quotation.")
 		if (
 			not isinstance(session_user, str)
 			or session_user in ("", "Guest")
 			or bool(getattr(local_ctx, "yz_agent", None))
 			or bool(getattr(local_ctx, "mcp_oauth", None))
+			# An AI specialist or the conductor runs inside the human's request (CC-P369).
+			or bool(getattr(local_ctx, "yz_agent_scope", None))
 			or bool(auth_header)
 		):
-			raise frappe.PermissionError(
-				frappe._("Only a signed-in human may approve sending a request for quotation.")
-			)
+			raise frappe.PermissionError(refusal)
 		request_obj = getattr(local_ctx, "request", None)
-		method = getattr(request_obj, "method", "POST") if request_obj is not None else "POST"
+		if request_obj is None:
+			# A background job has no human in front of it.
+			raise frappe.PermissionError(refusal)
+		method = getattr(request_obj, "method", "POST")
 		session_store = getattr(session_obj, "data", None)
 		expected_csrf = session_store.get("csrf_token") if isinstance(session_store, Mapping) else None
-		if request_obj is not None and method not in ("GET", "HEAD", "OPTIONS") and expected_csrf:
+		if method not in ("GET", "HEAD", "OPTIONS"):
 			sent_csrf = header_reader("X-Frappe-CSRF-Token") if callable(header_reader) else None
-			if not sent_csrf or not secrets.compare_digest(str(sent_csrf), str(expected_csrf)):
-				raise frappe.PermissionError(
-					frappe._("Only a signed-in human may approve sending a request for quotation.")
-				)
+			if not expected_csrf or not sent_csrf or not secrets.compare_digest(str(sent_csrf), str(expected_csrf)):
+				raise frappe.PermissionError(refusal)
 
 	def create_request_for_quotation(
 		self,
@@ -556,6 +558,7 @@ class ErpnextPurchasingService:
 		clean_doctype = _clean_text(doctype, "doctype")
 		clean_name = _clean_text(name, "name")
 		self._gateway.require_erpnext(clean_doctype)
+		self.require_human_session(frappe._("Only a signed-in human may submit a purchasing document."))
 		if clean_doctype not in SUBMITTABLE_PURCHASING_DOCTYPES:
 			raise BusinessDocumentRequestError(
 				frappe._("Only Supplier Quotation, Purchase Order and Purchase Invoice can be submitted here.")

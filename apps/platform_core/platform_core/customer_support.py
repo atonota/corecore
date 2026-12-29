@@ -44,12 +44,17 @@ from platform_core.upload_guard import (
 from platform_core.version_check import update_with_version
 
 TICKET_DOCTYPE = "HD Ticket"
+# Helpdesk is a separate app (CC-P385, docs/decisions/0048-helpdesk-telephony-trial.md); the core never requires it.
+HELPDESK_APP = "helpdesk"
+COMMUNICATION_DOCTYPE = "Communication"
 FILE_DOCTYPE = "File"
 TRANSLATION_CONTEXT = "platform_core.support"
 MAX_TICKET_ID_LENGTH = 140
 MAX_SUBJECT_LENGTH = 140
 MAX_MESSAGE_LENGTH = 20000
 MAX_ATTACHMENTS_PER_REPLY = 20
+# Upper bound of messages returned by `get_ticket`; the oldest messages come first.
+MAX_TICKET_MESSAGES = 500
 CUSTOMER_EDITABLE_STATUSES = frozenset({"Open", "Closed"})
 FILE_KEY_SUBFOLDER = ".support_file_keys"
 DEFAULT_CUSTOMER_LANGUAGE = "en-GB"
@@ -330,6 +335,22 @@ def _reject_validation(message: str) -> NoReturn:
 	frappe.throw(_translate(message), frappe.ValidationError)
 
 
+class SupportUnavailableError(frappe.ValidationError):
+	"""Raised when the separate Helpdesk app is not installed on the tenant site (HTTP 503)."""
+
+	http_status_code = 503
+
+
+def require_helpdesk_installed() -> None:
+	"""Stop a support request with `SupportUnavailableError` when Helpdesk is not installed."""
+	# A site that only carries the `HD Ticket` DocType (for example a migrated copy) keeps working.
+	if not frappe.db.exists("DocType", TICKET_DOCTYPE) and HELPDESK_APP not in frappe.get_installed_apps():
+		frappe.throw(
+			_translate("Helpdesk is not installed on this site. Support tickets are unavailable."),
+			SupportUnavailableError,
+		)
+
+
 def _clean_identifier(raw_text: object, *, max_length: int = MAX_TICKET_ID_LENGTH) -> str:
 	if not isinstance(raw_text, str):
 		return ""
@@ -400,6 +421,24 @@ class TicketReplyRecord:
 		}
 
 
+@dataclass(frozen=True, slots=True)
+class SupportMessageRecord:
+	"""Public message of a Helpdesk ticket conversation; internal comments are never included."""
+
+	name: str
+	author_role: str
+	content: str
+	sent_at: str
+
+	def to_dict(self) -> dict[str, object]:
+		return {
+			"name": self.name,
+			"author_role": self.author_role,
+			"content": self.content,
+			"sent_at": self.sent_at,
+		}
+
+
 class SupportScopeGateway(Protocol):
 	"""Server-side company, site, membership and ticket permission collaborator."""
 
@@ -458,6 +497,9 @@ class HelpdeskTicketGateway(Protocol):
 
 	def read_ticket(self, ticket_name: str) -> SupportTicketRecord | None:
 		"""Return ticket metadata for `ticket_name`, or `None` when absent."""
+
+	def list_messages(self, ticket_name: str) -> tuple[SupportMessageRecord, ...]:
+		"""Return the customer and team messages of `ticket_name` in time order."""
 
 	def verify_private_attachments(
 		self,
@@ -535,9 +577,7 @@ class FrappeSupportScopeGateway:
 			_deny_access()
 		if user != "Administrator" and not site_membership.active_membership(user, company):
 			_deny_access()
-		installed_apps = frappe.get_installed_apps()
-		if "helpdesk" not in installed_apps and not frappe.db.exists("DocType", TICKET_DOCTYPE):
-			_reject_validation("Support is unavailable on this site.")
+		require_helpdesk_installed()
 		return TenantSupportScope(company=company, site=site, user=user)
 
 	def require_create_scope(self) -> TenantSupportScope:
@@ -963,6 +1003,31 @@ class FrappeHelpdeskTicketGateway:
 		doc = frappe.get_doc(TICKET_DOCTYPE, ticket_name)
 		return self._snapshot_from_doc(doc)
 
+	def list_messages(self, ticket_name: str) -> tuple[SupportMessageRecord, ...]:
+		# Helpdesk v16.4.0 stores agent replies (`reply_via_agent`, "Sent") and customer replies
+		# (`create_communication_via_contact`, "Received") as Communication records of type
+		# "Communication". Comments and automated messages are other types and stay internal.
+		rows = frappe.get_all(
+			COMMUNICATION_DOCTYPE,
+			filters={
+				"reference_doctype": TICKET_DOCTYPE,
+				"reference_name": ticket_name,
+				"communication_type": "Communication",
+			},
+			fields=["name", "sent_or_received", "content", "creation"],
+			order_by="creation asc",
+			limit=MAX_TICKET_MESSAGES,
+		)
+		return tuple(
+			SupportMessageRecord(
+				name=str(row.get("name") or ""),
+				author_role="team" if row.get("sent_or_received") == "Sent" else "customer",
+				content=str(row.get("content") or ""),
+				sent_at=str(row.get("creation") or ""),
+			)
+			for row in rows
+		)
+
 	def verify_private_attachments(
 		self,
 		ticket_name: str,
@@ -1192,6 +1257,12 @@ class CustomerSupportService:
 				seen_ids.add(clean_id)
 				normalized.append(clean_id)
 		return tuple(normalized)
+
+	def get_ticket(self, *, ticket: str) -> dict[str, object]:
+		"""Return the owned company ticket with its customer and team messages."""
+		_scope, ticket_record = self._require_owned_ticket(ticket)
+		messages = self._helpdesk_gateway.list_messages(ticket_record.name)
+		return {**ticket_record.to_dict(), "messages": [message.to_dict() for message in messages]}
 
 	def add_reply(
 		self,
