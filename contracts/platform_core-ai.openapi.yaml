@@ -390,7 +390,19 @@ paths:
         A record or company the user may not read is reported with the reason `not_found`, exactly like a record that does not exist.
         The answer then names no record, and the task is not handed to a fallback. The response carries no server message about it.
         A specialist that tries to act as another user is stopped with the reason `identity_changed`.
+        Every request binds one lowercase SHA-256 conversation digest (`conversation_id`) across the conductor step, every specialist step, every tool or proposal step and every model gateway call (CC-P366).
+        When a specialist reports a model call that is not recorded in the model gateway ledger for that conversation and user, the specialist is switched off on the site and the denial is logged with `unrecorded_model_call`.
+        It stays off for every later request, until an administrator opens it with `set_specialist_enabled`.
+        A report that is only malformed gives `invalid_specialist_output` and closes nothing. An answer from the gateway cache is reported as `{"cached": true}`.
+        A read specialist cannot open a write proposal through a tool. That call is refused with `agent_context`.
+        If the site has no trace index and the client sends no header, `conversation_id` is a fresh value that no stored record carries.
       security: [{humanSession: []}]
+      parameters:
+        - name: Mcp-Conversation-Id
+          in: header
+          required: false
+          description: "Optional client conversation identifier. Its SHA-256 digest links the conductor, specialist, tool, proposal and model cost records for 90 days. Without the header the conductor generates a fresh digest. Raw values are never stored."
+          schema: {type: string, maxLength: 140}
       requestBody:
         required: true
         content:
@@ -708,6 +720,49 @@ paths:
         "403": {description: "The request did not come from a human session, the user is not an administrator, or a permission error stopped the delete. In the last case nothing was deleted and the message is the fixed text `You do not have permission for this action.`"}
         "417": {description: "Nothing was deleted. The response carries one fixed message in `_server_messages`, also when the site hides error details: `Ask for a preview first, then send its confirmation token. Nothing was deleted.` or `The delete failed and was rolled back. Nothing was deleted.` The text of the real error and messages collected during the delete are never sent. Either the retention period is out of range, or the delete came without a valid confirmation token (`preview_required`), or the delete broke off for an unexpected reason and was rolled back (`purge_failed`). The answer carries a fixed text, never the text of the error. The deny reason is in the PLT AI Action Log."}
 
+  /platform_core.api.ai.set_specialist_enabled:
+    post:
+      tags: [admin]
+      operationId: setSpecialistEnabled
+      summary: Opens or closes one AI specialist on this site.
+      description: |
+        Only the "System Manager" role and a human session can call it. It needs a fresh administrator sign-in.
+        The state is kept in the site configuration, so it holds for every later request.
+        Opening a specialist also clears the reason it was closed for, for example `unrecorded_model_call`.
+        The call is written to the AI Action Log: `target_name` is the specialist, `target_field` is `enabled` or `disabled`.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [specialist, enabled]
+              properties:
+                specialist: {type: string, maxLength: 140, description: The registered name of the specialist.}
+                enabled: {type: boolean, description: "True opens the specialist, false closes it."}
+      responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
+        "200":
+          description: The registry record of the specialist after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name, enabled, active]
+                    properties:
+                      name: {type: string}
+                      enabled: {type: boolean, description: The switch of this site.}
+                      active: {type: boolean, description: "False when the specialist stays closed for another reason, for example a missing identity declaration."}
+        "403": {description: "The request did not come from a human session, the user is not an administrator or the sign-in is too old."}
+        "404": {description: No specialist has this name.}
+        "417": {description: "`enabled` is not true or false. Nothing changed."}
+
 components:
   securitySchemes:
     humanSession:
@@ -917,12 +972,17 @@ components:
         - specialist_timeout
         - specialist_cost_limit
         - invalid_specialist_output
+        - unrecorded_model_call
 
     ConductorAnswer:
       type: object
       additionalProperties: false
-      required: [status, language, answer, steps, specialists, missing, proposals]
+      required: [conversation_id, status, language, answer, steps, specialists, missing, proposals]
       properties:
+        conversation_id:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Lowercase SHA-256 conversation digest shared by every step and model call of the request.
         status: {type: string, enum: [answered, partial, clarification_needed, unavailable, stopped]}
         language: {type: string, description: "Language code of the user's message and of the answer, such as tr or en."}
         answer: {type: string, description: "The single answer, or the one clarifying question. Missing work is named at its end."}

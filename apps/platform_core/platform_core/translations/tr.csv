@@ -2469,3 +2469,5 @@ The preview of specialist {0} must list each change with a field name and a new 
 "The installed Ask ALYF version differs from the pinned version, so the specialist stays closed.",Kurulu Ask ALYF sürümü sabitlenen sürümden farklı. Bu yüzden uzman kapalı kalır.,platform_core.ai
 The Ask ALYF specialist is switched off.,Ask ALYF uzmanı kapalı.,platform_core.ai
 "The model call did not appear in the gateway record, so the Ask ALYF specialist was closed.",Model çağrısı geçidin kaydında görünmedi. Bu yüzden Ask ALYF uzmanı kapatıldı.,platform_core.ai
+Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
+The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai

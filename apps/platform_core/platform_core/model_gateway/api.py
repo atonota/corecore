@@ -52,6 +52,7 @@ from platform_core.model_gateway.translation import TranslationSettings as Trans
 from platform_core.model_gateway.translation import (
 	TranslationTaskService as TranslationTaskService,
 )
+from platform_core.model_gateway.ledger import has_recorded_call as has_recorded_call
 from platform_core.model_gateway.maintenance import clear_usage_sessions as clear_usage_sessions
 from platform_core.model_gateway.maintenance import purge_usage_logs as purge_usage_logs
 

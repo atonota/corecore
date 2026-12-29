@@ -57,7 +57,7 @@ def get_doctype_schema(doctype: str) -> dict:
 		)
 
 	# The shell metadata is the one source of the fields a role may see (CC-P718).
-	from platform_core.shell.api import parents_showing_table, user_shown_fieldnames
+	from platform_core.shell.api import parents_showing_table, user_secret_fieldnames, user_shown_fieldnames
 
 	user = frappe.session.user
 	shown: set[str] = set()
@@ -69,6 +69,9 @@ def get_doctype_schema(doctype: str) -> dict:
 	for parenttype in parents:
 		parent_shown = user_shown_fieldnames(meta, user, parenttype=parenttype)
 		shown |= parent_shown
+		if parent_shown:
+			# The panel never draws a secret field. The AI is told that it exists and is secret.
+			shown |= user_secret_fieldnames(meta, user, parenttype=parenttype)
 		can_read |= fields.readable(meta, parenttype) & parent_shown
 		can_write |= fields.writable(meta, parenttype) & parent_shown
 	write_closed = doctype in policy.WRITE_BLOCKED or doctype in policy.ADMIN_DOCTYPES

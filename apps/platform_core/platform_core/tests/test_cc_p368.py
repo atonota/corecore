@@ -345,6 +345,9 @@ class SharedSpecialistAccessTests(unittest.TestCase):
 					with CcP368TrialSite() as site, patch(clock, lambda: 0.0):
 						site.plan_one(specialist, probe[case])
 						replies.append(site.ask("Show me that record."))
+				# Every request has its own conversation id (CC-P366), so it tells nothing about the record.
+				conversation_ids = {reply.pop("conversation_id") for reply in replies}
+				self.assertEqual(len(conversation_ids), 2)
 				forbidden_reply, missing_reply = replies
 				self.assertEqual(forbidden_reply, missing_reply)
 				self.assertEqual(forbidden_reply["missing"][0]["reason_code"], "not_found")
@@ -403,6 +406,8 @@ class HiddenRecordMessageTests(unittest.TestCase):
 					self.assertEqual(replies[-1]["missing"][0]["reason_code"], "not_found")
 					self.assertEqual(replies[-1]["proposals"], [])
 					self.assert_no_trace(site)
+			# Every request has its own conversation id (CC-P366), so it tells nothing about the record.
+			self.assertEqual(len({reply.pop("conversation_id") for reply in replies}), 2)
 			self.assertEqual(replies[0], replies[-1])
 
 	def test_mcp_write_gives_one_answer_for_a_forbidden_and_a_missing_record(self) -> None:

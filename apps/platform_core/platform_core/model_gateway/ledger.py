@@ -203,3 +203,34 @@ def finish(name, model, result, duration_ms, usage=None, *, failure_code=None):
 		},
 	)
 	frappe.db.commit()  # nosemgrep
+
+
+def has_recorded_call(usage_log_name, *, session_id=None, user=None) -> bool:
+	"""Return true when `usage_log_name` is a recorded gateway attempt for `user` and `session_id`."""
+	if not isinstance(usage_log_name, str):
+		return False
+	trimmed_name = usage_log_name.strip()
+	if not trimmed_name or trimmed_name != usage_log_name or len(trimmed_name) > 140:
+		return False
+	expected_user = frappe.session.user if user is None else user
+	if not isinstance(expected_user, str) or not expected_user or expected_user == "Guest":
+		return False
+	stored_rows = frappe.get_all(
+		"PLT AI Usage Log",
+		filters={"name": trimmed_name},
+		fields=["name", "user", "session_id"],
+		limit=1,
+	)
+	if not stored_rows:
+		return False
+	usage_row = stored_rows[0]
+	if usage_row.get("user") != expected_user:
+		return False
+	stored_reference = usage_row.get("session_id")
+	if session_id is None:
+		return not stored_reference
+	if not isinstance(stored_reference, str) or not stored_reference:
+		return False
+	from platform_core.model_gateway.trace_storage import audit_references
+
+	return stored_reference in set(audit_references(session_id, "PLT AI Usage Log"))
