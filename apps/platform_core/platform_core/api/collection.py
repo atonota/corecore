@@ -13,6 +13,7 @@ from platform_core.sdk.delivery import (
 	package_file_name,
 )
 from platform_core.shell.collection import read_list, read_list_query, read_query, read_summary
+from platform_core.shell.collection_views import read_views
 from platform_core.shell.http import no_store, require_session
 from platform_core.shell.list_export import export_list as write_export
 from platform_core.shell.list_export import read_query as read_export_query
@@ -59,6 +60,15 @@ def list_records() -> list[dict]:
 	"""Return one page of at most 20 readable rows."""
 	user = require_session()
 	return read_list(read_list_query(), user)
+
+
+# CC-P411: read_views checks the DocType right and the read right of every view field.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def list_views(doctype: str) -> dict:
+	"""Return the table view and the Kanban, Gantt and pivot views that open modules declare."""
+	user = require_session()
+	return read_views(doctype, user)
 
 
 # CC-34: update_with_version locks the record and checks the write right; record_edit checks field rights.

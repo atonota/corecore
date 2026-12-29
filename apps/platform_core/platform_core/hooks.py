@@ -337,6 +337,12 @@ website_user_allowed_methods = [
 	"platform_core.api.locale.suggest_locale",
 	# G-130 and G-131: the services check the session user against the target record.
 	"platform_core.api.shell.record_preview_image",
+	# CC-P623 (PUBLIC-06): signed time-limited draft and snapshot page previews isolated from live pages.
+	"platform_core.api.shell.create_page_preview_link",
+	"platform_core.api.shell.open_page_preview",
+	# CC-P618 (PUBLIC-01): public published page projection and authenticated source summary.
+	"platform_core.api.shell.get_public_page",
+	"platform_core.api.shell.get_public_page_source",
 	"platform_core.activity_feed.list_events",
 	"platform_core.api.access.create_record_link",
 	"platform_core.api.access.open_record_link",
@@ -376,6 +382,8 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.export_list",
 	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
 	"platform_core.api.collection.list_records",
+	# CC-P411: module views open only with existing fields the user may read.
+	"platform_core.api.collection.list_views",
 	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
 	"platform_core.api.collection.save_record",
 	# CC-82: a child table order names every row once. The record lock checks the write right first.
@@ -520,6 +528,10 @@ ai_tools = [
 	"platform_core.mobile.ai_tools.declarations",
 	# AI tools of the access rule engine (D-9).
 	"platform_core.access.ai_tools.declare",
+	# CC-P623 (PUBLIC-06): read tool issuing signed time-limited draft page preview links.
+	"platform_core.shell.ai_tools.declare",
+	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
+	"platform_core.shell.public_page_ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
