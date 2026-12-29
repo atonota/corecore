@@ -56,6 +56,7 @@ class BuilderAssistantRefusalTests(unittest.TestCase):
 			"frappe": site,
 			"platform_core.ai.access": access,
 			"platform_core.ai.errors": errors,
+			"platform_core.ai.store": ModuleType("platform_core.ai.store"),
 			"platform_core.model_gateway.api": gateway_api,
 		}
 

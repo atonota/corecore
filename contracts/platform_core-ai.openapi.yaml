@@ -729,7 +729,7 @@ paths:
         Only the "System Manager" role and a human session can call it. It needs a fresh administrator sign-in.
         The state is kept in the site configuration, so it holds for every later request.
         Opening a specialist also clears the reason it was closed for, for example `unrecorded_model_call`.
-        The call is written to the AI Action Log with the name of the specialist.
+        The call is written to the AI Action Log: `target_name` is the specialist, `target_field` is `enabled` or `disabled`.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -761,6 +761,7 @@ paths:
                       active: {type: boolean, description: "False when the specialist stays closed for another reason, for example a missing identity declaration."}
         "403": {description: "The request did not come from a human session, the user is not an administrator or the sign-in is too old."}
         "404": {description: No specialist has this name.}
+        "417": {description: "`enabled` is not true or false. Nothing changed."}
 
 components:
   securitySchemes:

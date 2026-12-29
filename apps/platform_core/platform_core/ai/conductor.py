@@ -1010,6 +1010,9 @@ def conductor() -> Conductor:
 def ask(message: str, history: Sequence[Mapping[str, Any]] | str | None = None) -> dict[str, Any]:
 	"""Answer one user message through the conductor. Requires a human session."""
 	access.require_human("call", tool=CONDUCTOR_TOOL_NAME)
+	from .specialists import refresh_switches
+
+	refresh_switches()
 	if isinstance(history, str):
 		history = frappe.parse_json(history) if history.strip() else None
 	return conductor().answer(message, history)

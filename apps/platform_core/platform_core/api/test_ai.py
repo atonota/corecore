@@ -316,3 +316,11 @@ class TestAiEndpoints(AiTestCase):
 		)
 
 		self.assertEqual(response.status_code, 404)
+
+	def test_set_specialist_enabled_refuses_a_number(self):
+		response = self.human(
+			self.login(MANAGER), "POST", "set_specialist_enabled", body={"specialist": "any", "enabled": 1}
+		)
+
+		self.assertEqual(response.status_code, 417)
+		self.assertEqual(self.last_log(tool="set_specialist_enabled").deny_reason, "invalid_arguments")

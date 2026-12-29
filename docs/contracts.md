@@ -337,7 +337,7 @@ Token ile gelen istek oturum kaydı taşımaz. Bu yüzden token ile gelen istek 
 
 300 saniye, press_tr hesap silmedeki `REAUTHENTICATION_TTL` değeriyle aynıdır.
 
-Liste şu dokuz yöntemdir:
+Liste şu on yöntemdir:
 
 - `platform_core.api.access.set_field_level`
 - `platform_core.api.access.set_level_access`

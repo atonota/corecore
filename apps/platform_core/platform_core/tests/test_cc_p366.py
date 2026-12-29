@@ -185,6 +185,8 @@ class FakeCcP366Specialists:
 
 	def lookup_order(self, order_code: str) -> dict[str, object]:
 		if self.lookup_error is not None:
+			# Frappe names the refused record here and returns it with the response.
+			sys.modules["frappe"].flags.error_message = "private name"
 			raise self.lookup_error
 		with self._lock:
 			self.calls.append(ORDER_TOOL)
@@ -944,8 +946,31 @@ class CcP366AcceptanceTests(unittest.TestCase):
 			self.assertEqual(site.fakes.direct_bypass_calls, 1)
 			self.assertFalse(self._risk_switch(site))
 
+	def test_closure_in_another_web_process_counts_at_once(self) -> None:
+		with CcP366TrialSite() as site:
+			# This process still holds its old copy of the configuration.
+			site.frappe.local.conf = {}
+			site.site_file["ai_specialist_switches"] = {BYPASS_SPECIALIST: False}
+
+			denied = site.mcp_call_tool(BYPASS_SPECIALIST, {"order_code": "ORD-366"})
+
+			self.assertEqual(denied["structuredContent"]["error"]["code"], "specialist_disabled")
+			self.assertEqual(site.fakes.direct_bypass_calls, 0)
+
+	def test_log_names_the_fallback_only_when_it_caused_the_denial(self) -> None:
+		with CcP366TrialSite() as site:
+			errors = importlib.import_module("platform_core.ai.errors")
+			tool = site.registry.find(GATEWAY_SPECIALIST)
+			with_fallback = dataclasses.replace(
+				tool, specialist=dataclasses.replace(tool.specialist, fallback_specialist=BYPASS_SPECIALIST)
+			)
+			denied = errors.ToolDenied("unrecorded_model_call", "text", tool_name=BYPASS_SPECIALIST)
+
+			self.assertEqual(site.registry.blamed_tool_name(with_fallback, denied), BYPASS_SPECIALIST)
+			self.assertEqual(site.registry.blamed_tool_name(tool, denied), GATEWAY_SPECIALIST)
+
 	def test_malformed_metadata_refuses_the_answer_and_keeps_the_specialist_open(self) -> None:
-		for reported in (None, {}, [None], [{"usage_log": None}], ["row-1", "row-1"], 7):
+		for reported in (None, {}, [None], [{"usage_log": None, "model": "m"}], ["row-1", "row-1"], 7):
 			with self.subTest(reported=reported), CcP366TrialSite() as site:
 				site.fakes.bypass_reported_calls = reported
 				reply = self._ask_for_risk(site)
@@ -969,8 +994,11 @@ class CcP366AcceptanceTests(unittest.TestCase):
 		for error_name in ("PermissionError", "DoesNotExistError"):
 			with CcP366TrialSite() as site:
 				site.fakes.lookup_error = getattr(site.frappe, error_name)("private name")
+				site.frappe.flags.error_message = "earlier"
 				with self.assertRaises(Exception) as caught:
 					site.registry.call_tool(ORDER_TOOL, {"order_code": "ORD-366"})
+				self.assertEqual(site.frappe.flags.error_message, "earlier")
+				self.assertIsNone(caught.exception.__cause__)
 				logged = site.action_logs[-1]
 				rows.append((caught.exception.code, logged["tool"], logged["decision"], logged["deny_reason"]))
 

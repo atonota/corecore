@@ -152,8 +152,20 @@ def _site_config_lock():
 	return filelock(SPECIALIST_SWITCH_CONFIG_KEY)
 
 
+def blamed_tool_name(tool: AiTool, denied: ToolDenied) -> str:
+	"""Name the declared fallback when it caused the denial, otherwise the called specialist."""
+	profile = tool.specialist
+	if profile is not None and denied.tool_name and denied.tool_name == profile.fallback_specialist:
+		return denied.tool_name
+	return tool.name
+
+
 def refresh_switches() -> None:
-	"""Bring switches changed by another thread into the configuration of this request."""
+	"""Read the stored switches into the configuration of this request.
+
+	Frappe keeps the configuration in the memory of each web process for up to a minute. A
+	specialist closed in another process or thread must count at once.
+	"""
 	stored = _stored_site_config()
 	for config_key in (SPECIALIST_SWITCH_CONFIG_KEY, SPECIALIST_DISABLE_REASON_CONFIG_KEY):
 		if config_key in stored:
@@ -786,12 +798,12 @@ class SpecialistOrchestrator:
 		except ToolDenied as denied:
 			if not had_prior_writes:
 				frappe.db.rollback()
-				restore_messages(earlier_messages)
+			restore_messages(earlier_messages)
 			record_action(
 				stage,
 				decision="denied",
 				deny_reason=denied.code,
-				tool=denied.tool_name or tool.name,
+				tool=blamed_tool_name(tool, denied),
 				tool_class=tool.tool_class,
 				arguments=validated_arguments,
 				started=wall_started,
@@ -804,7 +816,7 @@ class SpecialistOrchestrator:
 		except Exception:
 			if not had_prior_writes:
 				frappe.db.rollback()
-				restore_messages(earlier_messages)
+			restore_messages(earlier_messages)
 			record_action(
 				stage,
 				decision="error",

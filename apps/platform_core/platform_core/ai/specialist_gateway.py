@@ -60,14 +60,22 @@ def target_fields(arguments: Mapping[str, Any] | None) -> dict[str, str | None]:
 	}
 
 
-def message_snapshot() -> list[Any]:
-	"""Copy the outgoing messages of the request, before one AI step runs."""
-	return list(getattr(frappe.local, "message_log", None) or [])
+def message_snapshot() -> tuple[list[Any], Any]:
+	"""Copy the outgoing messages of the request, before one AI step runs.
+
+	`flags.error_message` belongs to them: it can name a refused record and Frappe returns it.
+	"""
+	return (
+		list(getattr(frappe.local, "message_log", None) or []),
+		getattr(frappe.flags, "error_message", None),
+	)
 
 
-def restore_messages(earlier: list[Any]) -> None:
+def restore_messages(earlier: tuple[list[Any], Any]) -> None:
 	"""Drop the messages of a failed step. Messages from before the step stay for the user."""
-	frappe.local.message_log = list(earlier)
+	earlier_messages, earlier_error = earlier
+	frappe.local.message_log = list(earlier_messages)
+	frappe.flags.error_message = earlier_error
 
 
 def record_action(stage: str, *, commit: bool, **fields: Any) -> None:
@@ -96,7 +104,8 @@ def extract_reported_usage_logs(reported_calls: Any) -> list[str] | None:
 			if entry.get(CACHED_ANSWER_KEY) is True and set(entry) == {CACHED_ANSWER_KEY}:
 				continue
 			raw_log_name = entry.get("usage_log")
-			if raw_log_name is None and set(entry) - {"usage_log"}:
+			# A present but empty name can be a cached gateway answer. It proves no outside call.
+			if entry and "usage_log" not in entry:
 				raise UnrecordedCallReported
 			log_name = raw_log_name.strip() if isinstance(raw_log_name, str) else ""
 		else:
@@ -287,7 +296,7 @@ class RegisteredToolRunner:
 		except ToolDenied as denied:
 			if not had_prior_writes:
 				frappe.db.rollback()
-				restore_messages(earlier_messages)
+			restore_messages(earlier_messages)
 			record_action(
 				stage,
 				decision="denied",
@@ -300,13 +309,13 @@ class RegisteredToolRunner:
 				**targets,
 			)
 			raise
-		except (frappe.PermissionError, frappe.DoesNotExistError) as error:
+		except (frappe.PermissionError, frappe.DoesNotExistError):
 			if site_ai_closed:
 				raise
 			# A hidden record and a missing record get the same answer and the same log row.
 			if not had_prior_writes:
 				frappe.db.rollback()
-				restore_messages(earlier_messages)
+			restore_messages(earlier_messages)
 			record_action(
 				stage,
 				decision="denied",
@@ -318,11 +327,11 @@ class RegisteredToolRunner:
 				commit=not had_prior_writes,
 				**targets,
 			)
-			raise ToolDenied("not_found", _("The record was not found.", context=CONTEXT)) from error
+			raise ToolDenied("not_found", _("The record was not found.", context=CONTEXT)) from None
 		except Exception:
 			if not had_prior_writes:
 				frappe.db.rollback()
-				restore_messages(earlier_messages)
+			restore_messages(earlier_messages)
 			record_action(
 				stage,
 				decision="error",

@@ -124,4 +124,5 @@ def set_specialist_enabled(specialist: str, enabled: bool) -> dict:
 		"set_specialist_enabled",
 		lambda: registry.set_specialist_enabled(specialist, enabled),
 		target_name=specialist,
+		target_field="enabled" if enabled else "disabled",
 	)
