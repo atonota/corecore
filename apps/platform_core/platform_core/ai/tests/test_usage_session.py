@@ -82,10 +82,10 @@ class SharedConversationTests(unittest.TestCase):
 		target = SimpleNamespace(
 			account=account, api=api, model=model, provider=SimpleNamespace(name="fixture")
 		)
-		request = SimpleNamespace(limit=12)
+		request = SimpleNamespace(limit=12, task=None)
 
-		def dispatch(route, _targets, _request, _deadline, tag=None, session=None):
-			return gateway._reserve(route, target, request, tag, session)
+		def dispatch(route, _targets, _request, _deadline, tag=None, session=None, provider_class=None):
+			return {"usage_log": gateway._reserve(route, target, request, tag, session)}
 
 		with (
 			request_with(header),
@@ -106,8 +106,8 @@ class SharedConversationTests(unittest.TestCase):
 			patch.object(ledger.frappe, "get_doc") as get_doc,
 		):
 			get_doc.return_value.name = "fixture-usage"
-			name = gateway_api.complete("route", [])
-			self.assertEqual(name, "fixture-usage")
+			answer = gateway_api.complete("route", [])
+			self.assertEqual(answer["usage_log"], "fixture-usage")
 		return get_doc.call_args.args[0]
 
 	def test_one_helper_serves_both_modules(self):

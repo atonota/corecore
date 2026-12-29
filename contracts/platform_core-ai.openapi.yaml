@@ -964,6 +964,8 @@ components:
         - not_applied
         - not_revertable
         - record_changed
+        - stale_record
+        - file_not_permitted
         - source_not_verified
         - specialist_disabled
         - identity_propagation_missing
