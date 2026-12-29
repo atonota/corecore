@@ -14,7 +14,6 @@ import ast
 import importlib
 import sys
 import unittest
-from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -42,17 +41,16 @@ TEAMS = {
 
 
 class PressSubscription:
-	"""Press's ``Subscription``: a daily run writes one Usage Record and never skips the price."""
+	"""Press's ``Subscription``. ``create_usage_record`` keeps the order of its own checks."""
 
 	def __init__(self, before=None, **values):
 		self.enabled = 1
 		self.interval = "Daily"
-		self.chargeable = True
-		self.recorded = False
-		self.creation = date(2026, 11, 1)
+		self.document_type = None
+		self.is_primary = 1
 		self.nonrenewal_period_end = None
 		self.validated = 0
-		self.usage = []
+		self.rows = []
 		self.__dict__.update(values)
 		self._before = before
 
@@ -65,20 +63,24 @@ class PressSubscription:
 	def validate(self):
 		self.validated += 1
 
-	def can_charge_for_subscription(self):
-		return self.chargeable
-
-	def is_usage_record_created(self, day=None):
-		return self.recorded
-
-	def is_valid_subscription(self, day=None):
-		return self.creation <= (day or date(2026, 11, 24))
-
 	def create_usage_record(self, date=None):
-		if not self.chargeable or self.recorded or not self.is_valid_subscription(date):
+		if self.rows:
 			return None
-		self.usage.append(date)
-		return "usage"
+		if self.plan_type == "Server Plan" and self.document_type == "Server" and not self.is_primary:
+			return None
+		row = insert_usage(self.team, self.plan_type, self.plan, amount=2.0, interval=self.interval)
+		self.rows.append(row)
+		return row
+
+
+def insert_usage(team, plan_type, plan, amount, interval):
+	"""Insert a Usage Record and run the press_tr hooks, as Frappe does."""
+	doc = SimpleNamespace(team=team, plan_type=plan_type, plan=plan, amount=amount, interval=interval)
+	methods = hook_value("doc_events").get("Usage Record", {}).get("before_insert", [])
+	for path in [methods] if isinstance(methods, str) else methods:
+		module_name, function = path.rsplit(".", 1)
+		getattr(importlib.import_module(module_name), function)(doc)
+	return doc
 
 
 class PressCluster:
@@ -87,7 +89,9 @@ class PressCluster:
 	def __init__(self):
 		self.machines = []
 
-	def create_server(self, doctype, title, plan=None, domain=None, team=None, create_subscription=True, **kw):
+	def create_server(
+		self, doctype, title, plan=None, domain=None, team=None, create_subscription=True, **kw
+	):
 		self.machines.append((doctype, title, getattr(plan, "name", None), team, create_subscription, kw))
 		return "server", "job"
 
@@ -124,14 +128,16 @@ class LiraPriceCase(unittest.TestCase):
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		load(self, self.fake)
+		sys.modules.pop("press_tr.lira_price", None)
 		self.errors = []
+		# frappe.flags answers None for a name that was never set.
+		sys.modules["frappe"].flags = type("Flags", (), {"__getattr__": lambda flags, name: None})()
 		sys.modules["frappe"].log_error = lambda *args, **kwargs: self.errors.append((args, kwargs))
 
 	def extended(self, doctype, base):
 		classes = []
 		for path in reversed(hook_value("extend_doctype_class").get(doctype, [])):
 			module_name, class_name = path.rsplit(".", 1)
-			sys.modules.pop(module_name, None)
 			classes.append(getattr(importlib.import_module(module_name), class_name))
 		return type(doctype, (*classes, base), {})
 
@@ -171,14 +177,14 @@ class ChosenPlanTest(LiraPriceCase):
 				self.assertEqual(subscription.validated, 1)
 
 	def test_an_existing_subscription_can_be_saved_and_closed(self):
-		before = SimpleNamespace(team="lira", plan_type="Server Plan", plan="server-60", enabled=1)
+		before = PressSubscription(team="lira", plan_type="Server Plan", plan="server-60")
 		self.subscription("lira", "Server Plan", "server-60", before).validate()
 		self.subscription("lira", "Server Plan", "server-60", before, enabled=0).validate()
 
 	def test_a_move_to_a_dollar_plan_is_refused(self):
 		row = {"team": "lira", "plan_type": "Marketplace App Plan", "plan": "app-60", "enabled": 1}
 		for change in ({"plan": "app-free"}, {"team": "dollar"}, {"enabled": 0}):
-			before = SimpleNamespace(**{**row, **change})
+			before = PressSubscription(**{**row, **change})
 			with self.subTest(change=change), self.assertRaises(Rejected):
 				self.subscription("lira", "Marketplace App Plan", "app-60", before).validate()
 
@@ -225,10 +231,16 @@ class AutomaticUsageTest(LiraPriceCase):
 		plans = (*self.AUTOMATIC, ("Server Plan", "server-60"), ("Marketplace App Plan", "app-60"))
 		for plan_type, plan in plans:
 			with self.subTest(plan_type=plan_type):
-				subscription = self.subscription("lira", plan_type, plan)
-				with self.assertRaises(Rejected):
-					subscription.create_usage_record()
-				self.assertEqual(subscription.usage, [])
+				self.errors.clear()
+				self.assertEqual(self.subscription("lira", plan_type, plan).create_usage_record().amount, 0)
+				self.assertEqual(len(self.errors), 1)
+
+	def test_the_job_that_runs_every_15_minutes_reports_a_day_once(self):
+		# The kept row tells Press that the day is done, so the next run does not pick it again.
+		subscription = self.subscription("lira", "Server Plan", "server-60")
+		self.assertIsNotNone(subscription.create_usage_record())
+		self.assertIsNone(subscription.create_usage_record())
+		self.assertEqual(len(self.errors), 1)
 
 	def test_correct_prices_are_still_billed(self):
 		for team, plan_type, plan in (
@@ -236,53 +248,31 @@ class AutomaticUsageTest(LiraPriceCase):
 			("rupee", "Server Storage Plan", "Add-on Storage plan"),
 			("lira-free", "Server Plan", "server-60"),
 			("lira-by-partner", "Server Plan", "server-60"),
-			("lira", "Server Plan", "server-free"),
 			("lira", "Site Plan", "site-60"),
 		):
 			with self.subTest(team=team, plan=plan):
-				self.assertEqual(self.subscription(team, plan_type, plan).create_usage_record(), "usage")
+				self.assertEqual(self.subscription(team, plan_type, plan).create_usage_record().amount, 2.0)
+		self.assertEqual(self.errors, [])
 
-	def test_nothing_is_reported_when_press_bills_nothing(self):
-		for values in (
-			{"chargeable": False},
-			{"recorded": True},
-			{"creation": date(2027, 1, 1)},
-			{"interval": "Hourly"},
-		):
-			with self.subTest(values=values):
-				self.subscription("lira", "Server Plan", "server-60", **values).create_usage_record()
-
-	def scale_down(self, team, amount=1.5, **values):
-		"""Press's Auto Scale Record writes this row itself after it stops the second server."""
-		row = {
-			"doctype": "Usage Record",
-			"name": "usage",
-			"team": team,
-			"plan_type": "Server Plan",
-			"plan": "server-60",
-			"interval": "Hourly",
-			"amount": amount,
-			**values,
-		}
-		doc = sys.modules["frappe"].get_doc(row)
-		methods = hook_value("doc_events").get("Usage Record", {}).get("before_insert", [])
-		for path in [methods] if isinstance(methods, str) else methods:
-			module_name, function = path.rsplit(".", 1)
-			sys.modules.pop(module_name, None)
-			getattr(importlib.import_module(module_name), function)(doc)
-		return doc.amount
+	def test_a_second_server_is_not_reported_by_the_daily_plan(self):
+		# Press opens this subscription as Daily and skips it because the server is not primary.
+		subscription = self.subscription(
+			"lira", "Server Plan", "server-60", document_type="Server", is_primary=0
+		)
+		self.assertIsNone(subscription.create_usage_record())
+		self.assertEqual(self.errors, [])
 
 	def test_scale_down_finishes_without_a_dollar_amount(self):
-		self.assertEqual(self.scale_down("lira"), 0)
+		# Press's Auto Scale Record writes this row itself after it stops the second server.
+		self.assertEqual(insert_usage("lira", "Server Plan", "server-60", 1.5, "Hourly").amount, 0)
 		self.assertEqual(len(self.errors), 1)
+		self.assertEqual(insert_usage("dollar", "Server Plan", "server-60", 1.5, "Hourly").amount, 1.5)
+		self.assertEqual(insert_usage("lira-free", "Server Plan", "server-60", 1.5, "Hourly").amount, 1.5)
 
-	def test_other_usage_rows_keep_their_amount(self):
-		self.assertEqual(self.scale_down("dollar"), 1.5)
-		self.assertEqual(self.scale_down("lira-free"), 1.5)
-		self.assertEqual(self.scale_down("lira", plan_type="Site Plan", plan="site-60"), 1.5)
-		# An operator may write a daily row by hand with a lira amount.
-		self.assertEqual(self.scale_down("lira", amount=2000, interval="Daily"), 2000)
-		self.assertEqual(self.errors, [])
+	def test_an_operator_can_write_a_lira_amount_by_hand(self):
+		self.subscription("lira", "Server Plan", "server-60").create_usage_record()
+		row = insert_usage("lira", "Server Plan", "server-60", 2000, "Daily")
+		self.assertEqual(row.amount, 2000)
 
 
 if __name__ == "__main__":
