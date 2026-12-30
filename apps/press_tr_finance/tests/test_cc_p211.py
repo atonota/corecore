@@ -22,6 +22,7 @@ import importlib
 import itertools
 import sys
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
@@ -120,10 +121,11 @@ class EDocumentTests(unittest.TestCase):
 				return test.sales_invoice(name)
 			return {"Customer": test.customer, "Company": test.company}[doctype]
 
-		def get_list(doctype, filters, pluck, order_by, limit):
+		def get_list(doctype, filters, pluck, order_by, limit, limit_start=0):
 			test.list_limits.append(limit)
-			field, direction = order_by.split()
-			self.assertEqual(direction, "asc")
+			orders = [part.strip().split() for part in order_by.split(",")]
+			for _field, direction in orders:
+				self.assertEqual(direction, "asc")
 
 			def matches(row, key, expected):
 				if isinstance(expected, list) and expected[0] == "in":
@@ -136,8 +138,12 @@ class EDocumentTests(unittest.TestCase):
 				if all(matches(row, key, expected) for key, expected in filters.items())
 			]
 			# Like MariaDB, an empty value sorts first in ascending order.
-			rows.sort(key=lambda row: (row.get(field) is not None, row.get(field) or 0))
-			return [getattr(row, pluck) for row in rows[:limit]]
+			rows.sort(
+				key=lambda row: tuple(
+					(row.get(field) is not None, row.get(field) or 0) for field, _direction in orders
+				)
+			)
+			return [getattr(row, pluck) for row in rows[limit_start : limit_start + limit]]
 
 		class AfterCommit:
 			def add(self, callback):
@@ -145,6 +151,7 @@ class EDocumentTests(unittest.TestCase):
 
 		def commit():
 			test.committed.append(test.invoice.fields())
+			test.committed_rows = {row.name: row.fields() for row in [test.invoice, *test.others]}
 			while test.after_commit:
 				test.after_commit.pop(0)()
 
@@ -162,11 +169,14 @@ class EDocumentTests(unittest.TestCase):
 		frappe.throw = throw
 		frappe.get_doc = get_doc
 		frappe.get_list = get_list
-		frappe.has_permission = lambda doctype, ptype, name=None: ptype in test.invoice.allowed
+		frappe.has_permission = lambda doctype, ptype, name=None: (
+			ptype in (test.sales_invoice(name) if name else test.invoice).allowed
+		)
 		self.locks = []
 		self.list_limits = []
 		self.after_commit = []
 		self.committed = []
+		self.committed_rows = {}
 		self.errors = []
 
 		file_manager = ModuleType("frappe.utils.file_manager")
@@ -181,7 +191,15 @@ class EDocumentTests(unittest.TestCase):
 		utils_package = ModuleType("frappe.utils")
 		utils_package.__path__ = []
 		clock = itertools.count(1)
-		utils_package.now_datetime = lambda: next(clock)
+		start_time = datetime(2026, 12, 30, 9, 0, 0, 123456)
+		utils_package.now_datetime = lambda: start_time + timedelta(seconds=next(clock))
+		utils_package.get_datetime = lambda moment=None: (
+			utils_package.now_datetime()
+			if moment is None
+			else moment
+			if isinstance(moment, datetime)
+			else datetime.fromisoformat(moment)
+		)
 		return {
 			"frappe": frappe,
 			"frappe.utils": utils_package,
@@ -665,6 +683,109 @@ class EDocumentTests(unittest.TestCase):
 				self.assertEqual(self.field("e_document_status"), "Sending")
 				with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
 					self.cancel()
+
+	def test_desk_save_with_text_last_try_is_allowed_and_changed_text_is_refused(self):
+		# A draft Desk form sends an empty Datetime field as "" while the database has None.
+		self.invoice.before_save = Record()
+		self.invoice.custom_ptf_e_document_last_try = ""
+		self.hook("validate")(self.invoice, "validate")
+		del self.invoice.custom_ptf_e_document_last_try
+
+		self.submit()
+		stored_try = self.field("e_document_last_try")
+		self.assertIsInstance(stored_try, datetime)
+		# Desk sends the stored datetime back as text while the database row holds a datetime.
+		for event in ("before_update_after_submit", "validate"):
+			with self.subTest(event=event):
+				try:
+					self.invoice.remarks = "Updated from Desk"
+					self.user_save(event, e_document_last_try=str(stored_try))
+				finally:
+					self.invoice.custom_ptf_e_document_last_try = stored_try
+		for bad_value in ("2026-12-30 10:30:00", "not-a-datetime", ""):
+			with self.subTest(bad_value=bad_value):
+				with self.assertRaisesRegex(Refused, "set by the system"):
+					self.user_save("before_update_after_submit", e_document_last_try=bad_value)
+				self.invoice.custom_ptf_e_document_last_try = stored_try
+
+	def test_queue_paginates_until_it_finds_a_full_batch_of_permitted_invoices(self):
+		def queued_record(index, *, can_submit):
+			allowed = ("read", "submit") if can_submit else ("read",)
+			row = Record(
+				allowed=allowed,
+				doctype="Sales Invoice",
+				name=f"ACC-SINV-PAGE-{index:03d}",
+				docstatus=1,
+				company=self.company.name,
+				customer=self.customer.name,
+			)
+			row.db_set(
+				{
+					PREFIX + "ettn": f"00000000-0000-4000-8000-{index:012d}",
+					PREFIX + "e_document_type": "E-Invoice",
+					PREFIX + "e_document_status": "Pending",
+				}
+			)
+			return row
+
+		unpermitted = [queued_record(index, can_submit=False) for index in range(1, 106)]
+		permitted = [queued_record(index, can_submit=True) for index in range(106, 211)]
+		self.invoice = permitted[0]
+		self.others = [*unpermitted, *permitted[1:]]
+		retried = self.retry_endpoint()()
+		self.assertEqual(list(retried), [row.name for row in permitted[:100]])
+		self.assertEqual(set(retried.values()), {"Sent"})
+		self.assertEqual(permitted[100].get(PREFIX + "e_document_status"), "Pending")
+		self.assertTrue(all(row.get(PREFIX + "e_document_status") == "Pending" for row in unpermitted))
+
+	def test_early_retry_error_updates_last_try_so_later_invoices_are_not_starved(self):
+		def blocked_invoice(index):
+			row = Record(
+				doctype="Sales Invoice",
+				name=f"ACC-SINV-EARLY-{index}",
+				docstatus=1,
+				company=self.company.name,
+				customer=self.customer.name,
+			)
+			row.db_set(
+				{
+					PREFIX + "ettn": f"00000000-0000-4000-8000-00000000090{index}",
+					PREFIX + "e_document_type": "E-Invoice",
+					PREFIX + "e_document_status": "Pending",
+				}
+			)
+			return row
+
+		self.provider.fail = True
+		self.submit()
+		self.provider.fail = False
+		blocked_company = blocked_invoice(1)
+		blocked_customer = blocked_invoice(2)
+		self.others = [blocked_company, blocked_customer]
+		retry = self.retry_endpoint()
+		delivery = sys.modules["press_tr_finance.e_document.delivery"]
+		self.enterContext(patch.object(delivery, "RETRY_BATCH", 2))
+		get_doc = sys.modules["frappe"].get_doc
+
+		def fail_early(doctype, name, for_update=False):
+			locked = next((entry[1] for entry in reversed(self.locks) if entry[0] == "Sales Invoice"), None)
+			if doctype == "Company" and locked == blocked_company.name:
+				raise PermissionDenied("read")
+			if doctype == "Customer" and locked == blocked_customer.name:
+				raise PermissionDenied("read")
+			return get_doc(doctype, name, for_update)
+
+		with patch.object(sys.modules["frappe"], "get_doc", side_effect=fail_early):
+			first_run = retry()
+			for row in (blocked_company, blocked_customer):
+				committed_try = self.committed_rows.get(row.name, {}).get(PREFIX + "e_document_last_try")
+				self.assertIsInstance(committed_try, datetime)
+				self.assertGreater(committed_try, self.field("e_document_last_try"))
+				self.assertEqual(row.get(PREFIX + "e_document_status"), "Pending")
+				self.assertIsNone(row.get(PREFIX + "e_document_attempt"))
+			second_run = retry()
+		self.assertEqual(first_run, {blocked_company.name: "Failed", blocked_customer.name: "Failed"})
+		self.assertEqual(second_run, {self.invoice.name: "Sent", blocked_company.name: "Failed"})
 
 
 if __name__ == "__main__":

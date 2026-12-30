@@ -12,11 +12,12 @@ retries it. A sent invoice can not be cancelled until the provider shows its e-d
 cancelled or rejected.
 """
 
+from datetime import datetime
 from uuid import uuid4
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import get_datetime, now_datetime
 
 from press_tr_finance.e_document.provider import (
 	DELIVERED_STATUSES,
@@ -231,36 +232,80 @@ def retry_invoice(name: str) -> str:
 	"""Retry one queued invoice under a row lock. Anything else is skipped."""
 	doc = frappe.get_doc(SALES_INVOICE, name, for_update=True)
 	doc.check_permission("submit")
-	frappe.get_doc("Company", doc.company).check_permission("read")
 	service = delivery()
-	if (
-		service is None
-		or doc.docstatus != 1
-		or doc.get(FIELD_STATUS) not in QUEUED_STATUSES
-		or not doc.get(FIELD_ETTN)
-	):
-		return SKIPPED
-	return service.deliver(doc)
+	queued = (
+		service is not None
+		and doc.docstatus == 1
+		and doc.get(FIELD_STATUS) in QUEUED_STATUSES
+		and bool(doc.get(FIELD_ETTN))
+	)
+	previous_attempt = doc.get(FIELD_ATTEMPT)
+	try:
+		frappe.get_doc("Company", doc.company).check_permission("read")
+		if not queued:
+			return SKIPPED
+		return service.deliver(doc)
+	except Exception:
+		if queued and doc.get(FIELD_ATTEMPT) == previous_attempt:
+			frappe.db.rollback()
+			current = EDocumentDelivery.lock(doc)
+			if (
+				current
+				and current[FIELD_STATUS] in QUEUED_STATUSES
+				and current[FIELD_ATTEMPT] == previous_attempt
+			):
+				doc.db_set(FIELD_LAST_TRY, now_datetime())
+			frappe.db.commit()
+		raise
 
 
 def queued_invoices() -> list[str]:
 	"""The least recently tried queued invoices the user may submit, at most ``RETRY_BATCH``."""
-	names = frappe.get_list(
-		SALES_INVOICE,
-		filters={"docstatus": 1, FIELD_STATUS: ["in", QUEUED_STATUSES]},
-		pluck="name",
-		order_by=f"{FIELD_LAST_TRY} asc",
-		limit=RETRY_BATCH,
-	)
-	return [name for name in names if frappe.has_permission(SALES_INVOICE, "submit", name)]
+	permitted = []
+	start = 0
+	while len(permitted) < RETRY_BATCH:
+		names = frappe.get_list(
+			SALES_INVOICE,
+			filters={"docstatus": 1, FIELD_STATUS: ["in", QUEUED_STATUSES]},
+			pluck="name",
+			order_by=f"{FIELD_LAST_TRY} asc, name asc",
+			limit_start=start,
+			limit=RETRY_BATCH,
+		)
+		for name in names:
+			if frappe.has_permission(SALES_INVOICE, "submit", name):
+				permitted.append(name)
+				if len(permitted) == RETRY_BATCH:
+					return permitted
+		if len(names) < RETRY_BATCH:
+			break
+		start += len(names)
+	return permitted
+
+
+def protected_value(field: str, moment):
+	"""Normalize a protected field value so Desk text and database datetime compare equal."""
+	if field != FIELD_LAST_TRY:
+		return moment or None
+	if moment in (None, ""):
+		return None
+	if not isinstance(moment, datetime | str):
+		return object()
+	try:
+		parsed = get_datetime(moment)
+	except ValueError:
+		return object()
+	except OverflowError:
+		return object()
+	return parsed if parsed is not None else object()
 
 
 def protect_e_document_fields(doc, method=None):
 	"""``validate`` and ``before_update_after_submit`` hook: users may not set or change the fields."""
 	before = doc.get_doc_before_save()
 	for field in PROTECTED_FIELDS:
-		old = (before.get(field) if before else None) or None
-		if (doc.get(field) or None) != old:
+		old = protected_value(field, before.get(field) if before else None)
+		if protected_value(field, doc.get(field)) != old:
 			frappe.throw(
 				_("The electronic document fields are set by the system. You can not change them."),
 				frappe.ValidationError,
