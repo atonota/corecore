@@ -170,6 +170,12 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   5. Yeni veri koruma kayıtları hukuk onayı bekler.
   - Kuralın testi `contracts/tests/test_country_scope.py` dosyasıdır.
 
+- **D-21. `hrms_bridge` uygulamasının lisansı MIT kalır.** Proje sahibi bu kararı 29 Aralık 2026 Salı günü verdi (CC-P660).
+  1. `hrms_bridge` uygulaması `hrms` ya da `erpnext` kodunu kopyalamaz ve içe aktarmaz. Uygulama yalnız Frappe meta ve izin arayüzlerini okur.
+  2. O-16 kararı yalnız `hrms_tr` uygulaması için geçerlidir.
+  3. Hukuk görüşü alınmadı.
+  - Kuralın testi `dev/tests/test_license_files.py` dosyasıdır.
+
 ## Orkestratörün seçtiği varsayılanlar
 
 Proje sahibi bu konularda karar vermedi. Orkestratör şu varsayılanları seçti. Proje sahibi bunları değiştirebilir.

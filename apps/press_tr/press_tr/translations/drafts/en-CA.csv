@@ -561,8 +561,6 @@ Deletion Date,Deletion Date,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,End of the retention period. Closure does not delete data.,PTR Organization Closure,needs_review
 Pending Backups,Pending Backups,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Sites awaiting offsite backup verification.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Organization Closure Retention (Days),Press Settings,needs_review
-Set a positive closure retention period.,Set a positive closure retention period.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Press team of the closed organization.,PTR Organization Closure,needs_review
 Organization ID,Organization ID,PTR Organization Closure,needs_review
@@ -637,7 +635,6 @@ Compare the waiting card payments with iyzico.,Compare the waiting card payments
 Only payments older than this many minutes are asked.,Only payments older than this many minutes are asked.,press_tr.openapi,needs_review
 "Payment record names of this run, in the settled, failed, pending and review lists.","Payment record names of this run, in the settled, failed, pending and review lists.",press_tr.openapi,needs_review
 The age is not a whole number of minutes.,The age is not a whole number of minutes.,press_tr.openapi,needs_review
-Start the card payment of one paid plan for your team.,Start the card payment of one paid plan for your team.,press_tr.openapi,needs_review
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","The name of an open, paid self service Site Plan, for example press-tr-starter.",press_tr.openapi,needs_review
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.",press_tr.openapi,needs_review
 Ignored. Press always uses the price of the Site Plan record.,Ignored. Press always uses the price of the Site Plan record.,press_tr.openapi,needs_review
@@ -646,7 +643,6 @@ The name of the payment record. get_checkout_status reads it.,The name of the pa
 The iyzico form token.,The iyzico form token.,press_tr.openapi,needs_review
 The iyzico page that asks for the card.,The iyzico page that asks for the card.,press_tr.openapi,needs_review
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,press_tr.openapi,needs_review
-"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.",press_tr.openapi,needs_review
 The user reached the payment start limit. Press opened no payment.,The user reached the payment start limit. Press opened no payment.,press_tr.openapi,needs_review
 Read the last state of one payment of your team.,Read the last state of one payment of your team.,press_tr.openapi,needs_review
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.",press_tr.openapi,needs_review
@@ -887,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Name of the PTR Organizati
 The erasure result. Erased is false and a reason is given when nothing was deleted.,The erasure result. Erased is false and a reason is given when nothing was deleted.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Name of the signed PTR Tenant Erasure record.,press_tr.openapi,needs_review
 Why nothing was deleted.,Why nothing was deleted.,press_tr.openapi,needs_review
-The caller is not a System Manager.,The caller is not a System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.",press_tr.openapi,needs_review
 Your card payment did not go through,Your card payment did not go through,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,press_tr,needs_review

@@ -269,7 +269,8 @@ class ErpnextAccountingService:
 		"""Verify read and report permissions on `invoice_doctype` and `Report.is_permitted()`."""
 		frappe = self._frappe
 		refusal = frappe._("You do not have permission to read this party account summary.")
-		if not frappe.has_permission(invoice_doctype, "read", throw=False):
+		# CC-P387: the summary covers every invoice of the party, so a shared invoice is not enough.
+		if not frappe.has_permission(invoice_doctype, "read", throw=False, ignore_share_permissions=True):
 			raise frappe.PermissionError(refusal)
 		if not frappe.has_permission(invoice_doctype, "report", throw=False):
 			raise frappe.PermissionError(refusal)
@@ -410,7 +411,9 @@ class ErpnextAccountingService:
 
 		company_doc = self.require_company_access(clean_company)
 		invoice_doctype = spec["invoice_doctype"]
-		if not frappe.has_permission(invoice_doctype, "read", throw=False):
+		# CC-P387: amounts need the role permission. Frappe opens a shared record without one, and
+		# the Helpdesk ERPNext integration shares customers and documents with support agents.
+		if not frappe.has_permission(invoice_doctype, "read", throw=False, ignore_share_permissions=True):
 			raise frappe.PermissionError(frappe._("You do not have permission to read company invoices."))
 		if clean_party is not None:
 			self.require_party_access(spec["party_doctype"], clean_party, clean_company)
@@ -518,7 +521,8 @@ class ErpnextAccountingService:
 		page_limit = _clean_limit(limit)
 
 		company_doc = self.require_company_access(clean_company)
-		if not frappe.has_permission(PAYMENT_ENTRY_DOCTYPE, "read", throw=False):
+		# CC-P387: a shared payment is not enough to list the company's payment amounts.
+		if not frappe.has_permission(PAYMENT_ENTRY_DOCTYPE, "read", throw=False, ignore_share_permissions=True):
 			raise frappe.PermissionError(frappe._("You do not have permission to read company payments."))
 		if clean_party is not None and normalized_kind is not None:
 			self.require_party_access(PARTY_SPECS[normalized_kind]["party_doctype"], clean_party, clean_company)

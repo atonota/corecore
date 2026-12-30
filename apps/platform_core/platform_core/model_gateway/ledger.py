@@ -62,6 +62,11 @@ def _usage(filters, *, ignore_permissions=True):
 		filters = {**filters, "name": [">", page[-1].name]}
 
 
+def attempts_since(user, since):
+	"""Return the names of the user's gateway attempts recorded at or after `since` (CC-P377)."""
+	return [row.name for row in _usage({"user": user, "attempted_at": [">=", since]})]
+
+
 def remaining(account):
 	if not account.has_monthly_budget:
 		return None
