@@ -560,6 +560,60 @@ paths:
           description: The team has no payment with this conversation_id.
         "429":
           description: The user reached the status read limit.
+  /api/method/press_tr.api.site_billing.start_credit_payment:
+    post:
+      operationId: startSiteCreditPayment
+      summary: Start a credit payment of the site team after the contract acceptance.
+      description: A tenant site calls this endpoint for its panel (CC-P359, platform_core.api.billing.start_payment). It is not on the customer edge and carries no user session. Press's own SaaS check proves the X-Site and X-Site-Token headers and makes the team user the session user. A wrong or missing token gets 401. Then the endpoint checks the ticked box of the distance sales contract, the preliminary information form and the privacy notice. It keeps their versions, the moment and the panel user's IP address on the team record. Only then does Press open the payment intent. Without the acceptance the answer is 417 and no intent opens. The direct press.saas.api.billing.create_payment_intent_for_buying_credits route is closed to sites. A team without a currency gets 503. Limited to 600 requests per 3600 seconds per address.
+      security: []
+      parameters:
+        - name: X-Site
+          in: header
+          required: true
+          schema: {type: string}
+        - name: X-Site-Token
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount, terms_accepted, client_ip]
+              properties:
+                amount: {type: number, exclusiveMinimum: 0}
+                terms_accepted: {type: boolean, const: true}
+                marketing_consent: {type: [boolean, "null"]}
+                client_ip:
+                  type: string
+                  description: The IP address of the panel user who ticked the box.
+      responses:
+        "200":
+          description: The payment intent in the team currency.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [client_secret, publishable_key, currency]
+                    properties:
+                      client_secret: {type: string}
+                      publishable_key: {type: string}
+                      currency: {type: string, pattern: "^[A-Z]{3}$"}
+        "401":
+          description: The site headers are missing or wrong.
+        "403":
+          description: The team user may not read the team.
+        "417":
+          description: The contract texts are not accepted, the address is missing or Press refused the amount.
+        "503":
+          description: The contract texts are not set up or the team has no currency.
   /api/method/press_tr.api.billing.record_e_invoice_result:
     post:
       operationId: recordEInvoiceResult
@@ -4085,9 +4139,6 @@ x-press-machine-routes:
     credential: saas
     description: Press SaaS wrapper validates a site secret or site access token before dispatch.
   /api/method/press.saas.api.billing.create_payment_intent_for_micro_debit:
-    credential: saas
-    description: Press SaaS wrapper validates a site secret or site access token before dispatch.
-  /api/method/press.saas.api.billing.create_payment_intent_for_buying_credits:
     credential: saas
     description: Press SaaS wrapper validates a site secret or site access token before dispatch.
   /api/method/press.saas.api.billing.create_razorpay_order:

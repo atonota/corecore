@@ -543,7 +543,7 @@ def activate_period(payment, payment_id):
 	"""
 	start = frappe.utils.getdate()
 	end = frappe.utils.add_days(frappe.utils.add_months(start, PERIOD_MONTHS), -1)
-	# ignore-permissions: runs inside settle_payment after iyzico's own answer matched the team, amount, currency and plan.
+	# ignore-permissions: runs in settle_payment or PaymentService.apply after the provider's own answer matched amount, currency and plan.
 	frappe.get_doc(
 		{
 			"doctype": PERIOD_DOCTYPE,
