@@ -31,6 +31,15 @@ def load_guard_check():
     return module
 
 
+WHITELISTED = {
+    ("Insights Table v3", "import_to_warehouse"): 'methods=["POST"]',
+    ("Insights Table Import Job", "enqueue"): 'methods=["POST"]',
+    ("Insights Table Import Job", "bulk_enqueue"): 'methods=["POST"]',
+    ("Insights Alert", "send_alert"): 'methods=["POST"]',
+    ("Insights Alert", "test_alert"): 'methods=["POST"]',
+}
+
+
 class InsightsGuardNamesTest(unittest.TestCase):
     """The trial image build stops when a method a guard overrides is gone from the pinned Insights class."""
 
@@ -43,19 +52,11 @@ class InsightsGuardNamesTest(unittest.TestCase):
         for doctype, methods in self.guards.items():
             self.write_class(doctype, methods)
 
-    WHITELISTED = {
-        ("Insights Table v3", "import_to_warehouse"): 'methods=["POST"]',
-        ("Insights Table Import Job", "enqueue"): 'methods=["POST"]',
-        ("Insights Table Import Job", "bulk_enqueue"): 'methods=["POST"]',
-        ("Insights Alert", "send_alert"): 'methods=["POST"]',
-        ("Insights Alert", "test_alert"): 'methods=["POST"]',
-    }
-
     def write_class(self, doctype, methods, decorators=None):
         scrubbed = doctype.lower().replace(" ", "_")
         folder = self.apps / "insights/insights/insights/doctype" / scrubbed
         folder.mkdir(parents=True, exist_ok=True)
-        overrides = self.WHITELISTED if decorators is None else decorators
+        overrides = WHITELISTED if decorators is None else decorators
         lines = []
         for name in sorted(methods):
             decorator = overrides.get((doctype, name))
@@ -85,7 +86,7 @@ class InsightsGuardNamesTest(unittest.TestCase):
         self.write_class(
             "Insights Table v3",
             self.guards["Insights Table v3"],
-            decorators={**self.WHITELISTED, ("Insights Table v3", "import_to_warehouse"): 'methods=["GET"]'},
+            decorators={**WHITELISTED, ("Insights Table v3", "import_to_warehouse"): 'methods=["GET"]'},
         )
         self.assertEqual(self.check.missing_methods(self.apps), expected)
         self.assertEqual(self.check.main(["check", str(self.apps)]), 1)
