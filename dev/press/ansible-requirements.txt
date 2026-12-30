@@ -5,4 +5,4 @@
 # Bundled collections used by the playbooks: ansible.posix 2.2.2, community.general 13.5.1,
 # community.mysql 5.0.2 (fixed by the community package version below).
 ansible==14.6.0
-ansible-core==2.21.6
+ansible-core==2.22.1
