@@ -326,9 +326,14 @@ class ModelHTTPUsageCases:
 
 	def test_responses_bearer_key_answer_is_logged_against_the_quota(self):
 		# CC-P372-A on a real site: Flow sends the user key as a bearer value to <base>/responses.
-		previous = frappe.conf.get(responses_auth.SETTING)
-		update_site_config(responses_auth.SETTING, 1)
-		self.addCleanup(update_site_config, responses_auth.SETTING, "None" if previous is None else previous)
+		# The trial site opens the endpoint with JSON true and sets the key's user aside for Flow.
+		for setting, trial_value in (
+			(responses_auth.SETTING, True),
+			(responses_auth.USERS_SETTING, [self.fixture["users"]["manager"]]),
+		):
+			previous = frappe.conf.get(setting)
+			update_site_config(setting, trial_value)
+			self.addCleanup(update_site_config, setting, "None" if previous is None else previous)
 		month = plan_quota._month_start(now_datetime())
 		before = plan_quota.month_usage(month)
 		key = self.fixture["sessions"]["manager_key"].headers["Authorization"].partition(" ")[2]

@@ -81,6 +81,7 @@ def complete(
 	translation_service=None,
 	speech_locale=None,
 	audio_output=False,
+	max_tools=None,
 ):
 	"""Complete a request on a configured route under the current user's permissions.
 
@@ -122,6 +123,8 @@ def complete(
 		template_options["template_service"] = template_service
 	if locale_reader is not None:
 		template_options["locale_reader"] = locale_reader
+	if max_tools is not None:
+		template_options["max_tools"] = max_tools
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
 
 

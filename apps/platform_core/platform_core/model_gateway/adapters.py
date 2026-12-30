@@ -559,7 +559,24 @@ def _call_id(call, index):
 	return f"call-{index}" if identifier is None else identifier
 
 
+# CC-P372: whether the output limit cut the last answer of this context. complete() keeps its
+# reviewed body unchanged, so _normalize records the stop here and complete_answer reads it.
+_CUT_AT_LIMIT = ContextVar("model_gateway_cut_at_limit", default=False)
+
+
+def cut_at_limit(adapter, body):
+	"""Return True when the provider stopped because the answer reached the output limit."""
+	if adapter == "openai":
+		return body["choices"][0].get("finish_reason") == "length"
+	if adapter == "ollama":
+		return body.get("done_reason") == "length"
+	if adapter == "anthropic":
+		return body.get("stop_reason") == "max_tokens"
+	return body["candidates"][0].get("finishReason") == "MAX_TOKENS"
+
+
 def _normalize(adapter, body):
+	_CUT_AT_LIMIT.set(cut_at_limit(adapter, body))
 	if adapter in {"openai", "ollama"}:
 		message = body["choices"][0]["message"] if adapter == "openai" else body["message"]
 		if message.get("refusal"):
@@ -714,6 +731,15 @@ def complete(
 		pass
 	LOGGER.warning("Model gateway attempt failed: %s", error.code)
 	raise GatewayError(error.code, may_be_billed=error.may_be_billed)
+
+
+def complete_answer(endpoint, model, messages, limit, **options):
+	"""Make one attempt like complete(). An answer cut at the output limit carries truncated=True."""
+	_CUT_AT_LIMIT.set(False)
+	answer = complete(endpoint, model, messages, limit, **options)
+	if _CUT_AT_LIMIT.get():
+		answer["truncated"] = True
+	return answer
 
 
 def list_models(endpoint, *, timeout=10, connect_timeout=5):

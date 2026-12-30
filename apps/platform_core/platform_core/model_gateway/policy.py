@@ -14,6 +14,8 @@ MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
 MANAGERS = {"PLT AI Manager", "System Manager"}
 ROLES = {"user", "assistant", "system"}
+# Tools per request. The Responses endpoint raises it for Flow's assistant (CC-P372).
+MAX_TOOLS = 12
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 # Message content is text, or a list of text and image parts (CC-145).
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
@@ -162,7 +164,17 @@ class Request:
 		)
 
 
-def parse(messages, tools, schema, limit, *, task="completion", speech_locale=None, audio_output=False):
+def parse(
+	messages,
+	tools,
+	schema,
+	limit,
+	*,
+	task="completion",
+	speech_locale=None,
+	audio_output=False,
+	max_tools=MAX_TOOLS,
+):
 	tools = [] if tools is None else tools
 	locale = None if speech_locale is None else canonical_locale(speech_locale)
 	if not (
@@ -175,7 +187,7 @@ def parse(messages, tools, schema, limit, *, task="completion", speech_locale=No
 		and isinstance(messages, list)
 		and 1 <= len(messages) <= 128
 		and isinstance(tools, list)
-		and len(tools) <= 12
+		and len(tools) <= max_tools
 		and (schema is None or isinstance(schema, dict))
 	):
 		raise Denied(400, "invalid_request")

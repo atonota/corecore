@@ -111,6 +111,8 @@ class ModelResult:
 	quality_score: float | None = None
 	# Spoken answer of a speech model, as inline data (CC-P321).
 	audio: dict | None = None
+	# True when the provider stopped at the output limit (CC-P372).
+	truncated: bool = False
 
 	def __post_init__(self):
 		if (
@@ -121,6 +123,7 @@ class ModelResult:
 			or not _count(self.output_tokens)
 			or not _valid_quality_score(self.quality_score)
 			or not _audio(self.audio)
+			or type(self.truncated) is not bool
 		):
 			raise adapters.GatewayError("invalid_response")
 		if self.quality_score is not None:
@@ -138,6 +141,8 @@ class ModelResult:
 			payload["quality_score"] = self.quality_score
 		if self.audio is not None:
 			payload["audio"] = dict(self.audio)
+		if self.truncated:
+			payload["truncated"] = True
 		return payload
 
 
@@ -204,7 +209,7 @@ class HttpProvider(ModelProvider):
 		if isinstance(endpoint, adapters.Endpoint):
 			# The key is read only now, on the site of the request (CC-144).
 			endpoint = endpoint.resolved()
-		return adapters.complete(
+		return adapters.complete_answer(
 			endpoint,
 			model,
 			request.messages,
@@ -224,6 +229,7 @@ class HttpProvider(ModelProvider):
 			tool_calls=tuple(raw.get("tool_calls") or ()),
 			input_tokens=usage.get("input"),
 			output_tokens=usage.get("output"),
+			truncated=raw.get("truncated") is True,
 		)
 
 

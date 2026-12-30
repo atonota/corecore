@@ -6,6 +6,8 @@ The site gives the client a Frappe user key pair in the form `<api_key>:<api_sec
 The provider key of the gateway never leaves the server.
 Frappe checks the pair as it checks `token <api_key>:<api_secret>`, so the user and the
 user's roles stay the same. The hook acts only on POST requests to the Responses endpoint.
+Only users that the site sets aside for Flow may use a bearer key. Such a user is refused on every
+other path, so the same key pair cannot reach /api/resource or another method (CC-P372).
 """
 
 import frappe
@@ -16,8 +18,10 @@ ENDPOINT = "/api/method/platform_core.api.model.responses"
 # The client appends this suffix to its base address. Frappe calls the method before the slash.
 PATHS = frozenset({ENDPOINT, ENDPOINT + "/responses"})
 FLAG = BEARER_KEY_FLAG
-# Site config key. The endpoint stays closed unless the trial site sets it to 1.
+# Site config key. The endpoint stays closed unless the trial site sets it to JSON true.
 SETTING = "model_gateway_responses_enabled"
+# Site config key: JSON list of the users set aside for Flow. They may use only this endpoint.
+USERS_SETTING = "model_gateway_responses_users"
 
 
 def validate_api_key_secret(api_key, api_secret):
@@ -30,7 +34,15 @@ def validate_api_key_secret(api_key, api_secret):
 
 def enabled():
 	"""Return True when this site opened the Responses endpoint. The default is closed."""
-	return frappe.conf.get(SETTING) in (1, "1", True)
+	return frappe.conf.get(SETTING) is True
+
+
+def endpoint_users():
+	"""Return the users that the site set aside for the Responses endpoint."""
+	users = frappe.conf.get(USERS_SETTING)
+	if not isinstance(users, list):
+		return frozenset()
+	return frozenset(user for user in users if isinstance(user, str))
 
 
 def is_endpoint(request):
@@ -41,13 +53,18 @@ def is_endpoint(request):
 def authenticate_request():
 	"""Name the user of a `Bearer <api_key>:<api_secret>` header. Any other request is left as is."""
 	request = getattr(frappe.local, "request", None)
+	if request is None:
+		return
+	if frappe.session.user in endpoint_users() and not is_endpoint(request):
+		# Frappe already named the user from a cookie or a token header. This user may not go on.
+		raise frappe.AuthenticationError
 	if not is_endpoint(request) or not enabled():
 		return
 	scheme, _separator, credential = (frappe.get_request_header("Authorization") or "").partition(" ")
 	api_key, separator, api_secret = credential.partition(":")
 	if scheme.lower() != "bearer" or not separator:
 		return
-	if "cmd" in request.args or "cmd" in frappe.form_dict:
+	if "cmd" in request.args or "cmd" in request.form or "cmd" in frappe.form_dict:
 		# A cmd value makes Frappe run another method as the key's user. Only this endpoint is named.
 		raise frappe.AuthenticationError
 	if frappe.session.user not in ("", "Guest") or request.cookies.get("sid") not in (None, "", "Guest"):
@@ -55,6 +72,9 @@ def authenticate_request():
 		raise frappe.AuthenticationError
 	# Frappe raises AuthenticationError for an unknown key or a wrong secret.
 	validate_api_key_secret(api_key, api_secret)
+	if frappe.session.user not in endpoint_users():
+		# A key of any other user stays a normal Frappe key. It is not a bearer value here.
+		raise frappe.AuthenticationError
 	frappe.local.flags[FLAG] = True
 
 

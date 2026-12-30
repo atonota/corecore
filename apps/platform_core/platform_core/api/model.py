@@ -430,7 +430,8 @@ def responses(**_form) -> Response:
 		if not frappe.has_permission("User", "read", doc=user, user=user):
 			frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 		call = responses_format.read_request(_responses_body())
-		gateway_answer = api.complete(call.route, call.messages, call.tools, call.schema, call.limit)
+		limits = {"max_tools": responses_format.MAX_TOOLS}
+		gateway_answer = api.complete(call.route, call.messages, call.tools, call.schema, call.limit, **limits)
 	except policy.Denied as failure:
 		return _responses_error(failure.status, failure.code, getattr(failure, "retry_after", None))
 	except frappe.PermissionError:

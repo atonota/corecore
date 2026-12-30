@@ -19,6 +19,8 @@ from uuid import uuid4
 from platform_core.model_gateway.policy import Denied
 
 DEFAULT_LIMIT = 1024
+# Flow's built-in assistant offers 25 tools. Other gateway calls keep policy.MAX_TOOLS.
+MAX_TOOLS = 64
 TEXT_PART_TYPES = frozenset({"input_text", "output_text", "text"})
 MESSAGE_ROLES = {"user": "user", "assistant": "assistant", "system": "system", "developer": "system"}
 IMAGE_PREFIX = "data:"
@@ -223,7 +225,11 @@ def _metadata(answer):
 
 
 def write_response(call, answer):
-	"""Return the Responses object of one gateway answer."""
+	"""Return the Responses object of one gateway answer.
+
+	An answer that the provider cut at the output limit is incomplete, as in the Responses format.
+	"""
+	status = "incomplete" if answer.get("truncated") is True else "completed"
 	output = []
 	text = answer.get("text") or ""
 	if text:
@@ -231,7 +237,7 @@ def write_response(call, answer):
 			{
 				"type": "message",
 				"id": "msg_" + uuid4().hex,
-				"status": "completed",
+				"status": status,
 				"role": "assistant",
 				"content": [{"type": "output_text", "text": text, "annotations": []}],
 			}
@@ -251,13 +257,13 @@ def write_response(call, answer):
 		"id": "resp_" + uuid4().hex,
 		"object": "response",
 		"created_at": int(time()),
-		"status": "completed",
+		"status": status,
 		"model": call.route,
 		"output": output,
 		"output_text": text,
 		"usage": _usage(answer.get("usage")),
 		"error": None,
-		"incomplete_details": None,
+		"incomplete_details": {"reason": "max_output_tokens"} if status == "incomplete" else None,
 		"max_output_tokens": call.limit,
 		"metadata": _metadata(answer),
 	}
@@ -295,7 +301,7 @@ def stream_events(response):
 				events, "response.function_call_arguments.done", arguments=output_item["arguments"], **common
 			)
 		_event(events, "response.output_item.done", output_index=index, item=output_item)
-	_event(events, "response.completed", response=response)
+	_event(events, f"response.{response['status']}", response=response)
 	return events
 
 
