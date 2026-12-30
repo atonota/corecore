@@ -1688,6 +1688,7 @@ Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
 Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
 Session token cleanup failed,Oturumun giriş anahtarları silinemedi,platform_core.identity
 Support session key cleanup failed,Destek oturumu anahtarı silinemedi,platform_core.identity
+Support link of a background job is missing,Arka plan işinin destek bağlantısı bulunamadı,platform_core.identity
 Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
 Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
@@ -2498,6 +2499,11 @@ The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.a
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
+Address values are required.,Adres bilgileri gereklidir.,platform_core.party
+These address fields cannot be set here: {0},Bu adres alanları burada değiştirilemez: {0},platform_core.party
+These address fields are required: {0},Bu adres alanları gereklidir: {0},platform_core.party
+Not permitted.,İzin verilmedi.,platform_core.party
+Sign in to continue.,Devam etmek için oturum açın.,platform_core.party
 Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity

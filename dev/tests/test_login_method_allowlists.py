@@ -310,6 +310,9 @@ EXPECTED = {
     # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
     # answer as a reader without permission, so the method is open to guests too (O-82).
     "platform_core.api.record_identity.resolve_record": PUBLIC,
+    # PARTY-05 (CC-P593): a desk user with the party right reads and updates the party addresses.
+    "platform_core.api.party_address.get_preferred_addresses": ADMIN,
+    "platform_core.api.party_address.update_shipping_address": ADMIN,
     # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
     "platform_core.api.help.get_route_help": PANEL,
     # CC-P314 release notes. A signed-in panel account reads the latest release notes in its language.
@@ -412,6 +415,8 @@ EXPECTED = {
     "platform_core.api.support.update_ticket": PANEL,
     # CC-P386: a System Manager or Helpdesk Agent Manager starts the SLA escalation check in Desk.
     "platform_core.api.support.escalate_overdue_tickets": ADMIN,
+    # CC-P387: a Helpdesk agent opens the ticket view in Desk.
+    "platform_core.api.support_agent.get_agent_ticket": ADMIN,
     # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
     "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,

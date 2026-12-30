@@ -1,0 +1,8 @@
+- term_tr: İK profili köprüsü
+  code: hrms_bridge
+  scope: Frappe app
+  definition_tr: Bu uygulama Frappe HR kurulu sitede İK yeteneklerini modüllere listeler.
+- term_tr: Vardiya ataması
+  code: shift_assignment
+  scope: hrms_bridge capability
+  definition_tr: Frappe HR uygulamasının Shift Assignment kayıt türüdür.

@@ -2222,6 +2222,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.support_agent.get_agent_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support_agent.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.support.get_ticket",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/support.py",
@@ -2316,6 +2328,30 @@
         "GET"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.party_address.get_preferred_addresses",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.party_address.update_shipping_address",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "platform_core.api.data_protection.country_rule",
