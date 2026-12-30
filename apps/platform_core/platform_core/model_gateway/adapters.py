@@ -559,15 +559,48 @@ def _call_id(call, index):
 	return f"call-{index}" if identifier is None else identifier
 
 
+# CC-P372: whether the output limit cut the last answer of this context. complete() keeps its
+# reviewed body unchanged, so _normalize records the stop here and complete_answer reads it.
+_CUT_AT_LIMIT = ContextVar("model_gateway_cut_at_limit", default=False)
+
+
+def cut_at_limit(adapter, body):
+	"""Return True when the provider stopped because the answer reached the output limit."""
+	if adapter == "openai":
+		return body["choices"][0].get("finish_reason") == "length"
+	if adapter == "ollama":
+		return body.get("done_reason") == "length"
+	if adapter == "anthropic":
+		return body.get("stop_reason") == "max_tokens"
+	return body["candidates"][0].get("finishReason") == "MAX_TOKENS"
+
+
+def _whole_calls(entries, build, truncated):
+	"""Build each tool call. A call that the output limit cut in half is dropped, not an error."""
+	calls = []
+	for index, entry in enumerate(entries):
+		try:
+			calls.append(build(index, entry))
+		except (KeyError, TypeError, ValueError):
+			if not truncated:
+				raise
+	return calls
+
+
 def _normalize(adapter, body):
+	truncated = cut_at_limit(adapter, body)
+	_CUT_AT_LIMIT.set(truncated)
 	if adapter in {"openai", "ollama"}:
 		message = body["choices"][0]["message"] if adapter == "openai" else body["message"]
 		if message.get("refusal"):
 			raise GatewayError("rejected", may_be_billed=True)
-		calls = [
-			_call(call["function"]["name"], call["function"]["arguments"], _call_id(call, index))
-			for index, call in enumerate(message.get("tool_calls", []))
-		]
+		calls = _whole_calls(
+			message.get("tool_calls", []),
+			lambda index, call: _call(
+				call["function"]["name"], call["function"]["arguments"], _call_id(call, index)
+			),
+			truncated,
+		)
 		if adapter == "openai":
 			usage = body.get("usage") or {}
 			return (
@@ -580,23 +613,28 @@ def _normalize(adapter, body):
 	if adapter == "anthropic":
 		if body.get("stop_reason") == "refusal":
 			raise GatewayError("rejected", may_be_billed=True)
-		parts = body["content"]
+		# A cut answer may come without its content list. It counts as empty.
+		parts = body.get("content", []) if truncated else body["content"]
 		text = "".join(part["text"] for part in parts if part["type"] == "text")
-		calls = [
-			_call(part["name"], part["input"], part["id"]) for part in parts if part["type"] == "tool_use"
-		]
+		calls = _whole_calls(
+			(part for part in parts if part["type"] == "tool_use"),
+			lambda index, part: _call(part["name"], part["input"], part["id"]),
+			truncated,
+		)
 		usage = body.get("usage") or {}
 		return text, calls, usage.get("input_tokens"), usage.get("output_tokens")
 
 	candidate = body["candidates"][0]
 	if candidate.get("finishReason") not in {None, "STOP", "MAX_TOKENS"}:
 		raise GatewayError("rejected", may_be_billed=True)
-	parts = candidate["content"]["parts"]
+	# A cut answer may come without content or parts. They count as empty.
+	parts = candidate.get("content", {}).get("parts", []) if truncated else candidate["content"]["parts"]
 	text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
-	calls = [
-		_call(call["name"], call.get("args", {}), _call_id(call, index))
-		for index, call in enumerate(part["functionCall"] for part in parts if "functionCall" in part)
-	]
+	calls = _whole_calls(
+		(part["functionCall"] for part in parts if "functionCall" in part),
+		lambda index, call: _call(call["name"], call.get("args", {}), _call_id(call, index)),
+		truncated,
+	)
 	usage = body.get("usageMetadata") or {}
 	output = usage.get("candidatesTokenCount")
 	thoughts = usage.get("thoughtsTokenCount")
@@ -714,6 +752,15 @@ def complete(
 		pass
 	LOGGER.warning("Model gateway attempt failed: %s", error.code)
 	raise GatewayError(error.code, may_be_billed=error.may_be_billed)
+
+
+def complete_answer(endpoint, model, messages, limit, **options):
+	"""Make one attempt like complete(). An answer cut at the output limit carries truncated=True."""
+	_CUT_AT_LIMIT.set(False)
+	answer = complete(endpoint, model, messages, limit, **options)
+	if _CUT_AT_LIMIT.get():
+		answer["truncated"] = True
+	return answer
 
 
 def list_models(endpoint, *, timeout=10, connect_timeout=5):
