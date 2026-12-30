@@ -306,6 +306,8 @@ doc_events = {
 		"validate": [
 			"press_tr.lifecycle_periods.validate_settings",
 			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+			# CC-P761: real tenant erasure stays off until its three parts work.
+			"press_tr.press_identity.tenant_erasure.validate_real_erasure_setting",
 		]
 	},
 	# CC-P349: every credit movement carries its accounting class from "Press Settings".
