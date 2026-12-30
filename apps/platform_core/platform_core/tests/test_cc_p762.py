@@ -8,6 +8,7 @@ refused and the company stays closed. Token identities stay out too. All sites a
 """
 
 import ast
+import itertools
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import ClassVar
@@ -138,6 +139,52 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 		# After the withdrawal an ordinary suspension and opening work again.
 		self.identity_sync(site, "suspended")
 		self.assertEqual(self.identity_sync(site, "active")["status"], "active")
+
+	def test_withdrawal_table_keeps_a_suspension_from_before_the_closing(self):
+		for before, day in itertools.product(
+			(company_status.ACTIVE, company_status.SUSPENDED), (0, 21, 32, 33, 40)
+		):
+			site = f"ccp762-{before}-{day}.example.test"
+			with self.subTest(before=before, day=day):
+				self.now = CLOSED_AT
+				self.sites.statuses[site] = before
+				self.identity_sync(site, "closed", withdraw_until=UNTIL)
+				# Day N runs from N - 1 to N days after the closing.
+				self.now = CLOSED_AT + timedelta(days=max(day - 1, 0), hours=12 if day else 0)
+				if day > 32:
+					with self.assertRaises(CompanyClosed):
+						self.identity_sync(site, "active", withdraw=True)
+					self.assertEqual(company_status.service().status(site), company_status.CLOSED)
+					continue
+				reopened = self.identity_sync(site, "active", withdraw=True)
+				self.assertEqual(reopened["status"], before)
+				self.assertEqual(company_status.service().status(site), before)
+				self.assertFalse(self.sites.closing[site])
+				self.assertFalse(self.sites.keep_suspended.get(site, False))
+				# The withdrawn company follows the ordinary rules again.
+				self.assertEqual(self.identity_sync(site, "active")["status"], "active")
+
+	def test_suspension_in_the_period_stays_after_a_withdrawal(self):
+		self.on_day(5)
+		self.assertEqual(self.identity_sync(SITE, "suspended")["status"], "suspended")
+		self.assertTrue(self.sites.keep_suspended[SITE])
+		self.on_day(10)
+		self.assertEqual(self.withdraw()["status"], "suspended")
+		self.assertFalse(company_status.service().access_open(SITE))
+		self.assertNotIn(SITE, {s for s, until in self.sites.withdraw_until.items() if until})
+
+	def test_marked_closing_takes_a_past_end_and_is_closed(self):
+		# Press sent no end, then its period setting was repaired after day 32.
+		site = "ccp762-gec-onarim.example.test"
+		self.sites.statuses[site] = company_status.ACTIVE
+		with self.assertRaises(base.InvalidInput):
+			self.identity_sync(site, "closed", withdraw_until=None)
+		self.on_day(40)
+		self.assertEqual(self.identity_sync(site, "closed", withdraw_until=UNTIL)["status"], "closed")
+		self.assertEqual(self.sites.withdraw_until[site], UNTIL)
+		self.assertEqual(company_status.service().status(site), company_status.CLOSED)
+		with self.assertRaises(CompanyClosed):
+			self.identity_sync(site, "active", withdraw=True)
 
 	def test_tokens_of_a_closing_company_are_refused_but_identity_sync_reopens_it(self):
 		for user in (SERVICE_USER, base.MEMBER):

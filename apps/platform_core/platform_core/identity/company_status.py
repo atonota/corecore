@@ -13,7 +13,9 @@ and it does not go back to suspended either.
 - CC-P762: closing keeps the site suspended until the end of the withdrawal period. Press sends that
   end (`withdraw_until`), so both servers use one period. Only an explicit withdrawal reopens the
   company in the period and removes the end. After it, the company is closed permanently. A separate
-  closing mark keeps a closing without a valid end, so an ordinary `active` cannot open it.
+  closing mark keeps a closing without a valid end, so an ordinary `active` cannot open it. A
+  suspension from before the closing, or one that comes in the period, is kept apart. After a
+  withdrawal that company stays suspended.
 
 The status is kept in the site's own `site_config.json` under `platform_company_status`. Another
 company's site is never read or changed. The store comes in through the constructor, so tests use a
@@ -35,6 +37,7 @@ CLOSED = "closed"
 STATUSES = (ACTIVE, SUSPENDED, CLOSED)
 WITHDRAW_UNTIL_KEY = "platform_company_withdraw_until"
 CLOSING_KEY = "platform_company_closing"
+KEEP_SUSPENDED_KEY = "platform_company_keep_suspended"
 
 
 class SiteStatusStore(Protocol):
@@ -53,6 +56,10 @@ class SiteStatusStore(Protocol):
 	def read_closing(self, site: str, fresh: bool = False) -> bool: ...
 
 	def write_closing(self, site: str, closing: bool) -> None: ...
+
+	def read_keep_suspended(self, site: str, fresh: bool = False) -> bool: ...
+
+	def write_keep_suspended(self, site: str, keep: bool) -> None: ...
 
 
 class SiteConfigStore:
@@ -94,6 +101,18 @@ class SiteConfigStore:
 		mark = 1 if closing else None
 		update_site_config(CLOSING_KEY, mark, validate=False)
 		frappe.local.conf[CLOSING_KEY] = mark
+
+	def read_keep_suspended(self, site: str, fresh: bool = False) -> bool:
+		self._require_current(site)
+		return bool((frappe.get_site_config(cached=False) if fresh else frappe.conf).get(KEEP_SUSPENDED_KEY))
+
+	def write_keep_suspended(self, site: str, keep: bool) -> None:
+		from frappe.installer import update_site_config
+
+		self._require_current(site)
+		mark = 1 if keep else None
+		update_site_config(KEEP_SUSPENDED_KEY, mark, validate=False)
+		frappe.local.conf[KEEP_SUSPENDED_KEY] = mark
 
 	def lock(self, site: str) -> AbstractContextManager:
 		from frappe.utils.synchronization import filelock
@@ -140,7 +159,8 @@ class CompanyStatus:
 
 		A closed company refuses every status except closed with 409 `CompanyClosed`. A closing
 		company opens only with `withdraw=True`. Another `active`, for example after a payment, is
-		refused with 409 and the closing goes on.
+		refused with 409 and the closing goes on. A company that was suspended before the closing,
+		or in it, stays suspended after the withdrawal.
 		"""
 		# Imported here: `session_policy` loads this module on every request and needs only `access_open`.
 		from frappe import _
@@ -185,28 +205,39 @@ class CompanyStatus:
 				# Access stops first. A wrong end is refused, and the company stays out.
 				if current != SUSPENDED:
 					self._store.write(site, SUSPENDED)
+				elif not closing:
+					self._store.write_keep_suspended(site, True)
 				if not closing:
 					self._store.write_closing(site, True)
-				# A repeated closing request keeps the first end.
+				# A repeated closing request keeps the first end. A marked closing also takes an end
+				# that has passed, for example after a period setting was repaired, and is then closed.
 				if not pending:
-					self._store.write_withdraw_until(site, self._valid_end(withdraw_until).isoformat())
+					end = self._valid_end(withdraw_until, past=closing)
+					self._store.write_withdraw_until(site, end.isoformat())
+			elif wanted == SUSPENDED and closing:
+				# A suspension in the period stays after a withdrawal.
+				self._store.write_keep_suspended(site, True)
 			elif current != wanted:
 				# The end goes first, so a broken write never leaves an active company that closes.
 				if pending:
 					self._store.write_withdraw_until(site, None)
 				if closing:
 					self._store.write_closing(site, False)
-				self._store.write(site, wanted)
+				if closing and self._store.read_keep_suspended(site, fresh=True):
+					self._store.write_keep_suspended(site, False)
+					wanted = SUSPENDED
+				else:
+					self._store.write(site, wanted)
 		return {"site": site, "status": wanted, "members_can_request_access": wanted == ACTIVE}
 
 	@staticmethod
-	def _valid_end(withdraw_until: object) -> datetime:
+	def _valid_end(withdraw_until: object, *, past: bool = False) -> datetime:
 		from frappe import _
 
 		from platform_core.identity.exceptions import InvalidInput
 
 		until = parse_withdraw_until(withdraw_until)
-		if until is None or until <= utc_now():
+		if until is None or (until <= utc_now() and not past):
 			frappe.throw(
 				_("Field {0} must be a later date and time.", context="platform_core.identity").format(
 					"withdraw_until"

@@ -574,6 +574,7 @@ The company and the names of the removed records.,Şirket ve kaldırılan kayıt
 The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
 The company name is missing.,Şirket adı eksiktir.,press_tr.openapi
 This organization is closed.,Bu kurum kapalı.,press_tr
+The withdrawal period has ended. The organization stays closed.,Vazgeçme süresi bitti. Kurum kapalı kalır.,press_tr
 "This site belongs to a closed organization. It is archived only after the withdrawal period and a verified offsite backup.","Bu site kapanan bir kuruma aittir. Site yalnız vazgeçme süresi bitince ve dış yedek doğrulanınca arşivlenir.",press_tr
 Records the closure and retention of an organization.,Kurumun kapanışını ve saklama süresini kaydeder.,PTR Organization Closure
 Deletion Date,Silme Günü,PTR Organization Closure

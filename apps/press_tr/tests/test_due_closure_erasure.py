@@ -7,6 +7,7 @@ and deletes nothing. A migration keeps old deletion dates at least six calendar 
 The tests reuse the in-memory Press of CC-30 and CC-P225. All data is invented.
 """
 
+import itertools
 import json
 import sys
 import unittest
@@ -359,18 +360,26 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		with self.assertRaises(self.framework.PermissionError):
 			archive("bench-new")
 
-	def suspend_for_closure(self):
+	def suspend_for_closure(self, suspensions=None):
 		"""Press's daily audit suspends the sites of a disabled team (press/audit.py:636)."""
 		activity = {}
 		for site in self.sites.values():
 			site.unsuspend = Mock(side_effect=lambda reason, site=site: setattr(site, "status", "Active"))
-		for name, reason, when in (
+		for name, reason, when in suspensions or (
 			("a.test", "Disabled Team", self.press.clock_time),
 			("b.test", "Unpaid Invoices", self.press.clock_time),
 		):
-			self.sites[name].status = "Suspended"
+			self.sites[name].status, self.sites[name].suspended_at = "Suspended", when
 			activity[name] = [SimpleNamespace(reason=reason, creation=when)]
-		get_all = self.framework.get_all
+		get_all, set_value = self.framework.get_all, self.framework.db.set_value
+
+		def press_set_value(dt, name, field, new_value=None, update_modified=True):
+			if dt != "Site":
+				return set_value(dt, name, field, new_value)
+			self.assertFalse(update_modified)
+			setattr(self.sites[name], field, new_value)
+
+		self.framework.db.set_value = press_set_value
 
 		def press_get_all(dt, **kw):
 			filters = kw.get("filters", {})
@@ -439,6 +448,120 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		self.assertFalse(again["repeated"])
 		self.assertEqual(self.record["closed_at"], self.press.clock_time)
 		self.assertEqual(json.loads(self.record["pending_backups"]), {"a.test": None, "b.test": None})
+
+
+# The reason and its age at closure of a.test and b.test: open, unpaid invoice, account disabled.
+BEFORE_CLOSURE = {
+	"open": ("Disabled Team", 0),
+	"invoice": ("Unpaid Invoices", 10),
+	"account": ("Account disabled", 5),
+}
+
+
+class WithdrawalTableTest(unittest.TestCase):
+	"""CC-P762: each state before closure, each day and each Press withdrawal path."""
+
+	setUp = archive_base.ClosureArchiveTest.setUp
+	close_event = archive_base.ClosureArchiveTest.close_event
+	start = archive_base.ClosureArchiveTest.start
+	due_closures = archive_base.ClosureArchiveTest.due_closures
+	suspend_for_closure = WithdrawalPeriodArchiveTest.suspend_for_closure
+	enable_team = WithdrawalPeriodArchiveTest.enable_team
+
+	def press_archive_selection(self):
+		"""Press v0.154.1 archive_suspended_sites: suspended over 21 days, closing sites left out."""
+		cutoff = self.press.clock_time - timedelta(days=21)
+		closing = set().union(
+			*(
+				self.closure.waiting_sites(r["team"], r["pending_backups"])
+				for r in self.press.records.values()
+			)
+		)
+		return [
+			s.name
+			for s in self.sites.values()
+			if s.status == "Suspended" and s.suspended_at < cutoff and s.name not in closing
+		]
+
+	def withdraw(self, path):
+		sites = {
+			name: (site.status, site.suspended_at)
+			for name, site in self.sites.items()
+			if name != "other.test"
+		}
+		if path == "reactivate_account":
+			# Press's enable_account unsuspends the disabled team's sites, then saves the Team.
+			for site in self.sites.values():
+				if site.status == "Suspended" and self.reason in ("Disabled Team", "Account disabled"):
+					site.status = "Active"
+		try:
+			self.enable_team()
+		except self.framework.PermissionError:
+			# The refused save rolls back the request.
+			self.press.teams["team-a"]["enabled"] = 0
+			for name, (status, suspended_at) in sites.items():
+				self.sites[name].status, self.sites[name].suspended_at = status, suspended_at
+			raise
+
+	def test_withdrawal_table(self):
+		for before, day, path in itertools.product(
+			BEFORE_CLOSURE, (0, 21, 32, 33, 40), ("Enabled", "reactivate_account")
+		):
+			with self.subTest(before=before, day=day, path=path):
+				self.setUp()
+				self.start(wait=0)
+				closed_at = self.record["closed_at"]
+				self.reason, age = BEFORE_CLOSURE[before]
+				self.suspend_for_closure(
+					[(name, self.reason, closed_at - timedelta(days=age)) for name in ("a.test", "b.test")]
+				)
+				# Day N runs from N - 1 to N days after closure.
+				self.press.clock_time = closed_at + timedelta(days=max(day - 1, 0), hours=12 if day else 0)
+				now, kept = self.press.clock_time, dict(self.record)
+				if day > 32:
+					with self.assertRaises(self.framework.PermissionError):
+						self.withdraw(path)
+					self.assertEqual(self.record, kept)
+					self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+					self.assertEqual(
+						{s.status for s in self.sites.values() if s.team == "team-a"}, {"Suspended"}
+					)
+				else:
+					self.withdraw(path)
+					self.assertIsNone(self.record["delete_on"])
+					for name in ("a.test", "b.test"):
+						site = self.sites[name]
+						self.assertEqual(site.status, "Suspended" if before == "invoice" else "Active")
+						if before == "invoice":
+							# Press waits 21 days again from the withdrawal before it archives.
+							self.assertEqual(site.suspended_at, now)
+				self.assertEqual(self.press_archive_selection(), [])
+				self.press.clock_time = now + timedelta(days=20)
+				self.assertEqual(self.press_archive_selection(), [])
+				for site in self.sites.values():
+					site.archive.assert_not_called()
+
+	def test_withdrawal_on_day_32_opens_and_on_day_33_is_refused(self):
+		for wait, refused in ((31, False), (32, True)):
+			with self.subTest(wait=wait):
+				self.setUp()
+				self.start(wait=wait)
+				delete_on = self.record["delete_on"]
+				if refused:
+					with self.assertRaises(self.framework.PermissionError):
+						self.enable_team()
+					# The legal hold and the deletion date stay.
+					self.assertEqual((self.record["delete_on"], self.record["legal_hold"]), (delete_on, 0))
+				else:
+					self.enable_team()
+					self.assertIsNone(self.record["delete_on"])
+
+	def test_withdrawal_with_a_broken_period_is_refused(self):
+		self.start(wait=3)
+		self.framework.db.get_single_value = lambda doctype, field: "on"
+		with self.assertRaises(self.framework.PermissionError):
+			self.enable_team()
+		self.assertIsNotNone(self.record["delete_on"])
 
 
 if __name__ == "__main__":

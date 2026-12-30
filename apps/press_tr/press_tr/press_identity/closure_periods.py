@@ -7,7 +7,7 @@ least six calendar months after closure, so old records never get an earlier dat
 """
 
 from calendar import monthrange
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import frappe

@@ -257,9 +257,11 @@ def on_team_update(doc, method=None):
 	"""CC-P762 (Team on_update): a withdrawal opens the team again and clears its closure.
 
 	The record stays for its legal hold and counts. Without sites and a deletion date it archives
-	and erases nothing, and a later closure starts from its own day. Before the guard goes, the sites
-	that Press suspended for the closure are unsuspended like Press's enable_account does. If that
-	fails, the error rolls the Team save back, so the closure and its guard stay.
+	and erases nothing, and a later closure starts from its own day. After the withdrawal period, or
+	with a period that cannot be read, the save is refused: the Team form and Press's
+	reactivate_account cannot open the team, and the closure keeps its date. Before the guard goes,
+	the sites that Press suspended for the disabled team are unsuspended like Press's enable_account
+	does. If that fails, the error rolls the Team save back, so the closure and its guard stay.
 	"""
 	if not doc.enabled or not doc.has_value_changed("enabled"):
 		return
@@ -269,31 +271,47 @@ def on_team_update(doc, method=None):
 	if not row:
 		return
 	if row.delete_on:
-		for site in closure_suspended_sites(doc.name, row.closed_at):
-			frappe.get_doc("Site", site).unsuspend(WITHDRAWAL_REASON)
+		refuse_late_withdrawal(row.closed_at)
+		# list-limit: the suspended sites of one team.
+		suspended = frappe.get_all("Site", filters={"team": doc.name, "status": "Suspended"}, pluck="name")
+		now = now_datetime()
+		for site in suspended:
+			if closure_suspension(site):
+				frappe.get_doc("Site", site).unsuspend(WITHDRAWAL_REASON)
+			else:
+				# Press archives a site 21 days after its suspension. The customer, for example with
+				# an unpaid invoice, gets that time again from the withdrawal.
+				frappe.db.set_value("Site", site, "suspended_at", now, update_modified=False)
 	frappe.db.set_value(CLOSURE_DOCTYPE, row.name, {"pending_backups": "{}", "delete_on": None})
 
 
-def closure_suspended_sites(team: str, closed_at) -> list[str]:
-	"""The team's suspended sites whose last suspension came from the disabled team after closure.
+def refuse_late_withdrawal(closed_at) -> None:
+	try:
+		ended = not closed_at or now_datetime() >= withdrawal_end(closed_at)
+	except frappe.ValidationError:
+		ended = True
+	if ended:
+		frappe.throw(
+			_("The withdrawal period has ended. The organization stays closed.", context="press_tr"),
+			frappe.PermissionError,
+		)
 
+
+def closure_suspension(site: str) -> bool:
+	"""True when the last suspension of the site came from a disabled team.
+
+	The customer may have disabled the account before the closure, so the date does not matter.
 	A site suspended for another reason, for example an unpaid invoice, stays suspended.
 	"""
-	# list-limit: the suspended sites of one team.
-	suspended = frappe.get_all("Site", filters={"team": team, "status": "Suspended"}, pluck="name")
-	sites = []
-	for site in suspended:
-		# list-limit: the last suspension of one site.
-		last = frappe.get_all(
-			"Site Activity",
-			filters={"site": site, "action": "Suspend Site"},
-			fields=["reason", "creation"],
-			order_by="creation desc",
-			limit=1,
-		)
-		if last and last[0].reason in CLOSURE_SUSPEND_REASONS and last[0].creation >= closed_at:
-			sites.append(site)
-	return sites
+	# list-limit: the last suspension of one site.
+	last = frappe.get_all(
+		"Site Activity",
+		filters={"site": site, "action": "Suspend Site"},
+		fields=["reason"],
+		order_by="creation desc",
+		limit=1,
+	)
+	return bool(last) and last[0].reason in CLOSURE_SUSPEND_REASONS
 
 
 def waiting_sites(team: str, pending_backups) -> set[str]:

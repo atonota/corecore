@@ -246,6 +246,13 @@
   },
   {
     "doctype": "Site Config Key",
+    "name": "platform_company_keep_suspended",
+    "key": "platform_company_keep_suspended",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
     "name": "platform_company_status",
     "key": "platform_company_status",
     "type": "String",
