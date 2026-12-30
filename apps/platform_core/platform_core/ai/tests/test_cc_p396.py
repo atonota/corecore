@@ -10,7 +10,9 @@ import io
 import json
 import sys
 import unittest
+from http.client import BadStatusLine, RemoteDisconnected
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -23,6 +25,9 @@ CUSTOMER_SITE = "customer.example.test"
 HUF_URL = "https://huf.cc-p396.example.test"
 HUF_HOOK = "platform_core.ai.huf_specialist.declare"
 TURKISH_MESSAGE = "ITEM-396 stok ve onay ak\u0131\u015f\u0131 durumu nedir?"
+OK_REPLY = {"run_id": "run-1", "status": "completed", "output_text": "Ready"}
+# Made-up personal values: a TCKN, a mobile number and an IBAN.
+RAW_PII = ("10000000146", "0532 123 45 67", "TR33 0006 1005 1978 6457 8413 26")
 
 
 def _load_p364():
@@ -38,18 +43,29 @@ def _load_p364():
 
 
 class FakeHufOpener:
-	def __init__(self, reply_body: dict[str, object] | None = None) -> None:
+	def __init__(self, reply_body: object = None) -> None:
+		# A dict is sent as JSON, bytes as they are, an exception is raised. None means HUF is closed.
 		self.reply_body = reply_body
 		self.requests: list[dict[str, str]] = []
+		self.on_open = lambda: None
 
 	def open(self, request, timeout=None):
 		headers = {key.lower(): header_val for key, header_val in request.header_items()}
 		self.requests.append(
-			{"url": request.full_url, "auth": headers.get("authorization", ""), "timeout": str(timeout)}
+			{
+				"url": request.full_url,
+				"auth": headers.get("authorization", ""),
+				"timeout": str(timeout),
+				"body": request.data.decode("utf-8"),
+			}
 		)
+		self.on_open()
 		if self.reply_body is None:
 			raise URLError(ConnectionRefusedError("HUF trial service is closed"))
-		stream = io.BytesIO(json.dumps(self.reply_body).encode("utf-8"))
+		if isinstance(self.reply_body, BaseException):
+			raise self.reply_body
+		raw = self.reply_body if isinstance(self.reply_body, bytes) else json.dumps(self.reply_body).encode()
+		stream = io.BytesIO(raw)
 		stream.status = 200  # type: ignore[attr-defined]
 		return stream
 
@@ -61,6 +77,7 @@ def _trial_record(**overrides: object) -> dict[str, object]:
 		"version": "1.0.0-beta.13",
 		"license": "AGPL-3.0",
 		"source_url": "https://github.com/tridz-dev/huf",
+		"workflows": ["flow_a", "approval_flow"],
 		**overrides,
 	}
 
@@ -101,6 +118,41 @@ class CcP396TrialSite:
 			self._modules.stop()
 
 
+class TokenCache:
+	"""Dict cache for agent token records only; other keys keep the base site's empty cache."""
+
+	def __init__(self, base_cache) -> None:
+		self.base, self.records = base_cache, {}
+
+	def __getattr__(self, name):
+		return getattr(self.base, name)
+
+	def set_value(self, key, cached_record, **_options):
+		if key.startswith("yz_agent_token:"):
+			self.records[key] = cached_record
+
+	def get_value(self, key, **_options):
+		return self.records.get(key)
+
+	def delete_value(self, key):
+		self.records.pop(key, None)
+
+
+def _workflow_plan(p364) -> dict[str, object]:
+	return {
+		"language": "tr",
+		"mode": "delegate",
+		"tasks": [
+			{"id": "stock", "specialist": p364.STOCK, "arguments": {"item_code": "ITEM-396"}},
+			{
+				"id": "workflow",
+				"specialist": "plt_huf_workflow",
+				"arguments": {"workflow_id": "approval_flow", "prompt": "Start approval check"},
+			},
+		],
+	}
+
+
 class HufSpecialistTests(unittest.TestCase):
 	def test_hook_registers_pinned_agpl_http_specialist_on_trial_site_only(self) -> None:
 		hooks_tree = ast.parse((APP_ROOT / "platform_core" / "hooks.py").read_text(encoding="utf-8"))
@@ -131,6 +183,12 @@ class HufSpecialistTests(unittest.TestCase):
 			self.assertEqual(
 				(status["open"], status["source_url"]), (True, "https://github.com/tridz-dev/huf")
 			)
+			# The running HUF version is not checked, so the status calls the version declared.
+			self.assertEqual(
+				(status["declared_version"], status["pinned_commit"]),
+				("1.0.0-beta.13", "f579de2d310fe98c945c16c6fa8d15686001621e"),
+			)
+			self.assertNotIn("version", status)
 			healthy = trial.inner.mcp_call_tool(
 				"plt_huf_workflow", {"workflow_id": "flow_a", "prompt": "Check"}
 			)
@@ -167,18 +225,7 @@ class HufSpecialistTests(unittest.TestCase):
 
 			trial.opener.requests.clear()
 			site.sign_in(trial.p364.MEMBER_EMAIL, language="tr")
-			site.model.plan = {
-				"language": "tr",
-				"mode": "delegate",
-				"tasks": [
-					{"id": "stock", "specialist": trial.p364.STOCK, "arguments": {"item_code": "ITEM-396"}},
-					{
-						"id": "workflow",
-						"specialist": "plt_huf_workflow",
-						"arguments": {"workflow_id": "approval_flow", "prompt": "Start approval check"},
-					},
-				],
-			}
+			site.model.plan = _workflow_plan(trial.p364)
 			reply = site.ask(TURKISH_MESSAGE)
 			self.assertEqual(reply["status"], "partial")
 			self.assertEqual(len(trial.opener.requests), 2)
@@ -200,6 +247,114 @@ class HufSpecialistTests(unittest.TestCase):
 					}
 				],
 			)
+
+	def test_prompt_leaves_masked(self) -> None:
+		with CcP396TrialSite(reply_body=OK_REPLY) as trial:
+			prompt = "Approve the refund for TCKN {0}, phone {1}, IBAN {2}".format(*RAW_PII)
+			reply = trial.inner.mcp_call_tool("plt_huf_workflow", {"workflow_id": "flow_a", "prompt": prompt})
+			self.assertFalse(reply["isError"])
+			sent = trial.opener.requests[0]["body"]
+			for raw_value in RAW_PII:
+				self.assertNotIn(raw_value, sent)
+			self.assertEqual(json.loads(sent)["input"].count("[REDACTED]"), 3)
+
+	def test_huf_token_is_its_own_logged_deleted_and_refused_by_mcp(self) -> None:
+		with CcP396TrialSite(reply_body=OK_REPLY) as trial:
+			frappe, agent_token = trial.inner.frappe, sys.modules["platform_core.ai.agent_token"]
+			cache = TokenCache(frappe.cache)
+			seen: list[dict[str, object]] = []
+			trial.opener.on_open = lambda: seen.append(dict(cache.records))
+			with patch.object(frappe, "cache", cache):
+				reply = trial.inner.mcp_call_tool(
+					"plt_huf_workflow", {"workflow_id": "flow_a", "prompt": "Go"}
+				)
+				self.assertFalse(reply["isError"])
+				token = trial.opener.requests[0]["auth"].removeprefix("Bearer ")
+				(record,) = seen[0].values()
+				self.assertEqual(
+					(record["audience"], record["sid"]), ("specialist:huf_workflow", "cc-p363-session")
+				)
+				self.assertEqual(cache.records, {})
+				issued = [
+					row for row in trial.inner.action_logs if row.get("tool") == "issue_specialist_token"
+				]
+				self.assertEqual([row["decision"] for row in issued], ["allowed"])
+				self.assertNotIn(token, json.dumps(trial.inner.action_logs, default=str))
+
+				# MCP refuses the HUF token even when the site audience is set to the same value.
+				cache.records[agent_token._key(token)] = record
+				trial.inner.conf["ai_agent_audience"] = "specialist:huf_workflow"
+				frappe.request = SimpleNamespace(path=agent_token.MCP_PATH, args={}, cookies={})
+				frappe.local.form_dict = frappe.form_dict = {}
+				with patch.object(frappe, "get_request_header", lambda *_a: f"Bearer {token}"):
+					agent_token.authenticate_request()
+				self.assertIsNone(getattr(frappe.local, "yz_agent", None))
+				self.assertEqual(trial.inner.action_logs[-1]["deny_reason"], "wrong_audience")
+
+				# The token of an active agent is never passed on and no new one is made for it.
+				trial.opener.requests.clear()
+				frappe.local.yz_agent = {
+					"token": agent_token.PREFIX + "existing",
+					"user": trial.p364.MEMBER_EMAIL,
+				}
+				with self.assertRaises(trial.huf.ToolDenied) as denied:
+					trial.huf.run_workflow("flow_a", "Go")
+				self.assertEqual(
+					(denied.exception.code, trial.opener.requests), ("identity_not_propagated", [])
+				)
+
+	def test_parallel_reads_keep_the_real_session_id(self) -> None:
+		with CcP396TrialSite() as trial:
+			session = SimpleNamespace(user=trial.p364.MEMBER_EMAIL, sid="real-sid")
+			framework = SimpleNamespace(local=SimpleNamespace(site=TRIAL_SITE), session=session)
+			framework.init = framework.connect = framework.destroy = lambda *_a, **_k: None
+
+			def set_user(user):
+				# Frappe's `set_user` makes the user name the session ID.
+				framework.session = SimpleNamespace(user=user, sid=user)
+
+			framework.set_user = set_user
+			runner = trial.inner.conductor.SiteParallelRunner(site_framework=framework)
+			outcomes = runner.run_all([lambda: framework.session.sid, lambda: framework.session.sid])
+			self.assertEqual(outcomes, [(True, "real-sid"), (True, "real-sid")])
+
+	def test_unclear_huf_outcome_is_not_repeated(self) -> None:
+		for unclear in (
+			TimeoutError("timed out"),
+			URLError(TimeoutError("timed out")),
+			RemoteDisconnected("gone"),
+		):
+			with self.subTest(error=type(unclear).__name__), CcP396TrialSite(reply_body=unclear) as trial:
+				trial.inner.sign_in(trial.p364.MEMBER_EMAIL, language="tr")
+				trial.inner.model.plan = _workflow_plan(trial.p364)
+				reply = trial.inner.ask(TURKISH_MESSAGE)
+				self.assertEqual(reply["status"], "partial")
+				self.assertEqual(len(trial.opener.requests), 1)
+				self.assertEqual(reply["missing"][0]["reason_code"], "specialist_result_unknown")
+
+	def test_bad_http_and_deep_json_replies_are_reported(self) -> None:
+		deep_json = b"[" * 100_000 + b"]" * 100_000
+		for bad_reply in (BadStatusLine("HXXP/9"), deep_json, b"not json", {"run_id": "run-1"}):
+			with self.subTest(reply=str(bad_reply)[:20]), CcP396TrialSite(reply_body=bad_reply) as trial:
+				reply = trial.inner.mcp_call_tool(
+					"plt_huf_workflow", {"workflow_id": "flow_a", "prompt": "Go"}
+				)
+				self.assertTrue(reply["isError"])
+				self.assertEqual(reply["structuredContent"]["error"]["code"], "specialist_result_unknown")
+
+	def test_only_listed_workflows_run(self) -> None:
+		for workflows, workflow_id in (([], "flow_a"), (None, "flow_a"), (["flow_a"], "other_flow")):
+			record = _trial_record(workflows=workflows)
+			with (
+				self.subTest(workflows=workflows),
+				CcP396TrialSite(trial_settings=record, reply_body=OK_REPLY) as trial,
+			):
+				reply = trial.inner.mcp_call_tool(
+					"plt_huf_workflow", {"workflow_id": workflow_id, "prompt": "Go"}
+				)
+				self.assertTrue(reply["isError"])
+				self.assertEqual(reply["structuredContent"]["error"]["code"], "permission")
+				self.assertEqual(trial.opener.requests, [])
 
 	def test_trial_site_restores_every_module_it_loads_or_fakes(self) -> None:
 		with patch.dict(sys.modules):

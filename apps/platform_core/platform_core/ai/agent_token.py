@@ -6,6 +6,8 @@ the cache for a limited time and is removed by itself. There is no scheduled cle
 
 import hashlib
 import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import frappe
@@ -23,6 +25,8 @@ TTL_SECONDS = 300
 MAX_CALLS = 20
 MCP_PATH = "/api/method/platform_core.api.ai.mcp"
 DEFAULT_AUDIENCE = "agent-service"
+# Tokens sent out to a specialist service carry this audience. The MCP entry never accepts them.
+SPECIALIST_AUDIENCE_PREFIX = "specialist:"
 
 
 def _key(token: str, suffix: str = "") -> str:
@@ -51,33 +55,31 @@ def issue() -> dict:
 	return {"token": token, "expires_in": TTL_SECONDS, "max_calls": MAX_CALLS, "audience": audience}
 
 
-def issue_for_specialist() -> str:
-	"""Issue or reuse a user-scoped agent token for an outbound specialist call."""
+@contextmanager
+def specialist_token(specialist: str) -> Iterator[str]:
+	"""Issue a token for one outbound specialist call and delete it when the call ends.
+
+	The audience names the specialist, so the MCP entry refuses the token (decision 0002).
+	As in `issue`, only a human session gets one. The token of an active agent is never passed on.
+	"""
 	# Imported here so the inbound token check keeps its narrow dependency on the errors module.
 	from platform_core.ai.errors import ToolDenied
 
-	active_agent = getattr(frappe.local, "yz_agent", None)
-	if isinstance(active_agent, dict) and isinstance(active_agent.get("token"), str):
-		return active_agent["token"]
-	user = getattr(getattr(frappe, "session", None), "user", None)
-	sid = getattr(getattr(frappe, "session", None), "sid", None)
-	if (
-		not isinstance(user, str)
-		or user in ("", "Guest", "Administrator")
-		or not isinstance(sid, str)
-		or not sid
-	):
+	user, sid = frappe.session.user, getattr(frappe.session, "sid", None)
+	if access.principal() != access.HUMAN or user == "Administrator" or not sid or sid == user:
+		access.record_denial("auth", "identity_not_propagated", tool="issue_specialist_token")
 		raise ToolDenied(
 			"identity_not_propagated",
 			_("A specialist must run as the signed-in user, not a shared account.", context=CONTEXT),
 		)
 	token = PREFIX + secrets.token_urlsafe(32)
-	frappe.cache.set_value(
-		_key(token), {"user": user, "sid": sid, "audience": _audience()}, expires_in_sec=TTL_SECONDS
-	)
-	if callable(counter_writer := getattr(frappe.cache, "set", None)):
-		counter_writer(frappe.cache.make_key(_key(token, ":calls")), MAX_CALLS, ex=TTL_SECONDS)
-	return token
+	record = {"user": user, "sid": sid, "audience": SPECIALIST_AUDIENCE_PREFIX + specialist}
+	frappe.cache.set_value(_key(token), record, expires_in_sec=TTL_SECONDS)
+	access.record("auth", decision="allowed", tool="issue_specialist_token")
+	try:
+		yield token
+	finally:
+		frappe.cache.delete_value(_key(token))
 
 
 def _bearer() -> str | None:
@@ -129,7 +131,12 @@ def authenticate_request() -> None:
 	if not record:
 		return
 	audience = _audience()
-	if not isinstance(record.get("audience"), str) or record["audience"] != audience:
+	token_audience = record.get("audience")
+	if (
+		not isinstance(token_audience, str)
+		or token_audience != audience
+		or token_audience.startswith(SPECIALIST_AUDIENCE_PREFIX)
+	):
 		_log_denied(record, "wrong_audience")
 		return
 	# If there is a `cmd` field, Frappe ignores the path and runs that function (`frappe/app.py`).

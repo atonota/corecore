@@ -2522,3 +2522,5 @@ Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat 
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
 The HUF workflow service is not available.,HUF iş akışı hizmetine şu anda ulaşılamıyor.,platform_core.ai
+"The HUF workflow may have run, so it is not started again.",HUF iş akışı çalışmış olabilir. Bu yüzden yeniden başlatılmaz.,platform_core.ai
+Workflow {0} is not on the HUF list of this site.,{0} iş akışı bu sitenin HUF listesinde yok.,platform_core.ai

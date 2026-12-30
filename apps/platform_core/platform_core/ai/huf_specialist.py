@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -14,6 +16,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 from pydantic import BaseModel, ConfigDict, Field
+
+from platform_core.privacy.masking import mask_text
 
 from . import access, agent_token
 from .errors import CONTEXT, ToolDenied
@@ -28,6 +32,11 @@ SOURCE_URL = "https://github.com/tridz-dev/huf"
 API_RUN_PATH = "/huf/api/v1/responses"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 MAX_RESPONSE_BYTES = 64 * 1024
+# HUF may have run the workflow, so the conductor must not send the same POST again.
+RESULT_UNKNOWN_CODE = "specialist_result_unknown"
+# Named tuples keep the file readable for the security scan, which still runs on Python 3.12.
+_INVALID_JSON = (ValueError, RecursionError)
+_REPLY_BROKEN = (HTTPException, OSError)
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -55,12 +64,16 @@ class HufTrialSettings:
 	version: str
 	source_url: str
 	license: str
+	# Workflow IDs this site may run. An empty list lets no workflow run.
+	workflows: frozenset[str] = frozenset()
 
 	@classmethod
 	def parse(cls, raw_record: Any) -> HufTrialSettings | None:
 		if not isinstance(raw_record, Mapping):
 			return None
-		fields = {name: raw_record.get(name) for name in cls.__dataclass_fields__}
+		fields = {
+			name: raw_record.get(name) for name in ("site", "service_url", "version", "source_url", "license")
+		}
 		if not all(isinstance(entry, str) and entry.strip() for entry in fields.values()):
 			return None
 		if (origin := _valid_https_url(fields["service_url"].strip())) is None:
@@ -71,6 +84,7 @@ class HufTrialSettings:
 			fields["version"].strip(),
 			fields["source_url"].strip().rstrip("/"),
 			fields["license"].strip(),
+			_workflow_list(raw_record.get("workflows")),
 		)
 		return (
 			parsed
@@ -78,6 +92,12 @@ class HufTrialSettings:
 			== (PINNED_VERSION, REQUIRED_LICENSE, SOURCE_URL)
 			else None
 		)
+
+
+def _workflow_list(raw_list: Any) -> frozenset[str]:
+	if not isinstance(raw_list, list) or not all(isinstance(entry, str) for entry in raw_list):
+		return frozenset()
+	return frozenset(entry.strip() for entry in raw_list if entry.strip())
 
 
 class HufWorkflowArguments(BaseModel):
@@ -129,24 +149,38 @@ class HufHttpClient:
 					http_reply.read(MAX_RESPONSE_BYTES + 1),
 				)
 		except HTTPError as http_error:
+			# HUF answered with an error status, so it did not run the workflow.
 			http_error.close()
 			raise self._unavailable() from None
-		except (URLError, TimeoutError, OSError):
+		except URLError as url_error:
+			# A refused or unresolved connection never reached HUF. A timeout may have.
+			if isinstance(url_error.reason, TimeoutError):
+				raise self.result_unknown() from None
 			raise self._unavailable() from None
+		except _REPLY_BROKEN:
+			# The request was sent and the reply broke off or timed out.
+			raise self.result_unknown() from None
 		if status_code != 200 or len(raw_bytes) > MAX_RESPONSE_BYTES:
-			raise self._unavailable()
+			raise self.result_unknown()
 		try:
 			decoded = json.loads(raw_bytes)
-		except ValueError:
-			raise self._unavailable() from None
+		except _INVALID_JSON:
+			raise self.result_unknown() from None
 		if not isinstance(decoded, dict):
-			raise self._unavailable()
+			raise self.result_unknown()
 		return decoded
 
 	@staticmethod
 	def _unavailable() -> ToolDenied:
 		return ToolDenied(
 			"specialist_error", _("The HUF workflow service is not available.", context=CONTEXT)
+		)
+
+	@staticmethod
+	def result_unknown() -> ToolDenied:
+		return ToolDenied(
+			RESULT_UNKNOWN_CODE,
+			_("The HUF workflow may have run, so it is not started again.", context=CONTEXT),
 		)
 
 
@@ -156,13 +190,13 @@ class HufSpecialist:
 		*,
 		settings_reader: Callable[[], Any] | None = None,
 		site_reader: Callable[[], str | None] | None = None,
-		token_issuer: Callable[[], str] = agent_token.issue_for_specialist,
+		token_scope: Callable[[str], AbstractContextManager[str]] = agent_token.specialist_token,
 		http_client: HufHttpClient | None = None,
 		conversation_reader: Callable[[], str | None] = access.session_id,
 	) -> None:
 		self._settings_reader = settings_reader or (lambda: frappe.conf.get(TRIAL_CONFIG_KEY))
 		self._site_reader = site_reader or (lambda: getattr(frappe.local, "site", None))
-		self._token_issuer = token_issuer
+		self._token_scope = token_scope
 		self._http_client = http_client or HufHttpClient()
 		self._conversation_reader = conversation_reader
 
@@ -172,12 +206,16 @@ class HufSpecialist:
 		return parsed if parsed is not None and parsed.site == self._site_reader() else None
 
 	def status(self) -> dict[str, Any]:
-		"""Return the pinned version, license, source URL and trial status of HUF."""
+		"""Return the declared version, pinned commit, license, source URL and trial status of HUF.
+
+		The running service is not asked for its version, so the version is the declared one.
+		"""
 		open_settings = self.open_settings()
 		return {
 			"specialist": SPECIALIST_NAME,
 			"open": open_settings is not None,
-			"version": PINNED_VERSION,
+			"declared_version": PINNED_VERSION,
+			"pinned_commit": PINNED_COMMIT,
 			"license": REQUIRED_LICENSE,
 			"source_url": SOURCE_URL,
 			"service_url": open_settings.service_url if open_settings is not None else None,
@@ -190,20 +228,29 @@ class HufSpecialist:
 				"specialist_disabled",
 				_("Specialist {0} is switched off.", context=CONTEXT).format(SPECIALIST_NAME),
 			)
+		if workflow_id not in open_settings.workflows:
+			raise ToolDenied(
+				"permission",
+				_("Workflow {0} is not on the HUF list of this site.", context=CONTEXT).format(workflow_id),
+			)
 		active_conversation = self._conversation_reader()
-		reply = self._http_client.post_json(
-			f"{open_settings.service_url}{API_RUN_PATH}",
-			{"agent_id": workflow_id, "input": prompt, "conversation_id": active_conversation},
-			bearer_token=self._token_issuer(),
-			timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
-			conversation_id=active_conversation,
-		)
+		# HUF is an outside service. Like every model path, it gets the shared mask (privacy/masking.py).
+		outbound = {
+			"agent_id": workflow_id,
+			"input": mask_text(prompt),
+			"conversation_id": active_conversation,
+		}
+		with self._token_scope(SPECIALIST_SHORT_NAME) as bearer_token:
+			reply = self._http_client.post_json(
+				f"{open_settings.service_url}{API_RUN_PATH}",
+				outbound,
+				bearer_token=bearer_token,
+				timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
+				conversation_id=active_conversation,
+			)
 		run_id, run_status, output_text = reply.get("run_id"), reply.get("status"), reply.get("output_text")
 		if not all(isinstance(part, str) and part.strip() for part in (run_id, run_status, output_text)):
-			raise ToolDenied(
-				"invalid_specialist_output",
-				_("Specialist {0} returned an invalid output.", context=CONTEXT).format(SPECIALIST_NAME),
-			)
+			raise HufHttpClient.result_unknown()
 		return {
 			"run_id": run_id.strip(),
 			"status": run_status.strip(),

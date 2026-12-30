@@ -982,6 +982,7 @@ components:
         - source_not_verified
         - specialist_disabled
         - specialist_error
+        - specialist_result_unknown
         - identity_propagation_missing
         - identity_not_propagated
         - identity_changed
