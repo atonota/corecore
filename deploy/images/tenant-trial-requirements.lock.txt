@@ -1,6 +1,7 @@
 # Runtime packages of the trial image outside the tenant image, with hashes for linux x86_64 and
 # aarch64 on Python 3.14: the dependencies of Helpdesk v16.4.0 (textblob) and Telephony (twilio,
-# bleach) with their own dependencies (CC-P385), and of Raven v3.3.0 (CC-P439). blurhash-python has
+# bleach) with their own dependencies (CC-P385), of Raven v3.3.0 (CC-P439) and of Frappe Wiki v3.7.0
+# (CC-P444: markdown-it-py, mdit-py-plugins, mdurl, nh3~=0.3.7). blurhash-python has
 # no Python 3.14 wheel, so its source archive is pinned. The release image does not install them.
 aiohappyeyeballs==2.7.1 \
     --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472
@@ -48,16 +49,25 @@ jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
 magika==1.0.3 \
     --hash=sha256:938d8e033953f2ddeb8c35dc423aa289ca116bfa7a71a778f6e77460f9025803
+markdown-it-py==4.3.0 \
+    --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa
 markitdown==0.1.10 \
     --hash=sha256:06972598b8181beac613fb4187625516f88f9c541a62db667a53f0b7edba7a1d
 mcp==2.4.1 \
     --hash=sha256:172d0b4eca9ec477363d66482792d4f94fffed40d63983403bf4ed9d179f0681
 mcp-types==2.4.1 \
     --hash=sha256:7de6ba58ee5448a5609e7b78781c84bea90d6dbf624eaee0f62ff1adc8be8f3a
+mdit-py-plugins==0.7.0 \
+    --hash=sha256:7f8e30403f3dd8bfe3afcdcbc6e61066d3f2e714167507b9c26eb385ec399353
+mdurl==0.1.2 \
+    --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8
 multidict==7.3.0 \
     --hash=sha256:59eeca80a385c149e0edc52565664287015d73c89bc16a92dbce6fca1544ff69 \
     --hash=sha256:8045063a3dcfa4f4451319c1883ae9cc26b3f2168404395bae3e52e7435e0e63 \
     --hash=sha256:d1d864bdcc5bc0e1cbd1d0c2a4ade7ce7e5474955440a60fb1fd6d0196657fdb
+nh3==0.3.8 \
+    --hash=sha256:3e97326a8c7b537b5583aad483f249d7c8d0398fbf7b61a995fc508ffdc0d2ee \
+    --hash=sha256:92455caf010434168c26d5b2fd523bd588fce796b1a8067fef0a51f9e88f5cf7
 nltk==3.10.4 \
     --hash=sha256:769ba5413f265b7d3e87cd163cc28efa01e29eeef8bb6080bc907949d9fcfb51
 openai==3.76.1 \

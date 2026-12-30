@@ -16,6 +16,12 @@ COPY --chown=frappe:frappe contracts/platform_core-model-gateway.openapi.yaml co
 # Ruff matches the version supplied by bench new-app. No Git hooks are installed.
 # Build every installed app, as deploy/images/tenant.Dockerfile does. Without a build, assets.json has no
 # entry for the app bundles and the page requests the bare bundle path, which returns 404 (AJA-511).
+# Frappe Wiki v3.7.0 (CC-P444, docs/decisions/0050-frappe-wiki.md): the same pin as deploy/images/tenant-trial.Dockerfile.
+ARG WIKI_TAG=v3.7.0
+ARG WIKI_COMMIT=4ddc7dc06fcc4585eb293f5d3a5932abe43ab35c
+RUN git clone --depth 1 --branch "$WIKI_TAG" https://github.com/frappe/wiki.git apps/wiki \
+    && test "$(git -C apps/wiki rev-parse HEAD)" = "$WIKI_COMMIT" \
+    && (cd apps/wiki && yarn install --frozen-lockfile && cd frontend && yarn install --frozen-lockfile)
 # Helpdesk v16.4.0 and Telephony (CC-P385, docs/decisions/0048-helpdesk-telephony-trial.md): separate apps
 # from their own repositories at pinned commits. AGPL-3.0; their code is not changed or copied into our apps.
 # Helpdesk requires Frappe >=16.68,<17 and Telephony. Only this development image and the trial image carry them.
@@ -45,11 +51,11 @@ COPY deploy/images/tenant-requirements.lock.txt deploy/images/tenant-trial-requi
 # The Helpdesk page reads socketio_port from common_site_config.json at build time.
 RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
-    && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
+    && uv pip install --python env/bin/python --no-deps -e apps/platform_core -e apps/wiki \
     && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/raven \
     && uv pip install --python env/bin/python --no-deps /workspace/libs/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
-    && printf '\ntr_localization\nplatform_core\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
+    && printf '\ntr_localization\nplatform_core\nwiki\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
-    && bench build --apps platform_core,tr_localization,telephony,helpdesk,raven
+    && bench build --apps platform_core,tr_localization,wiki,telephony,helpdesk,raven
