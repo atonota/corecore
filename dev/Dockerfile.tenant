@@ -16,7 +16,7 @@ COPY --chown=frappe:frappe contracts/platform_core-model-gateway.openapi.yaml co
 # Ruff matches the version supplied by bench new-app. No Git hooks are installed.
 # Build every installed app, as deploy/images/tenant.Dockerfile does. Without a build, assets.json has no
 # entry for the app bundles and the page requests the bare bundle path, which returns 404 (AJA-511).
-# Frappe Wiki v3.7.0 (CC-P444, docs/decisions/0050-frappe-wiki.md): the same pin as deploy/images/tenant.Dockerfile.
+# Frappe Wiki v3.7.0 (CC-P444, docs/decisions/0050-frappe-wiki.md): the same pin as deploy/images/tenant-trial.Dockerfile.
 ARG WIKI_TAG=v3.7.0
 ARG WIKI_COMMIT=4ddc7dc06fcc4585eb293f5d3a5932abe43ab35c
 RUN git clone --depth 1 --branch "$WIKI_TAG" https://github.com/frappe/wiki.git apps/wiki \

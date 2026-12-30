@@ -1,15 +1,3 @@
-# Runtime packages outside the base image, with hashes for linux x86_64 and aarch64 on Python 3.14.
-# Frappe Wiki v3.7.0 (CC-P444) needs markdown-it-py, mdit-py-plugins and nh3~=0.3.7; mdurl is a
-# dependency of markdown-it-py. duckdb comes with Frappe.
 defusedxml==0.7.1 \
     --hash=sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69 \
     --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
-markdown-it-py==4.3.0 \
-    --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa
-mdit-py-plugins==0.7.0 \
-    --hash=sha256:7f8e30403f3dd8bfe3afcdcbc6e61066d3f2e714167507b9c26eb385ec399353
-mdurl==0.1.2 \
-    --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8
-nh3==0.3.8 \
-    --hash=sha256:3e97326a8c7b537b5583aad483f249d7c8d0398fbf7b61a995fc508ffdc0d2ee \
-    --hash=sha256:92455caf010434168c26d5b2fd523bd588fce796b1a8067fef0a51f9e88f5cf7

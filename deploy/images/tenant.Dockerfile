@@ -36,22 +36,13 @@ COPY --chown=1000:0 apps/tr_localization /home/frappe/frappe-bench/apps/tr_local
 COPY --chown=1000:0 contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml /home/frappe/frappe-bench/contracts/
 # The critical message list (CC-P429): term overrides and the translation review report read it.
 COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml contracts/critical_messages.json /home/frappe/frappe-bench/apps/platform_core/contracts/
-# Frappe Wiki (CC-P444, docs/decisions/0050-frappe-wiki.md): a separate MIT app from its own
-# repository at a pinned commit. Its code is not changed or copied into our apps. Wiki v3.7.0
-# requires Frappe >=15.0.0,<=17.0.0-dev. A moved tag stops the build.
-ARG WIKI_TAG=v3.7.0
-ARG WIKI_COMMIT=4ddc7dc06fcc4585eb293f5d3a5932abe43ab35c
-RUN git clone --depth 1 --branch "$WIKI_TAG" https://github.com/frappe/wiki.git apps/wiki \
-    && test "$(git -C apps/wiki rev-parse HEAD)" = "$WIKI_COMMIT" \
-    && (cd apps/wiki && yarn install --frozen-lockfile && cd frontend && yarn install --frozen-lockfile)
 COPY deploy/images/tenant-requirements.lock.txt /tmp/tenant-requirements.lock.txt
 RUN uv pip install --python env/bin/python --require-hashes -r /tmp/tenant-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
-    && uv pip install --python env/bin/python --no-deps -e apps/wiki \
     && uv pip install --python env/bin/python --no-deps /tmp/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /tmp/atonota_login \
     && uv pip check --python env/bin/python \
     && rm -rf /tmp/oidc_verify /tmp/atonota_login \
-    && printf '\ntr_localization\nplatform_core\nwiki\n' >> sites/apps.txt \
-    && bench build --apps platform_core,tr_localization,wiki
+    && printf '\ntr_localization\nplatform_core\n' >> sites/apps.txt \
+    && bench build --apps platform_core,tr_localization
