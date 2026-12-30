@@ -256,6 +256,17 @@ Takım sahibi ya da takım yöneticisi plan ödemesini `press_tr.api.billing.sta
 4. Aynı anahtarla gelen ikinci istek aynı formu alır. Sunucu ilk isteğin fiyatını korur. Plan fiyatı arada değişse de ikinci ödeme kaydı açılmaz.
 5. Dönüş adresi panelin adresinde olmalıdır. Başka bir adres 422 kodu alır.
 6. Kart bilgisini iyzico'nun kendi sayfası alır. Sunucu kart bilgisini almaz ve saklamaz.
+7. İstek `market` ve `method` alanlarını taşır (CC-P290). Yöntem o pazarda açık olmalıdır.
+8. Yöntem kapalıysa sunucu kayıt yazmaz. Sunucu 422 kodu döner. Yanıttaki `payment_error.code` değeri `PaymentMethodClosed` olur.
+9. Pazar kapalıysa da sunucu 422 kodu döner. Bu durumda kod `PaymentMarketClosed` olur.
+10. Eski panel iki alanı da göndermez. Bu durumda sunucu `TR` pazarını ve `card` yöntemini kullanır.
+11. Her ödeme sağlayıcısı sözleşme metinlerinin onayını ister (CC-P214). Onay yoksa kayıt yazılmaz ve ödeme başlamaz.
+
+Açık yöntemleri `press_tr/config/payment_methods.json` dosyası belirler. Her yöntem bir sağlayıcı adı taşır. Sağlayıcı ödemeyi başlatır ve ödemenin durumunu bildirir. İlk sağlayıcı iyzico'dur. `payment_providers` site ayarı bir sağlayıcı adına başka bir sınıf bağlayabilir. Örneğin deneme sitesi iyzico yerine sahte sağlayıcıyı kullanır. Sahte sağlayıcı yalnız `allow_tests` ayarı açık sitede çalışır.
+
+Sağlayıcı başarılı ödemeyi bildirince sunucu sağlayıcıya ödemenin durumunu yeniden sorar. Sunucu kullanım hakkını bir kez yazar. Aynı bildirim ikinci kez gelirse ikinci dönem ve ikinci e-posta oluşmaz.
+
+Takım sahibi ya da takım yöneticisi bir pazarın açık yöntemlerini `press_tr.api.billing.list_payment_methods` ucuyla okur. Bu uç bir şey değiştirmez.
 
 Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.billing.get_checkout_status` ucuyla okur. Bu uç bir şey değiştirmez. Başka bir takımın ödemesi bilinmeyen ödeme gibi 404 kodu alır.
 
@@ -346,6 +357,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Yönetim: müşteri bakiyesi ve açık faturalar | `press_tr.api.ops.customer_billing` | okuma | hayır | gerekmez | gerekmez | var |
 | Yönetim: bekleyen banka transferleri | `press_tr.api.ops.list_pending_transfers` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: taksit seçeneklerini görme | `press_tr.api.billing.get_installment_options` | okuma | hayır | gerekmez | gerekmez | var |
+| Plan satın alma: ödeme yöntemlerini görme | `press_tr.api.billing.list_payment_methods` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |

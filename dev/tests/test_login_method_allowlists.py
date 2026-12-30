@@ -206,6 +206,8 @@ EXPECTED = {
     "press_tr.api.billing.delete_stored_card": PANEL,
     # CC-P209: a team owner or admin reads the installment terms of a plan.
     "press_tr.api.billing.get_installment_options": PANEL,
+    # CC-P290: a team owner or admin reads the open payment methods of a market.
+    "press_tr.api.billing.list_payment_methods": PANEL,
     # CW-P40: a team owner lists the open support requests of the own teams.
     "press_tr.api.support_requests.list_open_requests": PANEL,
     # CW-P47: a signed-in customer reads the service announcements.
