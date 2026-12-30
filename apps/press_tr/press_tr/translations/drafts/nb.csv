@@ -561,8 +561,6 @@ Deletion Date,Slettedato,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Slutten på oppbevaringsperioden. Stenging sletter ikke data.,PTR Organization Closure,needs_review
 Pending Backups,Ventende sikkerhetskopier,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Nettsteder som venter på verifisering av sikkerhetskopi utenfor stedet.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Oppbevaring etter organisasjonsstenging (dager),Press Settings,needs_review
-Set a positive closure retention period.,Sett en positiv oppbevaringsperiode etter stenging.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Press-teamet til den stengte organisasjonen.,PTR Organization Closure,needs_review
 Organization ID,Organisasjons-ID,PTR Organization Closure,needs_review
@@ -885,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Navnet på PTR Organizatio
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Slettingsresultatet. Erased er false og en årsak oppgis når ingenting ble slettet.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Navnet på den signerte PTR Tenant Erasure-posten.,press_tr.openapi,needs_review
 Why nothing was deleted.,Hvorfor ingenting ble slettet.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Den som kaller er ikke en System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Stengingsnavnet mangler, stengingen finnes ikke, Keycloak-administratortjenestekontoen er ikke satt, eller Keycloak avviste en forespørsel.",press_tr.openapi,needs_review
 Your card payment did not go through,Kortbetalingen din gikk ikke gjennom,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Vi kunne ikke trekke {0} TRY fra det lagrede kortet ditt for faktura {1}. Vi prøver igjen. Du kan også betale fra faktureringssiden.,press_tr,needs_review
