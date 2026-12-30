@@ -38,6 +38,7 @@ FIELD_VALUES = {
 	**{key: (1, 0) for key in CHECKS},
 	"fieldtype": ("Small Text", "Data"),
 	"length": (200, 0),
+	"permlevel": (1, 0),
 }
 PROPERTY_VALUES = {"label": ("Tenant Label", ""), "hidden": ("1", "0")}
 # (case, snapshot, release file, live, kept); "v" is the filled value and "e" the empty one.
@@ -70,6 +71,12 @@ class TestOneReconcileRule(unittest.TestCase):
 	"""Findings 1 and 2: one rule for every key, setting, empty value and deletion."""
 
 	def test_cc_p719_every_key_setting_and_deletion_follows_one_rule(self) -> None:
+		"""A release file may write a tenant row with `is_system_generated` on; the rule is the same."""
+		for flag in (0, 1):
+			with self.subTest(is_system_generated=flag):
+				self._walk_every_key(flag)
+
+	def _walk_every_key(self, flag: int) -> None:
 		old_fields, live_fields, old_props, live_props, writes, expected = [], [], [], [], [], {}
 		self.assertEqual(set(FIELD_VALUES), set(VALUE_KEYS))
 		for key, values in FIELD_VALUES.items():
@@ -77,7 +84,7 @@ class TestOneReconcileRule(unittest.TestCase):
 				pick = dict(zip("ve", values, strict=True))
 				name = f"custom_{key}_{case}"
 				old_fields.append(_field(name, **{key: pick[old]}))
-				live_fields.append(_field(name, **{key: pick[live]}))
+				live_fields.append(_field(name, is_system_generated=flag, **{key: pick[live]}))
 				if app is not NO_APP:
 					writes.append(_write(name, **{key: pick[app]}))
 				expected[("field", name, key)] = pick[kept]
@@ -86,7 +93,7 @@ class TestOneReconcileRule(unittest.TestCase):
 				pick = dict(zip("ve", values, strict=True))
 				name = f"title_{prop}_{case}"
 				old_props.append(_prop(name, prop, pick[old]))
-				live_props.append(_prop(name, prop, pick[live]))
+				live_props.append({**_prop(name, prop, pick[live]), "is_system_generated": flag})
 				if app is not NO_APP:
 					writes.append(_write(name, "property_setter", setter={prop: pick[app]}))
 				expected[("property", name, prop)] = pick[kept]
@@ -117,6 +124,11 @@ class TestOneReconcileRule(unittest.TestCase):
 		self.assertEqual(props[("custom_adopted", "label")], "Kept")
 		kept_sides = {row["kept"] for row in inspection["snapshot"]["reconciled"]}
 		self.assertEqual(kept_sides, {"snapshot", "live"})
+		Guard(port).after_migrate()
+		restored = {row["fieldname"] for row in port.tenant_fields()}
+		self.assertLessEqual({name for kind, name, _key in expected if kind == "field"}, restored)
+		restored_props = {(row["fieldname"], row["property"]) for row in port.tenant_properties()}
+		self.assertLessEqual({(name, key) for kind, name, key in expected if kind == "property"}, restored_props)
 
 	def test_cc_p719_tenant_deletion_is_not_restored_and_differences_are_recorded(self) -> None:
 		port = FakeCustomizationUpgradePort(SITE_A, fields=[_field("custom_keep")])

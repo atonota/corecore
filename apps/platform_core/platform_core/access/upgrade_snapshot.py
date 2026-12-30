@@ -17,10 +17,11 @@ import frappe
 
 _SNAPSHOT_FILE = "platform_upgrade_customizations.json"
 _HISTORY_FILE = "platform_upgrade_customization_history.jsonl"
-# The settings of a tenant field a release file can write (`FIELD_KEYS` without the two keys).
+# The settings of a tenant field a release file can write: `FIELD_KEYS` without the two keys,
+# with the `length` and the `permlevel` the export file does not carry.
 VALUE_KEYS = (
 	"label", "fieldtype", "options", "insert_after", "reqd", "hidden", "read_only", "unique",
-	"in_list_view", "in_standard_filter", "bold", "default", "description", "length",
+	"in_list_view", "in_standard_filter", "bold", "default", "description", "length", "permlevel",
 )
 # A field or a setting that is not on the site; a release can remove one by adopting the field.
 ABSENT = type("Absent", (), {"__repr__": lambda self: "ABSENT"})()
@@ -74,13 +75,34 @@ def _app_writes(candidates: list[dict], tenant_fields: set) -> tuple[dict, dict]
 			written = fields.setdefault(key, {})
 			written.setdefault(_PRESENT, []).append(_PRESENT)
 			for name in VALUE_KEYS:
-				if name in candidate:
-					written.setdefault(name, []).append(candidate[name])
+				# Frappe deletes a fixture record and inserts it again: a key it lacks becomes empty.
+				if name in candidate or candidate.get("source") == "fixture":
+					written.setdefault(name, []).append(candidate.get(name))
 	return fields, properties
 
 
 def _plain(setting: object) -> object:
 	return None if setting is ABSENT else setting
+
+
+def live_state(port, stored: dict | None) -> dict:
+	"""The live rows an unfinished snapshot is reconciled with.
+
+	A release file may write a tenant field or setting with `is_system_generated` on. That row is
+	still on the site, so the rows of the snapshot keys are read without the flag.
+	"""
+	live = {"site": port.site_name(), "fields": port.tenant_fields(), "properties": port.tenant_properties()}
+	if stored is None:
+		return live
+	found = port.live_rows(
+		{(row["dt"], row["fieldname"]) for row in stored.get("fields", ())},
+		{(row["doctype"], row["fieldname"], row["property"]) for row in stored.get("properties", ())},
+	)
+	fields = {(row["dt"], row["fieldname"]): row for row in [*live["fields"], *found["fields"]]}
+	properties = {
+		(row["doctype"], row["fieldname"], row["property"]): row for row in [*live["properties"], *found["properties"]]
+	}
+	return {**live, "fields": list(fields.values()), "properties": list(properties.values())}
 
 
 def reconcile_snapshot(stored: dict, live: dict) -> tuple[dict, list[dict]]:
@@ -179,6 +201,28 @@ class SiteUpgradeStore:
 		"""Delete the snapshot once the restore is committed; a rolled back restore keeps it."""
 		path = self._snapshot_path()
 		frappe.db.after_commit.add(lambda: path.unlink(missing_ok=True))
+
+	def live_rows(self, field_keys: set, property_keys: set) -> dict:
+		"""Return the live rows of the snapshot keys whatever their `is_system_generated` flag."""
+		doctypes = sorted({key[0] for key in field_keys | property_keys})
+		# list-limit: only the snapshot's types; each holds at most tenant_admin.CUSTOM_FIELD_LIMIT (50) fields.
+		fields = frappe.get_all(
+			"Custom Field", filters={"dt": ("in", doctypes)}, fields=["dt", "fieldname", *VALUE_KEYS]
+		) if doctypes else []
+		# list-limit: only the field settings of the snapshot's types.
+		setters = frappe.get_all(
+			"Property Setter",
+			filters={"doctype_or_field": "DocField", "doc_type": ("in", doctypes)},
+			fields=["doc_type", "field_name", "property", "value"],
+		) if doctypes else []
+		return {
+			"fields": [dict(row) for row in fields if (row["dt"], row["fieldname"]) in field_keys],
+			"properties": [
+				{"doctype": row.doc_type, "fieldname": row.field_name, "property": row.property, "value": row.value}
+				for row in setters
+				if (row.doc_type, row.field_name, row.property) in property_keys
+			],
+		}
 
 	def app_versions(self) -> dict[str, str]:
 		"""Return `__version__` of each installed app on disk, or "" when an app has none."""

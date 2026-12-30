@@ -105,12 +105,12 @@ class FakeCustomizationUpgradePort(FakeUpgradeRecords):
 		return self._site
 
 	def tenant_fields(self) -> list[dict]:
-		"""Return the tenant's own Custom Field definitions."""
-		return [dict(row) for row in self.stored_fields]
+		"""Return the tenant's own Custom Field definitions; like Frappe, a row of an app is left out."""
+		return [dict(row) for row in self.stored_fields if not row.get("is_system_generated")]
 
 	def tenant_properties(self) -> list[dict]:
-		"""Return the tenant's unlocked label and hidden Property Setter rows."""
-		return [dict(row) for row in self.stored_properties]
+		"""Return the tenant's unlocked label and hidden Property Setter rows, not the rows of an app."""
+		return [dict(row) for row in self.stored_properties if not row.get("is_system_generated")]
 
 	def current_field(self, doctype: str, fieldname: str) -> dict | None:
 		"""Return the pre-upgrade field definition on `doctype`."""
@@ -177,7 +177,7 @@ class FakeCustomizationUpgradePort(FakeUpgradeRecords):
 		key = (property_row["doctype"], property_row["fieldname"], property_row["property"])
 		for index, existing in enumerate(self.stored_properties):
 			if (existing["doctype"], existing["fieldname"], existing["property"]) == key:
-				if existing["value"] == property_row["value"]:
+				if existing["value"] == property_row["value"] and not existing.get("is_system_generated"):
 					return False
 				self.stored_properties[index] = dict(property_row)
 				return True

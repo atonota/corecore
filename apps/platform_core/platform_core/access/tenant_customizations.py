@@ -29,6 +29,7 @@ from platform_core.access.upgrade_snapshot import (
 	VALUE_KEYS,
 	SiteUpgradeStore,
 	discard_snapshot,
+	live_state,
 	read_json,
 	reconcile_snapshot,
 	same_setting,
@@ -194,7 +195,9 @@ def _field_problems(row, counts: dict, conflict_targets: set[tuple[str, str]] | 
 # Settings of a Property Setter that decide which stored values a field keeps.
 _SETTER_PROPERTIES = ("fieldtype", "options", "length")
 # Settings a standard field takes over from the tenant field of the same name.
-ADOPTED_PROPERTIES = {"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text"}
+ADOPTED_PROPERTIES = {
+	"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text", "permlevel": "Int"
+}
 _TEXT_WIDENING: dict[str, frozenset[str]] = {
 	"Data": frozenset({"Small Text", "Text", "Long Text"}),
 	"Small Text": frozenset({"Text", "Long Text"}),
@@ -317,6 +320,9 @@ class CustomizationUpgradePort(Protocol):
 	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
 		"""Write back the type, options and length setters a Custom Field delete removed."""
 
+	def live_rows(self, field_keys: set, property_keys: set) -> dict:
+		"""Return the live rows of the snapshot keys whatever their `is_system_generated` flag."""
+
 
 def _incoming_entry(app_name: str, source: str, doctype_name: str, spec: dict) -> dict:
 	return {
@@ -385,7 +391,7 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		rows = frappe.get_all(
 			"Custom Field",
 			filters=filters,
-			fields=[*FIELD_KEYS, "length"],
+			fields=["dt", "fieldname", *VALUE_KEYS],
 			order_by="dt asc, idx asc, fieldname asc",
 		)
 		return [dict(row) for row in rows]
@@ -477,7 +483,7 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		if not frappe.db.exists("DocType", doctype):
 			return False
 		custom_name = frappe.db.get_value("Custom Field", {"dt": doctype, "fieldname": field_row["fieldname"]})
-		editable_keys = tuple(key for key in (*FIELD_KEYS, "length") if key not in ("dt", "fieldname"))
+		editable_keys = VALUE_KEYS
 		if custom_name:
 			doc = frappe.get_doc("Custom Field", custom_name)
 			desired = {key: field_row.get(key) for key in editable_keys}
@@ -507,9 +513,7 @@ class SiteCustomizationSource(SiteUpgradeStore):
 			doc.save()
 			frappe.clear_cache(doctype=doctype)
 			return True
-		payload = _plain_field(field_row)
-		if cint(field_row.get("length")) > 0:
-			payload["length"] = cint(field_row["length"])
+		payload = {key: field_row[key] for key in ("dt", "fieldname", *VALUE_KEYS) if field_row.get(key) not in (None, "", 0)}
 		frappe.get_doc({"doctype": "Custom Field", **payload, "is_system_generated": 0}).insert()
 		frappe.clear_cache(doctype=doctype)
 		return True
@@ -787,11 +791,7 @@ class CustomizationUpgradeGuard:
 		"""
 		stored = self._port.load_snapshot()
 		target_versions = self._port.app_versions()
-		snapshot = {
-			"site": self._port.site_name(),
-			"fields": self._port.tenant_fields(),
-			"properties": self._port.tenant_properties(),
-		}
+		snapshot = live_state(self._port, stored)
 		reconciled: list[dict] = []
 		if stored is not None:
 			snapshot, reconciled = reconcile_snapshot(stored, snapshot)
