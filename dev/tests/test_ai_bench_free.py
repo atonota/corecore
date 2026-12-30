@@ -3,6 +3,7 @@
 
 The files are the privacy, model gateway, plan quota, support session and subscription tests.
 CC-P355 adds the check of the machine translation drafts. CC-P429 adds their human review.
+CC-P376 adds the router that takes a figure question to a report.
 """
 
 import importlib.util
@@ -14,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "ai/tests/test_cc_p376.py",
     "ai/tests/test_cc_p377.py",
     "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",

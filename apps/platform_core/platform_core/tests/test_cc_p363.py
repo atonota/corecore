@@ -623,7 +623,6 @@ class CcP363TrialSite:
 
 		api_pkg = _make_module("platform_core.api")
 		api_pkg.__path__ = [str(APP_ROOT / "platform_core" / "api")]
-
 		modules.update(
 			{
 				"platform_core.api": api_pkg,
@@ -671,6 +670,7 @@ class CcP363TrialSite:
 					require_enabled=lambda: None,
 					register_event=lambda *_a, **_k: None,
 					store_reference=lambda digest: digest,
+					authenticate_responses_request=lambda: None,
 				),
 				"platform_core.conversation": _make_module(
 					"platform_core.conversation",

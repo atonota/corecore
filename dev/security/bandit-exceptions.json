@@ -5459,5 +5459,23 @@
     "reason": "Fixed argv without a shell: the Chrome path from CC_P277_CHROME and two temporary file paths. The test is skipped without that variable.",
     "owner": "cc-p277",
     "ignoreUntil": "2027-06-30"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tenant_isolation.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the CC-P358 tier 2 isolation trial. Its only call site is run() below. Approved by the project owner on 2026-12-30.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-03-29"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tenant_isolation.py",
+    "code": "return subprocess.run([*prefix, *args], input=content, capture_output=True, check=False)",
+    "statementSha256": "0fa6d16a7e68086920ffee985e40f60a87f8da77c5822a282b89ea87590c85ce",
+    "reason": "Runs fixed argument lists (test, id, useradd, install, runuser cat, mktemp, mariadb, rm) without a shell. The prefix is always docker --context colima exec -i <container>; the container name must match fs-cc-p358-<service>-<index>, and ssh or other prefixes are not accepted. Secrets never appear in an argument: the site_config.json content and SQL go on stdin, and MariaDB passwords go in a 0600 option file that is removed after each call. Approved by the project owner on 2026-12-30.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-03-29"
   }
 ]

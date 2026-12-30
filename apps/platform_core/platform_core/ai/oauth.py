@@ -11,6 +11,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import access, agent_token, store
 from platform_core.ai.errors import CONTEXT
 from platform_core.identity import api as identity_api
+from platform_core.model_gateway.api import authenticate_responses_request
 
 METADATA_PATH = "/api/method/platform_core.api.ai.mcp_resource_metadata"
 SCOPE = "mcp"
@@ -42,6 +43,16 @@ def resource_metadata() -> Response:
 
 
 def authenticate_request() -> None:
+	"""`auth_hooks` hook. The MCP OAuth token first, then the gateway's Responses bearer key.
+
+	CC-P372: the Responses check runs here, right after the MCP token, so the reviewed hook list
+	keeps its order and its security review digest.
+	"""
+	_authenticate_mcp_request()
+	authenticate_responses_request()
+
+
+def _authenticate_mcp_request() -> None:
 	request = getattr(frappe.local, "request", None)
 	if request is None or request.method != "POST" or request.path != agent_token.MCP_PATH:
 		return
