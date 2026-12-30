@@ -9,7 +9,7 @@ languages come from `contracts/locales.json`. This module keeps no language list
   (`locale`). Its `document_type` names the kind of text. The server computes and stores the
   SHA-256 digest of the text. A published version is never changed or deleted.
 - `select_terms` picks the current text for the company's country and the requested language, its
-  base language or `en-GB`.
+  base language or `en-GB`. Without these it picks the first published text of the country.
 - A new acceptance writes a new `PLT Terms Acceptance` record with `jurisdiction`, `shown_locale`
   and `text_sha256`. An old record is never changed or deleted.
 - `shown_locale` is the language of the text on the screen. The account language of the user is a
@@ -313,17 +313,16 @@ class TermsAcceptanceService:
 		if not version:
 			_refuse(_("No terms are published for this country.", context="platform_core.identity"))
 		wanted = [locale, locale.split("-")[0]] if _is_terms_locale(locale) else []
-		for candidate in dict.fromkeys([*wanted, FALLBACK_LOCALE]):
+		# None is the last step: any published language of the country, so no user is locked out.
+		for candidate in dict.fromkeys([*wanted, FALLBACK_LOCALE, None]):
+			filters = {"terms_id": cleaned_id, "terms_version": version, "jurisdiction": jurisdiction}
+			if candidate is not None:
+				filters["locale"] = candidate
 			rows = frappe.get_all(
 				VERSION_DOCTYPE,
-				filters={
-					"terms_id": cleaned_id,
-					"terms_version": version,
-					"jurisdiction": jurisdiction,
-					"locale": candidate,
-				},
+				filters=filters,
 				fields=list(VERSION_FIELDS),
-				order_by="creation desc",
+				order_by="creation asc" if candidate is None else "creation desc",
 				limit=1,
 			)
 			if rows:
@@ -497,7 +496,7 @@ def publish_version(
 def select_terms(
 	terms_id: Any = CURRENT_TERMS_ID, locale: Any = None, *, user: str | None = None
 ) -> dict[str, str]:
-	"""The newest published text for the company's country in the chosen language or en-GB."""
+	"""The newest published text for the company's country in the chosen language, en-GB or any language."""
 	return terms_service().select_terms(terms_id, locale, user=user)
 
 
@@ -605,8 +604,8 @@ def backfill_jurisdiction() -> dict[str, int]:
 	print(summary)
 	if not jurisdiction and without_country:
 		report_missing_country()
-	elif duplicates:
-		# Migrate commits each patch, so the log is written directly.
+	if skipped:
+		# Migrate commits each patch, so the log with the skipped count is written directly.
 		frappe.log_error(title=BACKFILL_SKIPPED_TITLE, message=summary)
 	return {
 		"versions": len(versions),

@@ -25,7 +25,7 @@
     "terms_version": {
       "type": "object",
       "title": "Published terms version",
-      "description": "One published text of a binding document for one country and one language (CC-P294). The server reads the country from the company record and picks the text by country and language. If the language has no text in the country, the server picks the en-GB text. A published version is never changed or deleted. A new text gets a new version.",
+      "description": "One published text of a binding document for one country and one language (CC-P294). The server reads the country from the company record and picks the text by country and language. If the language has no text in the country, the server picks the en-GB text. If the country has no en-GB text either, the server picks the first published text of the country. A published version is never changed or deleted. A new text gets a new version.",
       "x-immutable": true,
       "x-fallback-locale": "en-GB",
       "additionalProperties": false,

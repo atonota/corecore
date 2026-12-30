@@ -148,9 +148,12 @@ Metnin içeriğini hukuk danışmanı yazar. Bu sözleşme yalnız metnin nasıl
 1. Sunucu o ülkede seçilen dildeki metni arar.
 2. Metin yoksa aynı ana dildeki metni arar. Örneğin `tr-TR` için `tr` metnine bakar.
 3. Metin yine yoksa o ülkenin `en-GB` metnini seçer.
-4. O ülkenin `en-GB` metni de yoksa sunucu isteği reddeder.
+4. O ülkenin `en-GB` metni de yoksa o ülkede yayında olan ilk metni seçer. Bu metin başka bir dilde olabilir.
+5. O ülkede hiç metin yoksa sunucu isteği reddeder.
 
 Örneğin `GB` için Türkçe metin yoktur. Kullanıcı Türkçeyi seçerse ekranda `en-GB` metni görünür.
+
+Örneğin `TR` için yalnız `tr` metni yayındadır. Kullanıcı `en-GB` seçerse ekranda `tr` metni görünür. Böylece kullanıcı kilitlenmez.
 
 Şirket ülkesi bulunamazsa sunucu metin aramaz. Kapı kimseyi tutmaz ve `required` değeri `false` olur. Sunucu işletmecinin göreceği tek bir hata kaydı yazar. GET isteği ve hata yanıtı geri alındığı için kayıt ertelenmiş yazılır. Bir önbellek anahtarı kaydın bir kez yazılmasını sağlar. Kayıt başlığı `CC-P294: the company country is not configured` olur. Özeti olmayan eski sürüm güncel sürüm sayılmaz.
 

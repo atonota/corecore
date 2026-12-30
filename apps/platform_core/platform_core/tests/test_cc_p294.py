@@ -507,6 +507,26 @@ class TestCCP294(unittest.TestCase):
 		self.assertEqual(saved["shown_locale"], "en-GB")
 		self.assertEqual(saved["text_sha256"], sha256_hex(GB_TEXT))
 
+	def test_country_with_only_turkish_text_does_not_lock_english_user(self):
+		"""Review 3 (1): without the chosen language, its base language or en-GB, any text of the country is shown."""
+		site = self.open_site("cc-p294-tr-only.localhost", company_country="Türkiye")
+		terms_acceptance.publish_version(
+			TERMS_ID, TERMS_VERSION, jurisdiction="TR", locale="tr", document_type="terms_of_use", text=TR_TEXT
+		)
+		self.assertEqual(site.request(PANEL_PATH)[0], 403)
+
+		status, shown = site.request(CURRENT_PATH, "GET", locale="en-GB")
+		self.assertEqual(status, 200)
+		self.assertEqual((shown["jurisdiction"], shown["locale"], shown["text"]), ("TR", "tr", TR_TEXT))
+
+		status, accepted = site.request(
+			ACCEPT_PATH, "POST", terms_version=shown["terms_version"], shown_locale=shown["locale"]
+		)
+		self.assertEqual(status, 200)
+		saved = terms_acceptance.record(accepted["acceptance_id"])
+		self.assertEqual((saved["shown_locale"], saved["text_sha256"]), ("tr", sha256_hex(TR_TEXT)))
+		self.assertEqual(site.request(PANEL_PATH)[0], 200)
+
 	def test_country_comes_from_company_record_not_from_client(self):
 		"""Country comes from the company record; any client jurisdiction/country is ignored."""
 		site = self.open_site("cc-p294-company-country.localhost", company_country="United Kingdom")
@@ -766,6 +786,11 @@ class TestCCP294(unittest.TestCase):
 		self.assertIn(f"execute {MODULE}.backfill_jurisdiction", message)
 		self.assertIsNone(unknown.tables[VERSION_DOCTYPE][0].get("jurisdiction"))
 		self.assertEqual(len(unknown.deferred_logs), 1)
+		# Review 3 (2): the skipped count goes to the Error Log too, not only to the output.
+		skipped_logs = [log for log in unknown.tables[ERROR_LOG_DOCTYPE] if log["method"] == terms_acceptance.BACKFILL_SKIPPED_TITLE]
+		self.assertEqual(len(skipped_logs), 1)
+		self.assertIn("Skipped 1 records", skipped_logs[0]["error"])
+		self.assertIn("1 records wait for a company country", skipped_logs[0]["error"])
 
 	def test_backfill_leaves_later_duplicate_acceptances_without_country(self):
 		"""Review 2 and 4: two old acceptances of one user do not break the unique key; skips are counted."""
