@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CC-30: a closed organization stops new sign-ins and its open sessions.
 
-identity-sync sends the closure event to ``press_tr.api.identity.close_organization``. Press keeps
-the organization as a disabled Team (``enabled = 0``). Sites are archived after offsite backup.
-Access stops: the sessions of people with no other open organization are revoked, sign-in is
-refused, and a request with a remaining session is refused. People who also belong to another
-open organization keep their sessions for that organization. One closure record keeps the result.
+identity-sync calls ``press_tr.api.identity.close_organization``. Press disables the Team. Its sites
+stay until the withdrawal period ends (CC-P762), then they are archived after offsite backup. Sessions
+of people with no other open organization are revoked. Sign-in and remaining sessions are refused.
+People who also belong to another open organization keep those sessions. One record keeps the result.
 """
 
 import json
+from datetime import timedelta
 
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from press_tr.press_identity.closure_periods import deletion_date
+from press_tr.press_identity.closure_periods import WITHDRAWAL_DAYS, deletion_date, period_days
 from press_tr.press_identity.sessions import SESSION_MAPPING_DOCTYPE, session_mapping_pages
 
 CLOSURE_DOCTYPE = "PTR Organization Closure"
@@ -177,8 +177,8 @@ class OrganizationClosure:
 		closed_at = self.clock()
 		# Two Press Settings periods set the deletion date (CC-P760): the withdrawal period, then
 		# the backup erasure period. The date is never earlier than six calendar months after
-		# closure. Today the sites are still archived right after closure, as soon as their
-		# offsite backup is verified (see on_backup_update). The erasure deletes the backups after
+		# closure. The sites stay in place in the withdrawal period. start_due_archives archives them
+		# after it, once their offsite backup is verified. The erasure deletes the backups after
 		# the date unless a legal hold keeps them. Each period must be positive.
 		# See press_tr.press_identity.closure_periods.
 		# list-limit: only sites owned by this team at closure.
@@ -200,8 +200,6 @@ class OrganizationClosure:
 			# ignore-permissions: verified identity-sync writes an internal closure record.
 			doc.insert(ignore_permissions=True)
 			record = doc.name
-		for site in sites:
-			frappe.enqueue(process_site, team=team, site=site, start=True, enqueue_after_commit=True)
 		return self.summary(team, record, revoked, kept, repeated=False)
 
 	@staticmethod
@@ -235,14 +233,30 @@ def queue_completion(site):
 			frappe.enqueue(process_site, team=team, site=site, enqueue_after_commit=True)
 
 
+def start_due_archives() -> list[str]:
+	"""Start the offsite backup of every closed team whose withdrawal period has ended."""
+	cutoff = now_datetime() - timedelta(days=period_days(WITHDRAWAL_DAYS))
+	# list-limit: the closures whose withdrawal period ended. A repeated run starts no second backup.
+	rows = frappe.get_all(
+		CLOSURE_DOCTYPE, filters={"closed_at": ["<=", cutoff]}, fields=["team", "pending_backups"]
+	)
+	queued = []
+	for row in rows:
+		for site, backup in json.loads(row.pending_backups or "{}").items():
+			if backup is None:
+				frappe.enqueue(process_site, team=row.team, site=site, start=True, enqueue_after_commit=True)
+				queued.append(site)
+	return queued
+
+
 def process_site(team: str, site: str, start: bool = False):
 	"""Serialize with reopen and other file notifications. Only consume our own backup."""
 	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:
 		return
-	row = frappe.db.get_value(
-		CLOSURE_DOCTYPE, {"team": team}, ["name", "pending_backups"], as_dict=True, for_update=True
-	)
-	if not row:
+	fields = ["name", "pending_backups", "closed_at"]
+	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, fields, as_dict=True, for_update=True)
+	if not row or (start and now_datetime() < row.closed_at + timedelta(days=period_days(WITHDRAWAL_DAYS))):
+		# The customer may still withdraw. The site and its data stay in place.
 		return
 	pending = json.loads(row.pending_backups or "{}")
 	if site not in pending or start != (pending[site] is None):

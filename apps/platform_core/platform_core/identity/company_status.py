@@ -10,6 +10,8 @@ and it does not go back to suspended either.
 - `CompanyStatus.change` is the only way to change the status. identity-sync calls it through
   `platform_core.api.identity.set_company_status`.
 - A site without a stored status is active. An unknown stored value counts as closed (fail closed).
+- CC-P762: closing keeps the site suspended with its closing time for `platform_closure_withdrawal_days`
+  (default 32). Reopening in that period removes the time. After it, the company is closed permanently.
 
 The status is kept in the site's own `site_config.json` under `platform_company_status`. Another
 company's site is never read or changed. The store comes in through the constructor, so tests use a
@@ -19,15 +21,20 @@ temporary site provider instead of a live site.
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
+from datetime import datetime, timedelta
 from typing import Protocol
 
 import frappe
+from frappe.utils import now_datetime
 
 STATUS_KEY = "platform_company_status"
 ACTIVE = "active"
 SUSPENDED = "suspended"
 CLOSED = "closed"
 STATUSES = (ACTIVE, SUSPENDED, CLOSED)
+CLOSED_AT_KEY = "platform_company_closed_at"
+WITHDRAWAL_DAYS_KEY = "platform_closure_withdrawal_days"
+DEFAULT_WITHDRAWAL_DAYS = 32
 
 
 class SiteStatusStore(Protocol):
@@ -38,6 +45,10 @@ class SiteStatusStore(Protocol):
 	def write(self, site: str, status: str) -> None: ...
 
 	def lock(self, site: str) -> AbstractContextManager: ...
+
+	def read_closed_at(self, site: str, fresh: bool = False) -> str | None: ...
+
+	def write_closed_at(self, site: str, closed_at: str | None) -> None: ...
 
 
 class SiteConfigStore:
@@ -54,6 +65,18 @@ class SiteConfigStore:
 		self._require_current(site)
 		update_site_config(STATUS_KEY, status, validate=False)
 		frappe.local.conf[STATUS_KEY] = status
+
+	def read_closed_at(self, site: str, fresh: bool = False) -> str | None:
+		self._require_current(site)
+		return (frappe.get_site_config(cached=False) if fresh else frappe.conf).get(CLOSED_AT_KEY)
+
+	def write_closed_at(self, site: str, closed_at: str | None) -> None:
+		from frappe.installer import update_site_config
+
+		self._require_current(site)
+		# update_site_config removes the key when the value is None.
+		update_site_config(CLOSED_AT_KEY, closed_at, validate=False)
+		frappe.local.conf[CLOSED_AT_KEY] = closed_at
 
 	def lock(self, site: str) -> AbstractContextManager:
 		from frappe.utils.synchronization import filelock
@@ -77,7 +100,23 @@ class CompanyStatus:
 		stored = self._store.read(site, fresh=fresh)
 		if stored is None or stored == "":
 			return ACTIVE
+		if stored == SUSPENDED and self._withdrawal_ended(site, fresh):
+			return CLOSED
 		return stored if stored in STATUSES else CLOSED
+
+	def withdraw_until(self, site: str, fresh: bool = False) -> datetime | None:
+		"""The end of the withdrawal period of a pending closure, or None."""
+		closed_at = self._store.read_closed_at(site, fresh=fresh)
+		if not closed_at:
+			return None
+		days = int(frappe.conf.get(WITHDRAWAL_DAYS_KEY) or DEFAULT_WITHDRAWAL_DAYS)
+		if days <= 0:
+			raise ValueError("The withdrawal period must be positive.")
+		return datetime.fromisoformat(closed_at) + timedelta(days=days)
+
+	def _withdrawal_ended(self, site: str, fresh: bool) -> bool:
+		until = self.withdraw_until(site, fresh)
+		return until is not None and now_datetime() >= until
 
 	def access_open(self, site: str) -> bool:
 		"""True only for an active company. Members of a suspended or closed company stay out."""
@@ -111,8 +150,18 @@ class CompanyStatus:
 					),
 					CompanyClosed,
 				)
-			if current != wanted:
+			# A repeated closing request keeps the first closing time.
+			pending = self._store.read_closed_at(site, fresh=True) if current != CLOSED else None
+			if wanted == CLOSED and current != CLOSED:
+				if not pending:
+					pending = now_datetime().isoformat()
+					self._store.write_closed_at(site, pending)
+				if current != SUSPENDED:
+					self._store.write(site, SUSPENDED)
+			elif current != wanted:
 				self._store.write(site, wanted)
+			if wanted == ACTIVE and pending:
+				self._store.write_closed_at(site, None)
 		return {"site": site, "status": wanted, "members_can_request_access": wanted == ACTIVE}
 
 

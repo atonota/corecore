@@ -13,7 +13,7 @@ class ClosureArchiveTest(unittest.TestCase):
 	setUp = base.OrganizationClosureTest.setUp
 	close_event = base.OrganizationClosureTest.close_event
 
-	def start(self, days=180):
+	def start(self, days=180, wait=32):
 		self.jobs = []
 		self.sites = {}
 		self.backups = {}
@@ -34,6 +34,8 @@ class ClosureArchiveTest(unittest.TestCase):
 		f.get_all = lambda dt, **kw: (
 			[s.name for s in self.sites.values() if s.team == kw["filters"]["team"]]
 			if dt == "Site"
+			else self.due_closures(kw["filters"]["closed_at"])
+			if "closed_at" in kw.get("filters", {})
 			else self.press.get_all(dt, **kw)
 		)
 		f.get_doc = lambda dt, name=None, **kw: (
@@ -48,6 +50,15 @@ class ClosureArchiveTest(unittest.TestCase):
 		)
 		self.close_event("org-a")
 		self.record = next(iter(self.press.records.values()))
+		self.closed_on = self.press.clock_time.date()
+		# CC-P762: the archive starts only after the 32 day withdrawal period.
+		self.press.clock_time += timedelta(days=wait)
+		self.closure.start_due_archives()
+
+	def due_closures(self, condition):
+		self.assertEqual(condition[0], "<=")
+		cutoff = condition[1]
+		return [SimpleNamespace(**r) for r in self.press.records.values() if r["closed_at"] <= cutoff]
 
 	def drain(self):
 		while self.jobs:
@@ -79,14 +90,14 @@ class ClosureArchiveTest(unittest.TestCase):
 
 	def test_deletion_date_uses_press_setting(self):
 		self.start()
-		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 180))
+		self.assertEqual(self.record["delete_on"], self.closed_on + timedelta(days=32 + 180))
 		self.assertFalse(self.record["legal_hold"])
 
 	def test_custom_retention_survives_duplicate_event(self):
 		self.start(200)
 		self.close_event("org-a")
 		self.drain()
-		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 200))
+		self.assertEqual(self.record["delete_on"], self.closed_on + timedelta(days=32 + 200))
 		self.sites["a.test"].backup.assert_called_once()
 
 	def test_failed_backup_is_logged_without_archiving(self):

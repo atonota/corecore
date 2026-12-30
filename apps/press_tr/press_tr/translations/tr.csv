@@ -582,7 +582,7 @@ Keep the data beyond the deletion date for legal reasons.,Yasal nedenlerle veril
 Pending Backups,Bekleyen Yedekler,PTR Organization Closure
 Sites awaiting offsite backup verification.,Bu sitelerin dış depodaki yedekleri doğrulama bekliyor.,PTR Organization Closure
 Closure Withdrawal Period (Days),Kapanıştan Vazgeçme Süresi (Gün),Press Settings
-"Days after an organization closes in which the customer may withdraw the closure and download its data. Access stops at closure. Today the sites are still archived at closure, as soon as their offsite backup is verified.","Kurum kapandıktan sonra müşterinin kapanıştan vazgeçebileceği ve verisini indirebileceği gün sayısı. Erişim kapanışta durur. Bugün siteler, dış yedekleri doğrulanır doğrulanmaz kapanışta arşivlenir.",Press Settings
+"Days after an organization closes in which the customer may withdraw the closure and download its data. Access stops at closure. The sites and their data stay in place in this period. After it, the sites are archived once their offsite backup is verified.","Kurum kapandıktan sonra müşterinin kapanıştan vazgeçebileceği ve verisini indirebileceği gün sayısı. Erişim kapanışta durur. Bu sürede siteler ve verileri yerinde kalır. Süre bitince siteler, dış yedekleri doğrulandıktan sonra arşivlenir.",Press Settings
 Backup Erasure Period (Days),Yedek Silme Süresi (Gün),Press Settings
 Days after the live data is deleted by which the backups of a closed organization are deleted.,Canlı veri silindikten sonra kapanan kurumun yedeklerinin en geç silineceği gün sayısı.,Press Settings
 Enable Real Tenant Erasure,Gerçek Kiracı Silmeyi Aç,Press Settings

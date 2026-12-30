@@ -2651,7 +2651,8 @@ paths:
 
         - `active` reopens a suspended company. Then its members can request access again.
         - `suspended` pauses the company. Members of a suspended company cannot use the site.
-        - `closed` closes the company permanently.
+        - `closed` stops access and starts the withdrawal period (CC-P762, default 32 days). In it, `active` reopens the company.
+        - When the period ends, the company is closed permanently.
         - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
 
         **This endpoint can close member sessions.** On a suspended or closed site the next member request

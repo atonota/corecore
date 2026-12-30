@@ -171,6 +171,7 @@ class _TemporarySites:
 	def __init__(self, statuses: dict[str, str]):
 		self.statuses = dict(statuses)
 		self.writes: list[tuple[str, str]] = []
+		self.closed_at: dict[str, str | None] = {}
 
 	def read(self, site: str, fresh: bool = False) -> str | None:
 		return self.statuses.get(site)
@@ -181,6 +182,13 @@ class _TemporarySites:
 	def write(self, site: str, status: str) -> None:
 		self.writes.append((site, status))
 		self.statuses[site] = status
+
+	def read_closed_at(self, site: str, fresh: bool = False) -> str | None:
+		return self.closed_at.get(site)
+
+	def write_closed_at(self, site: str, closed_at: str | None) -> None:
+		self.writes.append((site, f"closed_at={closed_at}"))
+		self.closed_at[site] = closed_at
 
 
 class _Request:

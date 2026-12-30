@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import test_cc_30 as closure_base
+import test_cc_p224 as archive_base
 import test_cc_p225 as erasure_base
 
 SETTINGS = Path(__file__).resolve().parents[1] / "press_tr/press_identity/custom/press_settings.json"
@@ -48,9 +49,10 @@ class ClosurePeriodDefaultsTest(unittest.TestCase):
 
 		[record] = self.press.records.values()
 		self.assertEqual(record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 180))
-		# Today the sites are archived at closure. The setting text must not promise otherwise.
-		self.assertIn("archived", fields["custom_ptr_closure_withdrawal_days"]["description"])
-		self.assertNotIn("not deleted", fields["custom_ptr_closure_withdrawal_days"]["description"])
+		# CC-P762: the sites stay in place in the withdrawal period and are archived after it.
+		self.assertIn("stay in place", fields["custom_ptr_closure_withdrawal_days"]["description"])
+		self.assertIn("After it", fields["custom_ptr_closure_withdrawal_days"]["description"])
+		framework.enqueue.assert_not_called()
 		self.assertNotIn("dry run", fields[REAL_ERASURE]["description"])
 		for condition in ("withdraw", "download", "email", "contract"):
 			self.assertIn(condition, fields[REAL_ERASURE]["description"])
@@ -161,3 +163,40 @@ class RealErasureSettingTest(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class WithdrawalPeriodArchiveTest(unittest.TestCase):
+	"""CC-P762: closure stops access only. The sites stay until the withdrawal period ends."""
+
+	setUp = archive_base.ClosureArchiveTest.setUp
+	close_event = archive_base.ClosureArchiveTest.close_event
+	start = archive_base.ClosureArchiveTest.start
+	due_closures = archive_base.ClosureArchiveTest.due_closures
+	drain = archive_base.ClosureArchiveTest.drain
+
+	def assert_sites_untouched(self):
+		for site in self.sites.values():
+			site.backup.assert_not_called()
+			site.archive.assert_not_called()
+			self.assertEqual(site.status, "Active")
+
+	def test_b_nothing_is_backed_up_archived_or_deleted_before_day_32_ends(self):
+		self.start(wait=31)
+		self.drain()
+		self.assertEqual(self.closure.start_due_archives(), [])
+		# Even a queued start job refuses inside the period.
+		self.closure.process_site(team="team-a", site="a.test", start=True)
+		self.assert_sites_untouched()
+		self.assertEqual(json.loads(self.record["pending_backups"]), {"a.test": None, "b.test": None})
+		self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+		self.assertGreater(self.record["delete_on"], self.press.clock_time.date())
+
+	def test_b1_withdrawal_on_day_10_finds_the_site_not_archived(self):
+		self.start(wait=10)
+		self.drain()
+		# The customer withdraws and the team opens again. Later runs leave its sites alone.
+		self.press.teams["team-a"]["enabled"] = 1
+		self.press.clock_time += timedelta(days=30)
+		self.closure.start_due_archives()
+		self.drain()
+		self.assert_sites_untouched()
