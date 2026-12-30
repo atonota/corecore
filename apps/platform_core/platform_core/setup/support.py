@@ -34,6 +34,19 @@ SUPPORT_TICKET_CUSTOM_FIELDS: tuple[dict[str, object], ...] = (
 		),
 	},
 	{
+		"fieldname": "custom_platform_version",
+		"label": "Platform Version",
+		"fieldtype": "Data",
+		"length": 32,
+		"read_only": 1,
+		"no_copy": 1,
+		"print_hide": 1,
+		"translatable": 0,
+		"description": (
+			"Version of the platform_core app on the tenant site when the customer opened this support ticket."
+		),
+	},
+	{
 		"fieldname": "custom_plt_customer_language",
 		"label": "Customer Language",
 		"fieldtype": "Data",

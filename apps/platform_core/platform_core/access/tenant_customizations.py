@@ -298,7 +298,15 @@ def _incoming_entry(app_name: str, source: str, doctype_name: str, spec: dict) -
 		"options": spec.get("options"),
 		"length": cint(spec.get("length")),
 		"label": spec.get("label"),
+		"type_only": bool(spec.get("type_only")),
 	}
+
+
+def _candidate_against(current_field: dict, candidate: dict) -> dict:
+	"""A `fieldtype` Property Setter changes only the type; the field keeps its options and length."""
+	if not candidate.get("type_only"):
+		return candidate
+	return {**candidate, "options": current_field.get("options"), "length": current_field.get("length")}
 
 
 def _read_json(path: Path) -> object:
@@ -559,7 +567,7 @@ class SiteCustomizationSource:
 								app_name,
 								"property_setter",
 								str(target_dt),
-								{"fieldname": setter["field_name"], "fieldtype": setter["value"]},
+								{"fieldname": setter["field_name"], "fieldtype": setter["value"], "type_only": True},
 							)
 						)
 
@@ -603,7 +611,7 @@ class SiteCustomizationSource:
 							app_name,
 							"fixture",
 							str(record["doc_type"]),
-							{"fieldname": record["field_name"], "fieldtype": record["value"]},
+							{"fieldname": record["field_name"], "fieldtype": record["value"], "type_only": True},
 						)
 					)
 
@@ -640,7 +648,7 @@ class CustomizationUpgradeGuard:
 		adopted_fields: list[dict] = []
 		for (doctype, fieldname), field_row in sorted(fields_by_target.items()):
 			for candidate in incoming_by_target.get((doctype, fieldname), ()):
-				if not is_compatible_fieldtype_change(field_row, candidate):
+				if not is_compatible_fieldtype_change(field_row, _candidate_against(field_row, candidate)):
 					conflicts.append(
 						{
 							"reason": "fieldtype_conflict",
@@ -670,7 +678,7 @@ class CustomizationUpgradeGuard:
 			if current_spec is None:
 				continue
 			for candidate in incoming_by_target.get((doctype, fieldname), ()):
-				if not is_compatible_fieldtype_change(current_spec, candidate):
+				if not is_compatible_fieldtype_change(current_spec, _candidate_against(current_spec, candidate)):
 					conflicts.append(
 						{
 							"reason": "fieldtype_conflict",
