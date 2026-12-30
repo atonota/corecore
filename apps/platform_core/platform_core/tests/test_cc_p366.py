@@ -438,9 +438,9 @@ class CcP366TrialSite(base.CcP363TrialSite):
 			store_reference=self.trace_storage_mod.store_reference,
 			complete=self.gateway.complete,
 			has_recorded_call=getattr(self.ledger_mod, "has_recorded_call", lambda *_a, **_k: False),
+			authenticate_responses_request=lambda: None,
 		)
 		self._stack.enter_context(patch.dict(sys.modules, {"platform_core.model_gateway.api": gateway_api_stub}))
-
 		self._register_fake_specialist_module()
 		self.specialists = importlib.import_module("platform_core.ai.specialists")
 		self.registry = importlib.import_module("platform_core.ai.registry")
