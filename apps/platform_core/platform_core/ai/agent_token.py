@@ -14,7 +14,7 @@ from frappe.sessions import get_expired_threshold, get_expiry_in_seconds
 from frappe.utils import now, time_diff_in_seconds
 
 from platform_core.ai import access, store
-from platform_core.ai.errors import CONTEXT
+from platform_core.ai.errors import CONTEXT, ToolDenied
 from platform_core.model_gateway.api import require_enabled
 from platform_core.session_storage import stored_sid
 
@@ -49,6 +49,32 @@ def issue() -> dict:
 	frappe.cache.set(frappe.cache.make_key(_key(token, ":calls")), MAX_CALLS, ex=TTL_SECONDS)
 	access.record("auth", decision="allowed", tool="issue_agent_token")
 	return {"token": token, "expires_in": TTL_SECONDS, "max_calls": MAX_CALLS, "audience": audience}
+
+
+def issue_for_specialist() -> str:
+	"""Issue or reuse a user-scoped agent token for an outbound specialist call."""
+	active_agent = getattr(frappe.local, "yz_agent", None)
+	if isinstance(active_agent, dict) and isinstance(active_agent.get("token"), str):
+		return active_agent["token"]
+	user = getattr(getattr(frappe, "session", None), "user", None)
+	sid = getattr(getattr(frappe, "session", None), "sid", None)
+	if (
+		not isinstance(user, str)
+		or user in ("", "Guest", "Administrator")
+		or not isinstance(sid, str)
+		or not sid
+	):
+		raise ToolDenied(
+			"identity_not_propagated",
+			_("A specialist must run as the signed-in user, not a shared account.", context=CONTEXT),
+		)
+	token = PREFIX + secrets.token_urlsafe(32)
+	frappe.cache.set_value(
+		_key(token), {"user": user, "sid": sid, "audience": _audience()}, expires_in_sec=TTL_SECONDS
+	)
+	if callable(counter_writer := getattr(frappe.cache, "set", None)):
+		counter_writer(frappe.cache.make_key(_key(token, ":calls")), MAX_CALLS, ex=TTL_SECONDS)
+	return token
 
 
 def _bearer() -> str | None:

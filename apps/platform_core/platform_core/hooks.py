@@ -559,6 +559,8 @@ ai_tools = [
 	"platform_core.shell.ai_tools.declare",
 	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
 	"platform_core.shell.public_page_ai_tools.declare",
+	# CC-P396: separate HUF visual workflow trial service registered as an HTTP specialist.
+	"platform_core.ai.huf_specialist.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.

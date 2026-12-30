@@ -971,6 +971,7 @@ components:
         - file_not_permitted
         - source_not_verified
         - specialist_disabled
+        - specialist_error
         - identity_propagation_missing
         - identity_not_propagated
         - identity_changed

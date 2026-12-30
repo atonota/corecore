@@ -2491,3 +2491,4 @@ Another member changed this document after you opened it. Open the latest versio
 Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
+The HUF workflow service is not available.,HUF iş akışı hizmetine şu anda ulaşılamıyor.,platform_core.ai
