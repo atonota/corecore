@@ -1052,6 +1052,8 @@ components:
           type: object
           description: |
             Set only when a report question was answered from a report (CC-P376). `no_report` carries no other key.
+            A Custom Report, a tree output without declared leaf rows and an unexpected report error give `no_report`.
+            The router checks `ai_conductor_limits` first. Its time is part of the same request budget.
             `value` is the decimal text the server added up from the report's rows. No model writes it.
           required: [status]
           properties:
@@ -1067,6 +1069,13 @@ components:
             filters: {type: object, description: Filters the model chose from the report's declared filters.}
             value_field: {type: string, description: Report column the server added up.}
             value: {type: string, description: Decimal total of the value column.}
+            currency:
+              type: [string, "null"]
+              description: Currency code of every added row, taken from the value column's options. Null when the column is not Currency. Mixed or unknown currencies give no_report.
+            companies:
+              type: [array, "null"]
+              items: {type: string}
+              description: Companies whose rows were added up. Null when the rows are not limited by company. An empty scope gives no_report.
         budget:
           type: [object, "null"]
           description: Limits and usage of this request. Null when the limit setting is invalid.

@@ -32,6 +32,13 @@ def panel_report_runner() -> panel_reports.PanelReportRunner:
 	return panel_reports.runner()
 
 
+def panel_report_companies(user: str, columns: list) -> list[str] | None:
+	"""The companies whose rows `narrow` keeps for the user. None: the rows are not limited by company."""
+	if user == "Administrator" or panel_reports.CompanyScope.company_column(columns) is None:
+		return None
+	return list(dict.fromkeys(panel_reports.user_companies(user)))
+
+
 def execute_panel_report(report_name: str, filters: dict) -> dict:
 	"""Run a report through Frappe after `panel_report_runner().check` allowed it."""
 	return panel_reports.execute_report(report_name, filters)
