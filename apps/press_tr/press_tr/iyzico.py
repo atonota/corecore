@@ -825,6 +825,14 @@ def confirm_with_provider(name) -> str:
 	except frappe.ValidationError:
 		# The provider did not answer, answered for another payment or is not set up. It waits.
 		return "pending"
+	except Exception:
+		# One broken record must not stop the run. confirm rolled it back; an operator checks it.
+		frappe.log_error(
+			title=frappe._("Payment reconciliation failed", context="press_tr"),
+			reference_doctype=PAYMENT_DOCTYPE,
+			reference_name=name,
+		)
+		return "review"
 	return {"SUCCESS": "settled", "Failed": "failed", "Review": "review"}.get(status, "pending")
 
 

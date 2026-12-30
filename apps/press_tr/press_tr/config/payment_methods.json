@@ -4,9 +4,7 @@
 			{"method": "card", "provider": "iyzico"},
 			{"method": "installment", "provider": "iyzico"}
 		],
-		"RU": [
-			{"method": "card", "provider": "yookassa"}
-		]
+		"RU": []
 	},
 	"other_markets": [
 		{"method": "card", "provider": "paddle"}

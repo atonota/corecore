@@ -269,6 +269,7 @@ Sağlayıcı başarılı ödemeyi bildirince sunucu sağlayıcıya ödemenin dur
 Türkiye dışındaki pazarlarda ödemeyi Paddle alır (CC-P357). Paddle kayıtlı satıcıdır. Kayıtlı satıcı, vergiyi hesaplayan, ödeyen ve faturayı kesen şirkettir. Türkiye'de iyzico, Rusya'da YooKassa kalır. Kurallar şunlardır:
 
 1. `payment_methods.json` dosyasındaki `other_markets` listesi, adı yazılmayan her iki harfli ülke kodunda geçerlidir. Bu listede Paddle'ın `card` yöntemi vardır.
+   `RU` pazarı YooKassa'nındır. YooKassa sağlayıcısı henüz hazır değildir. Bu yüzden `RU` listesi boştur ve pazar `PaymentMarketClosed` yanıtı alır.
 2. Pazarı ekibin ülkesi belirler. İstekteki pazar ekibin ülke kodundan farklıysa sunucu 422 kodu döner. Yanıttaki kod `PaymentMarketMismatch` olur. Ülkesi kayıtlı olmayan ekip yalnız `TR` pazarında öder.
 3. Sunucu Paddle ödemesinde planın ABD doları fiyatını kullanır. Fiyatı vergisiz gönderir.
 4. Paddle alıcının ülkesine göre KDV, GST ya da ABD satış vergisini ekler. Sunucu kendi vergi hesabını yapmaz ve fatura yazmaz.
@@ -281,6 +282,7 @@ Türkiye dışındaki pazarlarda ödemeyi Paddle alır (CC-P357). Paddle kayıtl
 11. Sunucu işlemin durumunu Paddle'a kendisi sorar. Kullanım hakkını CC-P174 kuralıyla açar.
 12. Ödeme bitmişse aynı bildirim yeniden işlenmez. İkinci dönem ve ikinci e-posta oluşmaz.
 13. Paddle sayfasında indirim kodu kullanılırsa tutar plan fiyatını tutmaz. Bu durumda ödeme "Review" durumuna geçer ve plan açılmaz.
+14. Paddle ücreti ya da günün kuru bilinmiyorsa sunucu bu alanları boş değerle yazmaz. Plan yine açılır. Eksik alan ayrıca hata kaydına yazılır.
 
 Takım sahibi ya da takım yöneticisi bir pazarın açık yöntemlerini `press_tr.api.billing.list_payment_methods` ucuyla okur. Bu uç bir şey değiştirmez.
 

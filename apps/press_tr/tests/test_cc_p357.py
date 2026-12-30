@@ -114,6 +114,26 @@ class FakePaddle:
 		return FakeResponse(answer)
 
 
+class CannotChangePlanError(Exception):
+	"""Press's CannotChangePlan."""
+
+
+class PressTrialSite:
+	"""Press's ``Site.change_plan`` (Press 7a4384d5, ``site.py`` 3051-3082 and 3103).
+
+	``can_change_plan`` refuses a trial site of a team without a card or credit balance, unless
+	``ignore_card_setup`` is set. The team here has neither, as a team that paid with Paddle.
+	"""
+
+	def __init__(self):
+		self.name, self.team, self.plan = "site-a", "team-a", "press-tr-trial"
+
+	def change_plan(self, plan, ignore_card_setup=False):
+		if not ignore_card_setup:
+			raise CannotChangePlanError("neither a card nor enough credit balance")
+		self.plan = plan
+
+
 class PaddleCase(PaymentMethodsCase):
 	# No site setting: the real iyzico and Paddle providers serve their methods.
 	PROVIDERS: ClassVar[dict | None] = None
@@ -401,6 +421,54 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		self.assertEqual(record["transaction_fee"], Decimal("20.30"))
 		self.assertEqual(record["transaction_net"], Decimal("379.70"))
 
+	def test_unknown_fee_and_rate_never_write_an_empty_number(self):
+		# Frappe makes Currency and Float columns NOT NULL (frappe/database/schema.py 183 and 227).
+		# The database refuses NULL there, so the paid plan would never open.
+		set_value = self.fake.set_value
+
+		def not_null_set_value(doctype, name, field, new_value=None, **options):
+			values = field if isinstance(field, dict) else {field: new_value}
+			if any(values.get(key, 0) is None for key in self.iyzico.SA11_FIELDS):
+				raise RuntimeError("Column cannot be null")
+			return set_value(doctype, name, field, new_value, **options)
+
+		self.fake_frappe.db.set_value = not_null_set_value
+		self.paddle_server.fee_cents = None
+		form = self.checkout()
+
+		answer = self.post_webhook(self.notification(form["conversation_id"]))
+
+		self.assertEqual(answer["status"], "SUCCESS")
+		self.assertEqual(len(self.periods()), 1)
+		record = self.payments()[form["conversation_id"]]
+		self.assertEqual(record["transaction_amount"], PLAN_PRICE_USD)
+		for key in ("transaction_fee", "transaction_net", "exchange_rate"):
+			self.assertNotIn(key, record)
+		self.assertIn("Payment details missing", self.fake.errors)
+
+	def test_one_broken_record_does_not_stop_the_operator_run(self):
+		broken, good = self.checkout(), self.start(
+			key=OTHER_REQUEST_ID, plan=PLAN, market="DE", method="card", details=DETAILS
+		)
+		for rows in (self.fake.records, self.fake.committed):
+			for form in (broken, good):
+				rows["PTR Iyzico Payment Record"][form["conversation_id"]]["creation"] -= timedelta(days=1)
+		set_value = self.fake.set_value
+
+		def failing_set_value(doctype, name, field, new_value=None, **options):
+			if name == broken["conversation_id"] and isinstance(field, dict):
+				raise RuntimeError("Column cannot be null")
+			return set_value(doctype, name, field, new_value, **options)
+
+		self.fake_frappe.db.set_value = failing_set_value
+
+		report = self.iyzico.reconcile_payments()
+
+		self.assertEqual(report["settled"], [good["conversation_id"]])
+		self.assertEqual(report["review"], [broken["conversation_id"]])
+		self.assertEqual(self.payments()[broken["conversation_id"]]["status"], "Pending")
+		self.assertIn("Payment reconciliation failed", self.fake.errors)
+
 	def test_operator_run_settles_paddle_payment_with_paddle(self):
 		form = self.checkout()
 		name = form["conversation_id"]
@@ -427,7 +495,7 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 			with self.subTest(action):
 				answer = self.post_webhook(self.adjustment(form["conversation_id"], action))
 				self.assertEqual(answer, {"processed": True, "replayed": False, "alerted": True})
-		self.assertEqual(len(self.fake.errors), 2)
+		self.assertEqual(self.fake.errors.count("Paddle refund or chargeback"), 2)
 		alerts = [mail for mail in self.fake.mails if mail["recipients"] == ["ops@example.test"]]
 		self.assertEqual(len(alerts), 2)
 
@@ -446,6 +514,25 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		self.assertFalse(trial_upgrade.needs_card(site, PLAN))
 		# The paid period opens only its own plan.
 		self.assertTrue(trial_upgrade.needs_card(site, "press-tr-growth"))
+
+	def test_paid_period_passes_press_plan_change_without_a_card(self):
+		trial_upgrade = importlib.import_module("press_tr.trial_upgrade")
+		self.fake.records["Site Plan"]["press-tr-trial"] = {"enabled": 1, "is_trial_plan": 1}
+		self.fake.commit()
+		self.fake_frappe.get_roles = lambda user=None: ["Press User"]
+		site_class = type("Site", (trial_upgrade.TrialUpgradeCardPolicy, PressTrialSite), {})
+		site = site_class()
+		self.assertTrue(site.change_plan(PLAN)["card_required"])
+		form = self.checkout()
+
+		self.post_webhook(self.notification(form["conversation_id"]))
+		site.change_plan(PLAN)
+
+		self.assertEqual(site.plan, PLAN)
+		# The paid period skips Press's card check only for its own plan.
+		site.plan = "press-tr-trial"
+		self.assertTrue(site.change_plan("press-tr-growth")["card_required"])
+		self.assertEqual(site.plan, "press-tr-trial")
 
 
 class PaddleNotSetUp(PaddleCase):
@@ -559,12 +646,11 @@ class TurkishCustomerStaysWithIyzico(PaddleCase):
 		)
 
 	def test_russia_is_not_sent_to_paddle(self):
-		# YooKassa stays the provider of Russia. It is not set up here, so nothing starts.
+		# YooKassa stays the provider of Russia. It is not ready yet, so the panel lists nothing.
 		self.set_country("Russian Federation")
-		self.assertEqual(
-			self.list_methods(market="RU")["methods"], [{"method": "card", "provider": "yookassa"}]
-		)
-		with self.assertRaises(self.providers.PaymentProviderUnavailableError):
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
+			self.list_methods(market="RU")
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
 			self.start(key=REQUEST_ID, plan=PLAN, market="RU", method="card")
 		# A Russian team cannot reach Paddle by sending another market.
 		with self.assertRaises(self.providers.PaymentMarketMismatchError):

@@ -18,7 +18,9 @@ override it.
 An operator (``System Manager``) may move a site without a card, as with the Enterprise plan.
 
 CC-P357: Paddle keeps the card, press_tr stores none. A paid period of the same plan that covers
-today (CC-P174) counts like a stored card, so the team does not pay twice.
+today (CC-P174) counts like a stored card, so the team does not pay twice. Press's own
+``can_change_plan`` cannot see that period, so the move then calls Press with
+``ignore_card_setup=True``.
 """
 
 import frappe
@@ -72,6 +74,11 @@ def needs_card(site, plan, has_card=has_stored_card) -> bool:
 	return not any(has_card(team) or has_paid_period(team, plan) for team in teams)
 
 
+def paid_for(site, plan) -> bool:
+	"""Whether the site team or its parent has a paid period of the plan that covers today."""
+	return any(has_paid_period(team, plan) for team in billing_teams(site.team))
+
+
 class TrialUpgradeCardPolicy:
 	def change_plan(self, plan, ignore_card_setup=False):
 		# ignore_card_setup does not skip this rule: the trial ends only with a stored card.
@@ -81,4 +88,7 @@ class TrialUpgradeCardPolicy:
 			# every key of frappe.local.response to the JSON answer, so the panel still gets it.
 			frappe.local.response[RESPONSE_KEY] = answer
 			return answer
+		# Press's can_change_plan wants a card or credit balance (Press 7a4384d5, site.py 3051-3082).
+		# A Paddle payment leaves neither, so its paid period of this plan skips that check.
+		ignore_card_setup = ignore_card_setup or paid_for(self, plan)
 		return super().change_plan(plan, ignore_card_setup=ignore_card_setup)

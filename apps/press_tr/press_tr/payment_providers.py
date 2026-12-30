@@ -15,7 +15,8 @@
 
 CC-P357: ``MethodCatalog`` also reads ``other_markets``: the methods of every other two letter
 market code. Paddle serves them as the merchant of record (``press_tr.paddle``). A market listed
-by name, for example ``TR`` (iyzico) or ``RU`` (YooKassa), never falls into ``other_markets``.
+by name, for example ``TR`` (iyzico) or ``RU``, never falls into ``other_markets``. ``RU`` stays
+the market of YooKassa. Its list is empty until the YooKassa provider is ready, so it is closed.
 Each provider names the ``currency`` of its price. Paddle takes the US dollar price.
 The market of a payment is the ISO code of the team's "Country" (``team_market``). A team without
 a country pays only in ``TR``. A request with another market gets 422 ``PaymentMarketMismatch``, so
@@ -108,6 +109,29 @@ class PaymentState:
 	# SA-11: the provider's fee and the rate to TRY. A provider in lira keeps 0 and 1.
 	fee: Decimal | None = Decimal("0.00")
 	exchange_rate: Decimal | None = Decimal(1)
+
+
+def settled_values(conversation_id: str, paid: Decimal, state: PaymentState) -> dict:
+	"""The SA-11 fields of a paid record. An unknown fee or rate is left out and logged.
+
+	Frappe makes Currency and Float columns NOT NULL (frappe/database/schema.py, NOT_NULL_TYPES),
+	so writing None would make the database refuse the paid record.
+	"""
+	values = {"transaction_amount": paid, "amount_paid": paid, "payment_id": state.payment_id, "status": SUCCESS}
+	if state.fee is not None:
+		fee = iyzico.money(state.fee)
+		values.update(transaction_fee=fee, transaction_net=paid - fee)
+	if state.exchange_rate is not None:
+		values["exchange_rate"] = state.exchange_rate
+	missing = [key for key in ("transaction_fee", "exchange_rate") if key not in values]
+	if missing:
+		frappe.log_error(
+			title=frappe._("Payment details missing", context="press_tr"),
+			message=f"{conversation_id}: {', '.join(missing)}",
+			reference_doctype=iyzico.PAYMENT_DOCTYPE,
+			reference_name=conversation_id,
+		)
+	return values
 
 
 class PaymentProvider(ABC):
@@ -374,19 +398,8 @@ class PaymentService:
 				frappe.db.set_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status", REVIEW)
 				frappe.db.commit()
 				return REVIEW
-			fee = iyzico.money(state.fee) if state.fee is not None else None
 			frappe.db.set_value(
-				iyzico.PAYMENT_DOCTYPE,
-				conversation_id,
-				{
-					"transaction_amount": paid,
-					"transaction_fee": fee,
-					"transaction_net": paid - fee if fee is not None else None,
-					"exchange_rate": state.exchange_rate,
-					"amount_paid": paid,
-					"payment_id": state.payment_id,
-					"status": SUCCESS,
-				},
+				iyzico.PAYMENT_DOCTYPE, conversation_id, settled_values(conversation_id, paid, state)
 			)
 			self.open_right(payment, state.payment_id)
 			iyzico.send_receipt(
