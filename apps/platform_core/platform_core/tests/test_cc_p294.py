@@ -45,6 +45,9 @@ USER = "cc-p294.ayse@example.test"
 SUBJECT = "00000000-0000-4000-8000-000000000294"
 TR_TEXT = "Deneme kosul metni TR. Bu metin hukuki icerik degildir."
 GB_TEXT = "Sample terms text GB. This text is not legal content."
+ERROR_LOG_DOCTYPE = "Error Log"
+ACCEPTANCE_KEY = ("terms_id", "terms_version", "jurisdiction", "user")
+PATCH_FILE = PACKAGE / "patches" / "backfill_terms_jurisdiction.py"
 CURRENT_PATH = f"/api/method/{MODULE}.current_terms"
 ACCEPT_PATH = f"/api/method/{MODULE}.accept_terms"
 PANEL_PATH = "/api/method/platform_core.api.shell.get_boot"
@@ -74,6 +77,10 @@ class InvalidError(Exception):
 
 class DuplicateError(Exception):
 	http_status_code = 409
+
+
+class UniqueError(InvalidError):
+	"""Stand-in for frappe.UniqueValidationError raised by a composite unique key."""
 
 
 class StandInDocument:
@@ -178,6 +185,11 @@ class TrialDoc(Row):
 	def insert(self, ignore_permissions: bool = False):
 		self._validate()
 		rows = self.site.tables[self["doctype"]]
+		if self["doctype"] == ACCEPTANCE_DOCTYPE and any(
+			all(row.get(key) == self.get(key) for key in ACCEPTANCE_KEY) for row in rows
+		):
+			# The database unique key from on_doctype_update.
+			raise UniqueError("unique_terms_acceptance")
 		self["name"] = f"doc-{self['doctype'].lower().replace(' ', '-')}-{len(rows) + 1:04d}"
 		self["_persisted"] = True
 		stored = Row(self, creation=len(rows))
@@ -207,6 +219,7 @@ class TrialSite:
 			ACCEPTANCE_DOCTYPE: [],
 			LINK_DOCTYPE: [],
 			COMPANY_DOCTYPE: [],
+			ERROR_LOG_DOCTYPE: [],
 			COUNTRY_DOCTYPE: [
 				Row(name="Türkiye", code="tr"),
 				Row(name="United Kingdom", code="gb"),
@@ -214,6 +227,7 @@ class TrialSite:
 			],
 		}
 		self.defaults: dict[tuple[str, str], str] = {}
+		self.unique_keys: list[tuple] = []
 		if company_country is not None:
 			self.set_company("CC P294 Trial Company", company_country)
 		self.frappe = SimpleNamespace(
@@ -222,7 +236,10 @@ class TrialSite:
 			PermissionError=ForbiddenError,
 			ValidationError=InvalidError,
 			DuplicateEntryError=DuplicateError,
+			UniqueValidationError=UniqueError,
 			DoesNotExistError=LookupError,
+			log_error=self._log_error,
+			clear_messages=lambda: None,
 			defaults=SimpleNamespace(get_user_default=self._get_user_default),
 			throw=self._throw,
 			get_all=self._get_all,
@@ -235,6 +252,9 @@ class TrialSite:
 				count=self._count,
 				get_default=self._get_default,
 				get_single_value=lambda *_args, **_kwargs: None,
+				add_unique=lambda doctype, fields, constraint_name=None: self.unique_keys.append(
+					(doctype, tuple(fields), constraint_name)
+				),
 			),
 		)
 
@@ -286,6 +306,9 @@ class TrialSite:
 		except Exception as error:
 			return getattr(error, "http_status_code", 500), str(error)
 
+	def _log_error(self, title=None, message=None, **_kwargs):
+		self.tables[ERROR_LOG_DOCTYPE].append(Row(name=f"log-{len(self.tables[ERROR_LOG_DOCTYPE]) + 1}", method=title, error=message))
+
 	@staticmethod
 	def _throw(message, exception=InvalidError):
 		raise exception(message)
@@ -301,6 +324,9 @@ class TrialSite:
 		for field, wanted in (filters or {}).items():
 			if isinstance(wanted, tuple) and wanted[0] == "in":
 				if row.get(field) not in wanted[1]:
+					return False
+			elif isinstance(wanted, tuple) and wanted[0] == "is":
+				if bool(row.get(field)) != (wanted[1] == "set"):
 					return False
 			elif row.get(field) != wanted:
 				return False
@@ -323,7 +349,8 @@ class TrialSite:
 		if limit:
 			rows = rows[:limit]
 		if pluck:
-			return [row.get(pluck) for row in rows]
+			values = [row.get(pluck) for row in rows]
+			return list(dict.fromkeys(values)) if _kwargs.get("distinct") else values
 		if fields:
 			return [Row({field: row.get(field) for field in fields}) for row in rows]
 		return [Row(row) for row in rows]
@@ -568,6 +595,111 @@ class TestCCP294(unittest.TestCase):
 		# Germany has no published terms on this site.
 		site.publish_sample_pair()
 		self.assertEqual(site.request(CURRENT_PATH, "GET", locale="tr")[0], 422)
+
+	def test_gate_without_company_country_stays_open_and_logs_once(self):
+		"""Review 1: no company country means no text lookup, required=false and one operator log."""
+		site = self.open_site("cc-p294-no-country.localhost", company_country=None)
+		site.publish_sample_pair()
+
+		self.assertEqual(site.request(PANEL_PATH)[0], 200)
+		self.assertEqual(site.request(PANEL_PATH)[0], 200)
+		state = terms_acceptance._status(USER)
+		self.assertIsNone(state["terms_version"])
+		self.assertFalse(state["required"])
+		logs = site.tables[ERROR_LOG_DOCTYPE]
+		self.assertEqual(len(logs), 1)
+		self.assertEqual(logs[0]["method"], terms_acceptance.MISSING_COUNTRY_TITLE)
+
+	def test_country_reader_reads_every_company_and_permission(self):
+		"""Review 4: a sixth company in another country makes the country unknown, not the first one's."""
+		site = self.open_site("cc-p294-six-companies.localhost", company_country=None)
+		for index in range(5):
+			site.tables[COMPANY_DOCTYPE].append(Row(name=f"TR {index}", country="Türkiye", creation=index))
+		site.tables[COMPANY_DOCTYPE].append(Row(name="GB 5", country="United Kingdom", creation=5))
+		self.assertIsNone(terms_acceptance.company_country(USER))
+
+		site.tables["User Permission"] = [
+			Row(user=USER, allow=COMPANY_DOCTYPE, for_value=row["name"], is_default=0)
+			for row in site.tables[COMPANY_DOCTYPE]
+		]
+		self.assertIsNone(terms_acceptance.company_country(USER))
+		site.tables["User Permission"].pop()
+		self.assertEqual(terms_acceptance.company_country(USER), "TR")
+
+	def test_parallel_acceptance_in_two_languages_returns_one_record(self):
+		"""Review 3: a second parallel acceptance in another language returns the first record."""
+		site = self.open_site("cc-p294-race.localhost", company_country="Türkiye")
+		site.publish_sample_pair()
+		terms_acceptance.publish_version(
+			TERMS_ID, TERMS_VERSION, jurisdiction="TR", locale="en-GB", document_type="terms_of_use", text=GB_TEXT
+		)
+		acceptance_controller.on_doctype_update()
+		self.assertIn((ACCEPTANCE_DOCTYPE, ACCEPTANCE_KEY, "unique_terms_acceptance"), site.unique_keys)
+
+		status, first = site.request(ACCEPT_PATH, "POST", terms_version=TERMS_VERSION, shown_locale="tr")
+		self.assertEqual(status, 200)
+		real_get_value = site.frappe.db.get_value
+		missed = []
+
+		def stale_read(doctype, filters, *args, **kwargs):
+			# The parallel request read before the first one committed and saw no acceptance.
+			if doctype == ACCEPTANCE_DOCTYPE and not missed and not kwargs.get("for_update"):
+				missed.append(filters)
+				return None
+			return real_get_value(doctype, filters, *args, **kwargs)
+
+		with patch.object(site.frappe.db, "get_value", stale_read):
+			status, second = site.request(ACCEPT_PATH, "POST", terms_version=TERMS_VERSION, shown_locale="en-GB")
+		self.assertTrue(missed)
+		self.assertEqual(status, 200)
+		self.assertEqual(second["acceptance_id"], first["acceptance_id"])
+		self.assertEqual(second["shown_locale"], "tr")
+		self.assertEqual(len(site.tables[ACCEPTANCE_DOCTYPE]), 1)
+
+	def _run_backfill_patch(self, site: TrialSite):
+		spec = importlib.util.spec_from_file_location("cc_p294_backfill_patch", PATCH_FILE)
+		module = importlib.util.module_from_spec(spec)
+		with patch.dict(sys.modules, {MODULE: terms_acceptance}):
+			spec.loader.exec_module(module)
+		with patch("builtins.print") as printed:
+			backfill_counts = module.execute()
+		return backfill_counts, " ".join(str(call.args[0]) for call in printed.call_args_list)
+
+	def test_backfill_patch_sets_country_without_inventing_digest(self):
+		"""Review 2: old records get the company country, no digest is made up and no user is held."""
+		self.assertIn(
+			"platform_core.patches.backfill_terms_jurisdiction",
+			(PACKAGE / "patches.txt").read_text(encoding="utf-8").split(),
+		)
+		site = self.open_site("cc-p294-legacy.localhost", company_country="Türkiye")
+		site.tables[VERSION_DOCTYPE].append(
+			Row(name="legacy-version", terms_id=TERMS_ID, terms_version="2026-11-27", creation=0)
+		)
+		site.tables[ACCEPTANCE_DOCTYPE].append(
+			Row(name="legacy-acceptance", terms_id=TERMS_ID, terms_version="2026-11-27", user=SUBJECT, shown_locale="tr")
+		)
+
+		counts, message = self._run_backfill_patch(site)
+		self.assertEqual(counts, {"versions": 1, "acceptances": 1, "without_digest": 1})
+		self.assertIn("1 terms versions", message)
+		self.assertIn("1 acceptances", message)
+		self.assertEqual(site.tables[VERSION_DOCTYPE][0]["jurisdiction"], "TR")
+		self.assertEqual(site.tables[ACCEPTANCE_DOCTYPE][0]["jurisdiction"], "TR")
+		self.assertIsNone(site.tables[VERSION_DOCTYPE][0].get("text_sha256"))
+		self.assertIsNone(site.tables[ACCEPTANCE_DOCTYPE][0].get("text_sha256"))
+		# A version without a published digest cannot be accepted, so it does not hold anyone.
+		site.link("cc-p294.new@example.test", "00000000-0000-4000-8000-000000000295")
+		site.sign_in("cc-p294.new@example.test", "00000000-0000-4000-8000-000000000295")
+		self.assertEqual(site.request(PANEL_PATH)[0], 200)
+		self.assertEqual(self._run_backfill_patch(site)[0], {"versions": 0, "acceptances": 0, "without_digest": 1})
+
+		unknown = self.open_site("cc-p294-legacy-unknown.localhost", company_country=None)
+		unknown.tables[VERSION_DOCTYPE].append(Row(name="legacy", terms_id=TERMS_ID, terms_version="1"))
+		counts, message = self._run_backfill_patch(unknown)
+		self.assertEqual(counts, {"versions": 0, "acceptances": 0, "without_digest": 1})
+		self.assertIn("not configured", message)
+		self.assertIsNone(unknown.tables[VERSION_DOCTYPE][0].get("jurisdiction"))
+		self.assertEqual(len(unknown.tables[ERROR_LOG_DOCTYPE]), 1)
 
 	def test_contract_and_doctypes_list_new_fields_with_descriptions(self):
 		schema = json.loads(terms_acceptance.contract_file().read_text(encoding="utf-8"))

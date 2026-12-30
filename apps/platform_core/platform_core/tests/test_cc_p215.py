@@ -223,6 +223,9 @@ class TrialSite:
 			if isinstance(wanted, tuple) and wanted[0] == "in":
 				if row.get(field) not in wanted[1]:
 					return False
+			elif isinstance(wanted, tuple) and wanted[0] == "is":
+				if bool(row.get(field)) != (wanted[1] == "set"):
+					return False
 			elif row.get(field) != wanted:
 				return False
 		return True

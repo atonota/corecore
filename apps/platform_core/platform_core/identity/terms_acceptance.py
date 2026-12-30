@@ -17,7 +17,9 @@ languages come from `contracts/locales.json`. This module keeps no language list
 - A version that is not published for the company's country and the shown language, or whose stored
   text no longer matches its published SHA-256 digest, is refused with HTTP 422 and writes nothing.
 - The same user accepts the same version only once. A second acceptance returns the first record
-  (CC-P215). The row lock on the published version keeps two parallel requests from writing twice.
+  (CC-P215). The unique key on terms id, version, country and user keeps two parallel requests in
+  two languages from writing twice. The second request returns the first record.
+- Without a company country the gate holds nobody and writes one Error Log for the operator.
 
 CC-P215 endpoints and gate:
 
@@ -50,6 +52,8 @@ COMPANY_DOCTYPE = "Company"
 COUNTRY_DOCTYPE = "Country"
 USER_PERMISSION_DOCTYPE = "User Permission"
 GLOBAL_DEFAULTS_DOCTYPE = "Global Defaults"
+ERROR_LOG_DOCTYPE = "Error Log"
+MISSING_COUNTRY_TITLE = "CC-P294: the company country is not configured"
 SCHEMA_NAME = "terms_acceptance.schema.json"
 LOCALES_NAME = "locales.json"
 LOCALE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
@@ -187,12 +191,12 @@ class CompanyCountryReader:
 			if code := self._company_code(user_default):
 				return code
 			if database.exists("DocType", USER_PERMISSION_DOCTYPE):
+				# list-limit: one user's own company permissions; a cut list could hide a second country.
 				permissions = runtime.get_all(
 					USER_PERMISSION_DOCTYPE,
 					filters={"user": active_user, "allow": COMPANY_DOCTYPE},
 					fields=["for_value", "is_default"],
 					order_by="is_default desc, creation asc",
-					limit=5,
 				)
 				if permissions:
 					if permissions[0].get("is_default") and (
@@ -210,10 +214,11 @@ class CompanyCountryReader:
 				return code
 		if not database.exists("DocType", COMPANY_DOCTYPE):
 			return None
-		companies = runtime.get_all(COMPANY_DOCTYPE, fields=["country"], order_by="creation asc", limit=5)
-		if not companies:
+		# list-limit: distinct countries of all companies; a cut list could hide a second country.
+		countries = runtime.get_all(COMPANY_DOCTYPE, pluck="country", distinct=True, order_by="country asc")
+		if not countries:
 			return None
-		codes = {self.country_code(row.get("country")) for row in companies}
+		codes = {self.country_code(country) for country in countries}
 		return next(iter(codes)) if len(codes) == 1 and None not in codes else None
 
 
@@ -284,7 +289,8 @@ class TermsAcceptanceService:
 		).insert(ignore_permissions=True)
 
 	def current_version(self, terms_id: str = CURRENT_TERMS_ID, *, jurisdiction: str | None = None) -> str | None:
-		filters: dict[str, str] = {"terms_id": terms_id}
+		# A version without a published digest cannot be accepted, so it is never current.
+		filters: dict[str, Any] = {"terms_id": terms_id, "text_sha256": ("is", "set")}
 		if jurisdiction is not None:
 			filters["jurisdiction"] = jurisdiction
 		rows = frappe.get_all(
@@ -363,30 +369,37 @@ class TermsAcceptanceService:
 			_refuse(
 				_("The stored terms text does not match its published digest.", context="platform_core.identity")
 			)
-		existing = frappe.db.get_value(
-			ACCEPTANCE_DOCTYPE,
-			{
-				"terms_id": cleaned_id,
-				"terms_version": cleaned_version,
-				"jurisdiction": jurisdiction,
-				"user": cleaned_subject,
-			},
-			"name",
-		)
+		key = {
+			"terms_id": cleaned_id,
+			"terms_version": cleaned_version,
+			"jurisdiction": jurisdiction,
+			"user": cleaned_subject,
+		}
+		existing = frappe.db.get_value(ACCEPTANCE_DOCTYPE, key, "name")
 		if existing:
 			# CC-P215-C: the same user accepts the same version once. The first record stays as it is.
 			return frappe.get_doc(ACCEPTANCE_DOCTYPE, existing)
 		accepted_at = datetime.now(UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+		try:
+			return self._insert_acceptance(key, shown_locale, published_digest, accepted_at)
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
+			# A parallel request in another language wrote the same acceptance first. A locking read
+			# sees its committed row, so the first record is returned.
+			frappe.clear_messages()
+			existing = frappe.db.get_value(ACCEPTANCE_DOCTYPE, key, "name", for_update=True)
+			if not existing:
+				raise
+			return frappe.get_doc(ACCEPTANCE_DOCTYPE, existing)
+
+	@staticmethod
+	def _insert_acceptance(key: dict[str, str], shown_locale: str, published_digest: str, accepted_at: str):
 		# ignore-permissions: subject, language, company country, published version and text digest are checked above; the endpoint takes the subject from the session.
 		return frappe.get_doc(
 			{
 				"doctype": ACCEPTANCE_DOCTYPE,
-				"terms_id": cleaned_id,
-				"terms_version": cleaned_version,
-				"jurisdiction": jurisdiction,
+				**key,
 				"shown_locale": shown_locale,
 				"text_sha256": published_digest,
-				"user": cleaned_subject,
 				"accepted_at": accepted_at,
 			}
 		).insert(ignore_permissions=True)
@@ -412,11 +425,15 @@ class TermsAcceptanceService:
 
 	def status(self, user: str, terms_id: str = CURRENT_TERMS_ID) -> dict[str, Any]:
 		jurisdiction = self.company_country(user)
+		if not jurisdiction:
+			# Without a country no text applies. Holding every user would close the whole panel.
+			report_missing_country()
+			return {"terms_id": terms_id, "terms_version": None, "accepted": False, "required": False}
 		version = self.current_version(terms_id, jurisdiction=jurisdiction)
 		# Without a published version nothing is held, so the links are not read.
 		subjects = linked_subjects(user) if version else []
 		accepted = (
-			bool(version and jurisdiction)
+			bool(version)
 			and self.has_accepted(subjects, version, terms_id, jurisdiction=jurisdiction)
 		)
 		return {
@@ -426,6 +443,17 @@ class TermsAcceptanceService:
 			# The gate holds only a linked user, and only while a version is published.
 			"required": bool(version and subjects) and not accepted,
 		}
+
+
+def report_missing_country() -> None:
+	"""Write one Error Log that the operator sees. Later requests find it and write no more."""
+	if frappe.db.exists(ERROR_LOG_DOCTYPE, {"method": MISSING_COUNTRY_TITLE}):
+		return
+	frappe.log_error(
+		title=MISSING_COUNTRY_TITLE,
+		message="No single company country was found. Set the country on the company record. "
+		"Until then no terms text is selected and the terms gate holds nobody.",
+	)
 
 
 def terms_service() -> TermsAcceptanceService:
@@ -511,6 +539,34 @@ def has_accepted(
 	jurisdiction: str | None = None,
 ) -> bool:
 	return terms_service().has_accepted(subjects, terms_version, terms_id, jurisdiction=jurisdiction)
+
+
+def backfill_jurisdiction() -> dict[str, int]:
+	"""CC-P294 patch: give old versions and acceptances the company country.
+
+	No text or digest is made up. An old version without a digest is never current, so it holds
+	no user. Without a company country nothing changes and the operator gets an Error Log.
+	"""
+	missing = {"jurisdiction": ("is", "not set")}
+	# list-limit: the old records from before CC-P294 are a small, closed set.
+	versions = frappe.get_all(VERSION_DOCTYPE, filters=missing, pluck="name")
+	# list-limit: the old records from before CC-P294 are a small, closed set.
+	acceptances = frappe.get_all(ACCEPTANCE_DOCTYPE, filters=missing, pluck="name")
+	jurisdiction = company_country()
+	if not jurisdiction:
+		if versions or acceptances:
+			report_missing_country()
+		versions, acceptances = [], []
+	for doctype, names in ((VERSION_DOCTYPE, versions), (ACCEPTANCE_DOCTYPE, acceptances)):
+		for name in names:
+			frappe.db.set_value(doctype, name, "jurisdiction", jurisdiction, update_modified=False)
+	without_digest = frappe.db.count(VERSION_DOCTYPE, {"text_sha256": ("is", "not set")})
+	country_note = jurisdiction or "not configured"
+	print(
+		f"CC-P294: company country {country_note}. Set it on {len(versions)} terms versions and "
+		f"{len(acceptances)} acceptances. {without_digest} terms versions have no text digest and are never current."
+	)
+	return {"versions": len(versions), "acceptances": len(acceptances), "without_digest": without_digest}
 
 
 def _status(user: str, terms_id: str = CURRENT_TERMS_ID) -> dict[str, Any]:

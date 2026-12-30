@@ -152,6 +152,8 @@ Metnin içeriğini hukuk danışmanı yazar. Bu sözleşme yalnız metnin nasıl
 
 Örneğin `GB` için Türkçe metin yoktur. Kullanıcı Türkçeyi seçerse ekranda `en-GB` metni görünür.
 
+Şirket ülkesi bulunamazsa sunucu metin aramaz. Kapı kimseyi tutmaz ve `required` değeri `false` olur. Sunucu işletmecinin göreceği tek bir hata kaydı yazar. Kayıt başlığı `CC-P294: the company country is not configured` olur. Özeti olmayan eski sürüm güncel sürüm sayılmaz.
+
 ### Kabul kaydı
 
 Kayıt şu alanları taşır:
@@ -169,6 +171,8 @@ Kayıt şu alanları taşır:
 
 - Kayıt yalnız eklenir. Ürün eski kaydı değiştirmez ve silmez.
 - Yeni bir kabul yeni bir kayıttır.
+- Aynı koşul, sürüm, ülke ve kullanıcı için tek kayıt olur. Veritabanındaki `unique_terms_acceptance` anahtarı bunu korur. Başka dilde aynı anda gelen ikinci istek ilk kaydı döndürür.
+- `backfill_terms_jurisdiction` yaması eski sürüm ve kabul kayıtlarına şirket ülkesini yazar. Yama özet uydurmaz ve kaç kayda dokunduğunu yazar. Şirket ülkesi yoksa kayıtları değiştirmez ve hata kaydı yazar.
 - Kullanıcı kayıt sırasında dili değiştirebilir. Bu durumda `shown_locale` son gösterilen metnin dilidir.
 - Kullanıcının dilinde metin yoksa `shown_locale` alanına `en-GB` yazılır.
 - Sunucu özeti yayımlanmış sürümden alır. Önce kayıtlı metnin özetini yeniden hesaplar. Özet uyuşmazsa kabulü reddeder.
