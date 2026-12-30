@@ -16,8 +16,8 @@ SUITE = PACKAGE / "api" / "test_model.py"
 FIXTURE = PACKAGE / "model_gateway" / "tests" / "http_fixture.py"
 MAX_LINES = 999
 # The suite had these checks before the split. A split must not lose or add one.
-# CC-P372 added the two guard checks of the Responses endpoint.
-EXPECTED_TEST_COUNT = 89
+# CC-P372 added the two guard checks and the bearer key success check of the Responses endpoint.
+EXPECTED_TEST_COUNT = 90
 ENDPOINT_GUARDS = ("_guest_denied", "_foreign_data_denied")
 
 

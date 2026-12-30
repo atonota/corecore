@@ -2494,6 +2494,7 @@ Send the whole conversation. The gateway does not store responses.,Konuşmanın 
 No model of this route supports the request.,Bu yolun hiçbir modeli isteği desteklemiyor.,
 The route data policy does not allow this content.,Yolun veri kuralı bu içeriğe izin vermiyor.,
 AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,
+The Responses endpoint is not enabled on this site.,Bu sitede Responses ucu açık değil.,
 The model gateway refused the request.,Model geçidi isteği reddetti.,
 The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status

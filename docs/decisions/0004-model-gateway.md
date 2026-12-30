@@ -119,6 +119,19 @@ Hata yanıtı Responses hata nesnesidir. `code` alanı geçidin sabit kodunu ta�
 Kota dolarsa uç 429 durumunu ve `insufficient_quota` türünü döndürür.
 Flow ve Studio canlı ortamda kapalı kalır. Bu uç yalnız deneme sitesinde sınanmıştır.
 
+Uç varsayılan olarak kapalıdır. Yalnız site ayarında `model_gateway_responses_enabled` değeri 1 olan site ucu açar.
+Bu değeri yalnız deneme sitesine yazın.
+Kapalı sitede kanca taşıyıcı anahtarı okumaz. Bu yüzden Frappe Flow'a 401 döndürür.
+Oturum ya da `token` ile gelen çağırana uç 403 ve `responses_disabled` döndürür.
+Taşıyıcı anahtarla gelen istek gövdede ya da sorguda `cmd` taşırsa kanca isteği 401 ile reddeder.
+Bu değer Frappe'ye anahtarın kullanıcısıyla başka bir işlev çalıştırtabilir.
+
+Flow 16.68.0 sağlayıcı anahtarını kullanıcı başına saklamaz.
+Anahtar `Flow Provider` ya da `Flow Model` kaydında tek değer olarak durur. Bu kayıtları yalnız sistem yöneticisi değiştirir.
+Bu yüzden bir Flow modelinin bütün kullanıcıları geçitte aynı Frappe kullanıcısı olarak görünür.
+Rol, kota ve kullanım kaydı o anahtarın kullanıcısına yazılır.
+Anahtar için yalnız Flow'a ayrılmış, gereken yol rolünü taşıyan bir kullanıcı açın.
+
 ## Sağlayıcı biçimleri
 
 - OpenAI uyumlu geçit, mesajları `messages` alanına koyar. Araçları `tools` alanına koyar.

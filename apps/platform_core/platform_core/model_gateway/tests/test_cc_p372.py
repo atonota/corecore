@@ -30,7 +30,7 @@ from platform_core.model_gateway import (
 )
 from platform_core.model_gateway.policy import Denied
 from werkzeug.test import EnvironBuilder
-from werkzeug.wrappers import Request
+from werkzeug.wrappers import Request, Response
 
 SITE = "cc-p372.test"
 FLOW_USER = "flow.agent@cc-p372.test"
@@ -228,26 +228,45 @@ class FlowResponsesSite:
 			config.write("{}")
 		frappe.local.site = SITE
 		frappe.local.site_path = site_path
-		frappe.local.conf = frappe._dict(model_gateway_endpoints={BASE_URL: "external"})
+		# The trial site opens the endpoint. Any other site keeps it closed.
+		frappe.local.conf = frappe._dict(
+			model_gateway_endpoints={BASE_URL: "external"}, **{responses_auth.SETTING: 1}
+		)
 		frappe.local.db = self.db
 		frappe.local.lang = "en"
 		return self
 
 	def __exit__(self, *exc):
 		self.stack.close()
-		for name in ("site", "site_path", "conf", "db", "lang", "request", "session", "flags", "response", "message_log"):
+		for name in (
+			"site",
+			"site_path",
+			"conf",
+			"db",
+			"lang",
+			"request",
+			"session",
+			"flags",
+			"response",
+			"message_log",
+			"form_dict",
+		):
 			with suppress(AttributeError):
 				delattr(frappe.local, name)
 
-	def post(self, body, authorization=None, cookie_sid=None):
+	def post(self, body, authorization=None, cookie_sid=None, query=None):
 		"""Send one request as Frappe does: auth hooks first, then the whitelisted function."""
 		headers = {"Content-Type": "application/json"}
 		if authorization is not None:
 			headers["Authorization"] = authorization
-		builder = EnvironBuilder(method="POST", path=PATH, headers=headers, data=json.dumps(body))
+		builder = EnvironBuilder(
+			method="POST", path=PATH, headers=headers, data=json.dumps(body), query_string=query
+		)
 		if cookie_sid:
 			builder.headers["Cookie"] = f"sid={cookie_sid}"
 		frappe.local.request = Request(builder.get_environ())
+		# Frappe reads a JSON body into form_dict before the auth hooks run. Query values stay out.
+		frappe.local.form_dict = frappe._dict(body)
 		frappe.local.flags = frappe._dict()
 		frappe.local.response = frappe._dict()
 		frappe.local.message_log = []
@@ -354,6 +373,36 @@ class FlowResponsesTests(unittest.TestCase):
 		self.assertEqual(response.status_code, 401)
 		self.assertEqual(FakeProvider.sent, [])
 
+	def test_cc_p372_c_bearer_key_with_a_cmd_value_is_refused(self):
+		# A cmd value lets Frappe run another method under the key's user. The hook refuses it.
+		cases = {
+			"cmd in the body": ({"cmd": "frappe.client.get_list"}, None),
+			"cmd in the query": ({}, "cmd=x"),
+		}
+		for label, (extra, query) in cases.items():
+			with self.subTest(label), FlowResponsesSite() as site:
+				response = site.post(question(**extra), FLOW_KEY, query=query)
+				self.assertEqual(response.status_code, 401)
+				self.assertFalse(response.endpoint_ran)
+				self.assertFalse(responses_auth.bearer_key_used())
+				self.assertEqual(FakeProvider.sent, [])
+				self.assertEqual(site.ledger.rows, {})
+
+	def test_endpoint_is_closed_unless_the_site_setting_opens_it(self):
+		for label, configured in {"missing": None, "off": 0}.items():
+			with self.subTest(label), FlowResponsesSite() as site:
+				frappe.local.conf.pop(responses_auth.SETTING)
+				if configured is not None:
+					frappe.local.conf[responses_auth.SETTING] = configured
+				response = site.post(question(), FLOW_KEY)
+				self.assertEqual(response.status_code, 403)
+				self.assertEqual(response.json["error"]["code"], "responses_disabled")
+				# The bearer key is not even read, so the key does not name a user here.
+				self.assertFalse(responses_auth.bearer_key_used())
+				self.assertEqual(FakeProvider.sent, [])
+				self.assertEqual(site.ledger.rows, {})
+				self.assertEqual(site.quota.remaining, 100_000)
+
 	def test_user_without_the_route_role_is_refused(self):
 		with FlowResponsesSite() as site:
 			site.route.required_role = "Another Role"
@@ -387,6 +436,34 @@ class FlowResponsesTests(unittest.TestCase):
 			responses_auth.authenticate_request()
 			self.assertEqual(frappe.session.user, "Guest")
 			self.assertFalse(responses_auth.bearer_key_used())
+
+
+class ResponsesErrorBodyTests(unittest.TestCase):
+	def test_signed_in_flow_user_keeps_the_responses_error_type_after_the_error_filter(self):
+		# The site's error filter runs after every request. It must not drop the Responses type.
+		from platform_core.shell.error_response import error_response_service
+
+		other = "/api/method/platform_core.api.model.complete"
+		for path, kept in {PATH: True, CONTRACT_PATH: True, other: False}.items():
+			with self.subTest(path), FlowResponsesSite():
+				frappe.local.request = None
+				reply = model_http._responses_error(429, "quota_exceeded")
+				error_response_service().sanitize_http_response(reply, FLOW_USER, path)
+				error = json.loads(reply.get_data(as_text=True))["error"]
+				self.assertEqual(error["code"], "quota_exceeded")
+				self.assertEqual("type" in error and "param" in error, kept)
+				if kept:
+					self.assertEqual(error["type"], "insufficient_quota")
+
+	def test_framework_error_on_the_responses_path_still_loses_its_trace(self):
+		from platform_core.shell.error_response import error_response_service
+
+		error = {"message": "x", "type": "t", "code": "c", "param": None}
+		body = {"exc_type": "ValidationError", "exc": "Traceback fixture", "error": error}
+		reply = Response(json.dumps(body), status=417, content_type="application/json")
+		with FlowResponsesSite():
+			error_response_service().sanitize_http_response(reply, FLOW_USER, PATH)
+		self.assertNotIn("Traceback fixture", reply.get_data(as_text=True))
 
 
 @unittest.skipIf(

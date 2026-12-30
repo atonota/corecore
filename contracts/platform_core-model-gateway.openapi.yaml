@@ -950,6 +950,9 @@ paths:
         Only function tools are translated. Tool calls are returned as function_call items for the caller to authorize and execute.
         The gateway stores no responses, so previous_response_id is refused. With stream true the finished answer is sent as server-sent events in one text delta.
         Errors use the Responses error object with the gateway's fixed code. A spent quota answers 429 with type insufficient_quota.
+        The endpoint is closed by default. Only a site whose site config sets model_gateway_responses_enabled to 1 opens it.
+        On any other site a bearer key is not accepted, so Frappe answers 401, and a session or token caller gets 403 with code responses_disabled.
+        A bearer key request that carries a cmd value in its body or query is refused with 401.
       operationId: answerResponsesRequest
       security:
         - session: []

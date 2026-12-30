@@ -16,6 +16,7 @@ from platform_core.model_gateway import (
 	maintenance,
 	plan_quota,
 	policy,
+	responses_auth,
 	responses_format,
 	usage,
 )
@@ -382,6 +383,7 @@ RESPONSES_MESSAGES = {
 	"unsupported_capability": "No model of this route supports the request.",
 	"data_policy_denied": "The route data policy does not allow this content.",
 	"ai_disabled": "AI is disabled on this site.",
+	"responses_disabled": "The Responses endpoint is not enabled on this site.",
 }
 
 
@@ -420,6 +422,8 @@ def responses(**_form) -> Response:
 	The call takes the same route access, plan quota, spending limit, masking and usage log
 	as `complete`. The client sends a Frappe user key, never a provider key.
 	"""
+	if not responses_auth.enabled():
+		return _responses_error(403, "responses_disabled")
 	try:
 		policy.require_session(allow_api_key=True, allow_bearer_key=True)
 		user = frappe.session.user
