@@ -29,6 +29,10 @@ ABSENT = type("Absent", (), {"__repr__": lambda self: "ABSENT"})()
 _PRESENT = "present"
 # Settings of a Property Setter that decide which stored values a field keeps.
 SETTER_PROPERTIES = ("fieldtype", "options", "length")
+# Settings a standard field takes over from the tenant field of the same name.
+ADOPTED_PROPERTIES = {
+	"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text", "permlevel": "Int"
+}
 
 
 def same_setting(left: object, right: object) -> bool:
@@ -163,6 +167,91 @@ def reconcile_snapshot(stored: dict, live: dict) -> tuple[dict, list[dict]]:
 	return {**stored, "fields": fields, "properties": properties}, changes
 
 
+def field_setter_snapshot(port, fields: list[dict]) -> list[dict]:
+	"""Every Property Setter of the tenant fields before the upgrade. Only these are the tenant's;
+	a setter that `sync_fixtures` or `sync_customizations` writes later belongs to the release."""
+	return [
+		{"doctype": row["dt"], "fieldname": row["fieldname"], **setter}
+		for row in fields
+		for setter in port.field_setter_rows(row["dt"], row["fieldname"])
+	]
+
+
+def setters_before(snapshot: dict, key: tuple, live: list[dict]) -> list[dict]:
+	"""The tenant's setters of one field; a snapshot of an older guard holds none, so the live ones count."""
+	if "field_setters" not in snapshot:
+		return live
+	return [dict(row) for row in snapshot["field_setters"] if (row["doctype"], row["fieldname"]) == key]
+
+
+def _level(rows: list[dict]) -> int | None:
+	return next((cint(row["value"]) for row in rows if row["property"] == "permlevel"), None)
+
+
+def level_setting(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> int | None:
+	"""The one rule of a field level: the permlevel Property Setter to write, or None.
+
+	The tenant's level is its setter, or its Custom Field without one; an adopted field keeps the
+	higher of both. The release raises it with a higher field level or a new setter in this upgrade.
+	A level the tenant lowers after an upgrade stays, because the next upgrade writes nothing new.
+	"""
+	field, old, new = cint(field_row.get("permlevel")), _level(before), _level(live)
+	tenant = max(field, old or 0) if adopted or old is None else old
+	written = max(release if release > field else 0, 0 if new is None or new == old else new)
+	target = max(tenant, written)
+	# After the write: an adopted field has the standard level, a Custom Field the higher field level.
+	current = release if adopted else (max(field, release) if new is None else new)
+	return None if target == current else target
+
+
+def adopted_setters(adopted: dict, before: list[dict], live: list[dict]) -> tuple[list[dict], dict, set]:
+	"""The setters a field the standard DocField adopts gets back after `CustomField.on_trash`.
+
+	A setter of the tenant wins over the release's setter of the same property; the release keeps
+	its type, options and length. Returns the rows to write back, the field as the release brings
+	it and the properties the tenant set with a setter. `level_setting` writes the level.
+	"""
+	tenant = {row["property"]: row for row in before if row["property"] not in SETTER_PROPERTIES}
+	rows = {row["property"]: row for row in live}
+	release = {**adopted, **{prop: row["value"] for prop, row in rows.items() if prop not in tenant}}
+	rows.update(tenant)
+	rows.pop("permlevel", None)
+	return list(rows.values()), release, set(tenant) | {"permlevel"}
+
+
+def adopted_settings(
+	field_row: dict, release: dict, desired: dict, preserved: list[dict], app_settings: list[dict], restored: set
+) -> None:
+	"""Keep the tenant's own settings of a field a standard DocField took over.
+
+	`release` is the field as the release brings it, with the setters it synced. A setting the
+	release brings and the tenant never set, such as a new `reqd`, a higher `permlevel` or a label
+	setter, stays active and goes into `app_settings`. A setting in `restored` came back as the
+	tenant's own Property Setter, which wins; `level_setting` writes the level.
+	"""
+	doctype, fieldname = field_row["dt"], field_row["fieldname"]
+	label = str(field_row.get("label") or "").strip()
+	kept = {"label": label} if label and label != str(release.get("label") or "").strip() else {}
+	if kept and "label" not in restored:
+		preserved.append({"doctype": doctype, "fieldname": fieldname, "property": "label", "before": release.get("label"), "after": label})
+	if cint(field_row.get("hidden")) == 1:
+		kept["hidden"] = "1"
+	for prop, property_type in ADOPTED_PROPERTIES.items():
+		tenant_value, release_value = field_row.get(prop), release.get(prop)
+		app_higher = prop == "permlevel" and cint(release_value) > cint(tenant_value)
+		if app_higher or (prop not in restored and tenant_value in (None, "", 0) and release_value not in (None, "", 0)):
+			app_settings.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": tenant_value, "after": release_value})
+		if app_higher or tenant_value in (None, "", 0) or same_setting(tenant_value, release_value):
+			continue
+		if prop not in restored:
+			kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
+		if prop not in restored or prop == "permlevel":
+			preserved.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": release_value, "after": tenant_value})
+	for prop, kept_setting in kept.items():
+		if prop not in restored:
+			desired.setdefault((doctype, fieldname, prop), {"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting})
+
+
 def discard_snapshot(port) -> dict:
 	"""Drop an unfinished snapshot an operator no longer wants restored, with a history line."""
 	snapshot = port.load_snapshot()
@@ -208,7 +297,8 @@ class SiteUpgradeStore:
 	def live_rows(self, field_keys: set, property_keys: set) -> dict:
 		"""Return the live rows of the snapshot keys whatever their `is_system_generated` flag."""
 		doctypes = sorted({key[0] for key in field_keys | property_keys})
-		# list-limit: only the snapshot's types; each holds at most tenant_admin.CUSTOM_FIELD_LIMIT (50) fields.
+		# list-limit: only the snapshot's types. The query reads their app fields too; the
+		# tenant_admin.CUSTOM_FIELD_LIMIT (50) cap counts only the tenant's own fields of a type.
 		fields = frappe.get_all(
 			"Custom Field", filters={"dt": ("in", doctypes)}, fields=["dt", "fieldname", *VALUE_KEYS]
 		) if doctypes else []

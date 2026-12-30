@@ -26,16 +26,22 @@ from frappe.utils import cint
 
 from platform_core.access import customization, tenant_admin
 from platform_core.access.upgrade_snapshot import (
-	SETTER_PROPERTIES as _SETTER_PROPERTIES,
+	ADOPTED_PROPERTIES,
 	VALUE_KEYS,
 	SiteUpgradeStore,
+	adopted_setters,
+	adopted_settings,
 	discard_snapshot,
+	field_setter_snapshot,
+	level_setting,
 	live_state,
 	read_json,
 	reconcile_snapshot,
 	same_setting,
+	setters_before,
 	utc_now,
 )
+from platform_core.access.upgrade_snapshot import SETTER_PROPERTIES as _SETTER_PROPERTIES
 
 _LOG = logging.getLogger(__name__)
 FORMAT = "platform_core.tenant_customizations"
@@ -193,10 +199,6 @@ def _field_problems(row, counts: dict, conflict_targets: set[tuple[str, str]] | 
 	return problems
 
 
-# Settings a standard field takes over from the tenant field of the same name.
-ADOPTED_PROPERTIES = {
-	"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text", "permlevel": "Int"
-}
 _TEXT_WIDENING: dict[str, frozenset[str]] = {
 	"Data": frozenset({"Small Text", "Text", "Long Text"}),
 	"Small Text": frozenset({"Text", "Long Text"}),
@@ -526,11 +528,6 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		field_meta = frappe.get_meta(doctype, cached=False).get_field(fieldname)
 		if field_meta is None:
 			return "field_missing"
-		if prop == "hidden" and desired_text == "1":
-			if cint(getattr(field_meta, "permlevel", 0)) > 0:
-				return "hidden_permlevel"
-			if bool(getattr(field_meta, "reqd", 0)) and getattr(field_meta, "default", None) in (None, ""):
-				return "hidden_mandatory_without_default"
 		existing = frappe.db.get_value(
 			"Property Setter",
 			{"doctype_or_field": "DocField", "doc_type": doctype, "field_name": fieldname, "property": prop},
@@ -539,6 +536,11 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		)
 		if existing and str(existing.get("value")) == desired_text and cint(existing.get("is_system_generated")) == 0:
 			return False
+		if prop == "hidden" and desired_text == "1":
+			if cint(getattr(field_meta, "permlevel", 0)) > 0:
+				return "hidden_permlevel"
+			if bool(getattr(field_meta, "reqd", 0)) and getattr(field_meta, "default", None) in (None, ""):
+				return "hidden_mandatory_without_default"
 		doc = frappe.get_doc(
 			{
 				"doctype": "Property Setter",
@@ -806,6 +808,7 @@ class CustomizationUpgradeGuard:
 			*(candidate for candidate in incoming if (candidate["dt"], candidate["fieldname"]) in targets),
 		]
 		snapshot["reconciled"] = [*(snapshot.get("reconciled") or []), *reconciled]
+		snapshot.setdefault("field_setters", field_setter_snapshot(self._port, snapshot["fields"]))
 		snapshot.update(target_versions=target_versions, started_at=utc_now())
 		self._port.save_snapshot(snapshot)
 		inspection["snapshot"] = {
@@ -819,39 +822,6 @@ class CustomizationUpgradeGuard:
 		for entry in inspection["missing_targets"]:
 			_LOG.warning("Tenant customization target missing: %s", entry)
 		return inspection
-
-	@staticmethod
-	def _adopted_settings(
-		field_row: dict, adopted: dict, desired: dict, preserved: list[dict], app_settings: list[dict], restored: set
-	) -> None:
-		"""Keep the tenant's own settings of a field a standard DocField took over.
-
-		A setting the app brings and the tenant never set, such as a new `reqd` or `default`,
-		stays active and goes into `app_settings`. A higher `permlevel` of the app stays too.
-		A setting in `restored` came back as the tenant's own Property Setter, which wins.
-		"""
-		doctype, fieldname = field_row["dt"], field_row["fieldname"]
-		label = str(field_row.get("label") or "").strip()
-		kept = {"label": label} if label and label != str(adopted.get("label") or "").strip() else {}
-		if cint(field_row.get("hidden")) == 1:
-			kept["hidden"] = "1"
-		for prop, property_type in ADOPTED_PROPERTIES.items():
-			tenant_value = field_row.get(prop)
-			app_higher = prop == "permlevel" and cint(adopted.get(prop)) > cint(tenant_value)
-			if prop not in restored and (app_higher or (tenant_value in (None, "", 0) and adopted.get(prop) not in (None, "", 0))):
-				app_settings.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": tenant_value, "after": adopted.get(prop)})
-			if prop in restored or app_higher or tenant_value in (None, "", 0) or same_setting(tenant_value, adopted.get(prop)):
-				continue
-			kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
-			preserved.append(
-				{"doctype": doctype, "fieldname": fieldname, "property": prop, "before": adopted.get(prop), "after": tenant_value}
-			)
-		for prop, kept_setting in kept.items():
-			if prop not in restored:
-				desired.setdefault(
-					(doctype, fieldname, prop),
-					{"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting},
-				)
 
 	def after_migrate(self) -> dict:
 		"""Reconcile adopted Custom Fields, restore tenant customizations, then drop the snapshot."""
@@ -874,22 +844,27 @@ class CustomizationUpgradeGuard:
 		for field_row in snapshot.get("fields", ()):
 			doctype, fieldname = field_row["dt"], field_row["fieldname"]
 			adopted = self._port.standard_docfield(doctype, fieldname)
+			live = self._port.field_setter_rows(doctype, fieldname)
+			before = setters_before(snapshot, (doctype, fieldname), live)
 			# The standard field is effective with the Property Setters that stay on it.
 			effective = adopted and _apply_setters(adopted, self._port.field_setters(doctype, fieldname))
 			if effective is not None and is_compatible_fieldtype_change(field_row, effective):
 				# `CustomField.on_trash` deletes every setter of the field, its level too.
-				rows = [
-					row for row in self._port.field_setter_rows(doctype, fieldname)
-					if row["property"] != "permlevel" or cint(row["value"]) >= cint(adopted.get("permlevel"))
-				]
+				rows, release, restored = adopted_setters(adopted, before, live)
 				if self._port.delete_duplicate_custom_field(doctype, fieldname):
 					promoted_fields += 1
 					if rows:
 						dropped.extend(self._port.restore_field_setters(doctype, fieldname, rows))
-				restored = {row["property"] for row in rows}
-				self._adopted_settings(field_row, adopted, desired_properties, preserved, app_settings, restored)
-			elif self._port.ensure_tenant_custom_field(field_row):
-				restored_fields += 1
+				adopted_settings(field_row, release, desired_properties, preserved, app_settings, restored)
+				level = level_setting(field_row, before, live, cint(adopted.get("permlevel")), adopted=True)
+			else:
+				synced = self._port.live_rows({(doctype, fieldname)}, set())["fields"]
+				level = level_setting(field_row, before, live, cint(synced and synced[0].get("permlevel")), adopted=False)
+				restored_fields += bool(self._port.ensure_tenant_custom_field(field_row))
+			if level is not None:
+				desired_properties[(doctype, fieldname, "permlevel")] = {
+					"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "value": str(level)
+				}
 		for key in sorted(desired_properties):
 			outcome = self._port.ensure_tenant_property(desired_properties[key])
 			if isinstance(outcome, str):
