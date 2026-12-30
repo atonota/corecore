@@ -421,6 +421,8 @@ override_whitelisted_methods = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CC-P290: a team admin reads the open payment methods of a market.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 	# CW-P40: a team owner lists the open support requests of the own teams.
 	"support.list_access": "press_tr.api.support_requests.list_open_requests",
 	# CW-P47: the panel band reads the service announcements.

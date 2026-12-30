@@ -34,6 +34,7 @@ from typing import Any, Protocol
 
 from platform_core import audit_history
 from platform_core.identity import support_access
+from platform_core.session_storage import stored_sid
 
 SUPPORT_SESSION_ROLE = "PLT Support Session"
 SUPPORT_SESSION_DOCTYPE = "PLT Support Session"
@@ -76,6 +77,8 @@ INTERNAL_AUDIT_DOCTYPES = frozenset(
 RESTRICTED_WRITE_DOCTYPES = support_access.RESTRICTED_DOCTYPES | frozenset(
 	{
 		"API Key",
+		# The only copy of what the session deleted. Frappe itself adds it without a document event.
+		"Deleted Document",
 		"PLT Service Key",
 		"PLT Role Change",
 		"PLT Organization Membership",
@@ -88,6 +91,13 @@ FORBIDDEN_IMPERSONATED_METHODS = frozenset(
 		"platform_core.api.access.create_api_key",
 		"platform_core.api.access.revoke_api_key",
 		"platform_core.api.ai.issue_agent_token",
+		# These three show user names and IP addresses. The operator has an own report without them.
+		"platform_core.api.access.list_ai_action_logs",
+		"platform_core.api.access.list_audit_records",
+		"platform_core.api.access.export_audit_records",
+		# The operator acts as the administrator here and must not decide on the operator's own access.
+		"platform_core.api.support_consent.allow_operator_audit_report",
+		"platform_core.api.support_consent.revoke_operator_audit_report",
 	}
 )
 
@@ -625,6 +635,14 @@ class FrappeImpersonationSessionGateway:
 				return impersonator.strip()
 		return None
 
+	def kept_support_sid(self) -> str:
+		"""Return the support session id of this request or job, also after `frappe.set_user` cleared it."""
+		kept_sid = getattr(getattr(self._active_runtime(), "local", None), "plt_support_sid", None)
+		return kept_sid if isinstance(kept_sid, str) else ""
+
+	def keep_support_sid(self, sid: str) -> None:
+		self._active_runtime().local.plt_support_sid = sid
+
 	def has_authorization_header(self) -> bool:
 		active = self._active_runtime()
 		reader = getattr(active, "get_request_header", None)
@@ -639,7 +657,8 @@ class FrappeImpersonationSessionGateway:
 		raw_path = getattr(request, "path", "") or ""
 		for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
 			if raw_path.startswith(prefix):
-				called = raw_path[len(prefix) :].split("?", 1)[0].strip("/")
+				# Frappe runs the first part of the path and ignores the rest, so a tail opens nothing.
+				called = raw_path[len(prefix) :].split("?", 1)[0].lstrip("/").split("/", 1)[0]
 				if called in FORBIDDEN_IMPERSONATED_METHODS:
 					return True
 		form_fields = getattr(active, "form_dict", None)
@@ -815,13 +834,23 @@ class FrappeImpersonationSessionGateway:
 		if not sid or sid == "Guest":
 			return None
 		active = self._active_runtime()
-		return ActiveImpersonationBinding.from_dict(active.cache.get_value(f"{BINDING_SID_PREFIX}{sid}"))
+		cache = active.cache
+		key = f"{BINDING_SID_PREFIX}{sid}"
+		# A normal session has no binding, and the local copy of that answer saves a read per write.
+		if cache.get_value(key) is None:
+			return None
+		# Frappe's own sign-out deletes the session, but not this binding. A request checks its session when
+		# it starts. A job can run for long, and its database snapshot does not show the deleted row.
+		if getattr(active.local, "plt_support_job", False) and not cache.hexists("session", stored_sid(sid)):
+			return None
+		# Not the local copy: another process can end the session while a long job is still running.
+		return ActiveImpersonationBinding.from_dict(cache.get_value(key, use_local_cache=False))
 
 	def is_revoked_sid(self, sid: str) -> bool:
 		if not sid or sid == "Guest":
 			return False
 		active = self._active_runtime()
-		return bool(active.cache.get_value(f"{REVOKED_SID_PREFIX}{sid}"))
+		return bool(active.cache.get_value(f"{REVOKED_SID_PREFIX}{sid}", use_local_cache=False))
 
 	def list_impersonation_sids_for_consent(self, consent_id: str) -> tuple[str, ...]:
 		return _index_entries(
@@ -939,6 +968,10 @@ class FrappeImpersonationSessionGateway:
 		"""Delete what a closed support or impersonation session leaves in the cache (CW-P42)."""
 		from platform_core.identity import support_session
 
+		if self.kept_support_sid() == sid:
+			# A run whose user was changed must not look like a normal session now.
+			in_job = getattr(self._active_runtime().local, "plt_support_job", False)
+			self.keep_support_sid("support-session-ended" if in_job else "")
 		cache = self._active_runtime().cache
 		support_key = support_session.CACHE_PREFIX + sid
 		support_binding = cache.get_value(support_key)
@@ -1577,44 +1610,71 @@ class SupportImpersonationService:
 			self._gateway.deny("The impersonation session has ended.")
 			return True
 
+		if hasattr(self._gateway, "keep_support_sid"):
+			self._gateway.keep_support_sid(sid)
 		return True
 
-	def guard_write(self, document: Any, *, merge: bool = False) -> None:
+	def _binding_for_write(self) -> ActiveImpersonationBinding | None:
+		"""Return the open binding, or None in a normal session. Refuse when the session has ended."""
+		sid = self._gateway.current_sid()
+		binding = self._gateway.get_impersonation_binding(sid)
+		if binding is None and self._gateway.current_impersonator() is None:
+			sid = self._gateway.kept_support_sid() if hasattr(self._gateway, "kept_support_sid") else ""
+			if not sid:
+				return None
+			binding = self._gateway.get_impersonation_binding(sid)
+		if (
+			binding is None
+			or self._now() >= binding.ends_at
+			or (hasattr(self._gateway, "is_revoked_sid") and self._gateway.is_revoked_sid(sid))
+		):
+			self._gateway.deny("The impersonation session has ended.")
+		return binding
+
+	def guard_write(self, document: Any, *, merge: bool = False, delete: bool = False) -> None:
 		"""Refuse writes to identity, role, permission, credential and audit types during impersonation.
 
 		A merge of two records is refused for every type. Frappe rewrites the links to the old record in SQL,
 		also in `User Permission`, so no document event could protect those records.
+
+		The session can add a log record, as every request does, also after it ended. It never changes or
+		deletes one. A session that ended writes nothing else, and the refusal comes before the write.
 		"""
 		if _recording_impersonation_audit.get():
 			return
-		sid = self._gateway.current_sid()
-		binding = self._gateway.get_impersonation_binding(sid)
-		if binding is None and self._gateway.current_impersonator() is None:
-			return
 		doctype_name = getattr(document, "doctype", None)
-		if isinstance(doctype_name, str) and doctype_name in RESTRICTED_WRITE_DOCTYPES:
+		is_log = isinstance(doctype_name, str) and doctype_name in INTERNAL_AUDIT_DOCTYPES
+		read_insert_state = getattr(document, "is_new", None)
+		is_restricted = isinstance(doctype_name, str) and doctype_name in RESTRICTED_WRITE_DOCTYPES
+		if is_log and not is_restricted and not delete and (not callable(read_insert_state) or read_insert_state()):
+			return
+		if self._binding_for_write() is None:
+			return
+		if is_log or is_restricted:
 			self._gateway.deny("This record type cannot be modified during impersonation.")
 		if merge:
 			self._gateway.deny("This operation is not permitted during impersonation.")
 
-	def record_write(self, document: Any, *, action: str) -> None:
-		"""Record every application write during impersonation with the support session and operator."""
+	def record_write(self, document: Any, *, action: str, previous_name: object = None) -> None:
+		"""Record every application write during impersonation with the support session and operator.
+
+		`previous_name` is the name before a rename. The other actions have no such detail.
+		"""
 		if _recording_impersonation_audit.get():
 			return
 		doctype_name = getattr(document, "doctype", None)
 		if not isinstance(doctype_name, str) or not doctype_name or doctype_name in INTERNAL_AUDIT_DOCTYPES:
 			return
-		sid = self._gateway.current_sid()
-		binding = self._gateway.get_impersonation_binding(sid)
+		binding = self._binding_for_write()
 		if binding is None:
-			if self._gateway.current_impersonator() is not None:
-				self._gateway.deny("The impersonation session has ended.")
 			return
 		record_name = str(getattr(document, "name", None) or "")
+		rename_detail = {} if previous_name is None else {"previous_name": str(previous_name)}
 		self._audit(
 			{
 				"event": "impersonated_write",
 				"action": action,
+				**rename_detail,
 				"support_session": binding.support_session,
 				"consent": binding.press_consent,
 				"consent_version": binding.consent_version,
@@ -1690,13 +1750,14 @@ def audit_impersonated_write(document: Any, method: str | None = None) -> None:
 def audit_impersonated_rename(
 	document: Any,
 	method: str | None = None,
-	*_rename_args: object,
+	old_name: object = None,
+	*_more_args: object,
 ) -> None:
 	"""`doc_events['*']['after_rename']` hook auditing document renames during impersonation."""
-	default_impersonation_service().record_write(document, action="rename")
+	default_impersonation_service().record_write(document, action="rename", previous_name=old_name)
 
 
 def audit_impersonated_delete(document: Any, method: str | None = None) -> None:
 	"""`doc_events['*']['on_trash']` hook auditing document deletions during impersonation."""
-	default_impersonation_service().guard_write(document)
+	default_impersonation_service().guard_write(document, delete=True)
 	default_impersonation_service().record_write(document, action="delete")

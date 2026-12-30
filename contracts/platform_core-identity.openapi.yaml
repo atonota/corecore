@@ -256,7 +256,7 @@ x-site-settings:
     - key: support_session_records
       example: {"consent-1": {doctype: ToDo, name: TASK-1}}
       required: false
-      note: Maps a support consent to one record, or to a list of at most 20 records. A support session may only read these records.
+      note: Maps a support consent to one record, or to a list of at most 20 records. A support session may only read these records. The masked access audit report opens only with the approval of the tenant administrator, not with this setting (CC-P361).
     - key: require_digital_consent_age_check
       example: false
       required: false
@@ -771,6 +771,9 @@ paths:
         After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
         row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
         the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
+        A background job that the request starts keeps the link, also after the support session ended.
+        Jobs that do the work of all users do not carry the link: waiting automations and scheduled jobs.
+        A deduplicated job that is already queued or running keeps the state of the request that queued it.
         The header gives no permission. A GET, HEAD or OPTIONS request ignores it.
       x-yikici: false
       x-site-settings: [support_press_url, support_session_user]

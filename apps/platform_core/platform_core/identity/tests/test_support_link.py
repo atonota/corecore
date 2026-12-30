@@ -59,7 +59,9 @@ class SupportLinkCase(unittest.TestCase):
 		framework.utils = ModuleType("frappe.utils")
 		framework.utils.now_datetime = lambda: NOW
 		framework.get_all = Mock(side_effect=self.find_sessions)
-		self.session_rows = {"support-sid"}
+		# Frappe 16.68 stores the hash of the session id, not the id that the browser holds.
+		framework.sessions = SimpleNamespace(hash_sid="hash:{}".format)
+		self.session_rows = {"hash:support-sid"}
 		framework.db = SimpleNamespace(
 			get_value=lambda doctype, filters, fieldname, order_by=None: (
 				"operator@example.test"
@@ -81,7 +83,9 @@ class SupportLinkCase(unittest.TestCase):
 			self.addCleanup(patcher.stop)
 		for loaded in [key for key in sys.modules if key.split(".")[0] == "platform_core"]:
 			del sys.modules[loaded]
-		sys.modules.update({"frappe": framework, "frappe.utils": framework.utils})
+		sys.modules.update(
+			{"frappe": framework, "frappe.utils": framework.utils, "frappe.sessions": framework.sessions}
+		)
 		self.link = importlib.import_module("platform_core.identity.support_link")
 		self.support_session = self.link.support_session
 		self.press = Mock(return_value={"consent": CONSENT, "expires_in": 1800})

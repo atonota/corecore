@@ -16,6 +16,7 @@ Any other value ends the request with 403, so an unverified id never reaches the
 After the check, every document that the request inserts, changes, renames or deletes gets one
 append-only ``Activity Log`` row that names the support session. The rows are in the same
 transaction as the change. The header gives no permission. A read request ignores it.
+A background job that the request starts keeps the link (`support_jobs`).
 """
 
 import json
@@ -65,6 +66,28 @@ def check_request() -> None:
 	):
 		support_session.deny()
 	frappe.local.plt_support_link = _verified_link(claimed.strip())
+
+
+def stored_link(record_name: str) -> SupportLink:
+	"""Return the link of a support session that a request verified before (`support_jobs`).
+
+	This does not check whether the session is still open. The link is a fact of the past, it gives no
+	permission, and the audit row of the write must name the operator also after the session ended.
+	"""
+	record = frappe.db.get_value(
+		support_session.SUPPORT_SESSION_DOCTYPE,
+		record_name,
+		["name", "consent", "operator_issuer", "operator_subject"],
+		as_dict=True,
+	)
+	if not record:
+		support_session.deny()
+	return SupportLink(
+		record_name=record["name"],
+		consent=record["consent"],
+		operator_issuer=record["operator_issuer"],
+		operator_subject=record["operator_subject"],
+	)
 
 
 def _is_customer_session() -> bool:
@@ -120,7 +143,7 @@ def _confirm_with_press(session_key: str, consent: str) -> None:
 	support_session._seconds(reply)
 
 
-def _record(document: Any, action: str) -> None:
+def _record(document: Any, action: str, previous_name: object = None) -> None:
 	link = getattr(frappe.local, "plt_support_link", None)
 	if link is None:
 		return
@@ -128,6 +151,7 @@ def _record(document: Any, action: str) -> None:
 	if not isinstance(doctype, str) or not doctype or doctype in impersonation.INTERNAL_AUDIT_DOCTYPES:
 		return
 	name = str(getattr(document, "name", None) or "")
+	rename_detail = {} if previous_name is None else {"previous_name": str(previous_name)}
 	audit_history.append_audit_event(
 		audit_history.AuditEvent(
 			subject=AUDIT_SUBJECT,
@@ -137,6 +161,7 @@ def _record(document: Any, action: str) -> None:
 				{
 					"event": "support_linked_write",
 					"action": action,
+					**rename_detail,
 					"support_session": link.record_name,
 					"consent": link.consent,
 					"operator_issuer": link.operator_issuer,
@@ -156,9 +181,11 @@ def audit_write(document: Any, method: str | None = None) -> None:
 	_record(document, impersonation._resolve_change_action(document))
 
 
-def audit_rename(document: Any, method: str | None = None, *_rename_args: object) -> None:
+def audit_rename(
+	document: Any, method: str | None = None, old_name: object = None, *_more_args: object
+) -> None:
 	"""`doc_events['*']['after_rename']`."""
-	_record(document, "rename")
+	_record(document, "rename", previous_name=old_name)
 
 
 def audit_delete(document: Any, method: str | None = None) -> None:

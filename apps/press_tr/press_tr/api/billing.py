@@ -8,6 +8,14 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
 - ``get_checkout_status`` returns the stored state of one payment of the caller's team. A payment
   of another team gets the same answer as a payment that does not exist.
 
+CC-P290: the payment methods of a market.
+
+- ``list_payment_methods`` returns the open methods of one market from
+  ``config/payment_methods.json``. A market without open methods gets 422.
+- ``start_plan_checkout`` takes the ``market`` and the ``method``. A closed method gets 422 with
+  the code ``PaymentMethodClosed``. The provider of the method starts the payment. A request
+  without both fields is an old panel request: it uses the ``TR`` market and the card method.
+
 iyzico's own page asks for the card. The server never receives or stores card data.
 
 CC-P209: ``get_installment_options`` shows the installment terms of a plan for a card. It takes only
@@ -31,6 +39,7 @@ from frappe.rate_limiter import rate_limit
 
 from press_tr import e_invoice, iyzico, plans
 from press_tr.api import rate_limit_namespace
+from press_tr.payment_providers import PaymentRequest, PaymentService
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 SITE_PLAN = "Site Plan"
@@ -39,7 +48,21 @@ PANEL_SETTING = "platform_panel_url"
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
 # CC-P214: the box of the three contract texts and the separate marketing box. CC-P206: the card storage choice.
-CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent", "store_card"}
+# CC-P290: an old panel sends no market and no method. It always paid by card in Turkey.
+CHECKOUT_FIELDS = {
+	"plan",
+	"details",
+	"amount",
+	"terms_accepted",
+	"marketing_consent",
+	"store_card",
+	"market",
+	"method",
+}
+DEFAULT_MARKET = "TR"
+DEFAULT_METHOD = "card"
+METHODS_LIMIT = 600
+METHODS_LIMIT_SECONDS = 3600
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # The panel asks for the status until the payment ends.
@@ -74,15 +97,23 @@ def iyzico_webhook():
 
 @frappe.whitelist(methods=["POST"])
 def start_plan_checkout(
-	plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None, store_card: bool = True
+	plan: str,
+	details=None,
+	amount=None,
+	terms_accepted=None,
+	marketing_consent=None,
+	store_card: bool = True,
+	market=None,
+	method=None,
 ) -> dict:
-	"""CC-P173, CC-P206: open the iyzico form for one paid plan of the caller's own team.
+	"""CC-P173, CC-P206, CC-P290: open the payment form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
-	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and
-	iyzico is not called. The team record keeps the version, the moment and the IP address of each
+	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and the
+	provider is not called. The team record keeps the version, the moment and the IP address of each
 	text. ``marketing_consent`` is the separate marketing box. A missing box is kept as no.
-	``store_card`` opens the form with iyzico's card storage option by default.
+	``store_card`` opens the form with card storage enabled by default.
+	CC-P290: ``method`` must be open in ``market``. Its provider starts the payment.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -98,21 +129,38 @@ def start_plan_checkout(
 		raise iyzico.PaymentMismatchError(
 			frappe._("The payment details are not valid.", context="press_tr")
 		)
+	if market is None and method is None:
+		market, method = DEFAULT_MARKET, DEFAULT_METHOD
+	service = PaymentService.default()
+	# The method check comes before the price and the details, so a closed method writes nothing.
+	service.provider_for(market, method)
 	price = plan_price(plan)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
 	if existing:
 		# A repeated request keeps the first price, so a price change does not refuse the same key.
 		price = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, existing, "amount")
-	return iyzico.start_checkout(
-		team.name,
-		key,
-		price,
-		details=checkout_details(details),
+	request = PaymentRequest(
+		team=team.name,
+		idempotency_key=key,
+		amount=iyzico.money(price),
 		plan=plan,
+		method=method,
+		details=checkout_details(details),
 		store_card=store_card,
 		terms_accepted=terms_accepted,
 		marketing_consent=marketing_consent,
 	)
+	return service.start(market, request)
+
+
+@frappe.whitelist(methods=["POST"])
+def list_payment_methods(market: str) -> dict:
+	"""CC-P290: the open payment methods of one market, in the order of the setting file."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team_admin({"market"})
+	limit_user_requests("press_tr.api.billing.list_payment_methods", METHODS_LIMIT, METHODS_LIMIT_SECONDS)
+	return PaymentService.default().open_methods(market)
 
 
 @frappe.whitelist(methods=["POST"])

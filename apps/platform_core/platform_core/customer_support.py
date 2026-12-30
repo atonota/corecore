@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
 """Constructor-injected customer support domain services and Frappe adapters (CC-P234, CC-P315, SA-30).
 
-Provides four tenant-scoped customer ticket operations:
+Provides five tenant-scoped customer ticket operations:
 
 - `create_ticket`: idempotent ticket creation enriching the ticket with the customer's language and
   time zone from user settings and routing it to a follow-the-sun queue from configuration.
+- `list_tickets` (CC-P233): paged summaries of the company tickets the caller may read on this site.
 - `add_reply`: idempotent customer reply delivery to the company's Helpdesk ticket.
 - `upload_attachment_chunk`: idempotent, private-only chunked attachment upload built on
   `ResumableUploadService` (`platform_core.access.files`) and `FileContentVerifier`
@@ -30,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 import frappe
 
+import platform_core
 from platform_core.access import files as access_files
 from platform_core.idempotency import write_guard
 from platform_core.identity import site_membership
@@ -55,6 +57,8 @@ MAX_MESSAGE_LENGTH = 20000
 MAX_ATTACHMENTS_PER_REPLY = 20
 # Upper bound of messages returned by `get_ticket`; the oldest messages come first.
 MAX_TICKET_MESSAGES = 500
+DEFAULT_TICKET_PAGE_LENGTH = 20
+MAX_TICKET_PAGE_LENGTH = 50
 CUSTOMER_EDITABLE_STATUSES = frozenset({"Open", "Closed"})
 FILE_KEY_SUBFOLDER = ".support_file_keys"
 DEFAULT_CUSTOMER_LANGUAGE = "en-GB"
@@ -384,6 +388,7 @@ class SupportTicketRecord:
 	customer_language: str = ""
 	customer_time_zone: str = ""
 	support_queue: str = ""
+	app_version: str = ""
 
 	def to_dict(self) -> dict[str, object]:
 		return {
@@ -397,6 +402,20 @@ class SupportTicketRecord:
 			"customer_language": self.customer_language,
 			"customer_time_zone": self.customer_time_zone,
 			"support_queue": self.support_queue,
+			"app_version": self.app_version,
+			"version": self.modified,
+		}
+
+	def to_summary_dict(self) -> dict[str, object]:
+		"""List row without the ticket body; `get_ticket` returns the full ticket."""
+		return {
+			"name": self.name,
+			"subject": self.subject,
+			"status": self.status,
+			"company": self.company,
+			"site": self.site,
+			"raised_by": self.raised_by,
+			"app_version": self.app_version,
 			"version": self.modified,
 		}
 
@@ -497,6 +516,15 @@ class HelpdeskTicketGateway(Protocol):
 
 	def read_ticket(self, ticket_name: str) -> SupportTicketRecord | None:
 		"""Return ticket metadata for `ticket_name`, or `None` when absent."""
+
+	def list_tickets(
+		self,
+		*,
+		scope: TenantSupportScope,
+		start: int,
+		limit: int,
+	) -> tuple[SupportTicketRecord, ...]:
+		"""Return up to `limit` readable tickets of `scope`'s company and site, newest first."""
 
 	def list_messages(self, ticket_name: str) -> tuple[SupportMessageRecord, ...]:
 		"""Return the customer and team messages of `ticket_name` in time order."""
@@ -964,6 +992,7 @@ class FrappeHelpdeskTicketGateway:
 			customer_language=str(getattr(doc, "custom_plt_customer_language", "") or ""),
 			customer_time_zone=str(getattr(doc, "custom_plt_customer_time_zone", "") or ""),
 			support_queue=str(getattr(doc, "custom_plt_support_queue", "") or ""),
+			app_version=str(getattr(doc, "custom_platform_version", "") or ""),
 		)
 
 	def create_ticket(
@@ -988,6 +1017,7 @@ class FrappeHelpdeskTicketGateway:
 				"custom_plt_customer_language": customer_language,
 				"custom_plt_customer_time_zone": customer_time_zone,
 				"custom_plt_support_queue": support_queue,
+				"custom_platform_version": platform_core.__version__,
 			}
 		)
 		check_perm_fn = getattr(ticket_doc, "check_permission", None)
@@ -1002,6 +1032,33 @@ class FrappeHelpdeskTicketGateway:
 			return None
 		doc = frappe.get_doc(TICKET_DOCTYPE, ticket_name)
 		return self._snapshot_from_doc(doc)
+
+	def list_tickets(
+		self,
+		*,
+		scope: TenantSupportScope,
+		start: int,
+		limit: int,
+	) -> tuple[SupportTicketRecord, ...]:
+		# `get_list` keeps Helpdesk's own record permissions on top of the tenant filters.
+		rows = frappe.get_list(
+			TICKET_DOCTYPE,
+			filters={"custom_platform_company": scope.company, "custom_platform_site": scope.site},
+			fields=[
+				"name",
+				"subject",
+				"status",
+				"modified",
+				"raised_by",
+				"custom_platform_company",
+				"custom_platform_site",
+				"custom_platform_version",
+			],
+			order_by="creation desc, name desc",
+			start=start,
+			page_length=limit,
+		)
+		return tuple(self._snapshot_from_doc(frappe._dict(row)) for row in rows)
 
 	def list_messages(self, ticket_name: str) -> tuple[SupportMessageRecord, ...]:
 		# Helpdesk v16.4.0 stores agent replies (`reply_via_agent`, "Sent") and customer replies
@@ -1257,6 +1314,46 @@ class CustomerSupportService:
 				seen_ids.add(clean_id)
 				normalized.append(clean_id)
 		return tuple(normalized)
+
+	@staticmethod
+	def _page_number(raw_number: object, *, minimum: int, maximum: int | None = None) -> int:
+		if isinstance(raw_number, bool):
+			_reject_validation("Enter a valid ticket page.")
+		if isinstance(raw_number, str) and raw_number.strip().isdigit():
+			raw_number = int(raw_number.strip(), 10)
+		if (
+			not isinstance(raw_number, int)
+			or raw_number < minimum
+			or (maximum is not None and raw_number > maximum)
+		):
+			_reject_validation("Enter a valid ticket page.")
+		return raw_number
+
+	def list_tickets(
+		self,
+		*,
+		start: object = 0,
+		page_length: object = DEFAULT_TICKET_PAGE_LENGTH,
+	) -> dict[str, object]:
+		"""Return one page of the caller's readable company tickets on this site, newest first."""
+		scope = self._scope_gateway.require_scope()
+		if not bool(frappe.has_permission(TICKET_DOCTYPE, "read", user=scope.user)):
+			_deny_access()
+		first_row = self._page_number(start, minimum=0)
+		row_count = self._page_number(page_length, minimum=1, maximum=MAX_TICKET_PAGE_LENGTH)
+		# Read one extra row to tell the caller whether another page exists.
+		records = self._helpdesk_gateway.list_tickets(scope=scope, start=first_row, limit=row_count + 1)
+		owned = [
+			record
+			for record in records
+			if record.company == scope.company and normalize_site_name(record.site) == scope.site
+		]
+		return {
+			"tickets": [record.to_summary_dict() for record in owned[:row_count]],
+			"start": first_row,
+			"page_length": row_count,
+			"has_more": len(records) > row_count,
+		}
 
 	def get_ticket(self, *, ticket: str) -> dict[str, object]:
 		"""Return the owned company ticket with its customer and team messages."""

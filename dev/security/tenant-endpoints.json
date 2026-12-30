@@ -6,6 +6,7 @@
   ],
   "excluded_apps": {
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
+    "hrms_bridge": "It is installed only on a separate company site that runs ERPNext and Frappe HR. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
     "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
   },
@@ -660,6 +661,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the CC-34 versioned form save (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.submit_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P380 versioned submit (contracts/platform_core-collection.openapi.yaml). The service checks the submit right on the locked record. No frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.cancel_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P380 versioned cancel (contracts/platform_core-collection.openapi.yaml). The service checks the cancel right on the locked record. No frontend call yet."
     },
     {
       "route": "/api/method/platform_core.api.collection.group_summary",
@@ -1951,6 +1970,15 @@
       "evidence": "In website_user_allowed_methods (CC-P315). Verifies active site, company membership and Helpdesk create permission, reads customer language and time zone from user settings, and routes the ticket to a follow-the-sun support queue from configuration with Idempotency-Key deduplication. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support.list_tickets",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-P233). Returns HTTP 503 when Helpdesk is not installed, then verifies active site, company membership and HD Ticket read permission. Reads rows with frappe.get_list filtered by the site's company and site, so Helpdesk record permissions still apply, and drops any row of another company or site. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.support.get_ticket",
       "methods": [
         "GET"
@@ -1967,6 +1995,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, then enforces optimistic version checking via update_with_version (HTTP 409 on stale version). Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_agent.get_agent_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Helpdesk Agent or Agent Manager only (CC-P387). Returns HTTP 503 when Helpdesk is not installed. Checks HD Ticket read permission with frappe.has_permission and returns a closed list of ticket fields and the HD Customer name. No invoice field or amount is returned. Not in website_user_allowed_methods. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support.escalate_overdue_tickets",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager or Helpdesk Agent Manager only (CC-P386). Returns HTTP 503 when Helpdesk is not installed. Assigns each open HD Ticket past its Helpdesk SLA time once to the escalation contact from site configuration and sends one notification. Not in website_user_allowed_methods. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
       "route": "/api/method/platform_core.api.support.upload_attachment_chunk",
@@ -2248,6 +2294,15 @@
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.translation_review_api.critical_review_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P429. Only a System Manager reads the counts of critical draft translations that wait for human review (contracts/platform_core-translation-review.openapi.yaml)."
+    },
+    {
       "route": "/api/method/platform_core.closed_language.retire_language",
       "methods": [
         "POST"
@@ -2390,6 +2445,42 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the CC-P228 audit record page (contracts/platform_core-access.openapi.yaml); the panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.list_operator_audit_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 operator access audit report (contracts/platform_core-access.openapi.yaml). Only a support operator with an active approval of the site gets rows. Every read writes an Access Log row. The operator screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.allow_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.list_operator_audit_report_approvals",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_consent.revoke_operator_audit_report",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-P361 access audit report approval (contracts/platform_core-access.openapi.yaml). Only a Tenant Admin with an active membership of the company gets past the role check. The panel screen is not in this repository."
     },
     {
       "route": "/api/method/platform_core.api.reports.run_report",
