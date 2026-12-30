@@ -6,6 +6,7 @@ and never changes the document. A human applies it with `writer_assistant_api.ap
 refuses a call made while an agent runs (`access.require_human`).
 """
 
+import frappe
 from pydantic import BaseModel, ConfigDict, Field
 
 from platform_core.ai import writer_assistant_api
@@ -30,8 +31,8 @@ def draft_tool(document, instruction):
 
 
 def declare():
-	"""The single Writer AI tool. It keeps a draft for the user and never changes the document."""
-	return [
+	"""The single Writer AI tool, declared only on a site where Suite is installed."""
+	declarations = [
 		{
 			"name": "writer_draft_document",
 			"description": (
@@ -44,3 +45,6 @@ def declare():
 			"handler": PATH + "draft_tool",
 		}
 	]
+	if "suite" not in (frappe.get_installed_apps() or ()):
+		declarations.clear()
+	return declarations

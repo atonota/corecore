@@ -3,7 +3,8 @@
 
 Suite 66a0209 has no record link on `Writer Document`
 (suite/writer/doctype/writer_document/writer_document.json). These custom fields name the Corecore
-record whose read right guards the document. They are added only on a site that has Suite.
+record whose read right Corecore Writer endpoints and Frappe document permissions check. They are
+added only on a site that has Suite.
 """
 
 from __future__ import annotations
@@ -19,7 +20,10 @@ RECORD_FIELDS = (
 		"fieldtype": "Link",
 		"options": "DocType",
 		"insert_after": "node",
-		"description": "Type of the Corecore record this document belongs to. Its read right guards the document.",
+		"description": (
+			"Type of the Corecore record this document belongs to. "
+			"Corecore Writer endpoints and Frappe document permissions check its read right."
+		),
 	},
 	{
 		"fieldname": RECORD_NAME_FIELD,
@@ -30,6 +34,26 @@ RECORD_FIELDS = (
 		"description": "Name of the Corecore record this document belongs to.",
 	},
 )
+
+
+def has_permission(doc, ptype: str | None = None, user: str | None = None, debug: bool = False) -> bool:
+	"""Frappe `has_permission` hook on `Writer Document`: revoked record read right closes the document."""
+	import frappe
+
+	checked_user = user or frappe.session.user
+	if checked_user == "Administrator":
+		return True
+	record_doctype = doc.get(RECORD_DOCTYPE_FIELD)
+	record_name = doc.get(RECORD_NAME_FIELD)
+	if not record_doctype and not record_name:
+		return True
+	if not record_doctype or not record_name or record_doctype == WRITER_DOCTYPE:
+		return False
+	try:
+		return bool(frappe.has_permission(record_doctype, "read", doc=record_name, user=checked_user))
+	except (frappe.DoesNotExistError, ImportError):
+		frappe.clear_last_message()
+		return False
 
 
 def ensure_record_fields(app_name: str | None = None) -> None:

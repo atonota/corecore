@@ -2501,7 +2501,7 @@ The document is too long for an AI draft. Nothing was sent to the model.,Belge A
 Suite is still saving the document. Try again in a moment.,Suite belgeyi hâlâ kaydediyor. Biraz sonra yeniden deneyin.,platform_core.ai
 Record Type,Kayıt türü,Writer Document
 Record,Kayıt,Writer Document
-"Type of the Corecore record this document belongs to. Its read right guards the document.",Bu belgenin bağlı olduğu Corecore kaydının türü. Belgeyi kaydın okuma yetkisi korur.,Writer Document
+"Type of the Corecore record this document belongs to. Corecore Writer endpoints and Frappe document permissions check its read right.",Bu belgenin bağlı olduğu Corecore kaydının türü. Corecore Writer uçları ve Frappe belge izinleri kaydın okuma yetkisini denetler.,Writer Document
 Name of the Corecore record this document belongs to.,Bu belgenin bağlı olduğu Corecore kaydının adı.,Writer Document
 "The document changed after the draft was made. Nothing was saved. Open the latest version and ask for a new draft.",Taslak hazırlandıktan sonra belge değişti. Hiçbir şey kaydedilmedi. Belgenin son halini açın ve yeni taslak isteyin.,platform_core.ai
 Sign in or send a valid Frappe user key.,Oturum açın ya da geçerli bir Frappe kullanıcı anahtarı gönderin.,

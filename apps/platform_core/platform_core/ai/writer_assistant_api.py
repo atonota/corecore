@@ -7,7 +7,7 @@ is copied here. Rights come from Frappe: the linked record's read right and the 
 right of the session user.
 
 Verified against Suite commit 66a0209221d1eaee26042cdaadda8d26ff3a6f1a, the commit pinned in
-deploy/images/suite-trial.Dockerfile (frappe/suite):
+deploy/images/tenant-trial.Dockerfile (frappe/suite):
 
 - suite/writer/doctype/writer_document/writer_document.json has no title and no record link. The
   title is on the Drive Node (`node` field), read through `node_title`. The record link fields are
@@ -75,14 +75,15 @@ class SiteDocuments:
 	def get(self, name):
 		with _without_messages():
 			try:
-				# Without Suite the DocType is missing and Frappe raises DoesNotExistError too.
+				# Without Suite, import_controller falls back to Core (frappe/model/document.py:142-153)
+				# and load_doctype_module raises ImportError (frappe/modules/utils.py:319-323).
 				document = frappe.get_doc(WRITER_DOCTYPE, name)
-			except frappe.DoesNotExistError:
+				content, app = _suite()[:2]
+			except (frappe.DoesNotExistError, ImportError):
 				return None
 			# Suite's own read right on the document applies too.
 			if not document.has_permission("read", user=frappe.session.user):
 				return None
-		content, app = _suite()[:2]
 		log = content.find(app, document.node)
 		if log is None:
 			text, version = document.get("html") or "", _row_version(document)
@@ -166,12 +167,10 @@ def gateway_model(route):
 		return None
 	from platform_core.model_gateway import api
 
-	from platform_core.model_gateway import policy
-
 	def complete(messages, schema):
 		try:
 			return api.complete(route, messages, schema=schema, limit=4096)
-		except policy.Denied as refusal:
+		except api.Denied as refusal:
 			raise assistant.ModelRefusedError(refusal.code) from None
 
 	return complete

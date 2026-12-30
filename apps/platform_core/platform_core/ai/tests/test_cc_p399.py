@@ -11,6 +11,7 @@ that `suite.content` reads and writes. No model provider and no Suite site is re
 	python3 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p399.py -v
 """
 
+import importlib.util
 import json
 import sys
 import unittest
@@ -218,6 +219,9 @@ def stand_in_site():
 	def get_doc(doctype, name, for_update=False):
 		if for_update:
 			site.locks.append((doctype, name))
+		if doctype == WRITER and WRITER not in site.doctypes:
+			# Without Suite, import_controller falls back to Core and load_doctype_module raises ImportError.
+			raise ImportError(doctype)
 		fields = site.records.get((doctype, name))
 		if fields is None:
 			raise NotFound(name)
@@ -228,6 +232,8 @@ def stand_in_site():
 		if doc is None:
 			# A DocType-level check passes when the user holds the right on any document of it.
 			return any(right[0] == doctype and right[2] == ptype for right in rights)
+		if (doctype, doc) not in site.records:
+			raise NotFound(doc)
 		return (doctype, doc, ptype) in rights
 
 	def throw(message, exc=Invalid):
@@ -237,6 +243,9 @@ def stand_in_site():
 		return (doctype, name) in site.records or (doctype == "DocType" and name in site.doctypes)
 
 	site.doctypes = {WRITER}
+	site.installed_apps = ["frappe", "platform_core", "suite"]
+	site.get_installed_apps = lambda: list(site.installed_apps)
+	site.clear_last_message = lambda: None
 	site.db = SimpleNamespace(exists=exists)
 	custom_field = ModuleType("frappe.custom.doctype.custom_field.custom_field")
 	custom_field.create_custom_fields = lambda fields, update=False: site.custom_fields.append((fields, update))
@@ -279,21 +288,21 @@ class WriterSiteCase(unittest.TestCase):
 		errors.CONTEXT = "platform_core.ai"
 		gateway_api = ModuleType("platform_core.model_gateway.api")
 		gateway_api.complete = lambda route, messages, schema=None, limit=None: self.model(messages, schema)
-		policy = ModuleType("platform_core.model_gateway.policy")
 
 		class GatewayDenied(Exception):
 			def __init__(self, status, code):
 				super().__init__(code)
 				self.status, self.code = status, code
 
-		policy.Denied = GatewayDenied
+		gateway_api.Denied = GatewayDenied
 		self.gateway_denied = GatewayDenied
 		gateway = ModuleType("platform_core.model_gateway")
-		gateway.api, gateway.policy = gateway_api, policy
+		gateway.api = gateway_api
 		self.modules = {
 			**stand_in_suite(self.site),
 			"frappe.custom.doctype.custom_field.custom_field": self.site.custom_field_module,
-			"platform_core.model_gateway.policy": policy,
+			# Internal model_gateway.policy stays closed across the module boundary.
+			"platform_core.model_gateway.policy": None,
 			"frappe": self.site,
 			"platform_core.ai.access": access,
 			"platform_core.ai.errors": errors,
@@ -517,6 +526,63 @@ class WriterEndpointTests(WriterSiteCase):
 		self.site.doctypes.clear()
 		self.ensure_record_fields()
 		self.assertEqual(len(self.site.custom_fields), 1)
+
+	def declare_ai_tools(self):
+		pydantic_stand_in = ModuleType("pydantic")
+		pydantic_stand_in.BaseModel = object
+		pydantic_stand_in.ConfigDict = dict
+		pydantic_stand_in.Field = lambda **kwargs: dict(kwargs)
+		extra = {} if importlib.util.find_spec("pydantic") is not None else {"pydantic": pydantic_stand_in}
+		with patch.dict(sys.modules, {**self.modules, **extra}):
+			sys.modules.pop("platform_core.ai.writer_ai_tools", None)
+			try:
+				return import_module("platform_core.ai.writer_ai_tools").declare()
+			finally:
+				sys.modules.pop("platform_core.ai.writer_ai_tools", None)
+
+	def test_ai_tool_is_hidden_when_suite_is_not_installed(self):
+		self.site.installed_apps = ["frappe", "platform_core"]
+		self.assertEqual(self.declare_ai_tools(), [])
+		self.site.installed_apps.append("suite")
+		(declared_tool,) = self.declare_ai_tools()
+		self.assertEqual(declared_tool["name"], "writer_draft_document")
+
+	def test_missing_suite_import_error_is_treated_as_unavailable(self):
+		self.site.doctypes.clear()
+		with self.assertRaises(NotFound) as unavailable:
+			self.call("draft", "DOC-1", "Özetle")
+		self.assertEqual(str(unavailable.exception), "The document is not available.")
+		self.model.assert_not_called()
+
+	def check_frappe_record_permission(self, document_row, ptype="read", user=OWNER):
+		with patch.dict(sys.modules, self.modules):
+			from platform_core import hooks
+			from platform_core.setup import writer_fields
+
+			self.assertEqual(
+				hooks.has_permission.get(WRITER),
+				"platform_core.setup.writer_fields.has_permission",
+			)
+			return writer_fields.has_permission(document_row, ptype, user=user)
+
+	def test_revoked_record_right_blocks_frappe_writer_read_and_matches_field_description(self):
+		writer_row = FakeDoc(self.site, WRITER, self.site.records[(WRITER, "DOC-1")])
+		self.assertTrue(self.check_frappe_record_permission(writer_row, "read", user=OWNER))
+		self.site.rights[OWNER].discard(("Sales Order", "SO-0001", "read"))
+		self.assertFalse(self.check_frappe_record_permission(writer_row, "read", user=OWNER))
+		self.assertFalse(self.check_frappe_record_permission(writer_row, "write", user=OWNER))
+		# A broken or self-pointing link also closes the document without recursion.
+		self_linked = FakeDoc(
+			self.site,
+			WRITER,
+			{**self.site.records[(WRITER, "DOC-1")], "custom_reference_doctype": WRITER, "custom_reference_name": "DOC-1"},
+		)
+		self.assertFalse(self.check_frappe_record_permission(self_linked, "read", user=OWNER))
+		from platform_core.setup import writer_fields
+
+		record_type_description = writer_fields.RECORD_FIELDS[0]["description"]
+		self.assertIn("Corecore Writer endpoints", record_type_description)
+		self.assertIn("Frappe document permissions", record_type_description)
 
 
 if __name__ == "__main__":
