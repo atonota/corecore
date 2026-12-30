@@ -83,6 +83,10 @@ class UniqueError(InvalidError):
 	"""Stand-in for frappe.UniqueValidationError raised by a composite unique key."""
 
 
+class DeadlockError(Exception):
+	"""Stand-in for frappe.QueryDeadlockError; the database has rolled the transaction back."""
+
+
 class StandInDocument:
 	def __init__(self, fields: dict | None = None):
 		if fields:
@@ -228,6 +232,11 @@ class TrialSite:
 		}
 		self.defaults: dict[tuple[str, str], str] = {}
 		self.unique_keys: list[tuple] = []
+		# Rows another connection committed after this connection's snapshot are not seen yet.
+		self.snapshot: dict[str, list] | None = None
+		self.rollbacks = 0
+		self.deferred_logs: list[Row] = []
+		self.cache: dict[str, object] = {}
 		if company_country is not None:
 			self.set_company("CC P294 Trial Company", company_country)
 		self.frappe = SimpleNamespace(
@@ -237,6 +246,7 @@ class TrialSite:
 			ValidationError=InvalidError,
 			DuplicateEntryError=DuplicateError,
 			UniqueValidationError=UniqueError,
+			QueryDeadlockError=DeadlockError,
 			DoesNotExistError=LookupError,
 			log_error=self._log_error,
 			clear_messages=lambda: None,
@@ -245,7 +255,9 @@ class TrialSite:
 			get_all=self._get_all,
 			get_doc=self._get_doc,
 			delete_doc=self._delete_doc,
+			cache=SimpleNamespace(get_value=self.cache.get, set_value=self.cache.__setitem__),
 			db=SimpleNamespace(
+				rollback=self._rollback,
 				get_value=self._get_value,
 				set_value=self._set_value,
 				exists=self._exists,
@@ -301,13 +313,26 @@ class TrialSite:
 				fn = getattr(terms_acceptance, path.rpartition(".")[2])
 				allowed = set(fn.__code__.co_varnames[: fn.__code__.co_argcount])
 				filtered = {key: val for key, val in parameters.items() if key in allowed}
-				return 200, fn(**filtered)
-			return 200, {"ok": True}
+				response_body = fn(**filtered)
+			else:
+				response_body = {"ok": True}
 		except Exception as error:
+			self._rollback()
 			return getattr(error, "http_status_code", 500), str(error)
+		if http_method == "GET":
+			self._rollback()
+		return 200, response_body
 
-	def _log_error(self, title=None, message=None, **_kwargs):
-		self.tables[ERROR_LOG_DOCTYPE].append(Row(name=f"log-{len(self.tables[ERROR_LOG_DOCTYPE]) + 1}", method=title, error=message))
+	def _log_error(self, title=None, message=None, defer_insert=False, **_kwargs):
+		# A deferred log is written outside the request transaction, so a rollback keeps it.
+		target = self.deferred_logs if defer_insert else self.tables[ERROR_LOG_DOCTYPE]
+		target.append(Row(name=f"log-{len(target) + 1}", method=title, error=message))
+
+	def _rollback(self) -> None:
+		# Frappe rolls back a GET request and an error response; logs written inside it are lost.
+		self.rollbacks += 1
+		self.snapshot = None
+		self.tables[ERROR_LOG_DOCTYPE] = []
 
 	@staticmethod
 	def _throw(message, exception=InvalidError):
@@ -338,7 +363,8 @@ class TrialSite:
 			return [Row(name=name)] if name in self.tables else []
 		if isinstance(filters, str):
 			filters = {"name": filters}
-		return [row for row in self.tables.get(doctype, []) if self._matches(row, filters)]
+		visible = (self.snapshot or {}).get(doctype, self.tables.get(doctype, []))
+		return [row for row in visible if self._matches(row, filters)]
 
 	def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None, **_kwargs):
 		rows = list(self._rows(doctype, filters))
@@ -355,8 +381,13 @@ class TrialSite:
 			return [Row({field: row.get(field) for field in fields}) for row in rows]
 		return [Row(row) for row in rows]
 
-	def _get_value(self, doctype, filters, fieldname="name", as_dict=False, **_kwargs):
-		rows = self._rows(doctype, filters)
+	def _get_value(self, doctype, filters, fieldname="name", as_dict=False, for_update=False, **_kwargs):
+		# A locking read sees the latest committed rows, not the snapshot.
+		snapshot, self.snapshot = self.snapshot, (None if for_update else self.snapshot)
+		try:
+			rows = self._rows(doctype, filters)
+		finally:
+			self.snapshot = snapshot
 		if not rows:
 			return None
 		if as_dict:
@@ -606,9 +637,13 @@ class TestCCP294(unittest.TestCase):
 		state = terms_acceptance._status(USER)
 		self.assertIsNone(state["terms_version"])
 		self.assertFalse(state["required"])
-		logs = site.tables[ERROR_LOG_DOCTYPE]
+		# GET and error responses roll back; the log is deferred and the cache key writes it once.
+		self.assertEqual(site.request(CURRENT_PATH, "GET", locale="tr")[0], 422)
+		self.assertGreaterEqual(site.rollbacks, 3)
+		logs = site.deferred_logs
 		self.assertEqual(len(logs), 1)
 		self.assertEqual(logs[0]["method"], terms_acceptance.MISSING_COUNTRY_TITLE)
+		self.assertTrue(site.cache.get(terms_acceptance.MISSING_COUNTRY_CACHE_KEY))
 
 	def test_country_reader_reads_every_company_and_permission(self):
 		"""Review 4: a sixth company in another country makes the country unknown, not the first one's."""
@@ -656,6 +691,32 @@ class TestCCP294(unittest.TestCase):
 		self.assertEqual(second["shown_locale"], "tr")
 		self.assertEqual(len(site.tables[ACCEPTANCE_DOCTYPE]), 1)
 
+	def test_second_connection_gets_existing_record_after_duplicate_or_deadlock(self):
+		"""Review 1: two connections accept at once; the second rolls back and reads the first record."""
+		for failure in ("duplicate", "deadlock"):
+			with self.subTest(failure=failure):
+				site = self.open_site(f"cc-p294-two-connections-{failure}.localhost", company_country="Türkiye")
+				site.publish_sample_pair()
+				# Connection two opens its transaction before connection one commits its acceptance.
+				snapshot_of_two = {ACCEPTANCE_DOCTYPE: list(site.tables[ACCEPTANCE_DOCTYPE])}
+				status, first = site.request(ACCEPT_PATH, "POST", terms_version=TERMS_VERSION, shown_locale="tr")
+				self.assertEqual(status, 200)
+				site.snapshot = snapshot_of_two
+				self.assertIsNone(site.frappe.db.get_value(ACCEPTANCE_DOCTYPE, {"user": SUBJECT}))
+				real_insert = TrialDoc.insert
+
+				def insert(doc, ignore_permissions=False):
+					if failure == "deadlock" and doc["doctype"] == ACCEPTANCE_DOCTYPE:
+						raise DeadlockError("Deadlock found when trying to get lock")
+					return real_insert(doc, ignore_permissions)
+
+				with patch.object(TrialDoc, "insert", insert):
+					status, second = site.request(ACCEPT_PATH, "POST", terms_version=TERMS_VERSION, shown_locale="tr")
+				self.assertEqual(status, 200, second)
+				self.assertEqual(site.rollbacks, 1)
+				self.assertEqual(second["acceptance_id"], first["acceptance_id"])
+				self.assertEqual(len(site.tables[ACCEPTANCE_DOCTYPE]), 1)
+
 	def _run_backfill_patch(self, site: TrialSite):
 		spec = importlib.util.spec_from_file_location("cc_p294_backfill_patch", PATCH_FILE)
 		module = importlib.util.module_from_spec(spec)
@@ -680,7 +741,7 @@ class TestCCP294(unittest.TestCase):
 		)
 
 		counts, message = self._run_backfill_patch(site)
-		self.assertEqual(counts, {"versions": 1, "acceptances": 1, "without_digest": 1})
+		self.assertEqual(counts, {"versions": 1, "acceptances": 1, "duplicates": 0, "skipped": 0, "without_digest": 1})
 		self.assertIn("1 terms versions", message)
 		self.assertIn("1 acceptances", message)
 		self.assertEqual(site.tables[VERSION_DOCTYPE][0]["jurisdiction"], "TR")
@@ -691,15 +752,52 @@ class TestCCP294(unittest.TestCase):
 		site.link("cc-p294.new@example.test", "00000000-0000-4000-8000-000000000295")
 		site.sign_in("cc-p294.new@example.test", "00000000-0000-4000-8000-000000000295")
 		self.assertEqual(site.request(PANEL_PATH)[0], 200)
-		self.assertEqual(self._run_backfill_patch(site)[0], {"versions": 0, "acceptances": 0, "without_digest": 1})
+		self.assertEqual(
+			self._run_backfill_patch(site)[0],
+			{"versions": 0, "acceptances": 0, "duplicates": 0, "skipped": 0, "without_digest": 1},
+		)
 
 		unknown = self.open_site("cc-p294-legacy-unknown.localhost", company_country=None)
 		unknown.tables[VERSION_DOCTYPE].append(Row(name="legacy", terms_id=TERMS_ID, terms_version="1"))
 		counts, message = self._run_backfill_patch(unknown)
-		self.assertEqual(counts, {"versions": 0, "acceptances": 0, "without_digest": 1})
+		self.assertEqual(counts, {"versions": 0, "acceptances": 0, "duplicates": 0, "skipped": 1, "without_digest": 1})
 		self.assertIn("not configured", message)
+		self.assertIn("Skipped 1 records", message)
+		self.assertIn(f"execute {MODULE}.backfill_jurisdiction", message)
 		self.assertIsNone(unknown.tables[VERSION_DOCTYPE][0].get("jurisdiction"))
-		self.assertEqual(len(unknown.tables[ERROR_LOG_DOCTYPE]), 1)
+		self.assertEqual(len(unknown.deferred_logs), 1)
+
+	def test_backfill_leaves_later_duplicate_acceptances_without_country(self):
+		"""Review 2 and 4: two old acceptances of one user do not break the unique key; skips are counted."""
+		site = self.open_site("cc-p294-legacy-duplicates.localhost", company_country="Türkiye")
+		for index, locale in enumerate(("tr", "en-GB", "tr")):
+			site.tables[ACCEPTANCE_DOCTYPE].append(
+				Row(name=f"legacy-{index}", terms_id=TERMS_ID, terms_version="1", user=SUBJECT, shown_locale=locale, creation=index)
+			)
+		site.tables[ACCEPTANCE_DOCTYPE].append(
+			Row(name="legacy-other", terms_id=TERMS_ID, terms_version="1", user="other-subject", creation=3)
+		)
+		real_set_value = site.frappe.db.set_value
+
+		def set_value(doctype, name, fieldname, new_value=None, **kwargs):
+			# The unique key from on_doctype_update stops migrate on a second identical acceptance.
+			if doctype == ACCEPTANCE_DOCTYPE:
+				row = site._rows(doctype, name)[0]
+				if any(
+					other is not row and all(other.get(key) == (new_value if key == fieldname else row.get(key)) for key in ACCEPTANCE_KEY)
+					for other in site.tables[doctype]
+				):
+					raise UniqueError("unique_terms_acceptance")
+			return real_set_value(doctype, name, fieldname, new_value, **kwargs)
+
+		with patch.object(site.frappe.db, "set_value", set_value):
+			counts, message = self._run_backfill_patch(site)
+		self.assertEqual(counts, {"versions": 0, "acceptances": 2, "duplicates": 2, "skipped": 2, "without_digest": 0})
+		self.assertEqual([row.get("jurisdiction") for row in site.tables[ACCEPTANCE_DOCTYPE]], ["TR", None, None, "TR"])
+		self.assertIn("Skipped 2 records", message)
+		self.assertIn("2 later duplicate acceptances", message)
+		logs = site.tables[ERROR_LOG_DOCTYPE]
+		self.assertEqual([log["method"] for log in logs], [terms_acceptance.BACKFILL_SKIPPED_TITLE])
 
 	def test_contract_and_doctypes_list_new_fields_with_descriptions(self):
 		schema = json.loads(terms_acceptance.contract_file().read_text(encoding="utf-8"))

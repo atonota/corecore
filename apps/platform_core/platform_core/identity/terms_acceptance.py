@@ -52,8 +52,10 @@ COMPANY_DOCTYPE = "Company"
 COUNTRY_DOCTYPE = "Country"
 USER_PERMISSION_DOCTYPE = "User Permission"
 GLOBAL_DEFAULTS_DOCTYPE = "Global Defaults"
-ERROR_LOG_DOCTYPE = "Error Log"
 MISSING_COUNTRY_TITLE = "CC-P294: the company country is not configured"
+MISSING_COUNTRY_CACHE_KEY = "platform_core:cc-p294:missing-country-logged"
+BACKFILL_SKIPPED_TITLE = "CC-P294: terms backfill skipped records"
+BACKFILL_RERUN = "bench --site <site> execute platform_core.identity.terms_acceptance.backfill_jurisdiction"
 SCHEMA_NAME = "terms_acceptance.schema.json"
 LOCALES_NAME = "locales.json"
 LOCALE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
@@ -382,11 +384,12 @@ class TermsAcceptanceService:
 		accepted_at = datetime.now(UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
 		try:
 			return self._insert_acceptance(key, shown_locale, published_digest, accepted_at)
-		except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
-			# A parallel request in another language wrote the same acceptance first. A locking read
-			# sees its committed row, so the first record is returned.
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError, frappe.QueryDeadlockError):
+			# A parallel request on another connection wrote the same acceptance first. The rollback
+			# ends this transaction's old snapshot, so the next read sees the committed first record.
+			frappe.db.rollback()
 			frappe.clear_messages()
-			existing = frappe.db.get_value(ACCEPTANCE_DOCTYPE, key, "name", for_update=True)
+			existing = frappe.db.get_value(ACCEPTANCE_DOCTYPE, key, "name")
 			if not existing:
 				raise
 			return frappe.get_doc(ACCEPTANCE_DOCTYPE, existing)
@@ -446,13 +449,19 @@ class TermsAcceptanceService:
 
 
 def report_missing_country() -> None:
-	"""Write one Error Log that the operator sees. Later requests find it and write no more."""
-	if frappe.db.exists(ERROR_LOG_DOCTYPE, {"method": MISSING_COUNTRY_TITLE}):
+	"""Write one Error Log that the operator sees.
+
+	GET requests and error responses roll back their transaction, so the log is deferred and
+	written outside it. A cache key makes later requests skip it.
+	"""
+	if frappe.cache.get_value(MISSING_COUNTRY_CACHE_KEY):
 		return
+	frappe.cache.set_value(MISSING_COUNTRY_CACHE_KEY, 1)
 	frappe.log_error(
 		title=MISSING_COUNTRY_TITLE,
 		message="No single company country was found. Set the country on the company record. "
 		"Until then no terms text is selected and the terms gate holds nobody.",
+		defer_insert=True,
 	)
 
 
@@ -546,27 +555,66 @@ def backfill_jurisdiction() -> dict[str, int]:
 
 	No text or digest is made up. An old version without a digest is never current, so it holds
 	no user. Without a company country nothing changes and the operator gets an Error Log.
+	When one user accepted the same version twice, only the first acceptance gets the country.
+	The later ones keep no country, so the unique key does not stop migrate. Skipped records are
+	counted, printed and logged. The patch runs once; it only touches records without a country,
+	so it can be run again with `bench --site <site> execute
+	platform_core.identity.terms_acceptance.backfill_jurisdiction`.
 	"""
 	missing = {"jurisdiction": ("is", "not set")}
 	# list-limit: the old records from before CC-P294 are a small, closed set.
 	versions = frappe.get_all(VERSION_DOCTYPE, filters=missing, pluck="name")
 	# list-limit: the old records from before CC-P294 are a small, closed set.
-	acceptances = frappe.get_all(ACCEPTANCE_DOCTYPE, filters=missing, pluck="name")
+	acceptances = frappe.get_all(
+		ACCEPTANCE_DOCTYPE,
+		filters=missing,
+		fields=["name", "terms_id", "terms_version", "user"],
+		order_by="creation asc",
+	)
 	jurisdiction = company_country()
+	without_country = 0 if jurisdiction else len(versions) + len(acceptances)
 	if not jurisdiction:
-		if versions or acceptances:
-			report_missing_country()
 		versions, acceptances = [], []
-	for doctype, names in ((VERSION_DOCTYPE, versions), (ACCEPTANCE_DOCTYPE, acceptances)):
+	taken = set()
+	if acceptances:
+		# list-limit: only acceptances of the old records' users in this country are read.
+		for row in frappe.get_all(
+			ACCEPTANCE_DOCTYPE,
+			filters={"jurisdiction": jurisdiction, "user": ("in", sorted({row.user for row in acceptances}))},
+			fields=["terms_id", "terms_version", "user"],
+		):
+			taken.add((row.terms_id, row.terms_version, row.user))
+	firsts = []
+	for row in acceptances:
+		acceptance_key = (row.terms_id, row.terms_version, row.user)
+		if acceptance_key not in taken:
+			taken.add(acceptance_key)
+			firsts.append(row.name)
+	duplicates = len(acceptances) - len(firsts)
+	for doctype, names in ((VERSION_DOCTYPE, versions), (ACCEPTANCE_DOCTYPE, firsts)):
 		for name in names:
 			frappe.db.set_value(doctype, name, "jurisdiction", jurisdiction, update_modified=False)
 	without_digest = frappe.db.count(VERSION_DOCTYPE, {"text_sha256": ("is", "not set")})
-	country_note = jurisdiction or "not configured"
-	print(
-		f"CC-P294: company country {country_note}. Set it on {len(versions)} terms versions and "
-		f"{len(acceptances)} acceptances. {without_digest} terms versions have no text digest and are never current."
+	skipped = without_country + duplicates
+	summary = (
+		f"CC-P294: company country {jurisdiction or 'not configured'}. Set it on {len(versions)} terms versions "
+		f"and {len(firsts)} acceptances. Skipped {skipped} records: {duplicates} later duplicate acceptances "
+		f"keep no country and {without_country} records wait for a company country. {without_digest} terms "
+		f"versions have no text digest and are never current. Run again with: {BACKFILL_RERUN}"
 	)
-	return {"versions": len(versions), "acceptances": len(acceptances), "without_digest": without_digest}
+	print(summary)
+	if not jurisdiction and without_country:
+		report_missing_country()
+	elif duplicates:
+		# Migrate commits each patch, so the log is written directly.
+		frappe.log_error(title=BACKFILL_SKIPPED_TITLE, message=summary)
+	return {
+		"versions": len(versions),
+		"acceptances": len(firsts),
+		"duplicates": duplicates,
+		"skipped": skipped,
+		"without_digest": without_digest,
+	}
 
 
 def _status(user: str, terms_id: str = CURRENT_TERMS_ID) -> dict[str, Any]:
