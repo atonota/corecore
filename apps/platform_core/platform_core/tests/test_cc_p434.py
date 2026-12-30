@@ -1,19 +1,15 @@
 # SPDX-License-Identifier: MIT
-"""CC-P434 acceptance tests: Insights obeys the company, record and field permissions of Corecore.
+"""CC-P434 acceptance tests of the Insights adapter, at the places Frappe calls it.
 
-Insights v3.52.2 is a separate app of the trial site (docs/decisions/0050-insights-trial.md). Each test
-opens an isolated "cc-p434" trial site with Insights installed and two invented members with
-different rights. Members are Website Users, as idpass provisions them.
+Insights v3.52.2 is a separate app of the trial site (docs/decisions/0051-insights-trial.md). These
+tests read the `auth_hooks`, `doc_events` and `website_user_method_checks` entries from `hooks.py` and
+call them as Frappe does, with the Frappe request routing (`native_metadata.resolve_request_target`).
+Frappe itself is a stand-in here. The rows and columns a member reads through the real Insights are
+proven in `test_cc_p434_site.py`, on a site with Insights and the Corecore record rules installed.
 
-- CC-P434-A: two users open the same dashboard. Each sees only the rows they may read.
-- CC-P434-B: a hidden field is about to be added to a dashboard. The field is not in the list.
+- CC-P434-A: no chart, dashboard, data source or alert shows one user's rows to another.
+- CC-P434-B: a member reaches Insights with the panel session, and only Insights types.
 - CC-P434-C: a user wants to write SQL. The request is refused.
-
-The tests call the product where Frappe calls it: the `auth_hooks`, `doc_events` and
-`website_user_method_checks` entries read from `hooks.py`, and the Website User method guard
-(`native_metadata.website_method_allowed`). Insights is an in-memory stand-in that reads rows and
-columns the way v3.52.2 does: rows through `frappe.get_list` (the Corecore list rule), columns through
-the permission level (the Corecore field level), and the rows of a "run as owner" chart as its owner.
 """
 
 from __future__ import annotations
@@ -33,16 +29,6 @@ ADAPTER = "platform_core.access.insights_access"
 NORTH = "selin@cc-p434-north.example.test"
 SOUTH = "kerem@cc-p434-south.example.test"
 OUTSIDER = "eda@cc-p434-other.example.test"
-# Invented sales orders of one company site. Each member may read one branch (a Corecore record rule).
-ORDERS = [
-	{"name": "SO-0001", "branch": "North", "amount": 120, "margin": 30},
-	{"name": "SO-0002", "branch": "South", "amount": 340, "margin": 85},
-	{"name": "SO-0003", "branch": "North", "amount": 75, "margin": 12},
-]
-# `margin` is hidden: the Corecore field level puts it on permission level 1, which no member holds.
-FIELD_LEVELS = {"name": 0, "branch": 0, "amount": 0, "margin": 1}
-
-
 def _hook_values() -> dict:
 	"""The module-level values of `hooks.py`, as Frappe reads them."""
 	tree = ast.parse((PACKAGE / "hooks.py").read_text())
@@ -64,6 +50,48 @@ def _named(module: str, name: str):
 
 GET_COLUMNS = _named("insights.api.data_sources", "get_table_columns")
 GET_LIST = _named("frappe.client", "get_list")
+RUN_DOC_METHOD = _named("frappe.handler", "run_doc_method")
+V2_RUN_DOC_METHOD = _named("frappe.api.v2", "run_doc_method")
+SAVE = _named("frappe.client", "save")
+DELETE = _named("frappe.client", "delete")
+V1_RPC, V2_RPC = _named("frappe.api.v1", "handle_rpc_call"), _named("frappe.api.v2", "handle_rpc_call")
+NATIVE = {"doctype": "Insights Query v3", "name": "q1", "is_native_query": 1,
+	"operations": [{"type": "sql", "raw_sql": "select margin from `tabSales Order`"}]}
+
+
+class Routes:
+	"""`frappe.api.API_URL_MAP` for the method paths of Frappe 16."""
+
+	def bind_to_environ(self, environ):
+		return SimpleNamespace(match=lambda: self.match(environ["PATH_INFO"]))
+
+	@staticmethod
+	def match(path: str):
+		for prefix in ("/api/method/", "/api/v1/method/"):
+			if path.startswith(prefix):
+				return V1_RPC, {"method": path[len(prefix) :]}
+		if path == "/api/v2/method/run_doc_method":
+			return V2_RUN_DOC_METHOD, {}
+		if path.startswith("/api/v2/method/"):
+			doctype, separator, method = path[len("/api/v2/method/") :].rpartition("/")
+			return V2_RPC, {"method": method, **({"doctype": doctype} if separator else {})}
+		raise LookupError(path)
+
+
+def _resolve(dotted: str):
+	"""`frappe.get_attr`: the core modules of this package, and named stand-ins for the rest."""
+	if dotted == "run_doc_method":
+		return RUN_DOC_METHOD
+	module, name = dotted.rsplit(".", 1)
+	if module.startswith("platform_core."):
+		return getattr(importlib.import_module(module), name)
+	return _named(module, name)
+
+
+def _doctype_module(doctype: str):
+	package = "insights.insights" if doctype.startswith("Insights ") else "frappe.core"
+	scrubbed = doctype.lower().replace(" ", "_")
+	return SimpleNamespace(__name__=f"{package}.doctype.{scrubbed}.{scrubbed}")
 
 
 class Site:
@@ -74,7 +102,6 @@ class Site:
 		self.roles = {NORTH: ["Insights User"], SOUTH: ["Insights User"], OUTSIDER: ["Insights User"]}
 		self.role_desk_access = {"Insights User": 1, "Insights Admin": 1}
 		self.charts: dict[str, dict] = {}
-		self.field_levels = {NORTH: {0}, SOUTH: {0}}
 
 
 class Harness:
@@ -90,10 +117,6 @@ class Harness:
 		def throw(message, exc=None, *args, **kwargs):
 			raise (exc or frappe.ValidationError)(message)
 
-		def get_attr(dotted):
-			module, name = dotted.rsplit(".", 1)
-			return getattr(importlib.import_module(module), name)
-
 		frappe = types.ModuleType("frappe")
 		frappe.__path__ = []
 		frappe.ValidationError = type("ValidationError", (ValueError,), {})
@@ -106,7 +129,7 @@ class Harness:
 		frappe.get_roles = lambda user=None: ["Guest", *site.roles.get(user or frappe.session.user, [])]
 		frappe._ = lambda text, *args, **kwargs: text
 		frappe.__dict__.update({"get_hooks": lambda name: list(declared.get(name) or [])})
-		frappe.get_attr = get_attr
+		frappe.get_attr = _resolve
 		frappe.override_whitelisted_method = lambda method: method
 		frappe.get_installed_apps = lambda: ["frappe", "platform_core", "insights"]
 		frappe.db = SimpleNamespace(exists=lambda doctype, name=None: name in site.role_desk_access)
@@ -126,14 +149,14 @@ class Harness:
 		stub = lambda name, **values: SimpleNamespace(**values)  # noqa: E731
 		return {
 			"frappe": self.frappe,
-			"frappe.api": stub("frappe.api", API_URL_MAP=None, v1=SimpleNamespace(handle_rpc_call=None),
-				v2=SimpleNamespace(handle_rpc_call=None, logout=None, get_meta=None)),
+			"frappe.api": stub("frappe.api", API_URL_MAP=Routes(), v1=SimpleNamespace(handle_rpc_call=V1_RPC),
+				v2=SimpleNamespace(handle_rpc_call=V2_RPC, logout=None, get_meta=None)),
 			"frappe.core": stub("c"), "frappe.core.doctype": stub("d"), "frappe.core.doctype.server_script": stub("s"),
 			"frappe.core.doctype.server_script.server_script_utils": stub("u", get_server_script_map=dict),
-			"frappe.handler": stub("h", get_attr=None, logout=None),
-			"frappe.modules": stub("m"), "frappe.modules.utils": stub("mu", load_doctype_module=None),
+			"frappe.handler": stub("h", get_attr=_resolve, logout=None),
+			"frappe.modules": stub("m"), "frappe.modules.utils": stub("mu", load_doctype_module=_doctype_module),
 			"frappe.permissions": stub("p", is_system_user=lambda: False),
-			"werkzeug": stub("w"), "werkzeug.exceptions": stub("we", HTTPException=Exception),
+			"werkzeug": stub("w"), "werkzeug.exceptions": stub("we", HTTPException=LookupError),
 			"platform_core.site_guard": stub("sg", verify_current_request=lambda **kwargs: None),
 			"platform_core.identity.api": identity,
 		}
@@ -142,7 +165,7 @@ class Harness:
 	def request(self, user: str, path: str, form: dict) -> None:
 		"""One HTTP request after sign-in: every `auth_hooks` entry of this task, in order."""
 		self.frappe.session.user = user
-		self.frappe.local.request = SimpleNamespace(path=path, method="POST")
+		self.frappe.local.request = SimpleNamespace(path=path, method="POST", environ={"PATH_INFO": path})
 		self.frappe.form_dict = {key: json.dumps(field) if isinstance(field, (dict, list)) else field
 			for key, field in form.items()}
 		for entry in self.frappe.get_hooks("auth_hooks"):
@@ -157,19 +180,6 @@ class Harness:
 			self.frappe.get_attr(entry)(record, "validate")
 		if doctype == "Insights Chart v3":
 			self.site.charts[doc["name"]] = doc
-
-	# Insights v3.52.2, as an in-memory stand-in.
-	def chart_rows(self, chart: str, reader: str) -> list[str]:
-		"""`permission_user.get_permission_user`: a "run as owner" chart reads with its owner's rights."""
-		doc = self.site.charts[chart]
-		user = doc["owner"] if doc.get("run_as_owner") else reader
-		branch = self.site.members.get(user)  # `frappe.get_list` adds the Corecore list rule.
-		return [row["name"] for row in ORDERS if row["branch"] == branch]
-
-	def table_columns(self, user: str) -> list[str]:
-		"""`get_permitted_columns_for_table`: `get_permitted_fields` keeps the levels the user holds."""
-		held = self.site.field_levels.get(user, set())
-		return [field for field, level in FIELD_LEVELS.items() if level in held]
 
 	def method_allowed(self, user: str, target, form: dict) -> bool:
 		self.frappe.session.user = user
@@ -188,27 +198,37 @@ class InsightsTrialTest(unittest.TestCase):
 		self.adapter = importlib.import_module(ADAPTER)
 		self.harness.save("Insights Chart v3", {"name": "orders-by-branch", "owner": NORTH, "visibility": "Everyone"})
 
-	def test_a_two_users_see_only_their_rows_on_the_same_dashboard(self) -> None:
-		self.assertEqual(self.harness.chart_rows("orders-by-branch", NORTH), ["SO-0001", "SO-0003"])
-		self.assertEqual(self.harness.chart_rows("orders-by-branch", SOUTH), ["SO-0002"])
-		# The owner tries to share the North rows: the chart would run with the owner's rights.
-		for change in ({"run_as_owner": 1}, {"visibility": "Public", "run_as_owner": 1}):
-			with self.subTest(change=change), self.assertRaises(self.harness.frappe.PermissionError):
-				self.harness.save("Insights Chart v3", {"name": "orders-by-branch", "owner": NORTH, **change})
-		self.assertEqual(self.harness.chart_rows("orders-by-branch", SOUTH), ["SO-0002"])
-		with self.assertRaises(self.harness.frappe.PermissionError):
-			self.harness.save("Insights Dashboard v3", {"name": "sales", "visibility": "Public"})
-		# An outside database has no Corecore rule, so only the site database is a source.
-		with self.assertRaises(self.harness.frappe.PermissionError):
-			self.harness.save("Insights Data Source v3", {"name": "other-db", "is_site_db": 0})
-		self.harness.save("Insights Data Source v3", {"name": "Site DB", "is_site_db": 1})
+	def refused(self, exc=None):
+		return self.assertRaises(exc or self.harness.frappe.PermissionError)
 
-	def test_b_hidden_field_is_not_in_the_column_list(self) -> None:
+	def test_a_no_content_shows_one_users_rows_to_another(self) -> None:
+		# The owner tries to share their rows: the chart would run with the owner's rights.
+		for change in ({"run_as_owner": 1}, {"visibility": "Public", "run_as_owner": 1}, {"visibility": "Public"}):
+			with self.subTest(change=change), self.refused():
+				self.harness.save("Insights Chart v3", {"name": "orders-by-branch", "owner": NORTH, **change})
+		with self.refused():
+			self.harness.save("Insights Dashboard v3", {"name": "sales", "visibility": "Public"})
+		# An alert runs as its author and mails the rows to any address.
+		with self.refused():
+			self.harness.save("Insights Alert", {"name": "daily", "recipients": "eda@cc-p434-other.example.test"})
+
+	def test_a_only_the_site_database_without_a_connection_is_a_source(self) -> None:
+		for source in (
+			{"name": "other-db", "is_site_db": 0},
+			{"name": "other-db", "is_site_db": 1},
+			{"name": "Site DB", "is_site_db": 0},
+			{"name": "Site DB", "is_site_db": 1, "host": "db.other-tenant.example.test"},
+			{"name": "Site DB", "is_site_db": 1, "connection_string": "mysql://x@db.example.test/other"},
+			{"name": "Site DB", "is_site_db": 1, "api_base_url": "https://api.example.test"},
+		):
+			with self.subTest(source=source), self.refused():
+				self.harness.save("Insights Data Source v3", source)
+		self.harness.save("Insights Data Source v3", {"name": "Site DB", "is_site_db": 1, "host": "", "port": 0})
+
+	def test_b_member_reaches_insights_with_the_panel_session(self) -> None:
 		form = {"data_source": "Site DB", "table_name": "tabSales Order"}
 		# The member reaches the Insights list with the panel session, as a Website User.
 		self.assertTrue(self.harness.method_allowed(NORTH, GET_COLUMNS, form))
-		self.assertNotIn("margin", self.harness.table_columns(NORTH))
-		self.assertEqual(self.harness.table_columns(NORTH), ["name", "branch", "amount"])
 		self.assertTrue(self.harness.method_allowed(SOUTH, GET_LIST, {"doctype": "Insights Chart v3"}))
 		# A generic method on a core type, and any user without a membership, stay closed.
 		self.assertFalse(self.harness.method_allowed(NORTH, GET_LIST, {"doctype": "User"}))
@@ -217,13 +237,42 @@ class InsightsTrialTest(unittest.TestCase):
 		self.adapter.apply_settings("insights")
 		self.assertEqual(self.harness.site.role_desk_access, {"Insights User": 0, "Insights Admin": 0})
 
+	def test_b_every_document_type_of_a_record_call_is_an_insights_type(self) -> None:
+		chart, query = "Insights Chart v3", "Insights Query v3"
+		allowed = [
+			(GET_LIST, {"doctype": chart}),
+			(RUN_DOC_METHOD, {"docs": {"doctype": query, "name": "q1"}, "method": "execute"}),
+			(RUN_DOC_METHOD, {"dt": query, "dn": "q1", "method": "execute"}),
+			(V2_RUN_DOC_METHOD, {"document": {"doctype": query, "name": "q1"}, "method": "execute"}),
+			(SAVE, {"doc": {"doctype": chart, "name": "c1"}}),
+			(DELETE, {"doctype": chart, "name": "c1"}),
+		]
+		# Each call names a core type in a field the method reads, or beside an Insights type.
+		forged = [
+			(GET_LIST, {"doctype": "User", "dt": chart}),
+			(GET_LIST, {"doctype": chart, "parent": "User"}),
+			(GET_LIST, {"dt": chart}),
+			(RUN_DOC_METHOD, {"docs": {"doctype": "User", "name": "x"}, "dt": query, "method": "save"}),
+			(RUN_DOC_METHOD, {"docs": " {not json", "dt": query, "method": "save"}),
+			(V2_RUN_DOC_METHOD, {"document": {"doctype": "User", "name": "x"}, "doctype": query}),
+			(SAVE, {"doc": {"doctype": "User", "name": "x"}, "doctype": chart}),
+			(SAVE, {"doc": {"doctype": chart, "parenttype": "User"}}),
+			(DELETE, {"doctype": "User", "name": "x", "doc": {"doctype": chart}}),
+			(DELETE, {"doctype": "Insights Query", "name": "legacy-v2"}),
+		]
+		form = lambda fields: {k: json.dumps(v) if isinstance(v, dict) else v for k, v in fields.items()}  # noqa: E731
+		for target, fields in allowed:
+			with self.subTest(target=target.__qualname__, fields=fields):
+				self.assertTrue(self.harness.method_allowed(NORTH, target, form(fields)))
+		for target, fields in forged:
+			with self.subTest(target=target.__qualname__, fields=fields):
+				self.assertFalse(self.harness.method_allowed(NORTH, target, form(fields)))
+
 	def test_c_written_sql_is_refused(self) -> None:
 		refused = self.adapter.SqlRefusedError
-		native = {"doctype": "Insights Query v3", "name": "q1", "is_native_query": 1,
-			"operations": [{"type": "sql", "raw_sql": "select margin from `tabSales Order`"}]}
 		attempts = [
-			("/api/method/run_doc_method", {"docs": native, "method": "execute"}),
-			("/api/method/insights.api.workbooks.import_workbook", {"workbook": {"queries": [native]}}),
+			("/api/method/run_doc_method", {"docs": NATIVE, "method": "execute"}),
+			("/api/method/insights.api.workbooks.import_workbook", {"workbook": {"queries": [NATIVE]}}),
 			("/api/method/frappe.client.save", {"doc": {"doctype": "Insights Query v3", "operations": [
 				{"type": "mutate", "expression": {"expression": "q.sql('select 1')"}}]}}),
 			("/api/resource/Insights Query v3/q1", {"operations": [{"type": "code", "code": "frappe.db.sql('x')"}]}),
@@ -233,13 +282,74 @@ class InsightsTrialTest(unittest.TestCase):
 				with self.subTest(path=path, user=user), self.assertRaises(refused):
 					self.harness.request(user, path, form)
 		with self.assertRaises(refused):
-			self.harness.save("Insights Query v3", native)
+			self.harness.save("Insights Query v3", NATIVE)
 		# A builder query without SQL runs and saves.
 		builder = {"doctype": "Insights Query v3", "operations": [
 			{"type": "source", "table": {"table_name": "tabSales Order"}},
-			{"type": "mutate", "expression": {"expression": "q.amount * 2"}}]}
+			{"type": "mutate", "expression": {"expression": "t1.amount * 2"}}]}
 		self.harness.request(NORTH, "/api/method/run_doc_method", {"docs": builder, "method": "execute"})
 		self.harness.save("Insights Query v3", builder)
+
+	def test_c_sql_behind_leading_space_or_in_unparsed_json_is_refused(self) -> None:
+		refused = self.adapter.SqlRefusedError
+		spaced = " \n" + json.dumps(NATIVE)
+		attempts = [
+			("/api/method/run_doc_method", {"docs": spaced, "method": "execute"}),
+			("/api/method/frappe.client.save", {"doc": spaced}),
+			("/api/resource/Insights Query v3/q1", {"operations": " " + json.dumps(NATIVE["operations"])}),
+			("/api/resource/Insights Query v3/q1", {"operations": "[{'type': 'sql'}]"}),
+			("/api/resource/Insights Chart v3/c1", {"config": "{not json"}),
+			("/api/method/frappe.client.save", {"doc": "{'doctype': 'Insights Query v3'}"}),
+		]
+		for path, form in attempts:
+			with self.subTest(path=path, form=form), self.assertRaises(refused):
+				self.harness.request(NORTH, path, form)
+		for doctype, doc in (
+			("Insights Query v3", {"operations": " " + json.dumps(NATIVE["operations"])}),
+			("Insights Query v3", {"operations": "select 1"}),
+			("Insights Chart v3", {"name": "c1", "config": "\t{bad"}),
+		):
+			with self.subTest(doctype=doctype, doc=doc), self.assertRaises(refused):
+				self.harness.save(doctype, doc)
+
+	def test_c_expression_calls_only_allowed_functions_and_columns(self) -> None:
+		refused = self.adapter.SqlRefusedError
+		for expression in (
+			"t1.get_backend().raw_sql('select margin from `tabSales Order`')",
+			"amount.op().to_expr()",
+			"get_backend(t1)",
+			"t1.op",
+			"raw_sql",
+			"ibis.read_csv('/etc/passwd')",
+			"__import__('os')",
+			"[x for x in t1]",
+			"sum(amount",
+		):
+			query = {"operations": [{"type": "mutate", "expression": {"expression": expression}}]}
+			with self.subTest(expression=expression), self.assertRaises(refused):
+				self.harness.save("Insights Query v3", query)
+		for expression in (
+			"sum(amount) * 2",
+			"if_else(t1.amount > 10, 'big', 'small')",
+			"amount.round(2)",
+			"ibis.coalesce(t1['amount'], 0)",
+			"count_if(branch == 'North')",
+		):
+			query = {"operations": [{"type": "mutate", "expression": {"expression": expression}}]}
+			with self.subTest(expression=expression):
+				self.harness.save("Insights Query v3", query)
+
+	def test_c_v2_method_paths_are_scanned(self) -> None:
+		refused = self.adapter.SqlRefusedError
+		for path, form in (
+			("/api/v2/method/run_doc_method", {"document": NATIVE, "method": "execute"}),
+			("/api/v2/method/Insights Query v3/execute", {"operations": NATIVE["operations"]}),
+			("/api/v2/method/insights.api.workbooks.import_workbook", {"workbook": {"queries": [NATIVE]}}),
+		):
+			with self.subTest(path=path), self.assertRaises(refused):
+				self.harness.request(NORTH, path, form)
+		document = {"doctype": "Insights Query v3", "name": "q1"}
+		self.assertTrue(self.harness.method_allowed(NORTH, V2_RUN_DOC_METHOD, {"document": json.dumps(document)}))
 
 
 if __name__ == "__main__":

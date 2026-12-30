@@ -1,6 +1,6 @@
 # The trial environment only: the tenant image plus Helpdesk and Telephony (CC-P385,
 # docs/decisions/0048-helpdesk-telephony-trial.md), Raven (CC-P439,
-# docs/decisions/0049-raven-trial.md) and Insights (CC-P434, docs/decisions/0050-insights-trial.md).
+# docs/decisions/0049-raven-trial.md) and Insights (CC-P434, docs/decisions/0051-insights-trial.md).
 # deploy/parity/parity.py builds it on top of the tenant image. deploy/bin/build-release never builds
 # it, so no release image carries these apps.
 #   docker build -f deploy/images/tenant-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
@@ -14,7 +14,7 @@ ARG TELEPHONY_COMMIT=ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896
 # Raven v3.3.0 requires Frappe >=15.111.0,<=17.0.0-dev. AGPL-3.0, https://github.com/frappe/raven.
 ARG RAVEN_TAG=v3.3.0
 ARG RAVEN_COMMIT=a3ff80b9421f537352d93373dc04c3056ef73871
-# Insights v3.52.2 (CC-P434, docs/decisions/0050-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
+# Insights v3.52.2 (CC-P434, docs/decisions/0051-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
 # AGPL-3.0, https://github.com/frappe/insights. Its code is not changed or copied into our apps.
 ARG INSIGHTS_TAG=v3.52.2
 ARG INSIGHTS_COMMIT=92b117a039cf0fbb075f3c39661140f4d83474dc

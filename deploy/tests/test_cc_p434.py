@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DECISION = ROOT / "docs/decisions/0050-insights-trial.md"
+DECISION = ROOT / "docs/decisions/0051-insights-trial.md"
 LOCK = ROOT / "deploy/images/tenant-trial-requirements.lock.txt"
 
 

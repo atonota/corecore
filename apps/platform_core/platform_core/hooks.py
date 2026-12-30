@@ -577,11 +577,12 @@ clear_cache = [
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
-	# CC-P434: Insights reads only the site database, with each reader's permissions and no written SQL.
+	# CC-P434: Insights reads only the site database, with each reader's permissions, no SQL and no alert.
 	"Insights Query v3": {"validate": "platform_core.access.insights_access.validate_query"},
 	"Insights Chart v3": {"validate": "platform_core.access.insights_access.validate_chart"},
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
+	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.

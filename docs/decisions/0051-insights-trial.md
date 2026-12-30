@@ -1,4 +1,4 @@
-# Karar notu 0050: Insights deneme kurulumunda
+# Karar notu 0051: Insights deneme kurulumunda
 
 Karar tarihi 29 Aralık 2026 Salı günüdür. Bu not CC-P434 işi içindir.
 Proje sahibi uygulamanın eklenmesini 28 Aralık 2026 Pazartesi günü onayladı.
@@ -35,25 +35,40 @@ Hazır işlev önceliği Frappe Report, Insights Query ve Dashboard sırasıdır
 
 Insights v3.52.2 kaynağı şu noktalarda Corecore iznine uyar:
 
-- Satır. `insights/insights/doctype/insights_table_v3/insights_table_v3.py` içindeki `get_permission_query`, site tablosunu `frappe.get_list(..., user=user, run=False)` ile okur.
+- Satır. `insights/insights/doctype/insights_table_v3/insights_table_v3.py` içindeki `apply_user_permissions` (satır 514-537), site tablosunu `frappe.get_list(..., user=user, run=False)` ile süzer.
   Frappe bu sorguya `access.hooks.query_conditions` koşulunu ekler. Okur yalnız şirket, kullanıcı ve kayıt kuralının izin verdiği satırı görür.
-- Alan. Aynı dosyadaki `get_permitted_columns_for_table`, `frappe.model.get_permitted_fields` sonucunu kullanır.
+- Alan. Aynı dosyadaki `get_permitted_columns_for_table` (satır 689), `frappe.model.get_permitted_fields` sonucunu kullanır.
   `access.field_level` alanı izin düzeyiyle gizler. Gizli alan sütun listesinde görünmez.
 
-Üç yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yolları kapatır:
+Kaynakta ayrıca şunlar doğrulandı:
 
-1. Yazılmış SQL. Doğal sorgu, SQL adımı, SQL sütunu, betik ve `.sql` çağıran ifade tabloyu doğrudan okur.
-   Bunları taşıyan her istek ve her kayıt reddedilir. Ret her kullanıcı için geçerlidir.
+| Soru | Sonuç | Kaynak |
+| --- | --- | --- |
+| `apply_user_permissions` ayarı kapatılabilir mi? | Hayır. Ayar kaldırıldı. Site veritabanında süzgeç her zaman çalışır. | `insights/patches/retire_site_apply_user_permissions.py` satır 1-20, `insights_table_v3.py` satır 210-216 |
+| Saklanan tablolar izni atlar mı? | Hayır. Saklanan tablo da aynı `readable` süzgecinden geçer. | `insights_table_v3.py` satır 219-235 |
+| Eski `Insights Query` ve `Insights Data Source` türleri duruyor mu? | Hayır. v3.50 v2 türlerini kaldırdı. Uyarlayıcı yalnız v3.52.2 türlerini kabul eder. | `insights/patches/check_legacy_v2_data_before_upgrade.py` satır 7-8, `insights/insights/doctype/` |
+| Uyarı başkasının satırını verir mi? | Evet. Uyarı yazarın izniyle çalışır ve satırı her adrese gönderir. Uyarı kapatıldı. | `insights_alert.py` satır 455-470 ve 536-559 |
+| Herkese açık pano satır verir mi? | Evet. Herkese açık içerik sahibinin izniyle çalışır. Kapatıldı. | `insights/permission_user.py` satır 8-12, `insights/permissions.py` satır 1057-1058 |
+| Dışa aktarma satır verir mi? | Hayır. Dışa aktarma okurun izniyle aynı sorguyu çalıştırır. Konuk yalnız herkese açık içeriği alır, o da kapalıdır. | `insights/api/view.py` satır 314-323 |
+| Pano ön izlemesi satır verir mi? | Hayır. Ön izleme yalnız her okurun aynı satırı gördüğü panoda gösterilir. | `insights_dashboard_v3.py` satır 1023-1037, `insights/api/view.py` satır 193-203 |
+
+Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yolları kapatır:
+
+1. Yazılmış SQL. Doğal sorgu, SQL adımı, SQL sütunu ve betik tabloyu doğrudan okur.
+   İfade yalnız listelenen işlevleri ve sütunları kullanabilir. `get_backend`, `raw_sql` ve ayrıştırılamayan ifade reddedilir.
+   Çözülemeyen `doc`, `docs`, `document`, `operations` ve `config` değeri de reddedilir. Ret her kullanıcı için geçerlidir.
 2. "Sahibi adına çalış" seçeneği. Bu grafik sahibinin satırlarını her okura gösterir. Herkese açık grafik bu seçeneği ister.
    İkisi de reddedilir. Herkese açık pano da reddedilir.
 3. Başka veri kaynağı. Dış veritabanı ve yüklenen dosya Corecore iznini taşımaz. Tenant sınırını da aşabilir.
-   Yalnız sitenin veritabanı ("Site DB") veri kaynağı olur.
+   Yalnız adı "Site DB" olan ve bağlantı alanları boş olan sitenin veritabanı veri kaynağı olur.
+4. Uyarı. Hiçbir uyarı kaydedilmez.
 
 ## Aynı oturum
 
 Üyeler Website User hesabıdır (G-16). Insights rolleri kurulumda masaüstü erişimi taşır.
 `apply_settings` kurulumdan ve her taşımadan sonra bu erişimi kaldırır.
-`website_user_method_checks` kancası etkin üyeye Insights yöntemlerini açar. Panel oturumu `/insights` sayfasında da geçer.
+`website_user_method_checks` kancası etkin üyeye Insights yöntemlerini açar.
+Genel kayıt yöntemi yalnız yöntemin okuduğu alan ve formdaki bütün türler Insights türü ise açılır. Panel oturumu `/insights` sayfasında da geçer.
 
 ## Sınır
 

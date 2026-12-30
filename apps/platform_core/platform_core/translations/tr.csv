@@ -2482,6 +2482,7 @@ Insights cannot run written SQL on this site.,Insights bu sitede yazılmış SQL
 A chart runs with the permissions of each reader. It cannot run as its owner.,Grafik her okurun kendi izinleriyle çalışır. Sahibi adına çalışamaz.,platform_core.access
 A dashboard cannot be public on this site.,Bu sitede pano herkese açık olamaz.,platform_core.access
 Only the site database can be an Insights data source.,Insights veri kaynağı yalnız sitenin veritabanı olabilir.,platform_core.access
+Insights alerts are not available on this site.,Insights uyarıları bu sitede kullanılamaz.,platform_core.access
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
