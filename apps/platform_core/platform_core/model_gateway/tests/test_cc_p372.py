@@ -30,6 +30,7 @@ from platform_core.model_gateway import (
 	policy,
 	providers,
 	responses_auth,
+	responses_bridge,
 	responses_format,
 	spending_limit,
 )
@@ -743,6 +744,40 @@ class ResponsesFormatTests(unittest.TestCase):
 			with self.subTest(code=code), self.assertRaises(Denied) as failure:
 				responses_format.read_request(body)
 			self.assertEqual(failure.exception.code, code)
+
+
+class AskAlyfBridgeTruncatedAnswerTests(unittest.TestCase):
+	"""The Ask ALYF Responses bridge reports an answer cut at the output limit as incomplete."""
+
+	@staticmethod
+	def bridge_answer(truncated):
+		def completer(route, messages, tools=None, schema=None, limit=1024):
+			# The adapter already dropped the tool call that the output limit cut in half.
+			answer = {"text": "Sales Invoice", "tool_calls": [], "usage": {"input": 5, "output": 8}}
+			if truncated:
+				answer["truncated"] = True
+			return answer
+
+		translator = responses_bridge.ResponsesTranslator(completer, allowed_tools={"get_list"})
+		body = {
+			"model": "ask-alyf-default",
+			"input": "Which invoices are unpaid?",
+			"tools": [{"type": "function", "name": "get_list", "parameters": {"type": "object"}}],
+			"max_output_tokens": 8,
+		}
+		return translator.complete("ask-alyf-default", body)
+
+	def test_bridge_answer_cut_at_the_output_limit_is_incomplete(self):
+		answer = self.bridge_answer(truncated=True)
+		self.assertEqual(answer["status"], "incomplete")
+		self.assertEqual(answer["incomplete_details"], {"reason": "max_output_tokens"})
+		self.assertEqual([entry["status"] for entry in answer["output"]], ["incomplete"])
+
+	def test_bridge_answer_within_the_limit_stays_completed(self):
+		answer = self.bridge_answer(truncated=False)
+		self.assertEqual(answer["status"], "completed")
+		self.assertIsNone(answer["incomplete_details"])
+		self.assertEqual([entry["status"] for entry in answer["output"]], ["completed"])
 
 
 if __name__ == "__main__":
