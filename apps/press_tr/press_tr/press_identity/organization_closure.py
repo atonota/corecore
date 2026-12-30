@@ -35,6 +35,9 @@ CLOSURE_ARCHIVE_FLAG = "ptr_closure_archive_site"
 PRESS_ARCHIVE_JOB = "press.press.doctype.site.site.archive_suspended_sites"
 # Press v0.154.1 keeps a Site Migration in these statuses while its steps run (site_migration.py).
 ONGOING_MIGRATION = ["Pending", "Running"]
+# Press v0.154.1 suspends a disabled team's sites with these reasons (press/audit.py:636, team.py:404).
+CLOSURE_SUSPEND_REASONS = frozenset({"Disabled Team", "Account disabled"})
+WITHDRAWAL_REASON = "Organization closure withdrawn"
 
 
 def deny() -> None:
@@ -254,13 +257,43 @@ def on_team_update(doc, method=None):
 	"""CC-P762 (Team on_update): a withdrawal opens the team again and clears its closure.
 
 	The record stays for its legal hold and counts. Without sites and a deletion date it archives
-	and erases nothing, and a later closure starts from its own day.
+	and erases nothing, and a later closure starts from its own day. Before the guard goes, the sites
+	that Press suspended for the closure are unsuspended like Press's enable_account does. If that
+	fails, the error rolls the Team save back, so the closure and its guard stay.
 	"""
 	if not doc.enabled or not doc.has_value_changed("enabled"):
 		return
-	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": doc.name}, ["name"], as_dict=True)
-	if row:
-		frappe.db.set_value(CLOSURE_DOCTYPE, row.name, {"pending_backups": "{}", "delete_on": None})
+	row = frappe.db.get_value(
+		CLOSURE_DOCTYPE, {"team": doc.name}, ["name", "closed_at", "delete_on"], as_dict=True
+	)
+	if not row:
+		return
+	if row.delete_on:
+		for site in closure_suspended_sites(doc.name, row.closed_at):
+			frappe.get_doc("Site", site).unsuspend(WITHDRAWAL_REASON)
+	frappe.db.set_value(CLOSURE_DOCTYPE, row.name, {"pending_backups": "{}", "delete_on": None})
+
+
+def closure_suspended_sites(team: str, closed_at) -> list[str]:
+	"""The team's suspended sites whose last suspension came from the disabled team after closure.
+
+	A site suspended for another reason, for example an unpaid invoice, stays suspended.
+	"""
+	# list-limit: the suspended sites of one team.
+	suspended = frappe.get_all("Site", filters={"team": team, "status": "Suspended"}, pluck="name")
+	sites = []
+	for site in suspended:
+		# list-limit: the last suspension of one site.
+		last = frappe.get_all(
+			"Site Activity",
+			filters={"site": site, "action": "Suspend Site"},
+			fields=["reason", "creation"],
+			order_by="creation desc",
+			limit=1,
+		)
+		if last and last[0].reason in CLOSURE_SUSPEND_REASONS and last[0].creation >= closed_at:
+			sites.append(site)
+	return sites
 
 
 def waiting_sites(team: str, pending_backups) -> set[str]:
@@ -322,7 +355,9 @@ def guard_archive_job(doc, method=None):
 	Press's archive_suspended_sites job and a manual archive both create an "Archive Site" Agent
 	Job. While a closed team's site waits in its closure, that job is refused. ClosureArchive.finish
 	archives it after the withdrawal period and a verified offsite backup. A site migration archives
-	only the old copy on its source bench, so its job goes on and the migration finishes.
+	only the old copy on its source bench, so its job goes on and the migration finishes. A failed
+	migration removes its half copy on the destination bench. The site's own bench is never archived
+	that way.
 	"""
 	if doc.job_type != "Archive Site" or not doc.site or frappe.flags.get(CLOSURE_ARCHIVE_FLAG) == doc.site:
 		return
@@ -334,8 +369,7 @@ def guard_archive_job(doc, method=None):
 	)
 	if row and doc.site in waiting_sites(team, row.pending_backups):
 		bench = getattr(doc, "bench", None)
-		migration = {"site": doc.site, "status": ["in", ONGOING_MIGRATION], "source_bench": bench}
-		if bench and frappe.db.exists("Site Migration", migration):
+		if bench and migration_copy(doc.site, bench):
 			return
 		frappe.throw(
 			_(
@@ -345,6 +379,18 @@ def guard_archive_job(doc, method=None):
 			),
 			frappe.PermissionError,
 		)
+
+
+def migration_copy(site: str, bench: str) -> bool:
+	"""True for a copy that an ongoing Site Migration of the site removes on its own bench."""
+	ongoing = {"site": site, "status": ["in", ONGOING_MIGRATION]}
+	if frappe.db.exists("Site Migration", {**ongoing, "source_bench": bench}):
+		return True
+	# Press v0.154.1 archives the destination copy when a migration fails (site_migration.py:449-462
+	# and :679-684). It must not be the copy that the Site record names.
+	return frappe.db.get_value("Site", site, "bench") != bench and bool(
+		frappe.db.exists("Site Migration", {**ongoing, "destination_bench": bench})
+	)
 
 
 def on_remote_file(doc, method=None):

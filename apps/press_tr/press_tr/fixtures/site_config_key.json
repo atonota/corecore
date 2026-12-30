@@ -239,6 +239,13 @@
   },
   {
     "doctype": "Site Config Key",
+    "name": "platform_company_closing",
+    "key": "platform_company_closing",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
     "name": "platform_company_status",
     "key": "platform_company_status",
     "type": "String",

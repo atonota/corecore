@@ -516,6 +516,7 @@ fixtures = [
 					"model_gateway_user_requests_per_minute",
 					"panel_manifest_path",
 					"plan_limit",
+					"platform_company_closing",
 					"platform_company_status",
 					"platform_company_withdraw_until",
 					"platform_panel_url",

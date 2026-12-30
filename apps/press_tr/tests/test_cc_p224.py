@@ -33,7 +33,12 @@ class ClosureArchiveTest(unittest.TestCase):
 		f.set_user = lambda user: setattr(f.session, "user", user)
 		f.enqueue = lambda method, enqueue_after_commit, **kw: self.jobs.append((method, kw))
 		f.get_all = lambda dt, **kw: (
-			[s.name for s in self.sites.values() if s.team == kw["filters"]["team"]]
+			[
+				s.name
+				for s in self.sites.values()
+				if s.team == kw["filters"]["team"]
+				and kw["filters"].get("status", s.status) in (s.status, ["!=", "Archived"])
+			]
 			if dt == "Site"
 			else self.due_closures(kw["filters"]["closed_at"])
 			if "closed_at" in kw.get("filters", {})

@@ -326,19 +326,99 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 	def test_site_migration_archives_its_old_copy_of_a_closing_site(self):
 		self.start(wait=10)
 		migrations = {("a.test", "bench-old")}
+		targets = set()
+		registered = {"a.test": "bench-old"}
 		self.framework.db.exists = lambda dt, filters: (
 			dt == "Site Migration"
 			and filters["status"] == ["in", ["Pending", "Running"]]
-			and (filters["site"], filters["source_bench"]) in migrations
+			and (
+				(filters["site"], filters.get("source_bench")) in migrations
+				or (filters["site"], filters.get("destination_bench")) in targets
+			)
 		)
-		self.closure.guard_archive_job(
-			SimpleNamespace(job_type="Archive Site", site="a.test", bench="bench-old")
+		get_value = self.framework.db.get_value
+		self.framework.db.get_value = lambda dt, key, *args, **kw: (
+			registered[key] if dt == "Site" and args[:1] == ("bench",) else get_value(dt, key, *args, **kw)
 		)
+
+		def archive(bench):
+			self.closure.guard_archive_job(
+				SimpleNamespace(job_type="Archive Site", site="a.test", bench=bench)
+			)
+
+		archive("bench-old")
 		for bench in ("bench-new", None):
 			with self.subTest(bench=bench), self.assertRaises(self.framework.PermissionError):
-				self.closure.guard_archive_job(
-					SimpleNamespace(job_type="Archive Site", site="a.test", bench=bench)
+				archive(bench)
+		# A failed migration removes its half copy on the destination (site_migration.py:449-462).
+		targets.add(("a.test", "bench-new"))
+		archive("bench-new")
+		# The site's own copy is never archived, also when Press already moved the site there.
+		registered["a.test"] = "bench-new"
+		migrations.clear()
+		with self.assertRaises(self.framework.PermissionError):
+			archive("bench-new")
+
+	def suspend_for_closure(self):
+		"""Press's daily audit suspends the sites of a disabled team (press/audit.py:636)."""
+		activity = {}
+		for site in self.sites.values():
+			site.unsuspend = Mock(side_effect=lambda reason, site=site: setattr(site, "status", "Active"))
+		for name, reason, when in (
+			("a.test", "Disabled Team", self.press.clock_time),
+			("b.test", "Unpaid Invoices", self.press.clock_time),
+		):
+			self.sites[name].status = "Suspended"
+			activity[name] = [SimpleNamespace(reason=reason, creation=when)]
+		get_all = self.framework.get_all
+
+		def press_get_all(dt, **kw):
+			filters = kw.get("filters", {})
+			if dt == "Site Activity":
+				self.assertEqual(
+					(filters["action"], kw["order_by"], kw["limit"]), ("Suspend Site", "creation desc", 1)
 				)
+				return activity.get(filters["site"], [])
+			return get_all(dt, **kw)
+
+		self.framework.get_all = press_get_all
+
+	def enable_team(self):
+		self.press.teams["team-a"]["enabled"] = 1
+		team = SimpleNamespace(name="team-a", enabled=1, has_value_changed=lambda field: field == "enabled")
+		self.closure.on_team_update(team)
+
+	def test_withdrawal_on_day_30_opens_the_sites_that_the_closure_suspended(self):
+		self.start(wait=30)
+		self.suspend_for_closure()
+		# The Team form: an authorized person ticks Enabled.
+		self.enable_team()
+		self.sites["a.test"].unsuspend.assert_called_once()
+		self.assertEqual(self.sites["a.test"].status, "Active")
+		# b.test waits for an unpaid invoice. The withdrawal does not open it.
+		self.sites["b.test"].unsuspend.assert_not_called()
+		self.assertEqual(self.sites["b.test"].status, "Suspended")
+		self.assertIsNone(self.record["delete_on"])
+
+	def test_withdrawal_through_press_enable_account_keeps_its_unsuspend(self):
+		self.start(wait=30)
+		self.suspend_for_closure()
+		# Press's enable_account unsuspends the team's sites, then saves the Team.
+		self.sites["a.test"].status = "Active"
+		self.enable_team()
+		self.sites["a.test"].unsuspend.assert_not_called()
+		self.assertIsNone(self.record["delete_on"])
+		self.assertEqual(json.loads(self.record["pending_backups"]), {})
+
+	def test_failed_unsuspend_keeps_the_closure_and_its_guard(self):
+		self.start(wait=30)
+		self.suspend_for_closure()
+		self.sites["a.test"].unsuspend.side_effect = RuntimeError("proxy offline")
+		with self.assertRaises(RuntimeError):
+			self.enable_team()
+		# The error rolls the Team save back. The closure record keeps its sites and date.
+		self.assertIsNotNone(self.record["delete_on"])
+		self.assertEqual(json.loads(self.record["pending_backups"]), {"a.test": None, "b.test": None})
 
 	def test_withdrawal_clears_the_closure_so_a_later_closure_starts_again(self):
 		self.start(wait=10)

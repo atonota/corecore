@@ -70,7 +70,8 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 
 		self.assertEqual(reopened, {"site": SITE, "status": "active", "members_can_request_access": True})
 		self.assertEqual(
-			self.sites.writes[writes:], [(SITE, "withdraw_until=None"), (SITE, company_status.ACTIVE)]
+			self.sites.writes[writes:],
+			[(SITE, "withdraw_until=None"), (SITE, "closing=False"), (SITE, company_status.ACTIVE)],
 		)
 		stored = self.sign_in(SITE, "p762b" + "b" * 27)
 		self.assertEqual(self.request(SITE, "p762b" + "b" * 27, stored)["site"], SITE)
@@ -117,6 +118,26 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 		# A broken stored end fails closed.
 		self.sites.withdraw_until[SITE] = "bozuk"
 		self.assertEqual(company_status.service().status(SITE), company_status.CLOSED)
+
+	def test_closing_with_a_broken_end_opens_only_with_a_withdrawal(self):
+		# Press sends no end when its period setting is broken. The closing is still kept.
+		site = "ccp762-bozuk-sure.example.test"
+		self.sites.statuses[site] = company_status.ACTIVE
+		with self.assertRaises(base.InvalidInput):
+			self.identity_sync(site, "closed", withdraw_until=None)
+		self.assertNotIn(site, self.sites.withdraw_until)
+		self.assertTrue(self.sites.closing[site])
+		self.on_day(3)
+		for wanted, fields in (("active", {}), ("active", {"withdraw": False})):
+			with self.subTest(fields=fields), self.assertRaises(CompanyClosed):
+				self.identity_sync(site, wanted, **fields)
+		self.assertFalse(company_status.service().access_open(site))
+		reopened = self.identity_sync(site, "active", withdraw=True)
+		self.assertTrue(reopened["members_can_request_access"])
+		self.assertFalse(self.sites.closing[site])
+		# After the withdrawal an ordinary suspension and opening work again.
+		self.identity_sync(site, "suspended")
+		self.assertEqual(self.identity_sync(site, "active")["status"], "active")
 
 	def test_tokens_of_a_closing_company_are_refused_but_identity_sync_reopens_it(self):
 		for user in (SERVICE_USER, base.MEMBER):

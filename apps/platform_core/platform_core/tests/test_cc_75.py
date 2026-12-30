@@ -172,6 +172,7 @@ class _TemporarySites:
 		self.statuses = dict(statuses)
 		self.writes: list[tuple[str, str]] = []
 		self.withdraw_until: dict[str, str | None] = {}
+		self.closing: dict[str, bool] = {}
 
 	def read(self, site: str, fresh: bool = False) -> str | None:
 		return self.statuses.get(site)
@@ -189,6 +190,13 @@ class _TemporarySites:
 	def write_withdraw_until(self, site: str, until: str | None) -> None:
 		self.writes.append((site, f"withdraw_until={until}"))
 		self.withdraw_until[site] = until
+
+	def read_closing(self, site: str, fresh: bool = False) -> bool:
+		return self.closing.get(site, False)
+
+	def write_closing(self, site: str, closing: bool) -> None:
+		self.writes.append((site, f"closing={closing}"))
+		self.closing[site] = closing
 
 
 class _Request:

@@ -12,7 +12,8 @@ and it does not go back to suspended either.
 - A site without a stored status is active. An unknown stored value counts as closed (fail closed).
 - CC-P762: closing keeps the site suspended until the end of the withdrawal period. Press sends that
   end (`withdraw_until`), so both servers use one period. Only an explicit withdrawal reopens the
-  company in the period and removes the end. After it, the company is closed permanently.
+  company in the period and removes the end. After it, the company is closed permanently. A separate
+  closing mark keeps a closing without a valid end, so an ordinary `active` cannot open it.
 
 The status is kept in the site's own `site_config.json` under `platform_company_status`. Another
 company's site is never read or changed. The store comes in through the constructor, so tests use a
@@ -33,6 +34,7 @@ SUSPENDED = "suspended"
 CLOSED = "closed"
 STATUSES = (ACTIVE, SUSPENDED, CLOSED)
 WITHDRAW_UNTIL_KEY = "platform_company_withdraw_until"
+CLOSING_KEY = "platform_company_closing"
 
 
 class SiteStatusStore(Protocol):
@@ -47,6 +49,10 @@ class SiteStatusStore(Protocol):
 	def read_withdraw_until(self, site: str, fresh: bool = False) -> str | None: ...
 
 	def write_withdraw_until(self, site: str, until: str | None) -> None: ...
+
+	def read_closing(self, site: str, fresh: bool = False) -> bool: ...
+
+	def write_closing(self, site: str, closing: bool) -> None: ...
 
 
 class SiteConfigStore:
@@ -75,6 +81,19 @@ class SiteConfigStore:
 		# update_site_config removes the key when the value is None.
 		update_site_config(WITHDRAW_UNTIL_KEY, until, validate=False)
 		frappe.local.conf[WITHDRAW_UNTIL_KEY] = until
+
+	def read_closing(self, site: str, fresh: bool = False) -> bool:
+		self._require_current(site)
+		return bool((frappe.get_site_config(cached=False) if fresh else frappe.conf).get(CLOSING_KEY))
+
+	def write_closing(self, site: str, closing: bool) -> None:
+		from frappe.installer import update_site_config
+
+		self._require_current(site)
+		# update_site_config removes the key when the value is None.
+		mark = 1 if closing else None
+		update_site_config(CLOSING_KEY, mark, validate=False)
+		frappe.local.conf[CLOSING_KEY] = mark
 
 	def lock(self, site: str) -> AbstractContextManager:
 		from frappe.utils.synchronization import filelock
@@ -152,7 +171,9 @@ class CompanyStatus:
 					CompanyClosed,
 				)
 			pending = self._store.read_withdraw_until(site, fresh=True) if current != CLOSED else None
-			if wanted == ACTIVE and pending and withdraw is not True:
+			# The mark stays when Press sent no valid end, so the closing is not lost.
+			closing = current != CLOSED and (bool(pending) or self._store.read_closing(site, fresh=True))
+			if wanted == ACTIVE and closing and withdraw is not True:
 				frappe.throw(
 					_(
 						"The company is closing. Only a withdrawal of the closure opens it again.",
@@ -164,6 +185,8 @@ class CompanyStatus:
 				# Access stops first. A wrong end is refused, and the company stays out.
 				if current != SUSPENDED:
 					self._store.write(site, SUSPENDED)
+				if not closing:
+					self._store.write_closing(site, True)
 				# A repeated closing request keeps the first end.
 				if not pending:
 					self._store.write_withdraw_until(site, self._valid_end(withdraw_until).isoformat())
@@ -171,6 +194,8 @@ class CompanyStatus:
 				# The end goes first, so a broken write never leaves an active company that closes.
 				if pending:
 					self._store.write_withdraw_until(site, None)
+				if closing:
+					self._store.write_closing(site, False)
 				self._store.write(site, wanted)
 		return {"site": site, "status": wanted, "members_can_request_access": wanted == ACTIVE}
 

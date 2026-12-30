@@ -2651,7 +2651,7 @@ paths:
 
         - `active` reopens a suspended company. Then its members can request access again.
         - `suspended` pauses the company. Members of a suspended company cannot use the site.
-        - `closed` stops access and starts the withdrawal period (CC-P762). `withdraw_until` is its end from Press in UTC. A missing, past or zoneless end returns 400, and access stays closed.
+        - `closed` stops access and starts the withdrawal period (CC-P762). `withdraw_until` is its end from Press in UTC. A missing, past or zoneless end returns 400, and access stays closed. The closing is still kept, so only a withdrawal opens the company.
         - In the period only `active` with `withdraw: true` reopens the company. Another `active`, for example after a payment, returns 409 `CompanyClosed`.
         - When the period ends, the company is closed permanently.
         - Token identities of a suspended or closed company (service key, mobile, API key) get 401. The identity-sync service token stays allowed.
