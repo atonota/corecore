@@ -11,9 +11,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
+import requests
+from frappe.installer import update_site_config
 from frappe.utils import add_days, now_datetime
 
-from platform_core.model_gateway import adapters, policy
+from platform_core.model_gateway import adapters, plan_quota, policy, responses_auth
 
 
 class ModelHTTPUsageCases:
@@ -321,6 +323,46 @@ class ModelHTTPUsageCases:
 		self.assertEqual((log.input_tokens, log.output_tokens), (4, 3))
 		self.assertEqual((log.cost_known, log.currency), (1, "USD"))
 		self.assertEqual(Decimal(str(log.cost)), Decimal("0.01"))
+
+	def test_responses_bearer_key_answer_is_logged_against_the_quota(self):
+		# CC-P372-A on a real site: Flow sends the user key as a bearer value to <base>/responses.
+		# The trial site opens the endpoint with JSON true and sets the key's user aside for Flow.
+		for setting, trial_value in (
+			(responses_auth.SETTING, True),
+			(responses_auth.USERS_SETTING, [self.fixture["users"]["manager"]]),
+		):
+			previous = frappe.conf.get(setting)
+			update_site_config(setting, trial_value)
+			self.addCleanup(update_site_config, setting, "None" if previous is None else previous)
+		month = plan_quota._month_start(now_datetime())
+		before = plan_quota.month_usage(month)
+		key = self.fixture["sessions"]["manager_key"].headers["Authorization"].partition(" ")[2]
+
+		# A new client without cookies, as Flow's server sends it. Host names the test site.
+		flow = requests.Session()
+		flow.trust_env = False
+		self.addCleanup(flow.close)
+		response = flow.post(
+			self.fixture["base"] + responses_auth.ENDPOINT + "/responses",
+			json={"model": self.fixture["role_route"], "input": "Fixture question", "max_output_tokens": 12},
+			headers={"Host": frappe.local.site, "Authorization": f"Bearer {key}"},
+			timeout=15,
+		)
+
+		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
+		body = response.json()
+		self.assertEqual((body["object"], body["status"]), ("response", "completed"))
+		self.assertEqual(body["output_text"], "Fixture reply")
+		self.assertEqual(body["usage"]["total_tokens"], 7)
+		frappe.db.rollback()
+		[log] = self._usage_rows()
+		self.assertEqual(log.user, self.fixture["users"]["manager"])
+		self.assertEqual((log.route, log.result), (self.fixture["role_route"], "success"))
+		self.assertEqual((log.input_tokens, log.output_tokens), (4, 3))
+		# The plan quota counts the logged call: one more message and its seven tokens.
+		after = plan_quota.month_usage(month)
+		self.assertEqual(after["messages"], before["messages"] + 1)
+		self.assertEqual(after["tokens"], before["tokens"] + 7)
 
 	def _complete_concurrently(self, *, budget, expected_second_status):
 		account = self.fixture["second_account"]
