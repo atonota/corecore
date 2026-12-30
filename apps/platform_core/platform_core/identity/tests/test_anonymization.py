@@ -21,8 +21,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.user.user import rewrite_owner_fields
 from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 from frappe.tests.test_api import FrappeAPITestCase
+from frappe.utils.background_jobs import get_queue, get_queue_args
 
 from platform_core.identity import anonymization, anonymization_scope, provider_setup
 from platform_core.identity.tests import helpers as h
@@ -113,8 +115,29 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		return doc
 
 	@staticmethod
-	def _remove_test_people():
+	def _pending_renames():
+		"""Returns the queued owner updates of the sample people. The test site has no worker to run them.
+
+		Frappe 16.68 moves `owner` to the new name in a job (`User.after_rename`). It refuses to delete or
+		rename a user while that job waits (`User.validate_no_pending_owner_sweep`).
+		"""
+		jobs = []
+		for job in get_queue("long").jobs:
+			queued = get_queue_args(job)
+			if (
+				queued.get("site") == frappe.local.site
+				and queued.get("method") == "frappe.core.doctype.user.user.rewrite_owner_fields"
+				and queued["kwargs"]["old_name"] in (DELETED, NAMESAKE)
+			):
+				jobs.append(job)
+		return jobs
+
+	@classmethod
+	def _remove_test_people(cls):
 		"""Removes the sample people and what earlier runs anonymized. Only test data is touched."""
+		# The rows that such a job would update are deleted below, so the job has no work left.
+		for job in cls._pending_renames():
+			job.delete()
 		for email in (DELETED, NAMESAKE):
 			for name in frappe.get_all("Contact Email", filters={"email_id": email}, pluck="parent"):
 				frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, ignore_missing=True)
@@ -213,6 +236,9 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		self.assertTrue(frappe.db.exists("ToDo", self.todo.name))
 		self.assertEqual(frappe.db.get_value("ToDo", self.todo.name, "description"), "Ornek is kaydi")
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "allocated_to"), DELETED)
+		# Frappe moves the owner in a background job. Do here what the worker does.
+		(job,) = self._pending_renames()
+		rewrite_owner_fields(**get_queue_args(job)["kwargs"])
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
 
 	def test_shared_business_file_stays_and_personal_file_goes(self):

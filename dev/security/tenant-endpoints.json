@@ -6,6 +6,7 @@
   ],
   "excluded_apps": {
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
+    "hrms_bridge": "It is installed only on a separate company site that runs ERPNext and Frappe HR. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
     "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it."
   },
@@ -1299,6 +1300,24 @@
       "access": "guest",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.party_address.get_preferred_addresses",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-05 (CC-P593). Requires a session and the read permission on the party, then reads the preferred billing and shipping Address marks with frappe.get_list, so Address permissions apply. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.party_address.update_shipping_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-05 (CC-P593). Requires a session and the write permission on the party. Accepts only address fields, never the marks or links. Saves the Address without ignore_permissions and never edits the billing Address. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.data_protection.country_rule",
