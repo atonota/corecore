@@ -16,6 +16,9 @@ a missing document: neither the title nor the content is shown.
 answers with paragraphs only. The server escapes them and keeps them as a draft of this user. The
 document does not change. `apply_draft` saves a draft only after a human approves it, and checks the
 rights again: when the right was revoked meanwhile, the draft is dropped and nothing is saved.
+The draft keeps the document version it was made from. The store compares that version under the
+same row lock as the write. When the person changed the document after the draft, nothing is saved,
+the draft is dropped and the person is told, so text written later is never lost.
 
 Without a model route only the AI step waits. Opening and manual editing go on. The conductor
 (the single assistant) may call `draft_document` and nothing else.
@@ -74,6 +77,10 @@ class AssistantWaitingError(Exception):
 	"""No model route on this site. Only the AI step waits; opening and editing go on."""
 
 
+class DocumentChangedError(Exception):
+	"""The document changed after the draft was made. The draft is dropped and nothing is saved."""
+
+
 class InvalidDraftError(ValueError):
 	"""The request or the model answer does not fit the draft schema. Nothing is kept."""
 
@@ -87,6 +94,7 @@ class WriterDocument:
 	content: str
 	record_doctype: str | None
 	record_name: str | None
+	version: str = ""
 
 
 def _text(candidate, limit):
@@ -109,7 +117,8 @@ def draft_content(answer):
 class WriterAssistant:
 	"""Opens record-linked Writer documents and keeps AI text as a draft until a human approves it.
 
-	documents: Writer document store (get, save_content).
+	documents: Writer document store (get, save_content(name, content, version)). save_content
+		locks the document, compares its version and raises DocumentChangedError on a mismatch.
 	records: rights of the session user (can_read(doctype, name), can_edit_document(name)).
 	model: callable(messages, schema) -> gateway answer with "text", or None without a route.
 	drafts: drafts of each user (put(user, draft) -> id, take(user, id) -> draft or None).
@@ -172,7 +181,7 @@ class WriterAssistant:
 		except UNREADABLE_ANSWER:
 			raise InvalidDraftError("answer") from None
 		paragraphs, content = draft_content(parsed)
-		draft = self.drafts.put(session_user, {"document": document.name, "content": content})
+		draft = self.drafts.put(session_user, {"document": document.name, "content": content, "version": document.version})
 		return {"draft": draft, "document": document.name, "paragraphs": paragraphs, "status": DRAFT}
 
 	def apply_draft(self, draft, *, session_user, human_session):
@@ -185,5 +194,5 @@ class WriterAssistant:
 		document = self._visible(kept["document"])
 		if not self.records.can_edit_document(document.name):
 			raise EditDeniedError()
-		self.documents.save_content(document.name, kept["content"])
+		self.documents.save_content(document.name, kept["content"], kept.get("version"))
 		return {"document": document.name, "status": APPLIED}

@@ -42,6 +42,10 @@ class Invalid(ValueError):
 	pass
 
 
+class Stale(Invalid):
+	pass
+
+
 class FakeDoc(dict):
 	def __init__(self, site, doctype, fields):
 		super().__init__(fields)
@@ -71,6 +75,7 @@ class FakeDoc(dict):
 		if not self.has_permission("write", user=self.site.session.user):
 			raise Denied("write")
 		self.site.saved.append((self.doctype, self.name, self["content"]))
+		self.site.records[(self.doctype, self.name)].update(content=self["content"], modified="2026-12-29 10:05:00")
 
 
 class FakeCache:
@@ -94,12 +99,14 @@ def stand_in_site():
 	site.PermissionError = Denied
 	site.ValidationError = Invalid
 	site.DoesNotExistError = NotFound
+	site.TimestampMismatchError = Stale
 	site.session = SimpleNamespace(user=OWNER)
 	site.flags = SimpleNamespace(mute_messages=False)
 	site.conf = {"writer_assistant_route": "writer-route"}
 	site.cache = FakeCache()
 	site.rights = {}
 	site.saved = []
+	site.locks = []
 	site.records = {
 		(WRITER, "DOC-1"): {
 			"name": "DOC-1",
@@ -107,11 +114,14 @@ def stand_in_site():
 			"content": HIDDEN_TEXT,
 			"reference_doctype": "Sales Order",
 			"reference_name": "SO-0001",
+			"modified": "2026-12-29 10:00:00",
 		},
 		("Sales Order", "SO-0001"): {"name": "SO-0001"},
 	}
 
-	def get_doc(doctype, name):
+	def get_doc(doctype, name, for_update=False):
+		if for_update:
+			site.locks.append((doctype, name))
 		fields = site.records.get((doctype, name))
 		if fields is None:
 			raise NotFound(name)
@@ -257,6 +267,25 @@ class WriterEndpointTests(WriterSiteCase):
 		# A draft is used once.
 		with self.assertRaises(NotFound):
 			self.call("apply_draft", draft["draft"])
+
+	def test_edit_after_the_draft_stops_the_apply_and_keeps_the_person_text(self):
+		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		# The person types more text after the draft was made.
+		later_text = HIDDEN_TEXT + "<p>Ayşe sonradan bu paragrafı yazdı.</p>"
+		self.site.records[(WRITER, "DOC-1")].update(content=later_text, modified="2026-12-29 10:02:00")
+
+		with self.assertRaises(Stale) as stale:
+			self.call("apply_draft", draft["draft"])
+		# The person is told that the document changed and what to do next.
+		self.assertIn("changed after the draft", str(stale.exception))
+		self.assertEqual(self.site.saved, [])
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], later_text)
+		# The version is compared under the row lock that the save uses.
+		self.assertIn((WRITER, "DOC-1"), self.site.locks)
+		# The stale draft is dropped, so a retry cannot overwrite the text either.
+		with self.assertRaises(NotFound):
+			self.call("apply_draft", draft["draft"])
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], later_text)
 
 	def test_revoked_right_saves_no_draft(self):
 		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")

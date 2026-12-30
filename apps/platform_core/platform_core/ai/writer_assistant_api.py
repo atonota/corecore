@@ -57,10 +57,14 @@ class SiteDocuments:
 			content=document.get("content") or "",
 			record_doctype=document.get(RECORD_DOCTYPE_FIELD),
 			record_name=document.get(RECORD_NAME_FIELD),
+			version=str(document.get("modified") or ""),
 		)
 
-	def save_content(self, name, content):
-		document = frappe.get_doc(WRITER_DOCTYPE, name)
+	def save_content(self, name, content, version):
+		# The row lock holds until the transaction ends, so no edit lands between check and save.
+		document = frappe.get_doc(WRITER_DOCTYPE, name, for_update=True)
+		if not version or str(document.get("modified") or "") != version:
+			raise assistant.DocumentChangedError()
 		document.content = content
 		document.save()
 
@@ -176,3 +180,11 @@ def apply_draft(draft):
 		_unavailable()
 	except assistant.EditDeniedError:
 		frappe.throw(_("You cannot change this document.", context=CONTEXT), frappe.PermissionError)
+	except assistant.DocumentChangedError:
+		frappe.throw(
+			_(
+				"The document changed after the draft was made. Nothing was saved. Open the latest version and ask for a new draft.",
+				context=CONTEXT,
+			),
+			frappe.TimestampMismatchError,
+		)

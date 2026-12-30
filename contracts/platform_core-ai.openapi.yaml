@@ -648,6 +648,8 @@ paths:
         Only a human session may apply a draft. A call made while an agent or the conductor runs is refused.
         A draft is used once and only by the user who asked for it. The server checks the rights again.
         When the record right or the document write right was revoked, the draft is dropped and nothing is saved.
+        The draft keeps the document version it was made from. The server checks it under the write lock.
+        When the document changed after the draft, the draft is dropped, nothing is saved and 417 is returned.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -676,6 +678,7 @@ paths:
                       status: {type: string, enum: [applied]}
         "403": {description: Not a human session or no write right on the document.}
         "404": {description: "The draft is unknown, used, expired or belongs to another user, or the record is hidden now. Nothing is saved."}
+        "417": {description: "TimestampMismatchError: the document changed after the draft was made. The draft is dropped and nothing is saved."}
 
   /platform_core.api.ai.reject_proposal:
     post:
