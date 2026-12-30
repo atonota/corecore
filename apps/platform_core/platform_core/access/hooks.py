@@ -8,7 +8,7 @@ In Frappe 16, access is denied if the `has_permission` hook returns `None`
 import frappe
 from pypika.terms import Criterion
 
-from platform_core.access import data_package, engine, files, raven_access, reports, rules
+from platform_core.access import data_package, engine, files, insights_access, raven_access, reports, rules
 from platform_core.identity.api import (
 	is_support_operator,
 	support_allowed_record_names,
@@ -23,6 +23,9 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 		return True
 	if raven_access.record_closed(doc.doctype, user):
 		# CC-P439: without an active membership no Raven channel or message opens, from any entry.
+		return False
+	if insights_access.record_closed(doc.doctype, user):
+		# CC-P434: without an active membership, and for a guest, no Insights record opens.
 		return False
 	if is_support_operator(user) and not support_record_allowed(doc, ptype, user):
 		return False
@@ -54,7 +57,7 @@ def query_conditions(user: str | None = None, doctype: str | None = None):
 	user = user or frappe.session.user
 	if user == "Administrator" or not doctype:
 		return None
-	if raven_access.record_closed(doctype, user):
+	if raven_access.record_closed(doctype, user) or insights_access.record_closed(doctype, user):
 		return engine.never()
 	support_condition = None
 	if is_support_operator(user):

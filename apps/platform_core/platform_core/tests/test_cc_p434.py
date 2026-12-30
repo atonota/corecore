@@ -102,6 +102,8 @@ class Site:
 		self.roles = {NORTH: ["Insights User"], SOUTH: ["Insights User"], OUTSIDER: ["Insights User"]}
 		self.role_desk_access = {"Insights User": 1, "Insights Admin": 1}
 		self.charts: dict[str, dict] = {}
+		# Saved Insights records, by document type and name.
+		self.records: dict[tuple[str, str], dict] = {}
 
 
 class Harness:
@@ -110,6 +112,7 @@ class Harness:
 		# The core allowlist names no Insights method and imports the whole API, so it is left out.
 		self.hook_values = {**_hook_values(), "website_user_allowed_methods": []}
 		self.frappe = self._frappe()
+		self.insights_version = "3.52.2"
 
 	def _frappe(self) -> types.ModuleType:
 		site, declared = self.site, self.hook_values
@@ -132,9 +135,21 @@ class Harness:
 		frappe.get_attr = _resolve
 		frappe.override_whitelisted_method = lambda method: method
 		frappe.get_installed_apps = lambda: ["frappe", "platform_core", "insights"]
-		frappe.db = SimpleNamespace(exists=lambda doctype, name=None: name in site.role_desk_access)
+		def exists(doctype, name=None):
+			return (doctype, name) in site.records if doctype != "Role" else name in site.role_desk_access
+
+		def set_value(doctype, name, values, update_modified=True):
+			site.records[(doctype, name)].update(values)
+
+		def get_all(doctype, fields=None, pluck=None, **kwargs):
+			return [name for (kind, name) in site.records if kind == doctype]
+
+		frappe.db = SimpleNamespace(exists=exists, set_value=set_value)
+		frappe.get_all = get_all
 
 		def get_doc(doctype, name):
+			if doctype != "Role":
+				return SimpleNamespace(doctype=doctype, name=name, get=site.records[(doctype, name)].get)
 			role = SimpleNamespace(name=name, desk_access=site.role_desk_access[name])
 			role.save = lambda: site.role_desk_access.__setitem__(name, role.desk_access)
 			return role
@@ -159,21 +174,23 @@ class Harness:
 			"werkzeug": stub("w"), "werkzeug.exceptions": stub("we", HTTPException=LookupError),
 			"platform_core.site_guard": stub("sg", verify_current_request=lambda **kwargs: None),
 			"platform_core.identity.api": identity,
+			"insights": stub("insights", __version__=self.insights_version),
 		}
 
 	# The Frappe call sites.
-	def request(self, user: str, path: str, form: dict) -> None:
+	def request(self, user: str, path: str, form: dict, method: str = "POST") -> None:
 		"""One HTTP request after sign-in: every `auth_hooks` entry of this task, in order."""
 		self.frappe.session.user = user
-		self.frappe.local.request = SimpleNamespace(path=path, method="POST", environ={"PATH_INFO": path})
+		self.frappe.local.request = SimpleNamespace(path=path, method=method, environ={"PATH_INFO": path})
 		self.frappe.form_dict = {key: json.dumps(field) if isinstance(field, (dict, list)) else field
 			for key, field in form.items()}
 		for entry in self.frappe.get_hooks("auth_hooks"):
 			if entry.startswith("platform_core.access.insights_access."):
 				self.frappe.get_attr(entry)()
 
-	def save(self, doctype: str, doc: dict) -> None:
+	def save(self, doctype: str, doc: dict, user: str = "Administrator") -> None:
 		"""A record save: the `validate` entries of `doc_events` for the document type."""
+		self.frappe.session.user = user
 		record = SimpleNamespace(doctype=doctype, get=doc.get)
 		entries = (self.hook_values["doc_events"].get(doctype) or {}).get("validate") or []
 		for entry in [entries] if isinstance(entries, str) else entries:
@@ -350,6 +367,109 @@ class InsightsTrialTest(unittest.TestCase):
 				self.harness.request(NORTH, path, form)
 		document = {"doctype": "Insights Query v3", "name": "q1"}
 		self.assertTrue(self.harness.method_allowed(NORTH, V2_RUN_DOC_METHOD, {"document": json.dumps(document)}))
+
+	def test_a_unsaved_documents_in_a_request_obey_the_save_rules(self) -> None:
+		chart, source = "Insights Chart v3", "Insights Data Source v3"
+		self.harness.site.records[(source, "Site DB")] = {"name": "Site DB", "is_site_db": 1}
+		outside = {"type": "source", "table": {"type": "table", "data_source": "warehouse", "table_name": "x"}}
+		attempts = [
+			("/api/method/run_doc_method", {"docs": {"doctype": chart, "name": "new-1", "run_as_owner": 1},
+				"method": "get_data"}),
+			("/api/v2/method/run_doc_method", {"document": {"doctype": chart, "visibility": "Public"}}),
+			("/api/method/frappe.client.save", {"doc": {"doctype": "Insights Dashboard v3", "visibility": "Public"}}),
+			("/api/method/frappe.client.insert", {"doc": {"doctype": source, "name": "x", "host": "db.example.test"}}),
+			("/api/resource/Insights Alert", {"recipients": "eda@cc-p434-other.example.test"}),
+			("/api/resource/Insights Chart v3/c1", {"run_as_owner": 1}),
+			("/api/resource/Insights Data Source v3/Site DB", {"host": "db.other-tenant.example.test"}),
+			("/api/method/insights.api.workbooks.import_workbook", {"workbook": {"charts": [{"run_as_owner": 1}]}}),
+			("/api/method/run_doc_method", {"docs": {"doctype": "Insights Query v3", "operations": [outside]}}),
+		]
+		for path, form in attempts:
+			with self.subTest(path=path, form=form), self.refused():
+				self.harness.request(NORTH, path, form)
+		self.harness.request(NORTH, "/api/resource/Insights Data Source v3/Site DB", {"title": "Site"}, "PUT")
+		self.harness.request(NORTH, "/api/method/run_doc_method",
+			{"docs": {"doctype": chart, "name": "new-1", "visibility": "Everyone"}, "method": "get_data"})
+
+	def test_b_a_member_who_left_reaches_no_insights_entry(self) -> None:
+		self.harness.site.members.pop(SOUTH)
+		entries = [
+			("/api/resource/Insights Chart v3", {}),
+			("/api/v2/document/Insights Chart v3/orders-by-branch", {}),
+			("/api/method/insights.api.view.get_chart_data", {"chart": "orders-by-branch"}),
+		]
+		for user in (SOUTH, "Guest"):
+			for path, form in entries:
+				with self.subTest(user=user, path=path), self.refused():
+					self.harness.request(user, path, form, "GET")
+		for path, form in entries:
+			self.harness.request(NORTH, path, form, "GET")
+		self.assertFalse(self.harness.method_allowed(SOUTH, GET_COLUMNS, {"data_source": "Site DB"}))
+		with self.refused():
+			self.harness.save("Insights Chart v3", {"name": "c2", "visibility": "Everyone"}, SOUTH)
+		# The record hooks of Frappe close every Insights record to them, and to a guest.
+		access_hooks = self.access_hooks()
+		chart = SimpleNamespace(doctype="Insights Chart v3", get={}.get)
+		for user in (SOUTH, "Guest"):
+			self.assertFalse(access_hooks.has_permission(chart, "read", user))
+			self.assertEqual(access_hooks.query_conditions(user, "Insights Chart v3"), "never")
+		self.assertTrue(access_hooks.has_permission(chart, "read", NORTH))
+		self.assertIsNone(access_hooks.query_conditions(NORTH, "Insights Chart v3"))
+
+	def test_c_saved_sql_is_checked_again_when_it_runs(self) -> None:
+		records = self.harness.site.records
+		records[("Insights Query v3", "old-sql")] = dict(NATIVE, name="old-sql")
+		records[("Insights Query v3", "on-old")] = {"name": "on-old", "operations": json.dumps([
+			{"type": "source", "table": {"type": "query", "query_name": "old-sql"}}])}
+		records[("Insights Chart v3", "old-chart")] = {"name": "old-chart", "query": "old-sql", "run_as_owner": 1}
+		records[("Insights Dashboard v3", "old-board")] = {"name": "old-board", "visibility": "Public"}
+		records[("Insights Alert", "old-alert")] = {"name": "old-alert", "disabled": 0}
+		records[("Insights Data Source v3", "warehouse")] = {"name": "warehouse", "host": "db.example.test"}
+		for path, form in (
+			("/api/method/run_doc_method", {"dt": "Insights Query v3", "dn": "old-sql", "method": "execute"}),
+			("/api/v2/document/Insights Query v3/old-sql/method/execute", {}),
+			("/api/method/run_doc_method", {"docs": {"doctype": "Insights Query v3", "name": "on-old"}}),
+			("/api/method/insights.api.view.get_chart_data", {"chart": "old-chart"}),
+		):
+			with self.subTest(path=path, form=form), self.refused():
+				self.harness.request(NORTH, path, form)
+		# After every migration the old content is closed: no owner rights, no public board, no alert.
+		self.adapter.apply_settings()
+		self.assertEqual((records[("Insights Chart v3", "old-chart")]["run_as_owner"],
+			records[("Insights Dashboard v3", "old-board")]["visibility"],
+			records[("Insights Alert", "old-alert")]["disabled"],
+			records[("Insights Data Source v3", "warehouse")]["status"]), (0, "Private", 1, "Inactive"))
+
+	def test_c_only_listed_operation_types_run_on_the_pinned_version(self) -> None:
+		for kind in ("sql", "sql_column", "code", "python", "raw", "Source", None):
+			query = {"operations": [{"type": kind, "table": {"type": "table", "table_name": "tabSales Order"}}]}
+			with self.subTest(kind=kind), self.assertRaises(self.adapter.SqlRefusedError):
+				self.harness.save("Insights Query v3", query)
+		for kind in ("source", "filter", "summarize", "order_by", "limit", "pivot_wider"):
+			self.harness.save("Insights Query v3", {"operations": [{"type": kind}]})
+		# Another Insights version is closed: its operations and paths are not reviewed.
+		sys.modules["insights"].__version__ = "3.53.0"
+		with self.refused():
+			self.harness.request(NORTH, "/api/method/insights.api.view.get_chart_data", {"chart": "x"}, "GET")
+		self.assertFalse(self.harness.method_allowed(NORTH, GET_COLUMNS, {"data_source": "Site DB"}))
+
+	def access_hooks(self):
+		"""`access.hooks` with its other rules left open, so only the Insights decision counts."""
+		open_rules = SimpleNamespace(is_governed=lambda doctype: False, list_criterion=lambda *a: None)
+		stand_ins = {"platform_core.access.data_package": SimpleNamespace(),
+			"platform_core.access.files": SimpleNamespace(FILE="File"),
+			"platform_core.access.reports": SimpleNamespace(PREPARED_REPORT="Prepared Report"),"platform_core.access.rules": open_rules, "pypika": SimpleNamespace(),
+			"pypika.terms": SimpleNamespace(Criterion=None),
+			"platform_core.access.engine": SimpleNamespace(never=lambda: "never", list_criterion=lambda *a: None),
+			"platform_core.access.raven_access": SimpleNamespace(record_closed=lambda *a: False)}
+		identity = sys.modules["platform_core.identity.api"]
+		identity.is_support_operator = lambda user: False
+		identity.support_allowed_record_names = identity.support_record_allowed = None
+		patcher = patch.dict(sys.modules, stand_ins)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		sys.modules.pop("platform_core.access.hooks", None)
+		return importlib.import_module("platform_core.access.hooks")
 
 
 if __name__ == "__main__":

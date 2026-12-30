@@ -48,6 +48,9 @@ class InsightsTrialTest(unittest.TestCase):
                 self.assertIn("https://github.com/frappe/insights.git", text)
                 self.assertIn("-e apps/insights", text)
                 self.assertRegex(text, r"bench build --apps \S*insights\S*\n")
+        # The adapter closes Insights unless the installed version is the pinned one.
+        adapter = (ROOT / "apps/platform_core/platform_core/access/insights_access.py").read_text()
+        self.assertIn(f'INSIGHTS_VERSION = "{self.pins["PARITY_INSIGHTS_TAG"][1:]}"\n', adapter)
 
     def test_trial_site_installs_insights_after_the_core(self):
         apps = load_parity().installable_apps()

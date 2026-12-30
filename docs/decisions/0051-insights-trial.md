@@ -63,6 +63,17 @@ Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yo
    Yalnız adı "Site DB" olan ve bağlantı alanları boş olan sitenin veritabanı veri kaynağı olur.
 4. Uyarı. Hiçbir uyarı kaydedilmez.
 
+Bu denetimler kayıtta ve her istekte çalışır. İstekteki kaydedilmemiş ve iç içe her Insights belgesi kayıt denetiminden geçer.
+İstek kayıtlı bir sorguyu, grafiği ya da panoyu adıyla çalıştırırsa kayıtlı belge yeniden denetlenir.
+Grafiğin sorgusu ve sorgunun okuduğu öteki sorgular da denetlenir.
+İşlem türü yalnız v3.52.2 listesinden olabilir. Başka tür reddedilir.
+Kurulu Insights sürümü 3.52.2 değilse Insights istekleri reddedilir.
+Her taşımadan sonra eski içerik kapatılır. Grafik sahibi adına çalışmaz, herkese açık pano özel olur.
+Uyarı kapanır, başka veri kaynağı pasif olur. SQL taşıyan eski sorgu silinmez, çalıştırılınca reddedilir.
+
+Etkin üyeliği olmayan kişi ve konuk Insights'a hiçbir yoldan ulaşamaz.
+İstek kancası, kayıt kancaları (`has_permission`, liste koşulu) ve kayıt denetimi bu kişiyi reddeder.
+
 ## Aynı oturum
 
 Üyeler Website User hesabıdır (G-16). Insights rolleri kurulumda masaüstü erişimi taşır.
@@ -81,7 +92,7 @@ Genel kayıt yöntemi yalnız yöntemin okuduğu alan ve formdaki bütün türle
 ## Bakım
 
 Yeni Insights sürümü gelince izin kanıtındaki iki işlevi yeniden okuyun.
-Sonra üç dosyadaki sürümü ve paket kilidini birlikte değiştirin.
+Sonra üç dosyadaki sürümü, `insights_access.INSIGHTS_VERSION` değerini ve paket kilidini birlikte değiştirin.
 
 ## Geri dönüş
 

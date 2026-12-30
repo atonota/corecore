@@ -30,17 +30,17 @@ access from the Insights roles, so idpass may give them to Website Users.
 from __future__ import annotations
 
 import ast
+import importlib
 import json
 
 import frappe
 from frappe import _
-from frappe.api import API_URL_MAP, v1, v2
-from frappe.modules.utils import load_doctype_module
-from werkzeug.exceptions import HTTPException
 
 from platform_core.identity import api as identity_api
 
 INSIGHTS_APP = "insights"
+# The reviewed version (deploy/parity/release.env). Any other version is closed, not trusted.
+INSIGHTS_VERSION = "3.52.2"
 INSIGHTS_ROLES = ("Insights User", "Insights Admin")
 # The document types of Insights v3.52.2. The removed v2 types ("Insights Query") are not in it.
 INSIGHTS_DOCTYPES = frozenset(
@@ -66,6 +66,19 @@ EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
 RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/", "/api/v2/method/")
 # Operation types of Insights v3.52.2 that run written SQL or Python on the connection.
 SQL_OPERATIONS = frozenset({"sql", "sql_column", "code"})
+# The operation types of v3.52.2 (`ibis_utils.IbisQueryBuilder.perform_operation`) that run no written
+# SQL. An operation of any other type is refused. `custom_operation` runs only a checked expression.
+OPERATIONS = frozenset(
+	"""source join union filter filter_group select rename remove mutate cast summarize order_by limit
+	pivot_wider custom_operation""".split()
+)
+CHART, DASHBOARD, QUERY = "Insights Chart v3", "Insights Dashboard v3", "Insights Query v3"
+SOURCE, ALERT = "Insights Data Source v3", "Insights Alert"
+# Request fields that name a saved Insights record, and its document type.
+REFERENCE_FIELDS = {"query": QUERY, "query_name": QUERY, "chart": CHART, "chart_name": CHART, "dashboard": DASHBOARD}
+WRITE_METHODS = frozenset({"POST", "PUT", "PATCH"})
+# At most this many saved records are checked for one request; more is refused, not skipped.
+MAX_REFERENCES = 50
 SQL_FLAGS = ("is_native_query", "is_script_query")
 # Fields that hold JSON. A value that does not parse is refused, never skipped.
 STRUCTURED_FIELDS = frozenset({"doc", "docs", "document", "operations", "config"})
@@ -215,6 +228,12 @@ def carries_sql(content, depth: int = 0) -> bool:
 			return True
 		if any(_truthy(node.get(flag)) for flag in SQL_FLAGS):
 			return True
+		if "operations" in node and not _operations_allowed(_structured(node["operations"])):
+			return True
+		source = node.get("data_source")
+		if isinstance(source, str) and source != SITE_DB:
+			# A table of another data source has no Corecore permission.
+			return True
 		expression = node.get("expression")
 		if isinstance(expression, str) and not expression_allowed(expression):
 			return True
@@ -225,6 +244,14 @@ def carries_sql(content, depth: int = 0) -> bool:
 	if isinstance(node, list):
 		return any(carries_sql(child, depth + 1) for child in node)
 	return False
+
+
+def _operations_allowed(operations) -> bool:
+	if operations is None:
+		return True
+	if not isinstance(operations, list):
+		return False
+	return all(isinstance(step, dict) and step.get("type") in OPERATIONS for step in operations)
 
 
 def _truthy(flag) -> bool:
@@ -256,6 +283,10 @@ def _target_name(request, command) -> str:
 
 	The same routing as `shell.native_metadata.resolve_request_target`, which `access` may not import.
 	"""
+	from frappe.api import API_URL_MAP, v1, v2
+	from frappe.modules.utils import load_doctype_module
+	from werkzeug.exceptions import HTTPException
+
 	if isinstance(command, str) and command:
 		return frappe.override_whitelisted_method(LEGACY_METHODS.get(command, command))
 	try:
@@ -293,24 +324,129 @@ def is_insights_request(path: str, form: dict) -> bool:
 	return any(is_insights_doctype(doctype) for doctype in doctypes)
 
 
+def version_supported() -> bool:
+	"""True when the installed Insights is the reviewed version."""
+	try:
+		return getattr(importlib.import_module(INSIGHTS_APP), "__version__", None) == INSIGHTS_VERSION
+	except ImportError:
+		return False
+
+
+def membership_closed(user: str | None) -> bool:
+	"""True for a guest and a user without an active membership of the site's company."""
+	if user == "Administrator":
+		return False
+	return not user or user == "Guest" or not identity_api.is_site_member(user)
+
+
+def record_closed(doctype: object, user: str | None) -> bool:
+	"""The record hooks close every Insights record to a user without an active membership."""
+	return is_insights_doctype(doctype) and membership_closed(user)
+
+
+def _refuse_closed_member() -> None:
+	if membership_closed(frappe.session.user):
+		frappe.throw(_("The page or record was not found.", context=CONTEXT), frappe.PermissionError)
+
+
+def _record_path(path: str) -> tuple[str, str]:
+	"""The document type and name of a record path, such as `/api/v2/document/<type>/<name>/method/x`."""
+	for prefix in RECORD_PREFIXES[:3]:
+		if path.startswith(prefix):
+			doctype, _slash, rest = path[len(prefix) :].partition("/")
+			return doctype, rest.partition("/")[0]
+	return "", ""
+
+
+def _documents(node, depth: int = 0):
+	"""Every dict of a request form, the nested ones too."""
+	node = _parsed(node)
+	if depth > 40:
+		return
+	if isinstance(node, dict):
+		yield node
+		for child in node.values():
+			yield from _documents(child, depth + 1)
+	elif isinstance(node, list):
+		for child in node:
+			yield from _documents(child, depth + 1)
+
+
+def _saved(doctype: str, name: str) -> dict:
+	if not name or not frappe.db.exists(doctype, name):
+		return {}
+	doc = frappe.get_doc(doctype, name)
+	return {key: doc.get(key) for key in ("name", "query", "operations", "run_as_owner", "visibility", "config",
+		"is_site_db", *SQL_FLAGS, *CONNECTION_FIELDS)}
+
+
+def check_request_documents(path: str, method: str, form: dict) -> None:
+	"""Every Insights document a request carries passes the same check as its save, saved or not."""
+	doctype, name = _record_path(path)
+	if is_insights_doctype(doctype) and method in WRITE_METHODS:
+		# A record write: the stored record with the request's changes.
+		_validate(doctype, {**_saved(doctype, name), **form, "name": name or form.get("name")})
+	for document in _documents(form):
+		if _truthy(document.get("run_as_owner")) or document.get("visibility") == "Public":
+			validate_chart(document)
+		if is_insights_doctype(document.get("doctype")):
+			_validate(document["doctype"], document)
+
+
+def check_saved_references(path: str, form: dict) -> None:
+	"""The saved records a request runs are checked again: content saved before this check, too."""
+	pending = [_record_path(path), (form.get("dt"), form.get("dn")), (form.get("doctype"), form.get("name"))]
+	for document in _documents(form):
+		pending.append((document.get("doctype"), document.get("name")))
+		pending += [(kind, document.get(key)) for key, kind in REFERENCE_FIELDS.items()]
+	seen = set()
+	while pending:
+		doctype, name = pending.pop()
+		if not (is_insights_doctype(doctype) and isinstance(name, str) and name) or (doctype, name) in seen:
+			continue
+		seen.add((doctype, name))
+		if len(seen) > MAX_REFERENCES:
+			refuse_sql()
+		saved = _saved(doctype, name)
+		if not saved:
+			continue
+		_validate(doctype, saved)
+		# A chart runs its query, and a query runs the queries its operations read.
+		pending += [(kind, nested.get(key)) for nested in _documents(saved) for key, kind in REFERENCE_FIELDS.items()]
+
+
 def guard_request() -> None:
-	"""`auth_hooks` entry: an Insights request that carries written SQL is refused for every user."""
+	"""`auth_hooks` entry: the Insights checks of each request, for every user and with a token too.
+
+	A user without an active membership and a guest reach no Insights entry. Another Insights version
+	is closed. Written SQL, and any Insights document the save checks refuse, are refused.
+	"""
 	request = getattr(frappe.local, "request", None)
 	if request is None:
 		return
 	form = dict(frappe.form_dict)
-	if is_insights_request(getattr(request, "path", "") or "", form) and carries_sql(form):
+	path = getattr(request, "path", "") or ""
+	if not is_insights_request(path, form):
+		return
+	_refuse_closed_member()
+	if not version_supported():
+		frappe.throw(_("This Insights version is not available on this site.", context=CONTEXT), frappe.PermissionError)
+	if carries_sql(form):
 		refuse_sql()
+	check_request_documents(path, getattr(request, "method", "GET"), form)
+	check_saved_references(path, form)
 
 
 def validate_query(doc, method=None) -> None:
 	"""`Insights Query v3` validate: a saved query never holds written SQL or a script."""
+	_refuse_closed_member()
 	if carries_sql({"operations": doc.get("operations"), **{flag: doc.get(flag) for flag in SQL_FLAGS}}):
 		refuse_sql()
 
 
 def validate_chart(doc, method=None) -> None:
 	"""`Insights Chart v3` validate: each reader sees their own rows, and no chart holds SQL."""
+	_refuse_closed_member()
 	if _truthy(doc.get("run_as_owner")) or doc.get("visibility") == "Public":
 		frappe.throw(
 			_("A chart runs with the permissions of each reader. It cannot run as its owner.", context=CONTEXT),
@@ -322,12 +458,14 @@ def validate_chart(doc, method=None) -> None:
 
 def validate_dashboard(doc, method=None) -> None:
 	"""`Insights Dashboard v3` validate: a guest has no company permission, so no dashboard is Public."""
+	_refuse_closed_member()
 	if doc.get("visibility") == "Public":
 		frappe.throw(_("A dashboard cannot be public on this site.", context=CONTEXT), frappe.PermissionError)
 
 
 def validate_data_source(doc, method=None) -> None:
 	"""`Insights Data Source v3` validate: only the site database, where Corecore permissions apply."""
+	_refuse_closed_member()
 	connected = any(_truthy(doc.get(field)) for field in CONNECTION_FIELDS)
 	if doc.get("name") != SITE_DB or not _truthy(doc.get("is_site_db")) or connected:
 		frappe.throw(
@@ -338,6 +476,18 @@ def validate_data_source(doc, method=None) -> None:
 def validate_alert(doc, method=None) -> None:
 	"""`Insights Alert` validate: an alert mails its author's rows to any address, so none is saved."""
 	frappe.throw(_("Insights alerts are not available on this site.", context=CONTEXT), frappe.PermissionError)
+
+
+VALIDATORS = {
+	QUERY: validate_query, CHART: validate_chart, DASHBOARD: validate_dashboard,
+	SOURCE: validate_data_source, ALERT: validate_alert,
+}
+
+
+def _validate(doctype: str, document: dict) -> None:
+	validator = VALIDATORS.get(doctype)
+	if validator:
+		validator(document)
 
 
 def _dotted_name(target) -> str:
@@ -361,7 +511,7 @@ def record_call_allowed(name: str, form: dict) -> bool:
 def method_allowed(target) -> bool:
 	"""Website User allowlist addition for Insights. Insights and the record hooks still check permissions."""
 	user = frappe.session.user
-	if not user or user in EXEMPT_USERS or not identity_api.is_site_member(user):
+	if not user or user in EXEMPT_USERS or membership_closed(user) or not version_supported():
 		return False
 	if not set(INSIGHTS_ROLES) & set(frappe.get_roles(user)):
 		return False
@@ -371,10 +521,35 @@ def method_allowed(target) -> bool:
 	return record_call_allowed(name, dict(frappe.form_dict))
 
 
+def close_saved_content() -> None:
+	"""Content saved before these checks is closed. A query with SQL is refused when it runs."""
+	closing = {
+		CHART: lambda doc: {"run_as_owner": 0, "visibility": "Private"}
+		if _truthy(doc.get("run_as_owner")) or doc.get("visibility") == "Public" else None,
+		DASHBOARD: lambda doc: {"visibility": "Private"} if doc.get("visibility") == "Public" else None,
+		ALERT: lambda doc: None if _truthy(doc.get("disabled")) else {"disabled": 1},
+		SOURCE: lambda doc: None if _allowed(validate_data_source, doc) else {"status": "Inactive"},
+	}
+	for doctype, change in closing.items():
+		for name in frappe.get_all(doctype, pluck="name"):
+			values = change(frappe.get_doc(doctype, name))
+			if values:
+				frappe.db.set_value(doctype, name, values, update_modified=False)
+
+
+def _allowed(validator, doc) -> bool:
+	try:
+		validator(doc)
+	except frappe.PermissionError:
+		return False
+	return True
+
+
 def apply_settings(app_name: str | None = None) -> None:
-	"""After the Insights install and every migration: the Insights roles get no Desk access."""
+	"""After the Insights install and every migration: no Desk access, and old content closed."""
 	if app_name not in (None, INSIGHTS_APP) or INSIGHTS_APP not in frappe.get_installed_apps():
 		return
+	close_saved_content()
 	for name in INSIGHTS_ROLES:
 		if not frappe.db.exists("Role", name):
 			continue

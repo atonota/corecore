@@ -7,7 +7,9 @@ Run it on a bench site with Insights installed, such as the "cc-p434" trial site
 
 Two invented members with the "Insights User" role read the same table through the Insights API.
 A Corecore record rule ("PLT Access Rule", own scope) decides the rows, and a permission level that
-no member holds hides one field. No stand-in filter takes part. A site without Insights skips them.
+no member holds hides one field. No stand-in filter takes part. The same two members open one
+shared dashboard, its cache and its export, and a guest reaches no Insights entry. A site without
+Insights skips them, so a run on a site without Insights proves nothing.
 """
 
 from __future__ import annotations
@@ -74,6 +76,24 @@ class InsightsSiteTest(IntegrationTestCase):
 		if not frappe.db.exists("Insights Table v3", table):
 			frappe.get_doc({"doctype": "Insights Table v3", **table, "label": DOCTYPE}).insert(ignore_permissions=True)
 
+		from insights.api.workbooks import update_share_permissions
+
+		# One shared dashboard: a table chart of the orders, one row per order.
+		workbook = frappe.get_doc({"doctype": "Insights Workbook", "title": "CC-P434 shared"}).insert()
+		query = frappe.get_doc({"doctype": "Insights Query v3", "title": "CC-P434 orders", "workbook": workbook.name,
+			"use_live_connection": 1, "is_builder_query": 1, "operations": [{"type": "source",
+			"table": {"type": "table", "data_source": SITE_DB, "table_name": TABLE}}]}).insert()
+		config = {"limit": 50, "columns": [], "order_by": [],
+			"rows": [{"dimension_name": "name", "column_name": "name", "data_type": "String"}],
+			"values": [{"measure_name": "count", "column_name": "name", "aggregation": "count", "data_type": "Integer"}]}
+		cls.chart = frappe.get_doc({"doctype": "Insights Chart v3", "title": "CC-P434 orders", "workbook": workbook.name,
+			"query": query.name, "chart_type": "Table", "config": config, "visibility": "Everyone"}).insert().name
+		cls.dashboard = frappe.get_doc({"doctype": "Insights Dashboard v3", "title": "CC-P434 orders",
+			"workbook": workbook.name, "visibility": "Everyone",
+			"items": [{"type": "chart", "chart": cls.chart, "layout": {"i": cls.chart, "x": 0, "y": 0, "w": 10, "h": 8}}],
+		}).insert().name
+		update_share_permissions(workbook.name, [{"user": user, "read": 1, "write": 0} for user in (NORTH, SOUTH)])
+
 	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 
@@ -96,6 +116,58 @@ class InsightsSiteTest(IntegrationTestCase):
 				columns = self.read_as(user)["columns"]
 				self.assertIn("amount", columns)
 				self.assertNotIn("margin", columns)
+
+	def dashboard_rows(self, user: str, force: bool = False) -> list[str]:
+		from insights.api.view import get_chart_data
+		from insights.insights.doctype.insights_data_source_v3.insights_data_source_v3 import db_connections
+
+		frappe.set_user(user)
+		with db_connections():
+			return sorted(row["name"] for row in get_chart_data(self.chart, self.dashboard, force=force)["rows"])
+
+	def test_a_two_members_open_the_same_dashboard_and_its_cache(self) -> None:
+		self.assertEqual(self.dashboard_rows(NORTH, force=True), ["SO-0001", "SO-0003"])
+		# The second reader comes after the first one's answer is cached: the cache keeps their rows apart.
+		self.assertEqual(self.dashboard_rows(SOUTH), ["SO-0002"])
+		self.assertEqual(self.dashboard_rows(NORTH), ["SO-0001", "SO-0003"])
+
+	def test_a_export_holds_only_the_readers_rows(self) -> None:
+		from insights.api.view import download_chart_rows
+
+		frappe.set_user(SOUTH)
+		download_chart_rows(self.chart, self.dashboard, format="csv")
+		exported = frappe.safe_decode(frappe.response.filecontent)
+		self.assertIn("SO-0002", exported)
+		self.assertNotIn("SO-0001", exported)
+		self.assertNotIn("SO-0003", exported)
+
+	def test_a_guest_reaches_no_insights_entry(self) -> None:
+		from werkzeug.test import EnvironBuilder
+
+		from platform_core.access import insights_access
+
+		path = "/api/method/insights.api.view.get_chart_data"
+		frappe.set_user("Guest")
+		request_was = getattr(frappe.local, "request", None)
+		frappe.local.request = EnvironBuilder(path=path, method="GET").get_request()
+		frappe.local.form_dict = frappe._dict(chart=self.chart, dashboard=self.dashboard)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				insights_access.guard_request()
+		finally:
+			frappe.local.request = request_was
+			frappe.local.form_dict = frappe._dict()
+
+	def test_b_hidden_field_is_not_in_the_returned_rows(self) -> None:
+		from insights.api.data_sources import get_data_source_table
+
+		for user in (NORTH, SOUTH):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				table = get_data_source_table(SITE_DB, TABLE)
+				for row in table["rows"]:
+					self.assertNotIn("margin", row)
+				self.assertNotIn("margin", str(table.get("columns")))
 
 	def test_c_native_sql_query_is_refused(self) -> None:
 		from insights.tests.factories import create_test_query, create_test_workbook
