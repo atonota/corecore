@@ -242,3 +242,22 @@ class PendingPaymentMetricsAccessTests:
 		for case, request in refused.items():
 			with self.subTest(case=case):
 				self.assertEqual(self.send(**request)[0], 403)
+
+
+class PaymentMethodsAccessTests:
+	"""CC-P290: access tests of the payment method list.
+
+	``tests/test_cc_p290.py`` runs these tests. Only a signed-in owner or admin of the team sees
+	the methods that the team may pay with.
+	"""
+
+	def test_list_payment_methods_guest_denied(self):
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.list_methods(market="TR")
+
+	def test_list_payment_methods_foreign_data_denied(self):
+		# A request that names another team is refused. The team comes only from the session.
+		with self.assertRaises(PermissionError):
+			self.list_methods(market="TR", team="team-b")

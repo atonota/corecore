@@ -16,6 +16,7 @@
   "plan",
   "invoice",
   "store_card",
+  "provider",
   "status",
   "token",
   "payment_page_url",
@@ -93,6 +94,15 @@
    "default": "1",
    "description": "Whether the checkout form offers card storage at iyzico.",
    "read_only": 1
+  },
+  {
+   "fieldname": "provider",
+   "label": "Provider",
+   "fieldtype": "Data",
+   "description": "Name of the payment provider in the payment method setting. Empty or iyzico means iyzico.",
+   "read_only": 1,
+   "default": "iyzico",
+   "length": 64
   },
   {
    "fieldname": "status",

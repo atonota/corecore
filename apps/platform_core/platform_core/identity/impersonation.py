@@ -89,6 +89,10 @@ FORBIDDEN_IMPERSONATED_METHODS = frozenset(
 		"platform_core.api.access.create_api_key",
 		"platform_core.api.access.revoke_api_key",
 		"platform_core.api.ai.issue_agent_token",
+		# These three show user names and IP addresses. The operator has an own report without them.
+		"platform_core.api.access.list_ai_action_logs",
+		"platform_core.api.access.list_audit_records",
+		"platform_core.api.access.export_audit_records",
 		# The operator acts as the administrator here and must not decide on the operator's own access.
 		"platform_core.api.support_consent.allow_operator_audit_report",
 		"platform_core.api.support_consent.revoke_operator_audit_report",
@@ -643,7 +647,8 @@ class FrappeImpersonationSessionGateway:
 		raw_path = getattr(request, "path", "") or ""
 		for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
 			if raw_path.startswith(prefix):
-				called = raw_path[len(prefix) :].split("?", 1)[0].strip("/")
+				# Frappe runs the first part of the path and ignores the rest, so a tail opens nothing.
+				called = raw_path[len(prefix) :].split("?", 1)[0].lstrip("/").split("/", 1)[0]
 				if called in FORBIDDEN_IMPERSONATED_METHODS:
 					return True
 		form_fields = getattr(active, "form_dict", None)

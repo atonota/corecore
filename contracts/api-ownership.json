@@ -1922,6 +1922,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.translation_review_api.critical_review_report",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/translation_review_api.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.locale.suggest_locale",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/locale.py",
@@ -2129,6 +2141,18 @@
       "endpoint": "platform_core.api.support.list_tickets",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support_agent.get_agent_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support_agent.py",
       "owner_team": "platform-core",
       "status": "new-custom",
       "version": "0.1.0",
@@ -2843,6 +2867,18 @@
         "POST"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.billing.list_payment_methods",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "press_tr.api.billing.pending_payment_metrics",
@@ -4782,6 +4818,14 @@
     {
       "endpoint": "billing.installment_options",
       "target": "press_tr.api.billing.get_installment_options",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.payment_methods",
+      "target": "press_tr.api.billing.list_payment_methods",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
