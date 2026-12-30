@@ -585,5 +585,79 @@ class WriterEndpointTests(WriterSiteCase):
 		self.assertIn("Frappe document permissions", record_type_description)
 
 
+	def writer_list_condition(self, user, column_present=True):
+		self.site.db.has_column = lambda doctype, column: column_present and (doctype, column) == (
+			WRITER,
+			"custom_reference_doctype",
+		)
+		with patch.dict(sys.modules, self.modules):
+			from platform_core import hooks
+			from platform_core.setup import writer_fields
+
+			self.assertEqual(hooks.permission_query_conditions["*"], "platform_core.access.hooks.query_conditions")
+			self.assertEqual(
+				hooks.permission_query_conditions.get(WRITER), "platform_core.setup.writer_fields.query_conditions"
+			)
+			return writer_fields.query_conditions(user, doctype=WRITER)
+
+	def test_record_linked_documents_stay_out_of_the_writer_list(self):
+		# Frappe get_list never calls has_permission, so a Drive share alone must not list a linked row.
+		self.assertEqual(
+			self.writer_list_condition(OUTSIDER),
+			"coalesce(`tabWriter Document`.`custom_reference_doctype`, '') = ''",
+		)
+		self.assertEqual(self.writer_list_condition("Administrator"), "")
+		self.assertEqual(self.writer_list_condition(OUTSIDER, column_present=False), "")
+
+	def test_panel_account_drafts_and_applies_through_the_website_user_list(self):
+		with patch.dict(sys.modules, self.modules):
+			from platform_core import hooks
+
+			allowed = set(hooks.website_user_allowed_methods)
+		endpoints = [f"platform_core.ai.writer_assistant_api.{name}" for name in ("open_document", "draft_document", "apply_draft")]
+		self.assertEqual([name for name in endpoints if name not in allowed], [])
+		# A panel account is a Website User; the endpoints still check its own rights.
+		opened = self.call("open_document", "DOC-1")
+		self.assertEqual(opened["user"], OWNER)
+		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
+		self.assertEqual(self.call("apply_draft", draft["draft"])["status"], assistant.APPLIED)
+		with self.assertRaises(NotFound):
+			self.call("open_document", "DOC-1", user=OUTSIDER)
+
+	def close_suite_model_calls(self, *args, enabled=1):
+		self.site.singles = {("Sheets AI Settings", "enabled"): enabled}
+		self.site.db.get_single_value = lambda doctype, field: self.site.singles.get((doctype, field))
+		self.site.db.set_single_value = lambda doctype, field, setting: self.site.singles.__setitem__((doctype, field), setting)
+		self.site.doctypes.add("Sheets AI Settings")
+		with patch.dict(sys.modules, self.modules):
+			from platform_core import hooks
+			from platform_core.setup import suite_model
+
+			for hook in (hooks.after_app_install, hooks.after_migrate):
+				self.assertIn("platform_core.setup.suite_model.close_model_calls", hook)
+			self.assertIn(
+				"platform_core.setup.suite_model.keep_model_calls_closed",
+				hooks.doc_events["Sheets AI Settings"]["validate"],
+			)
+			suite_model.close_model_calls(*args)
+			return suite_model
+
+	def test_suite_sheets_model_calls_stay_off_like_raven(self):
+		# suite.sheets.api.ai_assist sends cells with the key of Sheets AI Settings around the gateway.
+		self.close_suite_model_calls("helpdesk")
+		self.assertEqual(self.site.singles[("Sheets AI Settings", "enabled")], 1)
+		self.close_suite_model_calls("suite")
+		self.assertEqual(self.site.singles[("Sheets AI Settings", "enabled")], 0)
+		self.close_suite_model_calls()
+		self.assertEqual(self.site.singles[("Sheets AI Settings", "enabled")], 0)
+		self.site.installed_apps.remove("suite")
+		self.close_suite_model_calls()
+		self.assertEqual(self.site.singles[("Sheets AI Settings", "enabled")], 1)
+		# A System Manager save through suite.sheets.api.save_ai_settings cannot switch it back on.
+		settings = SimpleNamespace(enabled=1)
+		self.close_suite_model_calls("helpdesk").keep_model_calls_closed(settings, "validate")
+		self.assertEqual(settings.enabled, 0)
+
+
 if __name__ == "__main__":
 	unittest.main()

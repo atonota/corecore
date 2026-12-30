@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DECISION = ROOT / "docs/decisions/0051-suite-trial.md"
+DECISION = ROOT / "docs/decisions/0053-suite-trial.md"
 LOCK = ROOT / "deploy/images/tenant-trial-requirements.lock.txt"
 ADAPTER = ROOT / "apps/platform_core/platform_core/ai/writer_assistant_api.py"
 SUITE_COMMIT = "66a0209221d1eaee26042cdaadda8d26ff3a6f1a"

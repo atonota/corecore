@@ -1,4 +1,4 @@
-# Karar notu 0051: Frappe Suite yalnız deneme imajında
+# Karar notu 0053: Frappe Suite yalnız deneme imajında
 
 Karar tarihi 30 Aralık 2026 Çarşamba günüdür. Bu not CC-P399 işi içindir.
 Proje sahibi Suite'in yalnız deneme ortamında kurulmasına karar verdi.
@@ -32,6 +32,7 @@ CC-P399 işinde Corecore kaydına bağlı bir Writer belgesi aynı oturumla aç�
 - Suite yalnız deneme ortamında kurulur. `deploy/bin/build-release` canlı imajı yalnız `deploy/images/tenant.Dockerfile` dosyasından derler.
 - Canlı imajda Suite ve Suite paketleri yoktur.
 - Suite kodu değiştirilmez ve kendi uygulamalarımıza kopyalanmaz.
+- Suite Sheets'in kendi model çağrısı (`suite.sheets.api.ai_assist`, `Sheets AI Settings` anahtarı) Raven'deki gibi kapalı tutulur; model çağrıları yalnız model geçidinden geçer (`platform_core.setup.suite_model`).
 - `platform_core` Suite'i zorunlu istemez. Suite kurulu değilse site açılır ve `writer_draft_document` AI aracı listede görünmez.
 
 ## Bakım ve geri dönüş

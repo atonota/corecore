@@ -56,6 +56,21 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 		return False
 
 
+def query_conditions(user: str | None = None, doctype: str | None = None) -> str:
+	"""Frappe list hook on `Writer Document`: a record-linked document opens only through its record.
+
+	Frappe `get_list` never calls `has_permission`, and Suite's own list condition reads only Drive
+	grants. Without this condition a Drive grant would list the `html` of a hidden record's document.
+	"""
+	import frappe
+
+	if (user or frappe.session.user) == "Administrator":
+		return ""
+	if not frappe.db.has_column(WRITER_DOCTYPE, RECORD_DOCTYPE_FIELD):
+		return ""
+	return f"coalesce(`tab{WRITER_DOCTYPE}`.`{RECORD_DOCTYPE_FIELD}`, '') = ''"
+
+
 def ensure_record_fields(app_name: str | None = None) -> None:
 	"""Add the fields when Suite is on the site. Running it again changes nothing."""
 	import frappe

@@ -1,7 +1,7 @@
 # The trial environment only: the tenant image plus Helpdesk and Telephony (CC-P385,
 # docs/decisions/0048-helpdesk-telephony-trial.md), Raven (CC-P439, docs/decisions/0049-raven-trial.md),
 # Frappe Wiki (CC-P444, docs/decisions/0050-frappe-wiki.md) and Frappe Suite (CC-P399,
-# docs/decisions/0051-suite-trial.md). deploy/parity/parity.py builds it on
+# docs/decisions/0053-suite-trial.md). deploy/parity/parity.py builds it on
 # top of the tenant image. deploy/bin/build-release never builds it, so no release image carries these apps.
 #   docker build -f deploy/images/tenant-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
 ARG TENANT_IMAGE
