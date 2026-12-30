@@ -1108,6 +1108,13 @@ The user who accepted the terms is missing.,Koşulu kabul eden kullanıcı eksik
 The language of the shown terms is not valid.,Gösterilen koşul metninin dili geçerli değil.,platform_core.identity
 The terms are not offered in this language.,Koşul metni bu dilde sunulmuyor.,platform_core.identity
 This terms version is not published.,Bu koşul sürümü yayımlanmadı.,platform_core.identity
+The country of the company is not configured.,Şirket kaydında geçerli bir ülke tanımlı değil.,platform_core.identity
+The country of the terms is not valid.,Koşul metninin ülkesi geçerli değil.,platform_core.identity
+The document type of the terms is not valid.,Koşul metninin belge türü geçerli değil.,platform_core.identity
+Enter the text of the terms.,Koşul metnini yazın.,platform_core.identity
+This terms version is already published with another text. Publish a new version.,Bu koşul sürümü başka bir metinle yayımlandı. Yeni bir sürüm yayımlayın.,platform_core.identity
+No terms are published for this country.,Bu ülke için yayımlanmış koşul metni yok.,platform_core.identity
+The stored terms text does not match its published digest.,Kayıtlı koşul metni yayımlanan özetle uyuşmuyor.,platform_core.identity
 Accept the current terms of use to continue.,Devam etmek için güncel kullanım koşullarını kabul edin.,platform_core.identity
 PLT Terms Version,Koşul Sürümü,
 PLT Terms Acceptance,Koşul Kabul Kaydı,
@@ -2497,7 +2504,24 @@ Record,Kayıt,Writer Document
 "Type of the Corecore record this document belongs to. Its read right guards the document.",Bu belgenin bağlı olduğu Corecore kaydının türü. Belgeyi kaydın okuma yetkisi korur.,Writer Document
 Name of the Corecore record this document belongs to.,Bu belgenin bağlı olduğu Corecore kaydının adı.,Writer Document
 "The document changed after the draft was made. Nothing was saved. Open the latest version and ask for a new draft.",Taslak hazırlandıktan sonra belge değişti. Hiçbir şey kaydedilmedi. Belgenin son halini açın ve yeni taslak isteyin.,platform_core.ai
+Sign in or send a valid Frappe user key.,Oturum açın ya da geçerli bir Frappe kullanıcı anahtarı gönderin.,
+You may not use this model route.,Bu model yolunu kullanma izniniz yok.,
+The AI quota of this site is used up. Ask your administrator for more quota.,Bu sitenin yapay zekâ kotası doldu. Yöneticinizden ek kota isteyin.,
+The AI spending limit of this company is reached.,Bu şirketin yapay zekâ harcama sınırına ulaşıldı.,
+The request is not a valid Responses request for this gateway.,"İstek, bu geçit için geçerli bir Responses isteği değil.",
+Only function tools are supported.,Yalnız işlev araçları desteklenir.,
+Send the whole conversation. The gateway does not store responses.,Konuşmanın tamamını gönderin. Geçit yanıtları saklamaz.,
+No model of this route supports the request.,Bu yolun hiçbir modeli isteği desteklemiyor.,
+The route data policy does not allow this content.,Yolun veri kuralı bu içeriğe izin vermiyor.,
+AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,
+The Responses endpoint is not enabled on this site.,Bu sitede Responses ucu açık değil.,
+The model gateway refused the request.,Model geçidi isteği reddetti.,
 The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
+{0}: {1}. Source report: {2}. Period: {3} to {4}. Filters: {5}. Companies: {6}.,{0}: {1}. Kaynak rapor: {2}. Dönem: {3} - {4}. Süzgeçler: {5}. Şirketler: {6}.,platform_core.ai
+not limited to a company,şirketle sınırlı değil,platform_core.ai
+none,yok,platform_core.ai
+no records found,kayıt bulunamadı,platform_core.ai
+"No report you may run answers this question, so no figure is given. Ask your administrator for a report that covers it.",Bu soruyu yanıtlayan ve çalıştırabileceğiniz bir rapor yok. Bu yüzden sayı verilmedi. Bunu kapsayan bir rapor için yöneticinize başvurun.,platform_core.ai
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status

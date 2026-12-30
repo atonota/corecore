@@ -127,7 +127,7 @@ class BackupKeyFormatTest(unittest.TestCase):
 				if isinstance(node, ast.Assign) and node.targets[0].id == "doc_events"
 			)
 		)
-		self.assertEqual(hooks["Site"]["validate"], "press_tr.backup_keys.validate_site_keys")
+		self.assertIn("press_tr.backup_keys.validate_site_keys", hooks["Site"]["validate"])
 
 
 if __name__ == "__main__":

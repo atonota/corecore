@@ -12,7 +12,16 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, conductor, oauth, proposals, registry, retention, revert
+from platform_core.ai import (
+	access,
+	agent_token,
+	oauth,
+	proposals,
+	registry,
+	report_question,
+	retention,
+	revert,
+)
 from platform_core.ai import mcp as mcp_endpoint
 from platform_core.identity import step_up
 
@@ -77,12 +86,16 @@ def reject_proposal(proposal_id: str) -> dict:
 	return proposals.reject(proposal_id)
 
 
-# Checked in `conductor.ask`: `access.require_human`. Each specialist call checks its own roles and switch.
+# Checked in `report_question.ask` and `conductor.ask`: `access.require_human`. A report runs only on the
+# user's own report path. Each specialist call checks its own roles and switch.
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=30, seconds=60, user_based=True)
 def ask_conductor(message: str, history: list | str | None = None) -> dict:
-	"""Send one message to the conductor, the single assistant that splits work across specialists."""
-	return conductor.ask(message, history)
+	"""Send one message to the conductor, the single assistant that splits work across specialists.
+
+	A question that asks for a figure goes to a permitted report first (CC-P376).
+	"""
+	return report_question.ask(message, history)
 
 
 # Checked in `proposals._own`: the proposal must belong to the session user.

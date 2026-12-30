@@ -106,6 +106,30 @@ class TestModelHTTP(
 	def test_complete_foreign_data_denied(self):
 		self.assertEqual(self.complete("regular").status_code, 403)
 
+	def _responses(self, actor):
+		# CC-P372: the Responses endpoint that Flow calls with its base address.
+		return self.request(
+			actor,
+			"POST",
+			"/api/method/platform_core.api.model.responses",
+			json={
+				"model": self.fixture["route"],
+				"input": "fixture message for Flow",
+				"max_output_tokens": 12,
+			},
+		)
+
+	def test_responses_guest_denied(self):
+		response = self._responses("guest")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("output", response.json())
+
+	def test_responses_foreign_data_denied(self):
+		# The regular user has no role for the fixture route, so no model answer is returned.
+		response = self._responses("regular")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("output", response.json())
+
 	def test_test_api_guest_denied(self):
 		self.assertEqual(self._test_api_request("guest").status_code, 403)
 
