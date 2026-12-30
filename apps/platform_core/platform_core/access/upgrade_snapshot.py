@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import frappe
+from frappe.utils import cint
 
 _SNAPSHOT_FILE = "platform_upgrade_customizations.json"
 _HISTORY_FILE = "platform_upgrade_customization_history.jsonl"
@@ -26,6 +27,8 @@ VALUE_KEYS = (
 # A field or a setting that is not on the site; a release can remove one by adopting the field.
 ABSENT = type("Absent", (), {"__repr__": lambda self: "ABSENT"})()
 _PRESENT = "present"
+# Settings of a Property Setter that decide which stored values a field keeps.
+SETTER_PROPERTIES = ("fieldtype", "options", "length")
 
 
 def same_setting(left: object, right: object) -> bool:
@@ -247,22 +250,53 @@ class SiteUpgradeStore:
 		lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 		return [json.loads(line) for line in lines[-limit:] if line.strip()]
 
-	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
-		"""Write back the type, options and length setters `CustomField.on_trash` deleted."""
-		for prop in ("fieldtype", "options", "length"):
-			if prop not in setters:
-				continue
-			doc = frappe.get_doc(
-				{
-					"doctype": "Property Setter",
-					"doctype_or_field": "DocField",
-					"doc_type": doctype,
-					"field_name": fieldname,
-					"property": prop,
-					"value": str(setters[prop]),
-					"property_type": "Int" if prop == "length" else "Data" if prop == "fieldtype" else "Text",
-				}
-			)
-			doc.flags.validate_fields_for_doctype = False
-			doc.insert()
+	def field_setter_rows(self, doctype: str, fieldname: str) -> list[dict]:
+		"""Return every DocField Property Setter of one field, as `CustomField.on_trash` deletes them."""
+		# list-limit: at most one row for each property of one field.
+		rows = frappe.get_all(
+			"Property Setter",
+			filters={"doctype_or_field": "DocField", "doc_type": doctype, "field_name": fieldname},
+			fields=["property", "value", "property_type", "is_system_generated"],
+			order_by="property asc",
+		)
+		return [dict(row) for row in rows]
+
+	def field_setters(self, doctype: str, fieldname: str) -> dict:
+		"""Return the stored type, options and length Property Setters of one field."""
+		return {
+			row["property"]: cint(row["value"]) if row["property"] == "length" else row["value"]
+			for row in self.field_setter_rows(doctype, fieldname)
+			if row["property"] in SETTER_PROPERTIES
+		}
+
+	def restore_field_setters(self, doctype: str, fieldname: str, rows: list[dict]) -> list[dict]:
+		"""Write back the setters `CustomField.on_trash` deleted; return the ones that cannot apply."""
+		failed = []
+		for row in rows:
+			try:
+				doc = frappe.get_doc(
+					{
+						"doctype": "Property Setter",
+						"doctype_or_field": "DocField",
+						"doc_type": doctype,
+						"field_name": fieldname,
+						"property": row["property"],
+						"value": row["value"],
+						"property_type": row.get("property_type") or "Data",
+						"is_system_generated": cint(row.get("is_system_generated")),
+					}
+				)
+				doc.flags.validate_fields_for_doctype = False
+				doc.insert()
+			except (frappe.ValidationError, frappe.PermissionError) as error:
+				failed.append(
+					{
+						"doctype": doctype,
+						"fieldname": fieldname,
+						"property": row["property"],
+						"value": row["value"],
+						"reason": type(error).__name__,
+					}
+				)
 		frappe.clear_cache(doctype=doctype)
+		return failed

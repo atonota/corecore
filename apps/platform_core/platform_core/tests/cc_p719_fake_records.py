@@ -17,9 +17,23 @@ class FakeUpgradeRecords:
 		"""Keep one finished upgrade in memory."""
 		self.__dict__.setdefault("history", []).append(copy.deepcopy(entry))
 
-	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
-		"""Write back the type, options and length setters of one field."""
-		self.live_setters.setdefault((doctype, fieldname), {}).update(setters)
+	def field_setter_rows(self, doctype: str, fieldname: str) -> list[dict]:
+		"""Return every setter of one field: the type, options and length and the tenant settings."""
+		shape = [{"property": prop, "value": setting} for prop, setting in self.live_setters.get((doctype, fieldname), {}).items()]
+		return shape + [
+			{"property": row["property"], "value": row["value"], "is_system_generated": row.get("is_system_generated", 0)}
+			for row in self.stored_properties
+			if (row["doctype"], row["fieldname"]) == (doctype, fieldname)
+		]
+
+	def restore_field_setters(self, doctype: str, fieldname: str, rows: list[dict]) -> list[dict]:
+		"""Write back every setter of one field; nothing fails in memory."""
+		for row in rows:
+			if row["property"] in ("fieldtype", "options", "length"):
+				self.live_setters.setdefault((doctype, fieldname), {})[row["property"]] = row["value"]
+			else:
+				self.stored_properties.append({"doctype": doctype, "fieldname": fieldname, **row})
+		return []
 
 	def live_rows(self, field_keys: set, property_keys: set) -> dict:
 		"""Return the live rows of the snapshot keys whatever their `is_system_generated` flag."""

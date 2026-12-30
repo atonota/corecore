@@ -26,6 +26,7 @@ from frappe.utils import cint
 
 from platform_core.access import customization, tenant_admin
 from platform_core.access.upgrade_snapshot import (
+	SETTER_PROPERTIES as _SETTER_PROPERTIES,
 	VALUE_KEYS,
 	SiteUpgradeStore,
 	discard_snapshot,
@@ -192,8 +193,6 @@ def _field_problems(row, counts: dict, conflict_targets: set[tuple[str, str]] | 
 	return problems
 
 
-# Settings of a Property Setter that decide which stored values a field keeps.
-_SETTER_PROPERTIES = ("fieldtype", "options", "length")
 # Settings a standard field takes over from the tenant field of the same name.
 ADOPTED_PROPERTIES = {
 	"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text", "permlevel": "Int"
@@ -287,6 +286,9 @@ class CustomizationUpgradePort(Protocol):
 	def field_setters(self, doctype: str, fieldname: str) -> dict:
 		"""Return the stored type, options and length Property Setters of one field."""
 
+	def field_setter_rows(self, doctype: str, fieldname: str) -> list[dict]:
+		"""Return every Property Setter row of one field (`property`, `value`, type and flag)."""
+
 	def file_backed_doctypes(self, target_doctypes: set[str]) -> set[str]:
 		"""Return the target types an application file defines."""
 
@@ -317,8 +319,8 @@ class CustomizationUpgradePort(Protocol):
 	def ensure_tenant_property(self, property_row: dict) -> bool | str:
 		"""Restore a tenant label or hidden Property Setter; a reason string when it cannot apply."""
 
-	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
-		"""Write back the type, options and length setters a Custom Field delete removed."""
+	def restore_field_setters(self, doctype: str, fieldname: str, rows: list[dict]) -> list[dict]:
+		"""Write back every setter a Custom Field delete removed; return the rows that cannot apply."""
 
 	def live_rows(self, field_keys: set, property_keys: set) -> dict:
 		"""Return the live rows of the snapshot keys whatever their `is_system_generated` flag."""
@@ -416,21 +418,6 @@ class SiteCustomizationSource(SiteUpgradeStore):
 			"is_custom_field": cint(getattr(field_meta, "is_custom_field", 0)),
 		}
 
-	def field_setters(self, doctype: str, fieldname: str) -> dict:
-		"""Return the stored type, options and length Property Setters of one field."""
-		# list-limit: at most one row for each of the three properties of one field.
-		rows = frappe.get_all(
-			"Property Setter",
-			filters={
-				"doctype_or_field": "DocField",
-				"doc_type": doctype,
-				"field_name": fieldname,
-				"property": ("in", list(_SETTER_PROPERTIES)),
-			},
-			fields=["property", "value"],
-		)
-		return {row.property: cint(row.value) if row.property == "length" else row.value for row in rows}
-
 	def file_backed_doctypes(self, target_doctypes: set[str]) -> set[str]:
 		"""Return the target types an application file defines (`custom` is off)."""
 		if not target_doctypes:
@@ -497,6 +484,8 @@ class SiteCustomizationSource(SiteUpgradeStore):
 			):
 				for widened_key in ("fieldtype", "options", "length"):
 					desired[widened_key] = doc.get(widened_key)
+			# A release may raise the level of the field; the higher level stays.
+			desired["permlevel"] = max(cint(desired.get("permlevel")), cint(doc.get("permlevel")))
 			changed = cint(doc.get("is_system_generated")) != 0
 			for key in editable_keys:
 				current_attr = doc.get(key)
@@ -833,12 +822,13 @@ class CustomizationUpgradeGuard:
 
 	@staticmethod
 	def _adopted_settings(
-		field_row: dict, adopted: dict, desired: dict, preserved: list[dict], app_settings: list[dict]
+		field_row: dict, adopted: dict, desired: dict, preserved: list[dict], app_settings: list[dict], restored: set
 	) -> None:
 		"""Keep the tenant's own settings of a field a standard DocField took over.
 
 		A setting the app brings and the tenant never set, such as a new `reqd` or `default`,
-		stays active and goes into `app_settings`.
+		stays active and goes into `app_settings`. A higher `permlevel` of the app stays too.
+		A setting in `restored` came back as the tenant's own Property Setter, which wins.
 		"""
 		doctype, fieldname = field_row["dt"], field_row["fieldname"]
 		label = str(field_row.get("label") or "").strip()
@@ -847,19 +837,21 @@ class CustomizationUpgradeGuard:
 			kept["hidden"] = "1"
 		for prop, property_type in ADOPTED_PROPERTIES.items():
 			tenant_value = field_row.get(prop)
-			if tenant_value in (None, "", 0) and adopted.get(prop) not in (None, "", 0):
+			app_higher = prop == "permlevel" and cint(adopted.get(prop)) > cint(tenant_value)
+			if prop not in restored and (app_higher or (tenant_value in (None, "", 0) and adopted.get(prop) not in (None, "", 0))):
 				app_settings.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": tenant_value, "after": adopted.get(prop)})
-			if tenant_value in (None, "", 0) or same_setting(tenant_value, adopted.get(prop)):
+			if prop in restored or app_higher or tenant_value in (None, "", 0) or same_setting(tenant_value, adopted.get(prop)):
 				continue
 			kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
 			preserved.append(
 				{"doctype": doctype, "fieldname": fieldname, "property": prop, "before": adopted.get(prop), "after": tenant_value}
 			)
 		for prop, kept_setting in kept.items():
-			desired.setdefault(
-				(doctype, fieldname, prop),
-				{"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting},
-			)
+			if prop not in restored:
+				desired.setdefault(
+					(doctype, fieldname, prop),
+					{"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting},
+				)
 
 	def after_migrate(self) -> dict:
 		"""Reconcile adopted Custom Fields, restore tenant customizations, then drop the snapshot."""
@@ -878,22 +870,26 @@ class CustomizationUpgradeGuard:
 			(row["doctype"], row["fieldname"], row["property"]): dict(row)
 			for row in snapshot.get("properties", ())
 		}
+		dropped: list[dict] = []
 		for field_row in snapshot.get("fields", ()):
 			doctype, fieldname = field_row["dt"], field_row["fieldname"]
 			adopted = self._port.standard_docfield(doctype, fieldname)
 			# The standard field is effective with the Property Setters that stay on it.
 			effective = adopted and _apply_setters(adopted, self._port.field_setters(doctype, fieldname))
 			if effective is not None and is_compatible_fieldtype_change(field_row, effective):
-				setters = self._port.field_setters(doctype, fieldname)
-				# `CustomField.on_trash` deletes every setter of the field: a 200 long field would fall to 140.
+				# `CustomField.on_trash` deletes every setter of the field, its level too.
+				rows = [
+					row for row in self._port.field_setter_rows(doctype, fieldname)
+					if row["property"] != "permlevel" or cint(row["value"]) >= cint(adopted.get("permlevel"))
+				]
 				if self._port.delete_duplicate_custom_field(doctype, fieldname):
 					promoted_fields += 1
-					if setters:
-						self._port.restore_field_setters(doctype, fieldname, setters)
-				self._adopted_settings(field_row, adopted, desired_properties, preserved, app_settings)
+					if rows:
+						dropped.extend(self._port.restore_field_setters(doctype, fieldname, rows))
+				restored = {row["property"] for row in rows}
+				self._adopted_settings(field_row, adopted, desired_properties, preserved, app_settings, restored)
 			elif self._port.ensure_tenant_custom_field(field_row):
 				restored_fields += 1
-		dropped: list[dict] = []
 		for key in sorted(desired_properties):
 			outcome = self._port.ensure_tenant_property(desired_properties[key])
 			if isinstance(outcome, str):

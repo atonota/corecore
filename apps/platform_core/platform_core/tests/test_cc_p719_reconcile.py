@@ -199,7 +199,8 @@ class TestAdoptedFieldSetters(unittest.TestCase):
 		site = TrialTenantSite(SITE_A, TrialBench(self))
 		with site.enter(ADMIN_USER):
 			source = tenant_customizations.SiteCustomizationSource()
-			source.restore_field_setters(DOCTYPE, "reference", {"length": 255})
+			rows = [{"property": "length", "value": "255", "property_type": "Int", "is_system_generated": 0}]
+			self.assertEqual(source.restore_field_setters(DOCTYPE, "reference", rows), [])
 			self.assertEqual(source.field_setters(DOCTYPE, "reference"), {"length": 255})
 
 
