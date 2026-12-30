@@ -206,6 +206,8 @@ EXPECTED = {
     "press_tr.api.billing.delete_stored_card": PANEL,
     # CC-P209: a team owner or admin reads the installment terms of a plan.
     "press_tr.api.billing.get_installment_options": PANEL,
+    # CC-P290: a team owner or admin reads the open payment methods of a market.
+    "press_tr.api.billing.list_payment_methods": PANEL,
     # CW-P40: a team owner lists the open support requests of the own teams.
     "press_tr.api.support_requests.list_open_requests": PANEL,
     # CW-P47: a signed-in customer reads the service announcements.
@@ -404,6 +406,8 @@ EXPECTED = {
     "platform_core.api.support.update_ticket": PANEL,
     # CC-P386: a System Manager or Helpdesk Agent Manager starts the SLA escalation check in Desk.
     "platform_core.api.support.escalate_overdue_tickets": ADMIN,
+    # CC-P387: a Helpdesk agent opens the ticket view in Desk.
+    "platform_core.api.support_agent.get_agent_ticket": ADMIN,
     # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
     "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,
