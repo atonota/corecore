@@ -28,6 +28,10 @@ if TYPE_CHECKING:
 	from werkzeug.wrappers import Response
 
 GUEST_USERS = frozenset({"", "Guest"})
+# CC-P372: this endpoint builds its Responses error object from fixed codes and messages only.
+# Responses clients read its "type" and "param" keys, so a signed-in caller gets it unchanged.
+RESPONSES_ERROR_PATH = "/api/method/platform_core.api.model.responses"
+RESPONSES_ERROR_KEYS = frozenset({"message", "type", "code", "param"})
 
 # Generic error types that the API contracts name for any endpoint.
 GENERIC_ERROR_TYPES = frozenset(
@@ -182,6 +186,14 @@ def trimmed_v2_body(body: dict, message: str) -> dict:
 			error = {"type": public, **error}
 		trimmed.append(error)
 	return {"errors": trimmed}
+
+
+def _is_responses_error(body: object, path: str) -> bool:
+	"""Return True for the Responses error object of the Responses endpoint, and for nothing else."""
+	if path.rstrip("/") != RESPONSES_ERROR_PATH and not path.startswith(RESPONSES_ERROR_PATH + "/"):
+		return False
+	error = body.get("error") if isinstance(body, dict) and body.keys() == {"error"} else None
+	return isinstance(error, Mapping) and error.keys() == RESPONSES_ERROR_KEYS
 
 
 def hide_guest_error_details(response: "Response | None", user: str | None, path: str) -> None:
@@ -535,6 +547,8 @@ class ErrorResponseService:
 			body = json.loads(response.get_data())
 		except (ValueError, UnicodeDecodeError, RecursionError):
 			body = None
+		if _is_responses_error(body, path):
+			return
 		has_unified_error = isinstance(body, dict) and isinstance(body.get("error"), Mapping)
 		if not has_unified_error and response.status_code < 500:
 			return

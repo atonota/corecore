@@ -128,6 +128,8 @@ class ResponsesTranslator:
 				call_name = call.get("name") if isinstance(call, Mapping) else None
 				if not is_read_tool(call_name, allowed_tools=allowed_for_answer):
 					raise Denied(403, READ_ONLY_CODE)
+		# An answer cut at the output limit is incomplete, as in the Responses format.
+		status = "incomplete" if answer.get("truncated") is True else "completed"
 		text = answer.get("text") or ""
 		output: list[dict[str, Any]] = []
 		if text:
@@ -136,7 +138,7 @@ class ResponsesTranslator:
 					"type": "message",
 					"id": f"msg_{uuid4().hex}",
 					"role": "assistant",
-					"status": "completed",
+					"status": status,
 					"content": [{"type": "output_text", "text": text, "annotations": []}],
 				}
 			)
@@ -160,7 +162,8 @@ class ResponsesTranslator:
 		return {
 			"id": f"resp_{uuid4().hex}",
 			"object": "response",
-			"status": "completed",
+			"status": status,
+			"incomplete_details": {"reason": "max_output_tokens"} if status == "incomplete" else None,
 			"model": answer.get("model"),
 			"output": output,
 			"output_text": text,
