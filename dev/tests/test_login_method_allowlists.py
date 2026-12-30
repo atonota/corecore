@@ -120,6 +120,10 @@ EXPECTED = {
     "platform_core.api.domains.request_domain_verification": PANEL,
     "platform_core.api.domains.confirm_domain_verification": PANEL,
     "platform_core.api.notification_deliveries.list_notification_deliveries": PANEL,
+    # CC-P361: the company administrator allows the support operator's access audit report.
+    "platform_core.api.support_consent.allow_operator_audit_report": PANEL,
+    "platform_core.api.support_consent.list_operator_audit_report_approvals": PANEL,
+    "platform_core.api.support_consent.revoke_operator_audit_report": PANEL,
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
@@ -202,6 +206,8 @@ EXPECTED = {
     "press_tr.api.billing.delete_stored_card": PANEL,
     # CC-P209: a team owner or admin reads the installment terms of a plan.
     "press_tr.api.billing.get_installment_options": PANEL,
+    # CC-P290: a team owner or admin reads the open payment methods of a market.
+    "press_tr.api.billing.list_payment_methods": PANEL,
     # CW-P40: a team owner lists the open support requests of the own teams.
     "press_tr.api.support_requests.list_open_requests": PANEL,
     # CW-P47: a signed-in customer reads the service announcements.
@@ -400,6 +406,8 @@ EXPECTED = {
     "platform_core.api.support.update_ticket": PANEL,
     # CC-P386: a System Manager or Helpdesk Agent Manager starts the SLA escalation check in Desk.
     "platform_core.api.support.escalate_overdue_tickets": ADMIN,
+    # CC-P387: a Helpdesk agent opens the ticket view in Desk.
+    "platform_core.api.support_agent.get_agent_ticket": ADMIN,
     # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
     "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,

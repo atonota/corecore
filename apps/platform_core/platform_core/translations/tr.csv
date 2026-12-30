@@ -2475,6 +2475,13 @@ Only a company administrator can read notification deliveries.,Bildirim teslimle
 The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
 The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
+"The Ask ALYF trial record is missing or incomplete, so the specialist stays closed.",Ask ALYF deneme kaydı eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"Ask ALYF runs only on its trial site, so the specialist stays closed.",Ask ALYF yalnız kendi deneme sitesinde çalışır. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"Only the read-only mode of Ask ALYF can be opened, so the specialist stays closed.",Ask ALYF için yalnız okuma kipi açılabilir. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"Ask ALYF is not installed on this site, so the specialist stays closed.",Ask ALYF bu sitede kurulu değil. Bu yüzden uzman kapalı kalır.,platform_core.ai
+"The installed Ask ALYF version differs from the pinned version, so the specialist stays closed.",Kurulu Ask ALYF sürümü sabitlenen sürümden farklı. Bu yüzden uzman kapalı kalır.,platform_core.ai
+The Ask ALYF specialist is switched off.,Ask ALYF uzmanı kapalı.,platform_core.ai
+"The model call did not appear in the gateway record, so the Ask ALYF specialist was closed.",Model çağrısı geçidin kaydında görünmedi. Bu yüzden Ask ALYF uzmanı kapatıldı.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
 The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.access
@@ -2486,3 +2493,6 @@ Insights alerts are not available on this site.,Insights uyarıları bu sitede k
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
+Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
+Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
+The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
