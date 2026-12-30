@@ -564,6 +564,46 @@ class InsightsTrialTest(unittest.TestCase):
 				self.harness.request(NORTH, path, form, "GET")
 		self.assertFalse(self.harness.method_allowed(NORTH, GET_COLUMNS, {"data_source": "Site DB"}))
 
+	def test_c_every_unrecognized_request_shape_that_reaches_insights_is_refused(self) -> None:
+		# One table over the path, `cmd`, `doc`, `docs` and `dt`: no shape the guard cannot read passes.
+		clean = {"doctype": "Insights Query v3", "name": "q1"}
+		run = {"method": "execute"}
+		shapes = [
+			("path", "/api/method/run_doc_method", {"docs": [NATIVE], **run}),
+			("path", "/api/v1/method/run_doc_method", {"docs": [clean], **run}),
+			("cmd", "/", {"cmd": "run_doc_method", "docs": [NATIVE], **run}),
+			("doc", "/api/method/frappe.client.save", {"doc": [clean]}),
+			("doc", "/api/method/frappe.client.insert", {"doc": {"doctype": ["Insights Query v3"], "name": "q1"}}),
+			("docs", "/api/method/run_doc_method", {"docs": {"doctype": {"name": "Insights Query v3"}}, **run}),
+			("docs", "/api/method/frappe.client.insert_many", {"docs": [clean]}),
+			("dt", "/api/method/run_doc_method", {"dt": ["Insights Query v3"], "dn": "q1", **run}),
+			("dt", "/", {"cmd": "run_doc_method", "dt": {"Insights Query v3": 1}, "dn": "q1", **run}),
+		]
+		for field, path, form in shapes:
+			with self.subTest(field=field, path=path, form=form), self.refused():
+				self.harness.request(NORTH, path, form, raw_form=field == "dt")
+		# The same shapes on other document types are not Insights requests and pass.
+		self.harness.request(NORTH, "/api/method/frappe.client.insert_many", {"docs": [{"doctype": "ToDo"}]})
+		self.harness.request(NORTH, "/api/method/run_doc_method", {"docs": {"doctype": "ToDo", "name": "t1"}, **run})
+
+	def test_c_a_method_on_a_saved_record_is_checked_against_the_saved_record(self) -> None:
+		# Frappe 16 `api/v1.py:153` sends a POST on a named record to `execute_doc_method` (`:114-131`),
+		# which runs the method on the saved record and ignores the request's fields.
+		builder_op = {"type": "source", "table": {"type": "table", "data_source": "Site DB", "table_name": "tabSales Order"}}
+		self.harness.site.records[("Insights Query v3", "old-sql")] = dict(NATIVE, name="old-sql")
+		cover = {"is_native_query": 0, "operations": [builder_op]}
+		for path, form, method in (
+			("/api/resource/Insights Query v3/old-sql", {"run_method": "execute", **cover}, "POST"),
+			("/api/v1/resource/Insights Query v3/old-sql", {"run_method": "execute", **cover}, "POST"),
+			("/api/resource/Insights Query v3/old-sql", cover, "POST"),
+			("/api/resource/Insights Query v3/old-sql", {"run_method": "execute", **cover}, "PUT"),
+			("/api/resource/Insights Query v3/old-sql", {"run_method": "execute", **cover}, "GET"),
+		):
+			with self.subTest(path=path, method=method, form=form), self.refused():
+				self.harness.request(NORTH, path, form, method)
+		# A plain update still fixes the saved record.
+		self.harness.request(NORTH, "/api/resource/Insights Query v3/old-sql", cover, "PUT")
+
 	def access_hooks(self):
 		"""`access.hooks` with its other rules left open, so only the Insights decision counts."""
 		open_rules = SimpleNamespace(is_governed=lambda doctype: False, list_criterion=lambda *a: None)

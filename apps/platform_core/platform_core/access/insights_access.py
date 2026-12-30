@@ -144,8 +144,13 @@ EXPRESSION_NODES = (
 	ast.keyword, ast.BinOp, ast.UnaryOp, ast.BoolOp, ast.Compare, ast.IfExp, ast.Subscript, ast.List,
 	ast.Tuple, ast.operator, ast.unaryop, ast.boolop, ast.cmpop,
 )
-# Undotted `cmd` names that `frappe.handler` resolves itself.
+# Undotted names that `frappe.handler.get_attr` resolves itself, from `cmd` or a v1 method path
+# (Frappe v16.68.0 `frappe/handler.py:291-305`, `frappe/api/v1.py:33-38`).
 LEGACY_METHODS = {"run_doc_method": "frappe.handler.run_doc_method"}
+# Generic methods that read or write any record. One whose documents the guard cannot read is refused.
+GUARDED_METHODS = frozenset(RECORD_METHODS) | SAVE_METHODS | DELETE_METHODS
+# A field of this name makes Frappe run a method on the saved record (`frappe/api/v1.py:73-76,114-131`).
+RUN_METHOD = "run_method"
 CONTEXT = "platform_core.access"
 
 
@@ -272,7 +277,8 @@ def refuse_sql() -> None:
 
 
 def form_doctypes(form: dict, fields=DOCTYPE_FIELDS + DOCUMENT_FIELDS) -> list | None:
-	"""Every document type `fields` of the form name. None when a document field does not parse."""
+	"""Every document type `fields` of the form name. None when the guard cannot read a field:
+	a document that does not parse or is a list, or a document type that is not a string."""
 	doctypes = []
 	for key in fields:
 		if key not in DOCUMENT_FIELDS:
@@ -284,7 +290,7 @@ def form_doctypes(form: dict, fields=DOCTYPE_FIELDS + DOCUMENT_FIELDS) -> list |
 			return None
 		if document:
 			doctypes += [document.get(name) for name in ("doctype", "parenttype") if name in document]
-	return doctypes
+	return doctypes if all(isinstance(doctype, str) for doctype in doctypes) else None
 
 
 def _target_name(request, command) -> str:
@@ -304,7 +310,8 @@ def _target_name(request, command) -> str:
 		# An unknown path has no method. Frappe answers it with its routing error.
 		return ""
 	if endpoint is v1.handle_rpc_call:
-		return frappe.override_whitelisted_method(arguments["method"].split("/", 1)[0])
+		method = arguments["method"].split("/", 1)[0]
+		return frappe.override_whitelisted_method(LEGACY_METHODS.get(method, method))
 	if endpoint is v2.handle_rpc_call:
 		method, doctype = arguments["method"], arguments.get("doctype")
 		if doctype:
@@ -336,10 +343,13 @@ def is_insights_request(path: str, form: dict) -> bool:
 	]
 	if any(name.startswith(INSIGHTS_APP + ".") for name in names):
 		return True
+	if any(is_insights_doctype(document.get(key)) for document in _form_documents(form) for key in DOCTYPE_FIELDS):
+		# A nested or listed document, such as the rows of `frappe.client.insert_many`.
+		return True
 	doctypes = form_doctypes(form)
 	if doctypes is None:
-		# A generic record call whose document does not parse may name an Insights type.
-		return any(name in RECORD_METHODS for name in names)
+		# A record call the guard cannot read may reach an Insights record, so it is guarded and refused.
+		return any(name in GUARDED_METHODS for name in names)
 	return any(is_insights_doctype(doctype) for doctype in doctypes)
 
 
@@ -460,11 +470,13 @@ def check_request_documents(path: str, method: str, target: str, form: dict) -> 
 		validate_data_source({})
 	written: dict[tuple[str, str], dict] = {}
 	entry_doctype, entry_name = _record_entry_path(path)
+	# A named POST, and any request with `run_method`, runs a method on the saved record, not a merged one.
+	runs_saved = RUN_METHOD in form or (method == "POST" and bool(entry_name))
 	if is_insights_doctype(entry_doctype) and method in WRITE_METHODS:
 		# A record write: the stored record merged with the request's changes.
 		record_name, merged = _merged_record(entry_doctype, entry_name, form, merge_saved=bool(entry_name))
 		_validate(entry_doctype, merged)
-		if record_name:
+		if record_name and not runs_saved:
 			written[(entry_doctype, record_name)] = merged
 	if target == "frappe.client.set_value" and is_insights_doctype(form.get("doctype")):
 		record_name, merged = _merged_record(form["doctype"], form.get("name"), _set_value_changes(form))
@@ -547,6 +559,9 @@ def guard_request() -> None:
 		return
 	if carries_sql(form):
 		refuse_sql()
+	if form_doctypes(form) is None:
+		# A shape the guard cannot read is refused, never passed unchecked.
+		frappe.throw(_("Insights cannot read this request.", context=CONTEXT), frappe.PermissionError)
 	written = check_request_documents(path, method, target, form)
 	check_saved_references(path, form, written)
 
