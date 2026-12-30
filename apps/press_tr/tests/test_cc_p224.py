@@ -83,10 +83,10 @@ class ClosureArchiveTest(unittest.TestCase):
 		self.assertFalse(self.record["legal_hold"])
 
 	def test_custom_retention_survives_duplicate_event(self):
-		self.start(47)
+		self.start(200)
 		self.close_event("org-a")
 		self.drain()
-		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 47))
+		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 200))
 		self.sites["a.test"].backup.assert_called_once()
 
 	def test_failed_backup_is_logged_without_archiving(self):

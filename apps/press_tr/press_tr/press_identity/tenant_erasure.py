@@ -4,8 +4,8 @@
 An organization closure (CC-30) stops access. The archive step (CC-P224) backs up and archives the
 tenant's sites and writes ``delete_on`` and ``legal_hold`` on the ``PTR Organization Closure``
 record. This module runs the last step. An operator starts it by hand for one closure through
-``press_tr.api.tenant_erasure.erase_closed_tenant``. No scheduled job runs it. The endpoint refuses
-every request while the real erasure setting in Press Settings is off.
+``press_tr.api.tenant_erasure.erase_closed_tenant``. No scheduled job runs it. The endpoint and
+``TenantErasure.run`` refuse every request while the real erasure setting in Press Settings is off.
 
 The erasure runs only when all of these are true:
 
@@ -43,6 +43,10 @@ ARCHIVED = "Archived"
 PAGE_SIZE = 500
 # Off by default. While it is off no tenant is erased, by hand or otherwise (CC-P760).
 REAL_ERASURE_SETTING = "custom_ptr_real_erasure_enabled"
+# The setting stays off until each part registers itself in this hook: the customer can withdraw
+# the closure, the company admin can download the site backup, and the erasure email is sent.
+READY_HOOK = "ptr_real_erasure_ready"
+REQUIRED_PARTS = ("withdrawal", "download", "final_email")
 # Site configuration keys that name the tenant's Keycloak clients (see the tenant site compose file).
 CLIENT_KEYS = ("keycloak_client_id", "keycloak_service_client_id")
 TENANT_CLIENT = re.compile(r"site-[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -73,6 +77,31 @@ def as_date(stored) -> date | None:
 
 def real_erasure_enabled() -> bool:
 	return bool(frappe.db.get_single_value("Press Settings", REAL_ERASURE_SETTING))
+
+
+def refuse_while_turned_off() -> None:
+	if not real_erasure_enabled():
+		frappe.throw(
+			_("Real tenant erasure is turned off in Press Settings. Nothing was erased.", context="press_tr"),
+			frappe.PermissionError,
+		)
+
+
+def ready_parts() -> list[str]:
+	return frappe.get_hooks(READY_HOOK)
+
+
+def validate_real_erasure_setting(doc, method=None) -> None:
+	"""Press Settings validate hook: real erasure cannot be turned on before its parts work."""
+	if not doc.get(REAL_ERASURE_SETTING):
+		return
+	missing = [part for part in REQUIRED_PARTS if part not in ready_parts()]
+	if missing:
+		frappe.throw(
+			_("Real tenant erasure cannot be turned on yet. Missing: {0}.", context="press_tr").format(
+				", ".join(missing)
+			)
+		)
 
 
 def canonical(payload: dict) -> bytes:
@@ -324,6 +353,7 @@ class TenantErasure:
 		self.user = user
 
 	def run(self, closure: str) -> dict:
+		refuse_while_turned_off()
 		record = self.store.lock_closure(closure)
 		if not record:
 			frappe.throw(_("The organization closure {0} was not found.", context="press_tr").format(closure))

@@ -7,7 +7,7 @@ from frappe import _
 from press_tr.press_identity.tenant_erasure import (
 	CLOSURE_DOCTYPE,
 	OPERATOR_ROLE,
-	real_erasure_enabled,
+	refuse_while_turned_off,
 	tenant_erasure,
 )
 
@@ -16,11 +16,7 @@ from press_tr.press_identity.tenant_erasure import (
 def erase_closed_tenant(closure: str) -> dict:
 	"""Erase the backups, keys and Keycloak clients of one closure whose deletion date has passed."""
 	frappe.only_for(OPERATOR_ROLE)
-	if not real_erasure_enabled():
-		frappe.throw(
-			_("Real tenant erasure is turned off in Press Settings. Nothing was erased.", context="press_tr"),
-			frappe.PermissionError,
-		)
+	refuse_while_turned_off()
 	if not isinstance(closure, str) or not closure:
 		frappe.throw(_("Choose the organization closure to erase.", context="press_tr"))
 	team = frappe.db.get_value(CLOSURE_DOCTYPE, closure, "team")

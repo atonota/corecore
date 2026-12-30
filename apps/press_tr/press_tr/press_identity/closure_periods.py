@@ -15,6 +15,8 @@ from frappe import _
 WITHDRAWAL_DAYS = "custom_ptr_closure_withdrawal_days"
 BACKUP_ERASURE_DAYS = "custom_ptr_backup_erasure_days"
 CONTRACT_MONTHS = 6
+DEFAULT_WITHDRAWAL_DAYS = 32
+DEFAULT_BACKUP_ERASURE_DAYS = 180
 
 
 def period_days(field: str) -> int:
@@ -28,8 +30,13 @@ def period_days(field: str) -> int:
 
 
 def deletion_date(closed_at: datetime) -> date:
-	"""Backups are deleted when the backup erasure period after the withdrawal period ends."""
-	return closed_at.date() + timedelta(days=period_days(WITHDRAWAL_DAYS) + period_days(BACKUP_ERASURE_DAYS))
+	"""Backups are deleted when the backup erasure period after the withdrawal period ends.
+
+	Short periods never give a date before six calendar months after closure.
+	"""
+	closed = closed_at.date()
+	days = period_days(WITHDRAWAL_DAYS) + period_days(BACKUP_ERASURE_DAYS)
+	return max(closed + timedelta(days=days), add_calendar_months(closed, CONTRACT_MONTHS))
 
 
 def add_calendar_months(day: date, months: int) -> date:

@@ -9,12 +9,12 @@ open organization keep their sessions for that organization. One closure record 
 """
 
 import json
-from press_tr.press_identity.closure_periods import deletion_date
 
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from press_tr.press_identity.closure_periods import deletion_date
 from press_tr.press_identity.sessions import SESSION_MAPPING_DOCTYPE, session_mapping_pages
 
 CLOSURE_DOCTYPE = "PTR Organization Closure"
@@ -175,11 +175,11 @@ class OrganizationClosure:
 				)
 			return self.summary(team, existing.name, revoked, kept, repeated=True)
 		closed_at = self.clock()
-		# Two Press Settings periods set the deletion date (CC-P760). The withdrawal period
-		# comes first. The customer may withdraw the closure and download the data in it.
-		# The live data is deleted when it ends. The backup erasure period starts on that day.
-		# Backups are deleted when it ends, unless a legal hold keeps them.
-		# Each period must be positive. An empty setting uses the field default.
+		# Two Press Settings periods set the deletion date (CC-P760): the withdrawal period, then
+		# the backup erasure period. The date is never earlier than six calendar months after
+		# closure. Today the sites are still archived right after closure, as soon as their
+		# offsite backup is verified (see on_backup_update). The erasure deletes the backups after
+		# the date unless a legal hold keeps them. Each period must be positive.
 		# See press_tr.press_identity.closure_periods.
 		# list-limit: only sites owned by this team at closure.
 		sites = frappe.get_all("Site", filters={"team": team, "status": ["!=", "Archived"]}, pluck="name")

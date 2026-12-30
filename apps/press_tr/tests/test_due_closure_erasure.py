@@ -48,6 +48,22 @@ class ClosurePeriodDefaultsTest(unittest.TestCase):
 
 		[record] = self.press.records.values()
 		self.assertEqual(record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 180))
+		# Today the sites are archived at closure. The setting text must not promise otherwise.
+		self.assertIn("archived", fields["custom_ptr_closure_withdrawal_days"]["description"])
+		self.assertNotIn("not deleted", fields["custom_ptr_closure_withdrawal_days"]["description"])
+		self.assertNotIn("dry run", fields[REAL_ERASURE]["description"])
+		for condition in ("withdraw", "download", "email", "contract"):
+			self.assertIn(condition, fields[REAL_ERASURE]["description"])
+
+	def test_short_periods_never_set_a_date_before_six_calendar_months(self):
+		periods = {"custom_ptr_closure_withdrawal_days": 10, "custom_ptr_backup_erasure_days": 30}
+		self.framework.db.get_single_value = lambda doctype, field: periods[field]
+		self.framework.enqueue = Mock()
+
+		self.close_event("org-a")
+
+		[record] = self.press.records.values()
+		self.assertEqual(record["delete_on"], date(2027, 6, 25))
 
 
 class RealErasureSettingTest(unittest.TestCase):
@@ -72,6 +88,33 @@ class RealErasureSettingTest(unittest.TestCase):
 		self.assertEqual(self.press.tables["PTR Tenant Erasure"], [])
 		self.assertEqual(self.press.checked_teams, [])
 
+	def test_erasure_run_refuses_while_real_erasure_is_off(self):
+		self.start(delete_on=date(2026, 12, 1))
+		self.settings = {}
+
+		with self.assertRaises(erasure_base.Refused):
+			self.erasure.TenantErasure(*[None] * 6, clock=lambda: self.today, user="op").run("closure-a")
+		with self.assertRaises(erasure_base.Refused):
+			self.erasure.tenant_erasure().run("closure-a")
+
+		self.assertEqual(self.press.deleted_objects, [])
+		self.assertEqual(self.keycloak.requests, [])
+		self.assertEqual(self.press.tables["PTR Tenant Erasure"], [])
+
+	def test_real_erasure_cannot_be_turned_on_before_its_three_parts_work(self):
+		self.start(delete_on=None)
+		ready = []
+		self.erasure.ready_parts = lambda: list(ready)
+		validate = self.erasure.validate_real_erasure_setting
+
+		validate(SimpleNamespace(get={REAL_ERASURE: 0}.get))
+		for parts in ([], ["withdrawal", "download"], ["withdrawal", "final_email"]):
+			ready[:] = parts
+			with self.assertRaises(erasure_base.Invalid):
+				validate(SimpleNamespace(get={REAL_ERASURE: 1}.get))
+		ready[:] = ["withdrawal", "download", "final_email"]
+		validate(SimpleNamespace(get={REAL_ERASURE: 1}.get))
+
 	def test_old_closure_deletion_date_is_not_earlier_than_six_calendar_months(self):
 		self.start(delete_on=None)
 		closures = self.press.tables["PTR Organization Closure"]
@@ -82,8 +125,11 @@ class RealErasureSettingTest(unittest.TestCase):
 			{"name": "old-later", "closed_at": datetime(2026, 11, 2, 8, 0), "delete_on": date(2027, 7, 1)},
 			{"name": "no-date", "closed_at": datetime(2026, 12, 20, 8, 0), "delete_on": None},
 		]
-		removed = []
+		removed, singles, notes = [], {}, []
 		self.framework.delete_doc_if_exists = lambda doctype, name: removed.append((doctype, name))
+		self.framework.db.get_singles_dict = lambda doctype: dict(singles)
+		self.framework.db.set_single_value = lambda doctype, field, days: singles.update({field: days})
+		self.framework.get_doc = lambda values: SimpleNamespace(insert=lambda **kw: notes.append(values))
 		erasure_base.load(
 			"press_tr.press_identity.closure_periods", erasure_base.APP / "press_identity" / "closure_periods.py"
 		)
@@ -102,6 +148,15 @@ class RealErasureSettingTest(unittest.TestCase):
 		self.assertEqual(
 			removed, [("Custom Field", "Press Settings-custom_ptr_closure_retention_days")] * 2
 		)
+		self.assertEqual(notes, [])
+
+		# An old retention longer than 32 + 180 days is kept, and the change is written down.
+		singles.update({"custom_ptr_closure_retention_days": "300"})
+		migration.execute()
+		self.assertEqual(singles["custom_ptr_backup_erasure_days"], 300 - 32)
+		[note] = notes
+		self.assertEqual((note["doctype"], note["reference_doctype"]), ("Comment", "Press Settings"))
+		self.assertIn("300", note["content"])
 
 
 if __name__ == "__main__":
