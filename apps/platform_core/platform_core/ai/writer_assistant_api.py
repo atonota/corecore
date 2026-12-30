@@ -82,7 +82,7 @@ class SiteDocuments:
 			# Suite's own read right on the document applies too.
 			if not document.has_permission("read", user=frappe.session.user):
 				return None
-		content, app, _ = _suite()
+		content, app = _suite()[:2]
 		log = content.find(app, document.node)
 		if log is None:
 			text, version = document.get("html") or "", _row_version(document)

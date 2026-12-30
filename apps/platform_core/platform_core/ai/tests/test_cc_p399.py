@@ -87,9 +87,9 @@ class FakeDoc(dict):
 
 
 class Children(list):
-	def append(self, item):
-		super().append(item)
-		return item
+	def append(self, child):
+		super().append(child)
+		return child
 
 
 class XmlElement:
