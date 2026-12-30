@@ -506,6 +506,37 @@
           ]
         }
       },
+      "hrms_bridge": {
+        "entity": {
+          "not_applicable": "Shift Assignment is an HRMS entity; the bridge stores no record of its own."
+        },
+        "value_object": {
+          "not_applicable": "The bridge reports upstream version and licence strings as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "HR aggregates belong to HRMS; the bridge only checks that their DocType exists."
+        },
+        "aggregate_root": {
+          "not_applicable": "HR aggregates belong to HRMS; the bridge only checks that their DocType exists."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_installed_profile_lists_shift_assignment"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The bridge reads no table; Frappe metadata and permission APIs are its only source."
+        },
+        "domain_event": {
+          "not_applicable": "The bridge registers no document event."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_missing_doctype_or_incompatible_profile_lists_nothing",
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestSiteWithoutHrmsKeepsCrmAndMembership::test_cc_p660_b_core_needs_neither_erpnext_nor_hrms"
+          ]
+        }
+      },
       "tr_localization": {
         "entity": {
           "evidence": [
