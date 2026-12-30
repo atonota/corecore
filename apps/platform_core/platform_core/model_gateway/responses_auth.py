@@ -50,13 +50,19 @@ def is_endpoint(request):
 	return request is not None and request.method == "POST" and request.path.rstrip("/") in PATHS
 
 
+def has_cmd(request):
+	"""Return True when the request carries a cmd value. Frappe would run that method as the user."""
+	return "cmd" in request.args or "cmd" in request.form or "cmd" in frappe.form_dict
+
+
 def authenticate_request():
 	"""Name the user of a `Bearer <api_key>:<api_secret>` header. Any other request is left as is."""
 	request = getattr(frappe.local, "request", None)
 	if request is None:
 		return
-	if frappe.session.user in endpoint_users() and not is_endpoint(request):
-		# Frappe already named the user from a cookie or a token header. This user may not go on.
+	if frappe.session.user in endpoint_users() and (has_cmd(request) or not is_endpoint(request)):
+		# Frappe already named the user from a cookie, a token or a basic header. This user may not go
+		# on. The check runs before the site setting and the scheme, so no credential form skips it.
 		raise frappe.AuthenticationError
 	if not is_endpoint(request) or not enabled():
 		return
@@ -64,8 +70,7 @@ def authenticate_request():
 	api_key, separator, api_secret = credential.partition(":")
 	if scheme.lower() != "bearer" or not separator:
 		return
-	if "cmd" in request.args or "cmd" in request.form or "cmd" in frappe.form_dict:
-		# A cmd value makes Frappe run another method as the key's user. Only this endpoint is named.
+	if has_cmd(request):
 		raise frappe.AuthenticationError
 	if frappe.session.user not in ("", "Guest") or request.cookies.get("sid") not in (None, "", "Guest"):
 		# One request carries one credential. A cookie and a bearer key together are refused.

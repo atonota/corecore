@@ -8,11 +8,13 @@ The test site is "cc-p372.test". Only storage, locks and the model provider are 
 No request leaves the process. Fake key values are not real secrets.
 """
 
+import base64
 import json
 import tempfile
 import unittest
 from contextlib import ExitStack, suppress
 from importlib.util import find_spec
+from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import Mock, patch
@@ -467,6 +469,29 @@ class FlowResponsesTests(unittest.TestCase):
 				self.assertEqual(FakeProvider.sent, [])
 				self.assertEqual(site.ledger.rows, {})
 
+	def test_flow_user_with_a_cmd_value_is_refused_under_any_scheme(self):
+		# Frappe names the user from a token, basic or cookie credential before the hooks run.
+		basic = "Basic " + base64.b64encode(b"fixture-flow-key:fixture-flow-secret").decode()
+		cases = {
+			"token": ("token fixture-flow-key:fixture-flow-secret", True),
+			"basic": (basic, True),
+			"cookie": (None, True),
+			"closed endpoint": ("token fixture-flow-key:fixture-flow-secret", False),
+		}
+		for label, (authorization, opened) in cases.items():
+			with self.subTest(label), FlowResponsesSite():
+				frappe.local.conf[responses_auth.SETTING] = opened
+				headers = {"Authorization": authorization} if authorization else {}
+				body = {**question(), "cmd": "frappe.client.get_list"}
+				builder = EnvironBuilder(method="POST", path=PATH, headers=headers, json=body)
+				frappe.local.request = Request(builder.get_environ())
+				frappe.local.form_dict = frappe._dict(body)
+				frappe.local.flags = frappe._dict()
+				frappe.local.session = frappe._dict(user=FLOW_USER, sid=FLOW_USER)
+				with self.assertRaises(frappe.AuthenticationError):
+					responses_auth.authenticate_request()
+				self.assertFalse(responses_auth.bearer_key_used())
+
 	def test_endpoint_is_closed_unless_the_site_setting_opens_it(self):
 		cases = {"missing": None, "off": 0, "number one": 1, "text one": "1", "text true": "true"}
 		for label, configured in cases.items():
@@ -602,6 +627,52 @@ class ProviderStopReasonTests(unittest.TestCase):
 		raw = {"api": "fixture-api", "text": "Cut", "tool_calls": [], "usage": {}, "truncated": True}
 		provider_answer = providers.HttpProvider(None).to_result("fixture-model", raw)
 		self.assertTrue(provider_answer.as_dict()["truncated"])
+
+
+class TruncatedProviderAnswerTests(unittest.TestCase):
+	"""A provider answer cut at the output limit may hold a half tool call or no parts."""
+
+	ENDPOINT = adapters.Endpoint("fixture-api", "openai", BASE_URL, kind="external")
+	TOOLS = ({"name": "read", "description": "Fixture tool.", "parameters": {"type": "object"}},)
+
+	def send(self, adapter, body):
+		endpoint = adapters.Endpoint("fixture-api", adapter, BASE_URL, kind="external")
+		with patch.object(adapters, "_post_json", return_value=(200, body)):
+			return adapters.complete_answer(endpoint, "fixture-model", [], 64, tools=self.TOOLS)
+
+	def test_half_tool_call_is_dropped_and_the_answer_is_truncated(self):
+		calls = [
+			{"id": "call-a", "function": {"name": "read", "arguments": '{"query": "moons"}'}},
+			{"id": "call-b", "function": {"name": "read", "arguments": '{"query": "fixt'}},
+		]
+		message = {"content": "Partial", "tool_calls": calls}
+		answer = self.send("openai", {"choices": [{"finish_reason": "length", "message": message}]})
+		self.assertIs(answer["truncated"], True)
+		self.assertEqual(answer["text"], "Partial")
+		self.assertEqual(answer["tool_calls"], [{"id": "call-a", "name": "read", "arguments": {"query": "moons"}}])
+
+	def test_missing_parts_count_as_an_empty_truncated_answer(self):
+		body = {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"role": "model"}}]}
+		answer = self.send("gemini", body)
+		self.assertEqual((answer["text"], answer["tool_calls"], answer["truncated"]), ("", [], True))
+
+	def test_half_tool_call_of_a_finished_answer_stays_invalid(self):
+		calls = [{"id": "call-b", "function": {"name": "read", "arguments": '{"query": "fixt'}}]
+		body = {"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": calls}}]}
+		with self.assertRaises(adapters.GatewayError) as caught:
+			self.send("openai", body)
+		self.assertEqual(caught.exception.code, "invalid_response")
+
+	def test_result_schema_names_the_truncated_field(self):
+		raw = {"api": "fixture-api", "text": "Cut", "tool_calls": [], "usage": {}, "truncated": True}
+		payload = providers.HttpProvider(None).to_result("fixture-model", raw).as_dict()
+		contract = Path(__file__).resolve().parents[5] / "contracts" / "platform_core-model-gateway.openapi.yaml"
+		if not contract.is_file():
+			self.skipTest("The contract file is outside this install")
+		text = contract.read_text(encoding="utf-8")
+		result_schema = text.split("\n    Result:\n      type: object\n", 1)[1].split("\n    FieldDefinition:", 1)[0]
+		self.assertIn("\n        truncated:\n          type: boolean\n", result_schema)
+		self.assertIn("truncated", payload)
 
 
 class ResponsesFormatTests(unittest.TestCase):

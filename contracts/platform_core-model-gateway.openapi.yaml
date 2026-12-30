@@ -1555,6 +1555,10 @@ components:
             data:
               type: string
               contentEncoding: base64
+        truncated:
+          type: boolean
+          const: true
+          description: Present when the provider stopped at the output limit. The text may be cut and a half tool call is dropped.
     FieldDefinition:
       type: object
       additionalProperties: false
