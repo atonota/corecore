@@ -10,21 +10,36 @@ return to an older release. `after_migrate` appends every finished upgrade to th
 import importlib
 import json
 import os
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import frappe
 
 _SNAPSHOT_FILE = "platform_upgrade_customizations.json"
 _HISTORY_FILE = "platform_upgrade_customization_history.jsonl"
-# Field settings an app write can overwrite; a reconciled snapshot keeps the tenant value for them.
-_WRITTEN_KEYS = ("label", "fieldtype", "options", "length")
+# The settings of a tenant field a release file can write (`FIELD_KEYS` without the two keys).
+VALUE_KEYS = (
+	"label", "fieldtype", "options", "insert_after", "reqd", "hidden", "read_only", "unique",
+	"in_list_view", "in_standard_filter", "bold", "default", "description", "length",
+)
+# A field or a setting that is not on the site; a release can remove one by adopting the field.
+ABSENT = type("Absent", (), {"__repr__": lambda self: "ABSENT"})()
+_PRESENT = "present"
 
 
 def same_setting(left: object, right: object) -> bool:
+	if left is ABSENT or right is ABSENT:
+		return left is right
 	return str(left or "").strip() == str(right or "").strip() or (
 		left in (None, "", 0) and right in (None, "", 0)
 	)
+
+
+def keep_value(snapshot: object, live: object, app_values: list) -> object:
+	"""The one rule of a reconciled snapshot: a live value that equals a value of the release
+	file is the release's write, so the snapshot value comes back. Any other live value is a later
+	change of the tenant and wins. `ABSENT` stands for a deleted field or setting."""
+	return snapshot if any(same_setting(live, written) for written in app_values) else live
 
 
 def read_json(path: Path) -> object:
@@ -38,74 +53,110 @@ def utc_now() -> str:
 	return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _app_writes(candidates: list[dict]) -> dict[tuple[str, str], dict[str, set[str]]]:
-	"""The values the release of an unfinished snapshot writes, keyed by field and setting."""
-	written: dict[tuple[str, str], dict[str, set[str]]] = {}
+def _app_writes(candidates: list[dict], tenant_fields: set) -> tuple[dict, dict]:
+	"""What the release of an unfinished snapshot writes: field values and Property Setter values.
+
+	A standard field of the release adopts a tenant field: it deletes the Custom Field and its
+	Property Setters, so `ABSENT` is the release's value of both.
+	"""
+	fields: dict[tuple, dict[str, list]] = {}
+	properties: dict[tuple, list] = {}
 	for candidate in candidates:
-		settings = {key: candidate.get(key) for key in _WRITTEN_KEYS}
-		settings.update(candidate.get("setter") or {})
-		for key, setting in settings.items():
-			if setting not in (None, "", 0):
-				written.setdefault((candidate["dt"], candidate["fieldname"]), {}).setdefault(key, set()).add(
-					str(setting)
-				)
-	return written
+		key = (candidate["dt"], candidate["fieldname"])
+		if candidate.get("source") == "doctype":
+			if key in tenant_fields:
+				fields.setdefault(key, {}).setdefault(_PRESENT, []).append(ABSENT)
+				properties.setdefault(key, []).append(ABSENT)
+		elif candidate.get("setter"):
+			for name, setting in candidate["setter"].items():
+				properties.setdefault((*key, name), []).append(setting)
+		else:
+			written = fields.setdefault(key, {})
+			written.setdefault(_PRESENT, []).append(_PRESENT)
+			for name in VALUE_KEYS:
+				if name in candidate:
+					written.setdefault(name, []).append(candidate[name])
+	return fields, properties
+
+
+def _plain(setting: object) -> object:
+	return None if setting is ABSENT else setting
 
 
 def reconcile_snapshot(stored: dict, live: dict) -> tuple[dict, list[dict]]:
-	"""Merge an unfinished snapshot with the live rows of a site that returned to an older release.
+	"""Merge an unfinished snapshot with the live rows; `keep_value` decides every setting.
 
-	A live value the interrupted release wrote goes back to the snapshot value. Any other live
-	value is a later change of the tenant and wins. A snapshot field missing from the live rows
-	stays only if the release writes that field; otherwise the tenant deleted it. A snapshot
-	label or hidden setting missing from the live rows stays, because a release setter replaces it.
+	The rule covers every value of `VALUE_KEYS`, the label and hidden settings, empty values and
+	deleted rows. A field or a setting the tenant deleted does not come back.
 	"""
-	written = _app_writes(stored.get("app_writes", []))
-	changes: list[dict] = []
 	old_fields = {(row["dt"], row["fieldname"]): row for row in stored.get("fields", ())}
 	live_fields = {(row["dt"], row["fieldname"]): row for row in live["fields"]}
-	fields = []
-	for key in sorted(set(old_fields) | set(live_fields)):
-		old, row = old_fields.get(key), live_fields.get(key)
-		if row is None:
-			if key in written:
-				fields.append(old)
-			continue
-		merged = dict(row)
-		for name in sorted(set(row) - {"dt", "fieldname"}):
-			setting = row.get(name)
-			if old is not None and str(setting) in written.get(key, {}).get(name, ()):
-				merged[name] = old.get(name)
-			elif old is None or not same_setting(setting, old.get(name)):
-				changes.append(
-					{
-						"doctype": key[0],
-						"fieldname": key[1],
-						"setting": name,
-						"snapshot": old and old.get(name),
-						"live": setting,
-					}
-				)
-		fields.append(merged)
-	props = {(row["doctype"], row["fieldname"], row["property"]): row for row in stored.get("properties", ())}
-	for row in live["properties"]:
-		key = (row["doctype"], row["fieldname"], row["property"])
-		if key not in props or not same_setting(props[key]["value"], row["value"]):
+	field_writes, property_writes = _app_writes(stored.get("app_writes", []), set(old_fields))
+	changes: list[dict] = []
+
+	def decide(target: tuple, setting: str, snapshot: object, now: object, app_values: list) -> object:
+		kept = keep_value(snapshot, now, app_values)
+		if not same_setting(snapshot, now):
 			changes.append(
 				{
-					"doctype": key[0],
-					"fieldname": key[1],
-					"setting": key[2],
-					"snapshot": key in props and props[key]["value"],
-					"live": row["value"],
+					"doctype": target[0],
+					"fieldname": target[1],
+					"setting": setting,
+					"snapshot": _plain(snapshot),
+					"live": _plain(now),
+					"kept": "live" if kept is now else "snapshot",
 				}
 			)
-		props[key] = row
-	return {**stored, "fields": fields, "properties": [props[key] for key in sorted(props)]}, changes
+		return kept
+
+	fields = []
+	for key in sorted(set(old_fields) | set(live_fields)):
+		old, row = old_fields.get(key, ABSENT), live_fields.get(key, ABSENT)
+		written = field_writes.get(key, {})
+		present = decide(
+			key, _PRESENT, ABSENT if old is ABSENT else _PRESENT,
+			ABSENT if row is ABSENT else _PRESENT, written.get(_PRESENT, []),
+		)
+		if present is ABSENT or ABSENT in (old, row):
+			if present is not ABSENT:
+				fields.append(old if row is ABSENT else row)
+			continue
+		merged = dict(row)
+		for name in sorted((set(old) | set(row)) - {"dt", "fieldname"}):
+			merged[name] = decide(key, name, old.get(name), row.get(name), written.get(name, []))
+		fields.append(merged)
+
+	old_props = {(row["doctype"], row["fieldname"], row["property"]): row for row in stored.get("properties", ())}
+	live_props = {(row["doctype"], row["fieldname"], row["property"]): row for row in live["properties"]}
+	properties = []
+	for key in sorted(set(old_props) | set(live_props)):
+		old, row = old_props.get(key, {}).get("value", ABSENT), live_props.get(key, {}).get("value", ABSENT)
+		app_values = [*property_writes.get(key, []), *property_writes.get(key[:2], [])]
+		kept = decide(key, key[2], old, row, app_values)
+		if kept is not ABSENT:
+			properties.append({"doctype": key[0], "fieldname": key[1], "property": key[2], "value": kept})
+	return {**stored, "fields": fields, "properties": properties}, changes
+
+
+def discard_snapshot(port) -> dict:
+	"""Drop an unfinished snapshot an operator no longer wants restored, with a history line."""
+	snapshot = port.load_snapshot()
+	if snapshot is None:
+		return {"discarded": False}
+	entry = {
+		"site": port.site_name(),
+		"started_at": snapshot.get("started_at"),
+		"discarded_at": utc_now(),
+		"target_versions": snapshot.get("target_versions", {}),
+		"discarded": True,
+	}
+	port.record_upgrade(entry)
+	port.clear_snapshot()
+	return entry
 
 
 class SiteUpgradeStore:
-	"""Site folder storage of the snapshot and the upgrade history (`CustomizationUpgradePort`)."""
+	"""Site storage of the snapshot, the upgrade history and the setters of an adopted field."""
 
 	@staticmethod
 	def _snapshot_path() -> Path:
@@ -125,8 +176,9 @@ class SiteUpgradeStore:
 		return stored if isinstance(stored, dict) else None
 
 	def clear_snapshot(self) -> None:
-		"""Delete the snapshot of the active site after a successful restore."""
-		self._snapshot_path().unlink(missing_ok=True)
+		"""Delete the snapshot once the restore is committed; a rolled back restore keeps it."""
+		path = self._snapshot_path()
+		frappe.db.after_commit.add(lambda: path.unlink(missing_ok=True))
 
 	def app_versions(self) -> dict[str, str]:
 		"""Return `__version__` of each installed app on disk, or "" when an app has none."""
@@ -150,3 +202,23 @@ class SiteUpgradeStore:
 		path = Path(frappe.get_site_path("private", _HISTORY_FILE))
 		lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 		return [json.loads(line) for line in lines[-limit:] if line.strip()]
+
+	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
+		"""Write back the type, options and length setters `CustomField.on_trash` deleted."""
+		for prop in ("fieldtype", "options", "length"):
+			if prop not in setters:
+				continue
+			doc = frappe.get_doc(
+				{
+					"doctype": "Property Setter",
+					"doctype_or_field": "DocField",
+					"doc_type": doctype,
+					"field_name": fieldname,
+					"property": prop,
+					"value": str(setters[prop]),
+					"property_type": "Int" if prop == "length" else "Data" if prop == "fieldtype" else "Text",
+				}
+			)
+			doc.flags.validate_fields_for_doctype = False
+			doc.insert()
+		frappe.clear_cache(doctype=doctype)

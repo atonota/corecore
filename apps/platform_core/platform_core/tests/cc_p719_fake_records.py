@@ -16,3 +16,7 @@ class FakeUpgradeRecords:
 	def record_upgrade(self, entry: dict) -> None:
 		"""Keep one finished upgrade in memory."""
 		self.__dict__.setdefault("history", []).append(copy.deepcopy(entry))
+
+	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
+		"""Write back the type, options and length setters of one field."""
+		self.live_setters.setdefault((doctype, fieldname), {}).update(setters)

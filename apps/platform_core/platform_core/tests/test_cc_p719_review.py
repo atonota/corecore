@@ -182,6 +182,10 @@ class TestPersistentSnapshot(unittest.TestCase):
 			source = tenant_customizations.SiteCustomizationSource()
 			self.assertEqual(source.load_snapshot()["site"], SITE_A)
 			source.clear_snapshot()
+			frappe.db.rollback()
+			self.assertIsNotNone(source.load_snapshot())
+			source.clear_snapshot()
+			frappe.db.commit()
 			self.assertIsNone(source.load_snapshot())
 
 

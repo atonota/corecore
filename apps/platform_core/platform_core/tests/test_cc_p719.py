@@ -155,7 +155,9 @@ class FakeCustomizationUpgradePort(FakeUpgradeRecords):
 			row for row in self.stored_fields if not (row["dt"] == doctype and row["fieldname"] == fieldname)
 		]
 		removed = len(self.stored_fields) != before_count
-		if removed:
+		if removed:  # `CustomField.on_trash` deletes every Property Setter of the field too.
+			self.live_setters.pop((doctype, fieldname), None)
+			self.stored_properties = [row for row in self.stored_properties if (row["doctype"], row["fieldname"]) != (doctype, fieldname)]
 			self.deleted_duplicates.append((doctype, fieldname))
 		return removed
 
@@ -491,11 +493,12 @@ class TrialTenantSite:
 			app_modules={TRIAL_APP: ["custom01"], "platform_core": ["platform_core"], "frappe": []},
 		)
 		database = frappe._dict(
+			after_commit=frappe.utils.CallbackManager(),
 			exists=self._db_exists,
 			get_value=self._db_get_value,
 			count=self._db_count,
-			commit=lambda: None,
-			rollback=lambda: None,
+			commit=lambda: frappe.db.after_commit.run(),
+			rollback=lambda: frappe.db.after_commit.reset(),
 			updatedb=self._updatedb,
 		)
 		stack.enter_context(patch.object(frappe, "local", local, create=True))
@@ -572,6 +575,7 @@ class TrialTenantSite:
 		for app_name in frappe.get_installed_apps():
 			for hook_path in frappe.get_hooks("after_migrate", app_name=app_name):
 				frappe.get_attr(hook_path)()
+		frappe.db.commit()  # `SiteMigration.post_schema_updates` is `@atomic`.
 
 	def _updatedb(self, doctype: str, meta=None) -> None:
 		for field_entry in (meta or self.get_meta(doctype, cached=False)).fields:

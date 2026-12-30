@@ -26,7 +26,9 @@ from frappe.utils import cint
 
 from platform_core.access import customization, tenant_admin
 from platform_core.access.upgrade_snapshot import (
+	VALUE_KEYS,
 	SiteUpgradeStore,
+	discard_snapshot,
 	read_json,
 	reconcile_snapshot,
 	same_setting,
@@ -309,8 +311,11 @@ class CustomizationUpgradePort(Protocol):
 	def ensure_tenant_custom_field(self, field_row: dict) -> bool:
 		"""Restore a tenant Custom Field that migration overwrote."""
 
-	def ensure_tenant_property(self, property_row: dict) -> bool:
-		"""Restore a tenant label or hidden Property Setter that migration overwrote."""
+	def ensure_tenant_property(self, property_row: dict) -> bool | str:
+		"""Restore a tenant label or hidden Property Setter; a reason string when it cannot apply."""
+
+	def restore_field_setters(self, doctype: str, fieldname: str, setters: dict) -> None:
+		"""Write back the type, options and length setters a Custom Field delete removed."""
 
 
 def _incoming_entry(app_name: str, source: str, doctype_name: str, spec: dict) -> dict:
@@ -319,18 +324,16 @@ def _incoming_entry(app_name: str, source: str, doctype_name: str, spec: dict) -
 		"source": source,
 		"dt": doctype_name,
 		"fieldname": str(spec["fieldname"]),
+		**{key: spec[key] for key in VALUE_KEYS if key in spec},
 		"fieldtype": str(spec["fieldtype"]),
-		"options": spec.get("options"),
-		"length": cint(spec.get("length")),
-		"label": spec.get("label"),
 	}
 
 
 def _setter_entry(app_name: str, source: str, doctype_name: str, setter: dict) -> dict | None:
-	"""One incoming type, options or length Property Setter of a field, or None."""
+	"""One incoming field Property Setter of a release (type, options, length, label, hidden), or None."""
 	prop = setter.get("property")
 	if (
-		prop not in _SETTER_PROPERTIES
+		(prop not in _SETTER_PROPERTIES and prop not in customization.PROPERTIES)
 		or setter.get("doctype_or_field") not in (None, "", "DocField")
 		or not setter.get("field_name")
 		or setter.get("value") in (None, "")
@@ -345,6 +348,11 @@ def _setter_entry(app_name: str, source: str, doctype_name: str, setter: dict) -
 		"fieldtype": setting if prop == "fieldtype" else None,
 		"setter": {prop: setting},
 	}
+
+
+def _shapes(candidate: dict) -> bool:
+	"""True for a full field definition or a setter that changes the stored values of a field."""
+	return not candidate.get("setter") or any(key in _SETTER_PROPERTIES for key in candidate["setter"])
 
 
 def _overrides(candidate: dict) -> dict | None:
@@ -506,25 +514,30 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		frappe.clear_cache(doctype=doctype)
 		return True
 
-	def ensure_tenant_property(self, property_row: dict) -> bool:
-		"""Restore a tenant label, hidden or adopted field setting overwritten during migration."""
+	def ensure_tenant_property(self, property_row: dict) -> bool | str:
+		"""Restore a tenant label, hidden or adopted field setting overwritten during migration.
+
+		A setting that cannot apply returns the reason, so the guard records it in the history.
+		"""
 		doctype = property_row["doctype"]
 		fieldname = property_row["fieldname"]
 		prop = property_row["property"]
 		desired_text = str(property_row["value"])
 		property_type = customization.PROPERTIES.get(prop) or ADOPTED_PROPERTIES.get(prop)
-		if not property_type or not frappe.db.exists("DocType", doctype):
-			return False
+		if not property_type:
+			return "property_not_restorable"
+		if not frappe.db.exists("DocType", doctype):
+			return "doctype_missing"
 		if (doctype, fieldname, prop) in customization.fixture_keys():
-			return False
+			return "fixture_locked"
 		field_meta = frappe.get_meta(doctype, cached=False).get_field(fieldname)
 		if field_meta is None:
-			return False
+			return "field_missing"
 		if prop == "hidden" and desired_text == "1":
 			if cint(getattr(field_meta, "permlevel", 0)) > 0:
-				return False
+				return "hidden_permlevel"
 			if bool(getattr(field_meta, "reqd", 0)) and getattr(field_meta, "default", None) in (None, ""):
-				return False
+				return "hidden_mandatory_without_default"
 		existing = frappe.db.get_value(
 			"Property Setter",
 			{"doctype_or_field": "DocField", "doc_type": doctype, "field_name": fieldname, "property": prop},
@@ -717,7 +730,7 @@ class CustomizationUpgradeGuard:
 		incoming = self._port.incoming_fields(target_doctypes)
 		fields_by_target = {(row["dt"], row["fieldname"]): row for row in fields}
 		incoming_by_target: dict[tuple[str, str], list[dict]] = {}
-		for candidate in incoming:
+		for candidate in filter(_shapes, incoming):
 			incoming_by_target.setdefault((candidate["dt"], candidate["fieldname"]), []).append(candidate)
 		shipped = {candidate["dt"] for candidate in incoming if candidate.get("source") == "doctype"}
 		removed_doctypes = self._port.file_backed_doctypes(target_doctypes) - shipped
@@ -795,13 +808,15 @@ class CustomizationUpgradeGuard:
 				first["incoming_fieldtype"],
 			)
 			raise CustomizationUpgradeConflictError(message, conflicts=inspection["conflicts"])
-		field_keys = {(row["dt"], row["fieldname"]) for row in snapshot["fields"]}
-		incoming = self._port.incoming_fields({row["dt"] for row in snapshot["fields"]})
+		targets = {(row["dt"], row["fieldname"]) for row in snapshot["fields"]}
+		targets |= {(row["doctype"], row["fieldname"]) for row in snapshot["properties"]}
+		incoming = self._port.incoming_fields({doctype for doctype, _fieldname in targets})
 		# Keep the writes of an earlier interrupted release: the live rows may still hold them.
 		snapshot["app_writes"] = [
 			*(snapshot.get("app_writes") or []),
-			*(candidate for candidate in incoming if (candidate["dt"], candidate["fieldname"]) in field_keys),
+			*(candidate for candidate in incoming if (candidate["dt"], candidate["fieldname"]) in targets),
 		]
+		snapshot["reconciled"] = [*(snapshot.get("reconciled") or []), *reconciled]
 		snapshot.update(target_versions=target_versions, started_at=utc_now())
 		self._port.save_snapshot(snapshot)
 		inspection["snapshot"] = {
@@ -852,7 +867,7 @@ class CustomizationUpgradeGuard:
 		if snapshot is None:
 			return {
 				"promoted_fields": 0, "restored_fields": 0, "restored_properties": 0,
-				"preserved_properties": [], "app_settings": [],
+				"preserved_properties": [], "app_settings": [], "dropped_properties": [],
 			}
 		promoted_fields = 0
 		restored_fields = 0
@@ -869,13 +884,22 @@ class CustomizationUpgradeGuard:
 			# The standard field is effective with the Property Setters that stay on it.
 			effective = adopted and _apply_setters(adopted, self._port.field_setters(doctype, fieldname))
 			if effective is not None and is_compatible_fieldtype_change(field_row, effective):
+				setters = self._port.field_setters(doctype, fieldname)
+				# `CustomField.on_trash` deletes every setter of the field: a 200 long field would fall to 140.
 				if self._port.delete_duplicate_custom_field(doctype, fieldname):
 					promoted_fields += 1
+					if setters:
+						self._port.restore_field_setters(doctype, fieldname, setters)
 				self._adopted_settings(field_row, adopted, desired_properties, preserved, app_settings)
 			elif self._port.ensure_tenant_custom_field(field_row):
 				restored_fields += 1
+		dropped: list[dict] = []
 		for key in sorted(desired_properties):
-			if self._port.ensure_tenant_property(desired_properties[key]):
+			outcome = self._port.ensure_tenant_property(desired_properties[key])
+			if isinstance(outcome, str):
+				dropped.append({**desired_properties[key], "reason": outcome})
+				_LOG.warning("Tenant field setting not restored: %s", dropped[-1])
+			elif outcome:
 				restored_properties += 1
 		for entry in preserved:
 			_LOG.info("Tenant field setting kept: %s", entry)
@@ -887,6 +911,7 @@ class CustomizationUpgradeGuard:
 			"restored_properties": restored_properties,
 			"preserved_properties": preserved,
 			"app_settings": app_settings,
+			"dropped_properties": dropped,
 		}
 		# The record is written before the snapshot goes, so a failed write leaves a rerun possible.
 		self._port.record_upgrade(
@@ -895,6 +920,7 @@ class CustomizationUpgradeGuard:
 				"started_at": snapshot.get("started_at"),
 				"finished_at": utc_now(),
 				"target_versions": snapshot.get("target_versions", {}),
+				"reconciled": snapshot.get("reconciled", []),
 				**summary,
 			}
 		)
@@ -923,6 +949,15 @@ def restore_upgrade_customizations() -> dict:
 	"""`after_migrate` hook reconciling adopted fields and restoring tenant customizations."""
 	_require_upgrade_operator()
 	return CustomizationUpgradeGuard(SiteCustomizationSource()).after_migrate()
+
+
+def discard_upgrade_snapshot() -> dict:
+	"""Let a System Manager drop a stale snapshot that keeps refusing every migration.
+
+	Run it with `bench --site <site> execute platform_core.access.tenant_customizations.discard_upgrade_snapshot`.
+	"""
+	_require_upgrade_operator()
+	return discard_snapshot(SiteCustomizationSource())
 
 
 def upgrade_report() -> dict:
