@@ -129,7 +129,12 @@ before_app_install = [
 ]
 
 # CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
-after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.raven_access.apply_settings"]
+# CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
+after_app_install = [
+	"platform_core.setup.support.ensure_fields",
+	"platform_core.access.raven_access.apply_settings",
+	"platform_core.ai.writer_assistant_api.ensure_record_fields",
+]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -183,6 +188,7 @@ after_migrate = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
 	"platform_core.access.raven_access.apply_settings",
+	"platform_core.ai.writer_assistant_api.ensure_record_fields",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.

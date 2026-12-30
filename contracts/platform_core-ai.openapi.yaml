@@ -600,11 +600,11 @@ paths:
       operationId: draftWriterDocument
       summary: Drafts new text for a record-linked Writer document through the model gateway (CC-P399).
       description: |
-        The request, the record reference and the current text go to the model only through the model
+        The request, the record reference and the whole current text go to the model only through the model
         gateway, on the route named by the `writer_assistant_route` site setting. The user needs read rights
         on the linked record and write rights on the document. The model answers with plain paragraphs.
         The server escapes them and keeps the draft for this user. The document does not change until
-        `apply_draft`. Without a route only this AI step waits. The AI tool `writer_draft_document` calls
+        `apply_draft`. A document longer than 20000 characters is refused, never cut. Without a route only this AI step waits. The AI tool `writer_draft_document` calls
         the same step, so the conductor can only draft.
       security: [{humanSession: []}]
       requestBody:
@@ -635,9 +635,9 @@ paths:
                       document: {type: string}
                       paragraphs: {type: array, items: {type: string}}
                       status: {type: string, enum: [draft]}
-        "403": {description: "Not a human session, no write right on the document, or no model route on this site."}
+        "403": {description: "Not a human session, no write right on the document, no model route on this site, or the model gateway refused the call (PermissionError)."}
         "404": {description: "The document does not exist, has no linked record, or its record is hidden from the user. The answer is the same and shows no title or content."}
-        "417": {description: The request or the model answer does not fit the draft schema. Nothing is kept.}
+        "417": {description: "The request or the model answer does not fit the draft schema, the document is longer than 20000 characters, or Suite has not finished its readable copy. Nothing is sent or kept."}
 
   /platform_core.ai.writer_assistant_api.apply_draft:
     post:
@@ -645,10 +645,13 @@ paths:
       operationId: applyWriterDraft
       summary: Saves a Writer draft after the user approves it (CC-P399).
       description: |
+        The draft is added at the end of the document. The existing text, tables, pictures and formatting stay.
+        A collaborative document gets the draft through Suite's own log, as a browser tab of the user would.
         Only a human session may apply a draft. A call made while an agent or the conductor runs is refused.
         A draft is used once and only by the user who asked for it. The server checks the rights again.
         When the record right or the document write right was revoked, the draft is dropped and nothing is saved.
-        The draft keeps the document version it was made from. The server checks it under the write lock.
+        The draft keeps the document version it was made from: the Suite log head, or `modified` for a
+        document without a log. The server checks it under the write lock.
         When the document changed after the draft, the draft is dropped, nothing is saved and 417 is returned.
       security: [{humanSession: []}]
       requestBody:

@@ -4,7 +4,9 @@
 The tests call the site endpoints of `platform_core.ai.writer_assistant_api`. A stand-in Frappe
 module replaces the site: an in-memory Writer DocType stands in for Suite, a record right table
 stands in for Corecore permissions, a dictionary stands in for the site cache and a fake model
-stands in for the model gateway. No model provider and no Suite site is reached:
+stands in for the model gateway. The Writer stand-in follows Suite commit 66a0209: the title is on
+the Drive Node, an old document keeps its HTML in `html`, and a collaborative document has a log
+that `suite.content` reads and writes. No model provider and no Suite site is reached:
 
 	python3 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p399.py -v
 """
@@ -28,6 +30,8 @@ OWNER = "ayse@example.test"
 OUTSIDER = "mert@example.test"
 HIDDEN_TITLE = "Gizli teklif mektubu"
 HIDDEN_TEXT = "<p>Teklif tutarı 125.000,00 TL</p>"
+TABLE_TEXT = '<h1>Teklif</h1><table><tr><td><strong>Kalem</strong></td><td>125.000,00 TL</td></tr></table><img src="/files/logo.png">'
+DRAFT_HTML = "<p>Sayın müşteri,</p><p>&lt;b&gt;Teşekkürler&lt;/b&gt;</p>"
 
 
 class NotFound(LookupError):
@@ -74,8 +78,79 @@ class FakeDoc(dict):
 	def save(self):
 		if not self.has_permission("write", user=self.site.session.user):
 			raise Denied("write")
-		self.site.saved.append((self.doctype, self.name, self["content"]))
-		self.site.records[(self.doctype, self.name)].update(content=self["content"], modified="2026-12-29 10:05:00")
+		self.site.saved.append((self.doctype, self.name, self["html"]))
+		self.site.records[(self.doctype, self.name)].update(html=self["html"], modified="2026-12-29 10:05:00")
+
+
+class Children(list):
+	def append(self, item):
+		super().append(item)
+		return item
+
+
+class XmlElement:
+	def __init__(self, tag=None):
+		self.tag = tag
+		self.children = Children()
+
+
+class XmlText:
+	def __init__(self, text):
+		self.text = text
+
+
+class XmlFragment(XmlElement):
+	pass
+
+
+class YDoc:
+	def __init__(self):
+		self.parts = {}
+
+	def get(self, name, type):
+		return self.parts.setdefault(name, type())
+
+
+def stand_in_suite(site):
+	"""suite.content of Suite 66a0209: find, html, write and NotReady, over in-memory logs."""
+	content = ModuleType("suite.content")
+	content.NotReady = type("NotReady", (Exception,), {})
+
+	def find(app, node, for_update=False):
+		if for_update:
+			site.locks.append(("log", node))
+		return site.logs.get(node)
+
+	def html(app, node):
+		if node in site.not_ready:
+			raise content.NotReady()
+		return site.copies[node]
+
+	def write(app, node, change):
+		ydoc = YDoc()
+		change(ydoc)
+		added = "".join(f"<p>{child.children[0].text}</p>" for child in ydoc.parts["default"].children)
+		site.copies[node] += added
+		site.logs[node].head_rev += 1
+		site.saved.append(("log", node, added))
+
+	content.find, content.html, content.write = find, html, write
+	writer_content = ModuleType("suite.writer.content")
+	writer_content.APP = "writer"
+	files = ModuleType("suite.writer.content.files")
+	files.BODY_FRAGMENT = "default"
+	pycrdt = ModuleType("pycrdt")
+	pycrdt.XmlElement, pycrdt.XmlText, pycrdt.XmlFragment = XmlElement, XmlText, XmlFragment
+	suite = ModuleType("suite")
+	suite.content = content
+	return {
+		"suite": suite,
+		"suite.content": content,
+		"suite.writer": ModuleType("suite.writer"),
+		"suite.writer.content": writer_content,
+		"suite.writer.content.files": files,
+		"pycrdt": pycrdt,
+	}
 
 
 class FakeCache:
@@ -107,15 +182,32 @@ def stand_in_site():
 	site.rights = {}
 	site.saved = []
 	site.locks = []
+	site.custom_fields = []
+	site.logs = {"NODE-2": SimpleNamespace(head_rev=7)}
+	site.copies = {"NODE-2": TABLE_TEXT}
+	site.not_ready = set()
 	site.records = {
 		(WRITER, "DOC-1"): {
 			"name": "DOC-1",
-			"title": HIDDEN_TITLE,
-			"content": HIDDEN_TEXT,
-			"reference_doctype": "Sales Order",
-			"reference_name": "SO-0001",
+			"node": "NODE-1",
+			"content": "AAA=",
+			"html": HIDDEN_TEXT,
+			"custom_reference_doctype": "Sales Order",
+			"custom_reference_name": "SO-0001",
 			"modified": "2026-12-29 10:00:00",
 		},
+		# A collaborative document: the row keeps no text, the log holds the body.
+		(WRITER, "DOC-2"): {
+			"name": "DOC-2",
+			"node": "NODE-2",
+			"content": "AAA=",
+			"html": "",
+			"custom_reference_doctype": "Sales Order",
+			"custom_reference_name": "SO-0001",
+			"modified": "2026-12-01 09:00:00",
+		},
+		("Drive Node", "NODE-1"): {"name": "NODE-1", "title": HIDDEN_TITLE},
+		("Drive Node", "NODE-2"): {"name": "NODE-2", "title": "Teklif tablosu"},
 		("Sales Order", "SO-0001"): {"name": "SO-0001"},
 	}
 
@@ -137,6 +229,17 @@ def stand_in_site():
 	def throw(message, exc=Invalid):
 		raise exc(message)
 
+	def get_value(doctype, name, fieldname):
+		return (site.records.get((doctype, name)) or {}).get(fieldname)
+
+	def exists(doctype, name):
+		return (doctype, name) in site.records or (doctype == "DocType" and name in site.doctypes)
+
+	site.doctypes = {WRITER}
+	site.db = SimpleNamespace(get_value=get_value, exists=exists)
+	custom_field = ModuleType("frappe.custom.doctype.custom_field.custom_field")
+	custom_field.create_custom_fields = lambda fields, update=False: site.custom_fields.append((fields, update))
+	site.custom_field_module = custom_field
 	site.get_doc = get_doc
 	site.has_permission = has_permission
 	site.throw = throw
@@ -153,6 +256,8 @@ class WriterSiteCase(unittest.TestCase):
 				("Sales Order", "SO-0001", "read"),
 				(WRITER, "DOC-1", "read"),
 				(WRITER, "DOC-1", "write"),
+				(WRITER, "DOC-2", "read"),
+				(WRITER, "DOC-2", "write"),
 			},
 			# The outsider may read the Writer DocType but not the linked Corecore record.
 			OUTSIDER: {(WRITER, "DOC-1", "read"), (WRITER, "DOC-1", "write")},
@@ -173,9 +278,21 @@ class WriterSiteCase(unittest.TestCase):
 		errors.CONTEXT = "platform_core.ai"
 		gateway_api = ModuleType("platform_core.model_gateway.api")
 		gateway_api.complete = lambda route, messages, schema=None, limit=None: self.model(messages, schema)
+		policy = ModuleType("platform_core.model_gateway.policy")
+
+		class GatewayDenied(Exception):
+			def __init__(self, status, code):
+				super().__init__(code)
+				self.status, self.code = status, code
+
+		policy.Denied = GatewayDenied
+		self.gateway_denied = GatewayDenied
 		gateway = ModuleType("platform_core.model_gateway")
-		gateway.api = gateway_api
+		gateway.api, gateway.policy = gateway_api, policy
 		self.modules = {
+			**stand_in_suite(self.site),
+			"frappe.custom.doctype.custom_field.custom_field": self.site.custom_field_module,
+			"platform_core.model_gateway.policy": policy,
 			"frappe": self.site,
 			"platform_core.ai.access": access,
 			"platform_core.ai.errors": errors,
@@ -242,7 +359,7 @@ class WriterEndpointTests(WriterSiteCase):
 			self.call("open_document", "DOC-1", user="Guest")
 
 	def test_document_without_a_record_is_not_available(self):
-		self.site.records[(WRITER, "DOC-1")]["reference_name"] = None
+		self.site.records[(WRITER, "DOC-1")]["custom_reference_name"] = None
 		with self.assertRaises(NotFound):
 			self.call("open_document", "DOC-1")
 
@@ -252,18 +369,15 @@ class WriterEndpointTests(WriterSiteCase):
 		self.assertEqual(draft["status"], assistant.DRAFT)
 		self.assertEqual(draft["paragraphs"], ["Sayın müşteri,", "<b>Teşekkürler</b>"])
 		self.assertEqual(self.site.saved, [])
-		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], HIDDEN_TEXT)
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["html"], HIDDEN_TEXT)
 		messages, schema = self.model.call_args.args
 		self.assertEqual(schema, assistant.DRAFT_SCHEMA)
 		self.assertIn("Teşekkür mektubu yaz", messages[-1]["content"])
 
 		applied = self.call("apply_draft", draft["draft"])
 		self.assertEqual(applied, {"document": "DOC-1", "status": assistant.APPLIED})
-		# Model text is escaped and never becomes markup.
-		self.assertEqual(
-			self.site.saved,
-			[(WRITER, "DOC-1", "<p>Sayın müşteri,</p><p>&lt;b&gt;Teşekkürler&lt;/b&gt;</p>")],
-		)
+		# Model text is escaped, never becomes markup and comes after the existing text.
+		self.assertEqual(self.site.saved, [(WRITER, "DOC-1", HIDDEN_TEXT + DRAFT_HTML)])
 		# A draft is used once.
 		with self.assertRaises(NotFound):
 			self.call("apply_draft", draft["draft"])
@@ -272,20 +386,20 @@ class WriterEndpointTests(WriterSiteCase):
 		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
 		# The person types more text after the draft was made.
 		later_text = HIDDEN_TEXT + "<p>Ayşe sonradan bu paragrafı yazdı.</p>"
-		self.site.records[(WRITER, "DOC-1")].update(content=later_text, modified="2026-12-29 10:02:00")
+		self.site.records[(WRITER, "DOC-1")].update(html=later_text, modified="2026-12-29 10:02:00")
 
 		with self.assertRaises(Stale) as stale:
 			self.call("apply_draft", draft["draft"])
 		# The person is told that the document changed and what to do next.
 		self.assertIn("changed after the draft", str(stale.exception))
 		self.assertEqual(self.site.saved, [])
-		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], later_text)
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["html"], later_text)
 		# The version is compared under the row lock that the save uses.
 		self.assertIn((WRITER, "DOC-1"), self.site.locks)
 		# The stale draft is dropped, so a retry cannot overwrite the text either.
 		with self.assertRaises(NotFound):
 			self.call("apply_draft", draft["draft"])
-		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["content"], later_text)
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["html"], later_text)
 
 	def test_revoked_right_saves_no_draft(self):
 		draft = self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
@@ -337,6 +451,63 @@ class WriterEndpointTests(WriterSiteCase):
 		with self.assertRaises(Invalid):
 			self.call("draft_document", "DOC-1", "Teşekkür mektubu yaz")
 		self.assertEqual(self.site.cache.values, {})
+
+	def test_long_document_is_refused_and_never_cut(self):
+		long_text = "<p>" + "a" * assistant.MAX_DOCUMENT_TEXT + "</p><p>Son bölüm</p>"
+		self.site.records[(WRITER, "DOC-1")]["html"] = long_text
+
+		with self.assertRaises(Invalid) as refused:
+			self.call("draft_document", "DOC-1", "Özetle")
+		self.assertIn("too long", str(refused.exception))
+		# Nothing went to the model, no draft was kept and the last part is still there.
+		self.model.assert_not_called()
+		self.assertEqual(self.site.cache.values, {})
+		self.assertEqual(self.site.records[(WRITER, "DOC-1")]["html"], long_text)
+
+	def test_draft_is_added_after_a_table_and_a_picture(self):
+		draft = self.call("draft_document", "DOC-2", "Teşekkür mektubu yaz")
+		self.assertIn("<table>", self.model.call_args.args[0][-1]["content"])
+
+		self.call("apply_draft", draft["draft"])
+		# The draft goes into the Suite log, after the body. The table, picture and marks stay.
+		self.assertEqual(self.site.copies["NODE-2"], TABLE_TEXT + "<p>Sayın müşteri,</p><p><b>Teşekkürler</b></p>")
+		self.assertEqual(self.site.saved, [("log", "NODE-2", "<p>Sayın müşteri,</p><p><b>Teşekkürler</b></p>")])
+		self.assertIn(("log", "NODE-2"), self.site.locks)
+
+	def test_live_edit_after_the_draft_stops_the_apply(self):
+		draft = self.call("draft_document", "DOC-2", "Teşekkür mektubu yaz")
+		# A tab saved a new edit into the log; the row's modified does not move for that.
+		self.site.copies["NODE-2"] += "<p>Ayşe sonradan yazdı.</p>"
+		self.site.logs["NODE-2"].head_rev += 1
+
+		with self.assertRaises(Stale):
+			self.call("apply_draft", draft["draft"])
+		self.assertEqual(self.site.saved, [])
+		self.assertTrue(self.site.copies["NODE-2"].endswith("<p>Ayşe sonradan yazdı.</p>"))
+
+	def test_unfinished_readable_copy_sends_nothing(self):
+		self.site.not_ready.add("NODE-2")
+		with self.assertRaises(Invalid):
+			self.call("draft_document", "DOC-2", "Özetle")
+		self.model.assert_not_called()
+
+	def test_gateway_refusal_becomes_a_frappe_error(self):
+		self.model.side_effect = self.gateway_denied(429, "rate_limited")
+		with self.assertRaises(Denied) as refused:
+			self.call("draft_document", "DOC-1", "Özetle")
+		self.assertIn("model gateway refused", str(refused.exception))
+		self.assertEqual(self.site.cache.values, {})
+
+	def test_record_fields_are_added_only_with_suite(self):
+		self.call("ensure_record_fields")
+		(fields, update), = self.site.custom_fields
+		names = [field["fieldname"] for field in fields[WRITER]]
+		self.assertEqual(names, ["custom_reference_doctype", "custom_reference_name"])
+		self.assertTrue(update)
+		self.assertTrue(all(field["description"] for field in fields[WRITER]))
+		self.site.doctypes.clear()
+		self.call("ensure_record_fields")
+		self.assertEqual(len(self.site.custom_fields), 1)
 
 
 if __name__ == "__main__":
