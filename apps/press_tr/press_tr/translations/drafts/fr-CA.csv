@@ -561,8 +561,6 @@ Deletion Date,Date de suppression,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Fin de la période de conservation. La fermeture ne supprime pas les données.,PTR Organization Closure,needs_review
 Pending Backups,Sauvegardes en attente,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Sites en attente de vérification de sauvegarde externe.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Conservation après fermeture de l'organisation (jours),Press Settings,needs_review
-Set a positive closure retention period.,Définissez une période de conservation après fermeture positive.,press_tr,needs_review
 Team,Équipe,PTR Organization Closure,needs_review
 Press team of the closed organization.,Équipe Press de l'organisation fermée.,PTR Organization Closure,needs_review
 Organization ID,ID d'organisation,PTR Organization Closure,needs_review
@@ -885,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Nom de l'enregistrement PT
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Le résultat de l'effacement. Erased est false et un motif est donné lorsque rien n'a été supprimé.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Nom de l'enregistrement PTR Tenant Erasure signé.,press_tr.openapi,needs_review
 Why nothing was deleted.,Pourquoi rien n'a été supprimé.,press_tr.openapi,needs_review
-The caller is not a System Manager.,L'appelant n'est pas un System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Le nom de la fermeture est manquant, la fermeture n'existe pas, le compte de service d'administration Keycloak n'est pas défini ou Keycloak a refusé une requête.",press_tr.openapi,needs_review
 Your card payment did not go through,Votre paiement par carte n'a pas abouti,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Nous n'avons pas pu prélever {0} TRY sur votre carte enregistrée pour la facture {1}. Nous allons réessayer. Vous pouvez aussi payer depuis la page de facturation.,press_tr,needs_review
