@@ -60,11 +60,15 @@ Ayar yoksa uygulama belge göndermez. Hata denemek için `press_tr_finance_fake_
 ### Yeniden deneme kuyruğu
 
 Uygulama ETTN değerini onaylama işleminde kaydeder. Gönderim, onay kaydı tamamlanınca başlar.
-Uygulama sağlayıcıyı çağırmadan önce “Sending” durumunu ve ETTN değerini kaydeder.
+Uygulama sağlayıcıyı çağırmadan önce “Sending” durumunu, deneme numarasını ve ETTN değerini kaydeder.
 Sağlayıcı belgeyi reddederse ve fatura bu denemeden önce “Pending” ise durum “Pending” olur.
+Bu dönüş yalnız deneme numarası değişmediyse olur. Sonraki bir deneme sürüyorsa durum “Sending” kalır.
+Sağlayıcının verdiği durum “Sent”, “Cancelled” ya da “Rejected” değilse durum “Sending” kalır.
 Öteki her hatada durum “Sending” kalır. Sağlayıcı belgeyi almış olabilir. Bu durumda iptal durur.
 Örneğin bağlantı cevap gelmeden koparsa ya da durum veya PDF sorusu hata verirse böyle olur.
-Uygulama sonucu yazmadan önce satırı kilitler ve yeniden okur. Paralel bir denemenin sonucunu ezmez.
+Uygulama XML ve PDF dosyalarını kaydetmeden önce satırı kilitler ve yeniden okur.
+Paralel bir denemenin sonucunu ezmez ve dosyaları ikinci kez kaydetmez.
+Onaydan sonraki gönderimde çıkan hata kullanıcıya gösterilmez. Hata günlüğe yazılır ve fatura kuyrukta kalır.
 “Pending” ve “Sending” durumundaki faturalar kuyruğu oluşturur.
 Kuyruğu zamanlanmış bir iş çalıştırmaz. Kuyruğu elle başlatın:
 
@@ -74,10 +78,10 @@ bench --site cc-p211.localhost execute press_tr_finance.api.e_document.retry_e_d
 
 Aynı işlem `POST /api/method/press_tr_finance.api.e_document.retry_e_documents` ucunda çalışır.
 `invoice` alanı verilirse yalnız o fatura denenir.
-Alan verilmezse işlem en eski 100 faturayı dener. Kalan faturalar sonraki çalıştırmayı bekler.
+Alan verilmezse işlem son denemesi en eski olan 100 faturayı dener. Kalan faturalar sonraki çalıştırmayı bekler.
 Bir faturanın hatası, örneğin yetki hatası, turu durdurmaz. O fatura sonuçta “Failed” olur ve hata günlüğe yazılır.
 Yeniden deneme aynı ETTN değerini kullanır ve belgeyi bir kez gönderir.
-Kullanıcının faturada onaylama izni olmalıdır.
+Kullanıcının faturada onaylama izni ve şirketi okuma izni olmalıdır. Onaylama da bu iki izni denetler.
 
 ### Satış faturasının iptali
 

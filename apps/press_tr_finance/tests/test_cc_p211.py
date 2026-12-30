@@ -19,6 +19,7 @@ invoice with ``on_submit`` followed by ``commit``.
 """
 
 import importlib
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -121,17 +122,22 @@ class EDocumentTests(unittest.TestCase):
 
 		def get_list(doctype, filters, pluck, order_by, limit):
 			test.list_limits.append(limit)
+			field, direction = order_by.split()
+			self.assertEqual(direction, "asc")
 
 			def matches(row, key, expected):
 				if isinstance(expected, list) and expected[0] == "in":
 					return row.get(key) in expected[1]
 				return row.get(key) == expected
 
-			return [
-				getattr(row, pluck)
+			rows = [
+				row
 				for row in [test.invoice, *test.others]
 				if all(matches(row, key, expected) for key, expected in filters.items())
 			]
+			# Like MariaDB, an empty value sorts first in ascending order.
+			rows.sort(key=lambda row: (row.get(field) is not None, row.get(field) or 0))
+			return [getattr(row, pluck) for row in rows[:limit]]
 
 		class AfterCommit:
 			def add(self, callback):
@@ -174,6 +180,8 @@ class EDocumentTests(unittest.TestCase):
 		pdf.get_pdf = lambda html: b"%PDF"
 		utils_package = ModuleType("frappe.utils")
 		utils_package.__path__ = []
+		clock = itertools.count(1)
+		utils_package.now_datetime = lambda: next(clock)
 		return {
 			"frappe": frappe,
 			"frappe.utils": utils_package,
@@ -392,7 +400,8 @@ class EDocumentTests(unittest.TestCase):
 		self.enterContext(patch.dict(sys.modules, {**packages, custom_field.__name__: custom_field}))
 		install = importlib.import_module("press_tr_finance.install")
 		fields = {field["fieldname"]: field for field in install.CUSTOM_FIELDS["Sales Invoice"]}
-		for name in ("ettn", "e_document_type", "e_document_status", "e_document_xml", "e_document_pdf"):
+		names = ("ettn", "e_document_type", "e_document_status", "e_document_xml", "e_document_pdf")
+		for name in (*names, "e_document_attempt", "e_document_last_try"):
 			self.assertEqual(fields[PREFIX + name]["read_only"], 1)
 			self.assertEqual(fields[PREFIX + name]["no_copy"], 1)
 			self.assertEqual(fields[PREFIX + name]["allow_on_submit"], 0)
@@ -535,6 +544,127 @@ class EDocumentTests(unittest.TestCase):
 		self.assertEqual(retried, {"ACC-SINV-SAMPLE-2": "Sent", blocked.name: "Failed"})
 		self.assertEqual(blocked.get(PREFIX + "e_document_status"), "Pending")
 		self.assertEqual(len(self.errors), 1)
+
+	def start_parallel_try(self):
+		"""Commit the start of a parallel try B like ``deliver`` does, without its result yet."""
+		attempt = self.field("e_document_attempt") or 0
+		self.invoice.db_set(
+			{PREFIX + "e_document_status": "Sending", PREFIX + "e_document_attempt": attempt + 1}
+		)
+
+	def test_refused_try_does_not_requeue_while_a_later_try_runs_or_has_no_result(self):
+		retry = self.retry_endpoint()
+
+		def parallel_without_result():
+			with patch.object(self.provider, "send", side_effect=ConnectionResetError("connection lost")):
+				self.assertEqual(retry(invoice=self.invoice.name), {self.invoice.name: "Sending"})
+
+		for name, parallel in (("running", self.start_parallel_try), ("no-result", parallel_without_result)):
+			with self.subTest(parallel=name):
+				self.invoice = Record(
+					doctype="Sales Invoice",
+					name=f"ACC-SINV-SAMPLE-{name}",
+					docstatus=1,
+					company=self.company.name,
+					customer=self.customer.name,
+				)
+				self.provider.fail = True
+				self.submit()
+				self.provider.fail = False
+
+				def parallel_then_refuse(document, parallel=parallel):
+					parallel()
+					raise ProviderError("refused")
+
+				with patch.object(self.provider, "send", side_effect=parallel_then_refuse):
+					self.assertEqual(retry(invoice=self.invoice.name), {self.invoice.name: "Sending"})
+				self.assertEqual(self.field("e_document_status"), "Sending")
+				with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
+					self.cancel()
+				self.assertEqual(self.invoice.docstatus, 1)
+
+	def test_refused_try_without_a_parallel_try_returns_to_pending(self):
+		self.provider.fail = True
+		self.submit()
+		self.assertEqual(self.field("e_document_attempt"), 1)
+		self.assertEqual(self.retry_endpoint()(), {"ACC-SINV-SAMPLE-1": "Pending"})
+		self.assertEqual(self.field("e_document_attempt"), 2)
+
+	def test_queue_retries_the_least_recently_tried_invoice_first(self):
+		self.provider.fail = True
+		self.invoice.creation = 1
+		self.submit()
+		old = self.invoice
+		self.invoice = Record(
+			doctype="Sales Invoice",
+			name="ACC-SINV-SAMPLE-NEW",
+			docstatus=1,
+			creation=2,
+			company=self.company.name,
+			customer=self.customer.name,
+		)
+		self.submit()
+		self.others = [old]
+		retry = self.retry_endpoint()
+		delivery = sys.modules["press_tr_finance.e_document.delivery"]
+		self.enterContext(patch.object(delivery, "RETRY_BATCH", 1))
+		self.assertEqual(retry(), {old.name: "Pending"})
+		# The old invoice still fails, but the new one gets its turn.
+		self.assertEqual(retry(), {self.invoice.name: "Pending"})
+		self.assertEqual(retry(), {old.name: "Pending"})
+
+	def test_submit_needs_company_permission(self):
+		self.company.allowed = set()
+		with self.assertRaises(PermissionDenied):
+			self.submit()
+		self.assertEqual(self.invoice.db_set_calls, [])
+		self.assertEqual(self.provider.received, [])
+
+	def test_error_after_the_submit_commit_is_logged_not_shown(self):
+		files = self.files
+
+		class Full(list):
+			def append(self, saved):
+				raise OSError("disk full")
+
+		self.files = Full()
+		self.submit()
+		self.files = files
+		self.assertEqual(self.field("e_document_status"), "Sending")
+		self.assertEqual(len(self.errors), 1)
+		self.assertEqual(self.errors[0][1]["reference_name"], "ACC-SINV-SAMPLE-1")
+
+	def test_row_is_locked_and_checked_before_the_files_are_saved(self):
+		self.provider.fail = True
+		self.submit()
+		self.provider.fail = False
+		retry = self.retry_endpoint()
+		send = self.provider.send
+
+		def parallel_success_then_answer(document):
+			with patch.object(self.provider, "send", side_effect=send):
+				self.assertEqual(retry(invoice="ACC-SINV-SAMPLE-1"), {"ACC-SINV-SAMPLE-1": "Sent"})
+			return send(document)
+
+		with patch.object(self.provider, "send", side_effect=parallel_success_then_answer):
+			self.assertEqual(retry(invoice="ACC-SINV-SAMPLE-1"), {"ACC-SINV-SAMPLE-1": "Sent"})
+		self.assertEqual(len(self.files), 2)
+
+	def test_unknown_provider_status_after_send_keeps_sending(self):
+		for answer in ("Pending", "Dropped", "Unknown", "In Progress", None):
+			with self.subTest(answer=answer):
+				self.invoice = Record(
+					doctype="Sales Invoice",
+					name=f"ACC-SINV-SAMPLE-{answer}",
+					docstatus=1,
+					company=self.company.name,
+					customer=self.customer.name,
+				)
+				with patch.object(self.provider, "status", return_value=answer):
+					self.submit()
+				self.assertEqual(self.field("e_document_status"), "Sending")
+				with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
+					self.cancel()
 
 
 if __name__ == "__main__":

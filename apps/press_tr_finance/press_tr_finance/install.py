@@ -83,6 +83,20 @@ CUSTOM_FIELDS = {
 				"custom_ptf_e_document_xml",
 				"Private PDF file the provider returned.",
 			),
+			(
+				"custom_ptf_e_document_attempt",
+				"Electronic Document Attempt",
+				"Int",
+				"custom_ptf_e_document_pdf",
+				"Number of the last send try. Only the system sets it.",
+			),
+			(
+				"custom_ptf_e_document_last_try",
+				"Electronic Document Last Try",
+				"Datetime",
+				"custom_ptf_e_document_attempt",
+				"Time of the last send try. The retry queue starts with the oldest one.",
+			),
 		)
 	],
 }

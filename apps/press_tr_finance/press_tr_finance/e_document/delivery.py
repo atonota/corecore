@@ -16,8 +16,10 @@ from uuid import uuid4
 
 import frappe
 from frappe import _
+from frappe.utils import now_datetime
 
 from press_tr_finance.e_document.provider import (
+	DELIVERED_STATUSES,
 	E_ARCHIVE,
 	E_INVOICE,
 	RESOLVED_STATUSES,
@@ -36,6 +38,7 @@ FAKE_FAIL_KEY = "press_tr_finance_fake_fail"
 # The fake provider runs only with developer_mode or this trial site flag, never on a live site.
 TRIAL_SITE_KEY = "press_tr_finance_trial_site"
 SKIPPED = "Skipped"
+FAILED = "Failed"
 # One manual run retries at most this many queued invoices. The rest wait for the next run.
 RETRY_BATCH = 100
 
@@ -44,9 +47,13 @@ FIELD_ETTN = "custom_ptf_ettn"
 FIELD_STATUS = "custom_ptf_e_document_status"
 FIELD_XML = "custom_ptf_e_document_xml"
 FIELD_PDF = "custom_ptf_e_document_pdf"
+# Every try raises the attempt number, so a late refusal can tell that a later try started.
+FIELD_ATTEMPT = "custom_ptf_e_document_attempt"
+# The queue retries the least recently tried invoices first.
+FIELD_LAST_TRY = "custom_ptf_e_document_last_try"
 FIELD_REGISTERED = "custom_ptf_e_invoice_registered"
 # Only the app writes these fields, through ``db_set``. A user save may not change them.
-PROTECTED_FIELDS = (FIELD_KIND, FIELD_ETTN, FIELD_STATUS, FIELD_XML, FIELD_PDF)
+PROTECTED_FIELDS = (FIELD_KIND, FIELD_ETTN, FIELD_STATUS, FIELD_XML, FIELD_PDF, FIELD_ATTEMPT, FIELD_LAST_TRY)
 QUEUED_STATUSES = (STATUS_PENDING, STATUS_SENDING)
 
 
@@ -86,12 +93,14 @@ class EDocumentDelivery:
 	def deliver(self, invoice) -> str:
 		"""Send the reserved document once. The caller holds the row lock of ``invoice``.
 
-		``Sending`` and the ETTN are committed before the provider call. Only a ``ProviderError``
-		from ``send`` of an invoice that was ``Pending`` before this try puts it back to ``Pending``.
-		Every other error leaves ``Sending``: the provider may have the document, so the cancel
-		stays blocked and the retry sends the same ETTN.
+		``Sending``, the attempt number and the ETTN are committed before the provider call. Only a
+		``ProviderError`` from ``send`` of an invoice that was ``Pending`` before this try puts it
+		back to ``Pending``, and only while no later try started. Every other error and every
+		unknown provider status leaves ``Sending``: the provider may have the document, so the
+		cancel stays blocked and the retry sends the same ETTN.
 		"""
 		previous = invoice.get(FIELD_STATUS)
+		attempt = (invoice.get(FIELD_ATTEMPT) or 0) + 1
 		customer = frappe.get_doc("Customer", invoice.customer)
 		customer.check_permission("read")
 		document = EDocument(
@@ -102,38 +111,54 @@ class EDocumentDelivery:
 			customer=invoice.customer,
 			tax_id=(customer.tax_id or "").strip(),
 		)
-		invoice.db_set(FIELD_STATUS, STATUS_SENDING)
+		invoice.db_set({FIELD_STATUS: STATUS_SENDING, FIELD_ATTEMPT: attempt, FIELD_LAST_TRY: now_datetime()})
 		frappe.db.commit()
 		try:
 			xml = self.provider.send(document)
 		except ProviderError:
 			if previous != STATUS_PENDING:
 				return STATUS_SENDING
-			return self.write_result(invoice, {FIELD_STATUS: STATUS_PENDING}, (STATUS_SENDING,))
+			current = self.lock(invoice)
+			if current[FIELD_STATUS] != STATUS_SENDING or current[FIELD_ATTEMPT] != attempt:
+				return self.release(current[FIELD_STATUS])
+			return self.write(invoice, {FIELD_STATUS: STATUS_PENDING})
 		except Exception:
 			return self.no_result(invoice)
 		try:
 			status = self.provider.status(document.ettn)
-			pdf = self.provider.pdf(document.ettn)
+			pdf = self.provider.pdf(document.ettn) if status in DELIVERED_STATUSES else None
 		except Exception:
 			return self.no_result(invoice)
+		if status not in DELIVERED_STATUSES:
+			return self.no_result(invoice)
 
+		# A parallel try may have refused meanwhile, so a known result also replaces ``Pending``.
+		# A parallel try that already wrote its result keeps it and its files.
+		current = self.lock(invoice)[FIELD_STATUS]
+		if current not in QUEUED_STATUSES:
+			return self.release(current)
 		values = {FIELD_STATUS: status}
 		for field, extension, content in ((FIELD_XML, "xml", xml), (FIELD_PDF, "pdf", pdf)):
 			attachment = self.save_file(
 				f"{document.ettn}.{extension}", content, SALES_INVOICE, invoice.name, is_private=1
 			)
 			values[field] = attachment.file_url
-		# A parallel try may have refused meanwhile, so a known result also replaces ``Pending``.
-		return self.write_result(invoice, values, QUEUED_STATUSES)
+		return self.write(invoice, values)
 
 	@staticmethod
-	def write_result(invoice, values: dict, writable: tuple[str, ...]) -> str:
-		"""Lock and read the row again after the provider call. Write only over ``writable``."""
-		current = frappe.db.get_value(SALES_INVOICE, invoice.name, FIELD_STATUS, for_update=True)
-		if current not in writable:
-			frappe.db.commit()
-			return current
+	def lock(invoice) -> dict:
+		"""Lock and read the row again after the provider call."""
+		return frappe.db.get_value(
+			SALES_INVOICE, invoice.name, [FIELD_STATUS, FIELD_ATTEMPT], as_dict=True, for_update=True
+		)
+
+	@staticmethod
+	def release(status: str) -> str:
+		frappe.db.commit()
+		return status
+
+	@staticmethod
+	def write(invoice, values: dict) -> str:
 		invoice.db_set(values)
 		frappe.db.commit()
 		return values[FIELD_STATUS]
@@ -180,13 +205,26 @@ def on_submit(doc, method=None):
 			frappe.ValidationError,
 		)
 	doc.check_permission("submit")
+	frappe.get_doc("Company", doc.company).check_permission("read")
 	service.reserve(doc)
 	frappe.db.after_commit.add(lambda: send_after_commit(doc.name))
 
 
 def send_after_commit(name: str) -> str:
-	"""Send a freshly submitted invoice. A failure leaves it in the queue for the manual retry."""
-	return retry_invoice(name)
+	"""Send a freshly submitted invoice. A failure leaves it in the queue for the manual retry.
+
+	The submit is already committed, so an error here is logged and not shown to the user.
+	"""
+	try:
+		return retry_invoice(name)
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(
+			_("The electronic document retry of this invoice failed."),
+			reference_doctype=SALES_INVOICE,
+			reference_name=name,
+		)
+		return FAILED
 
 
 def retry_invoice(name: str) -> str:
@@ -206,12 +244,12 @@ def retry_invoice(name: str) -> str:
 
 
 def queued_invoices() -> list[str]:
-	"""The oldest queued invoices the current user may submit, at most ``RETRY_BATCH``."""
+	"""The least recently tried queued invoices the user may submit, at most ``RETRY_BATCH``."""
 	names = frappe.get_list(
 		SALES_INVOICE,
 		filters={"docstatus": 1, FIELD_STATUS: ["in", QUEUED_STATUSES]},
 		pluck="name",
-		order_by="creation asc",
+		order_by=f"{FIELD_LAST_TRY} asc",
 		limit=RETRY_BATCH,
 	)
 	return [name for name in names if frappe.has_permission(SALES_INVOICE, "submit", name)]

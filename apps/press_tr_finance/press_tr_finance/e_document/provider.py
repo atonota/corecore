@@ -22,6 +22,8 @@ STATUS_REJECTED = "Rejected"
 STATUS_DROPPED = "Dropped"
 # Provider statuses after which the Sales Invoice may be cancelled.
 RESOLVED_STATUSES = frozenset({STATUS_CANCELLED, STATUS_REJECTED})
+# Provider statuses that a sent document may have. Any other answer leaves the invoice ``Sending``.
+DELIVERED_STATUSES = frozenset({STATUS_SENT, *RESOLVED_STATUSES})
 
 
 @dataclass(frozen=True)

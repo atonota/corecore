@@ -9,9 +9,7 @@ send ``POST /api/method/press_tr_finance.api.e_document.retry_e_documents``. The
 import frappe
 from frappe import _
 
-from press_tr_finance.e_document.delivery import SALES_INVOICE, queued_invoices, retry_invoice
-
-FAILED = "Failed"
+from press_tr_finance.e_document.delivery import FAILED, SALES_INVOICE, queued_invoices, retry_invoice
 
 
 @frappe.whitelist(methods=["POST"])

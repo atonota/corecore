@@ -74,8 +74,8 @@ paths:
         A submitted Sales Invoice whose e-document status is Pending or Sending waits in the
         queue. Pending means the provider refused the document or it was not sent yet. Sending
         means a send started and its result is not known, for example the connection dropped.
-        With invoice the call retries that invoice. Without it the call retries the oldest 100
-        queued invoices the caller may submit. Each retry keeps the ETTN and the document type,
+        With invoice the call retries that invoice. Without it the call retries the 100 queued
+        invoices with the oldest last try that the caller may submit. Each retry keeps the ETTN and the document type,
         locks the row and commits the Sending status with the ETTN before it calls the provider.
         The provider keeps one document per ETTN, so a retry never makes a second document. The caller needs submit permission on the Sales Invoice
         and read permission on its company and customer. The same function runs from bench
@@ -106,12 +106,15 @@ paths:
                     description: Sales Invoice name mapped to its result.
                     additionalProperties:
                       type: string
-                      enum: [Sent, Pending, Sending, Skipped, Failed]
+                      enum: [Sent, Cancelled, Rejected, Dropped, Pending, Sending, Skipped, Failed]
                       description: >-
-                        Sent, or another provider status, after a successful send. Pending when
-                        the provider refused a document that was Pending before. Sending when
-                        the send ended without a result, or the provider refused a retry of a
-                        possibly sent document; the invoice stays queued with the same ETTN. Failed
+                        Sent, Cancelled or Rejected after a successful send. A parallel try may
+                        have written its result or a cancel may have dropped the invoice meanwhile;
+                        then that status comes back. Pending when the provider refused a document
+                        that was Pending before and no later try started. Sending when the send
+                        ended without a result, the provider gave an unknown status, a later try
+                        started, or the provider refused a retry of a possibly sent document; the
+                        invoice stays queued with the same ETTN. Failed
                         when a queue run met an error on this invoice; the run goes on with the
                         others. Skipped
                         when the invoice is not queued, is not submitted or the site has no
