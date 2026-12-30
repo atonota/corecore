@@ -30,6 +30,9 @@ from platform_core.model_gateway.prompt_templates import (
 	SiteUserLocaleReader as SiteUserLocaleReader,
 )
 from platform_core.model_gateway.prompt_templates import UserLocaleReader as UserLocaleReader
+from platform_core.model_gateway.responses_auth import (
+	authenticate_request as authenticate_responses_request,
+)
 from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event

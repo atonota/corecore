@@ -59,8 +59,6 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
-	# CC-P372: a Frappe user key as a bearer value, only on the Responses endpoint of the gateway.
-	"platform_core.model_gateway.responses_auth.authenticate_request",
 	# D-19: the language check again, after a credential hook named the user.
 	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.

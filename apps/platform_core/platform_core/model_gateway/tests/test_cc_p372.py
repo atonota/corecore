@@ -8,6 +8,7 @@ The test site is "cc-p372.test". Only storage, locks and the model provider are 
 No request leaves the process. Fake key values are not real secrets.
 """
 
+import importlib
 import json
 import tempfile
 import unittest
@@ -50,6 +51,13 @@ USER_KEYS = {
 PATH = responses_auth.ENDPOINT + "/responses"
 # The contract names the dotted method. The client appends /responses to it.
 CONTRACT_PATH = responses_auth.ENDPOINT
+# The registered auth hook that runs the bearer key check. hooks.py stays as reviewed.
+AUTH_HOOK = "platform_core.ai.oauth.authenticate_request"
+
+
+def run_auth_hook():
+	"""Run the auth hook as Frappe does: by its dotted name from hooks.py."""
+	frappe.get_attr(AUTH_HOOK)()
 
 
 class FakeProvider(providers.ModelProvider):
@@ -215,6 +223,8 @@ class FlowResponsesSite:
 			(frappe, "has_permission", self.has_permission),
 			(frappe, "get_roles", lambda *args: [ROLE] if frappe.session.user == FLOW_USER else []),
 			(frappe, "get_hooks", lambda *args, **kwargs: []),
+			# Frappe resolves a hook by name only for an installed app.
+			(frappe, "get_installed_apps", lambda *args, **kwargs: ["frappe", "platform_core"]),
 			(frappe, "_", lambda text, *args, **kwargs: text),
 			(frappe, "cache", cache),
 			(gateway, "_route_targets", lambda items: [self.target]),
@@ -285,7 +295,7 @@ class FlowResponsesSite:
 		frappe.local.message_log = []
 		frappe.local.session = frappe._dict(user="Guest", sid="Guest")
 		try:
-			responses_auth.authenticate_request()
+			run_auth_hook()
 		except frappe.AuthenticationError:
 			# Frappe answers 401 before the endpoint runs.
 			return SimpleNamespace(
@@ -526,7 +536,7 @@ class FlowResponsesTests(unittest.TestCase):
 				frappe.local.flags = frappe._dict()
 				frappe.local.session = frappe._dict(user=FLOW_USER, sid=FLOW_USER)
 				with self.assertRaises(frappe.AuthenticationError):
-					responses_auth.authenticate_request()
+					run_auth_hook()
 		# Any other user keeps its key on the other paths.
 		with FlowResponsesSite():
 			builder = EnvironBuilder(method="GET", path="/api/resource/User")
@@ -534,8 +544,18 @@ class FlowResponsesTests(unittest.TestCase):
 			frappe.local.form_dict = frappe._dict()
 			frappe.local.flags = frappe._dict()
 			frappe.local.session = frappe._dict(user=OTHER_USER, sid=OTHER_USER)
-			responses_auth.authenticate_request()
+			run_auth_hook()
 			self.assertEqual(frappe.session.user, OTHER_USER)
+
+	def test_bearer_key_check_runs_once_from_a_registered_auth_hook(self):
+		hooks = importlib.import_module("platform_core.hooks")
+		self.assertEqual(hooks.auth_hooks.count(AUTH_HOOK), 1)
+		self.assertNotIn("platform_core.model_gateway.responses_auth.authenticate_request", hooks.auth_hooks)
+		# The bearer key check follows the hooks that name a user from another credential.
+		self.assertGreater(
+			hooks.auth_hooks.index(AUTH_HOOK),
+			hooks.auth_hooks.index("platform_core.access.service_keys.authenticate_request"),
+		)
 
 	def test_bearer_key_hook_ignores_other_paths(self):
 		with FlowResponsesSite():
@@ -547,7 +567,7 @@ class FlowResponsesTests(unittest.TestCase):
 			frappe.local.request = Request(builder.get_environ())
 			frappe.local.flags = frappe._dict()
 			frappe.local.session = frappe._dict(user="Guest", sid="Guest")
-			responses_auth.authenticate_request()
+			run_auth_hook()
 			self.assertEqual(frappe.session.user, "Guest")
 			self.assertFalse(responses_auth.bearer_key_used())
 

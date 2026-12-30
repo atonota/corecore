@@ -134,6 +134,7 @@ Flow ve Studio canlı ortamda kapalı kalır. Bu uç yalnız deneme sitesinde s�
 
 Uç varsayılan olarak kapalıdır. Yalnız site ayarında `model_gateway_responses_enabled` değeri JSON `true` olan site ucu açar.
 `1`, `"1"` ve `"true"` ucu açmaz. Bu değeri yalnız deneme sitesine yazın.
+Taşıyıcı anahtarı `platform_core.ai.oauth.authenticate_request` kancası okur. Bu kanca MCP jetonundan sonra geçidin denetimini çağırır. Böylece `hooks.py` ve onun güvenlik inceleme özeti değişmez.
 Kapalı sitede kanca taşıyıcı anahtarı okumaz. Bu yüzden Frappe Flow'a 401 döndürür.
 Oturum ya da `token` ile gelen çağırana uç 403 ve `responses_disabled` döndürür.
 Taşıyıcı anahtarla gelen istek sorguda, JSON gövdede ya da form gövdesinde `cmd` taşırsa kanca isteği 401 ile reddeder.
