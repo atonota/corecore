@@ -33,6 +33,8 @@ from press_tr_finance.e_document.provider import (
 SALES_INVOICE = "Sales Invoice"
 PROVIDER_KEY = "press_tr_finance_provider"
 FAKE_FAIL_KEY = "press_tr_finance_fake_fail"
+# The fake provider runs only with developer_mode or this trial site flag, never on a live site.
+TRIAL_SITE_KEY = "press_tr_finance_trial_site"
 SKIPPED = "Skipped"
 # One manual run retries at most this many queued invoices. The rest wait for the next run.
 RETRY_BATCH = 100
@@ -84,10 +86,12 @@ class EDocumentDelivery:
 	def deliver(self, invoice) -> str:
 		"""Send the reserved document once. The caller holds the row lock of ``invoice``.
 
-		``Sending`` and the ETTN are committed before the provider call. A provider error puts
-		the invoice back to ``Pending``. Any other error, for example a lost connection, leaves
-		``Sending``: the provider may have the document, so the retry sends the same ETTN.
+		``Sending`` and the ETTN are committed before the provider call. Only a ``ProviderError``
+		from ``send`` of an invoice that was ``Pending`` before this try puts it back to ``Pending``.
+		Every other error leaves ``Sending``: the provider may have the document, so the cancel
+		stays blocked and the retry sends the same ETTN.
 		"""
+		previous = invoice.get(FIELD_STATUS)
 		customer = frappe.get_doc("Customer", invoice.customer)
 		customer.check_permission("read")
 		document = EDocument(
@@ -102,20 +106,17 @@ class EDocumentDelivery:
 		frappe.db.commit()
 		try:
 			xml = self.provider.send(document)
+		except ProviderError:
+			if previous != STATUS_PENDING:
+				return STATUS_SENDING
+			return self.write_result(invoice, {FIELD_STATUS: STATUS_PENDING}, (STATUS_SENDING,))
+		except Exception:
+			return self.no_result(invoice)
+		try:
 			status = self.provider.status(document.ettn)
 			pdf = self.provider.pdf(document.ettn)
-		except ProviderError:
-			invoice.db_set(FIELD_STATUS, STATUS_PENDING)
-			frappe.db.commit()
-			return STATUS_PENDING
 		except Exception:
-			frappe.log_error(
-				_("The electronic document send ended without a result."),
-				reference_doctype=SALES_INVOICE,
-				reference_name=invoice.name,
-				defer_insert=True,
-			)
-			return STATUS_SENDING
+			return self.no_result(invoice)
 
 		values = {FIELD_STATUS: status}
 		for field, extension, content in ((FIELD_XML, "xml", xml), (FIELD_PDF, "pdf", pdf)):
@@ -123,14 +124,36 @@ class EDocumentDelivery:
 				f"{document.ettn}.{extension}", content, SALES_INVOICE, invoice.name, is_private=1
 			)
 			values[field] = attachment.file_url
+		# A parallel try may have refused meanwhile, so a known result also replaces ``Pending``.
+		return self.write_result(invoice, values, QUEUED_STATUSES)
+
+	@staticmethod
+	def write_result(invoice, values: dict, writable: tuple[str, ...]) -> str:
+		"""Lock and read the row again after the provider call. Write only over ``writable``."""
+		current = frappe.db.get_value(SALES_INVOICE, invoice.name, FIELD_STATUS, for_update=True)
+		if current not in writable:
+			frappe.db.commit()
+			return current
 		invoice.db_set(values)
 		frappe.db.commit()
-		return status
+		return values[FIELD_STATUS]
+
+	@staticmethod
+	def no_result(invoice) -> str:
+		frappe.log_error(
+			_("The electronic document send ended without a result."),
+			reference_doctype=SALES_INVOICE,
+			reference_name=invoice.name,
+			defer_insert=True,
+		)
+		return STATUS_SENDING
 
 
 def configured_provider() -> EDocumentProvider | None:
 	"""Return the provider the site config names. Only ``fake`` exists in this app."""
 	if frappe.conf.get(PROVIDER_KEY) != "fake":
+		return None
+	if not (frappe.conf.get("developer_mode") or frappe.conf.get(TRIAL_SITE_KEY)):
 		return None
 	from frappe.utils.pdf import get_pdf
 
@@ -151,6 +174,11 @@ def on_submit(doc, method=None):
 	service = delivery()
 	if service is None:
 		return
+	if doc.get("is_return"):
+		frappe.throw(
+			_("A return invoice can not be sent as an electronic document yet. Do not submit it."),
+			frappe.ValidationError,
+		)
 	doc.check_permission("submit")
 	service.reserve(doc)
 	frappe.db.after_commit.add(lambda: send_after_commit(doc.name))

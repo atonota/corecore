@@ -10,7 +10,9 @@ info:
     e-document provider. Failed sends stay queued until retry_e_documents runs. The
     e-document fields are read-only: a save that changes them is refused. A Sales Invoice
     whose e-document was sent, or may have been sent, can not be cancelled until the provider
-    shows the e-document as cancelled or rejected.
+    shows the e-document as cancelled or rejected. The fake provider runs only on a site with
+    developer_mode or press_tr_finance_trial_site. A return invoice (is_return) is refused at
+    submit and is not sent.
 security:
   - apiToken: []
 paths:
@@ -104,11 +106,14 @@ paths:
                     description: Sales Invoice name mapped to its result.
                     additionalProperties:
                       type: string
-                      enum: [Sent, Pending, Sending, Skipped]
+                      enum: [Sent, Pending, Sending, Skipped, Failed]
                       description: >-
                         Sent, or another provider status, after a successful send. Pending when
-                        the provider refused the document again. Sending when the send ended
-                        without a result; the invoice stays queued with the same ETTN. Skipped
+                        the provider refused a document that was Pending before. Sending when
+                        the send ended without a result, or the provider refused a retry of a
+                        possibly sent document; the invoice stays queued with the same ETTN. Failed
+                        when a queue run met an error on this invoice; the run goes on with the
+                        others. Skipped
                         when the invoice is not queued, is not submitted or the site has no
                         provider.
               examples:

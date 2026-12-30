@@ -51,14 +51,20 @@ Sahte sağlayıcıyı site ayarıyla açın:
 bench --site cc-p211.localhost set-config press_tr_finance_provider fake
 ```
 
+Sahte sağlayıcı yalnız `developer_mode` ya da `press_tr_finance_trial_site` ayarı açık olan sitede çalışır.
+Canlı sitede bu ayarlar kapalıdır. Orada uygulama sahte belge göndermez.
+İade faturası (`is_return`) henüz e-belge olarak gönderilmez. Sunucu onayı açık bir hatayla reddeder.
+
 Ayar yoksa uygulama belge göndermez. Hata denemek için `press_tr_finance_fake_fail` ayarını `1` yapın.
 
 ### Yeniden deneme kuyruğu
 
 Uygulama ETTN değerini onaylama işleminde kaydeder. Gönderim, onay kaydı tamamlanınca başlar.
 Uygulama sağlayıcıyı çağırmadan önce “Sending” durumunu ve ETTN değerini kaydeder.
-Sağlayıcı belgeyi reddederse durum “Pending” olur.
-Bağlantı cevap gelmeden koparsa durum “Sending” kalır. Sağlayıcı belgeyi almış olabilir.
+Sağlayıcı belgeyi reddederse ve fatura bu denemeden önce “Pending” ise durum “Pending” olur.
+Öteki her hatada durum “Sending” kalır. Sağlayıcı belgeyi almış olabilir. Bu durumda iptal durur.
+Örneğin bağlantı cevap gelmeden koparsa ya da durum veya PDF sorusu hata verirse böyle olur.
+Uygulama sonucu yazmadan önce satırı kilitler ve yeniden okur. Paralel bir denemenin sonucunu ezmez.
 “Pending” ve “Sending” durumundaki faturalar kuyruğu oluşturur.
 Kuyruğu zamanlanmış bir iş çalıştırmaz. Kuyruğu elle başlatın:
 
@@ -69,6 +75,7 @@ bench --site cc-p211.localhost execute press_tr_finance.api.e_document.retry_e_d
 Aynı işlem `POST /api/method/press_tr_finance.api.e_document.retry_e_documents` ucunda çalışır.
 `invoice` alanı verilirse yalnız o fatura denenir.
 Alan verilmezse işlem en eski 100 faturayı dener. Kalan faturalar sonraki çalıştırmayı bekler.
+Bir faturanın hatası, örneğin yetki hatası, turu durdurmaz. O fatura sonuçta “Failed” olur ve hata günlüğe yazılır.
 Yeniden deneme aynı ETTN değerini kullanır ve belgeyi bir kez gönderir.
 Kullanıcının faturada onaylama izni olmalıdır.
 

@@ -29,7 +29,7 @@ APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP))
 
 from press_tr_finance import hooks  # noqa: E402
-from press_tr_finance.e_document.provider import FakeProvider  # noqa: E402
+from press_tr_finance.e_document.provider import FakeProvider, ProviderError  # noqa: E402
 
 PREFIX = "custom_ptf_"
 
@@ -83,7 +83,8 @@ class EDocumentTests(unittest.TestCase):
 			company=self.company.name,
 			customer=self.customer.name,
 		)
-		self.conf = {"press_tr_finance_provider": "fake"}
+		self.conf = {"press_tr_finance_provider": "fake", "developer_mode": 1}
+		self.others = []
 		self.files = []
 		self.user = "accountant@example.test"
 		self.provider = FakeProvider(lambda html: b"%PDF-test " + html.encode())
@@ -114,11 +115,9 @@ class EDocumentTests(unittest.TestCase):
 
 		def get_doc(doctype, name, for_update=False):
 			test.locks.append((doctype, name, for_update))
-			return {
-				"Sales Invoice": test.invoice,
-				"Customer": test.customer,
-				"Company": test.company,
-			}[doctype]
+			if doctype == "Sales Invoice":
+				return test.sales_invoice(name)
+			return {"Customer": test.customer, "Company": test.company}[doctype]
 
 		def get_list(doctype, filters, pluck, order_by, limit):
 			test.list_limits.append(limit)
@@ -130,7 +129,7 @@ class EDocumentTests(unittest.TestCase):
 
 			return [
 				getattr(row, pluck)
-				for row in [test.invoice]
+				for row in [test.invoice, *test.others]
 				if all(matches(row, key, expected) for key, expected in filters.items())
 			]
 
@@ -145,10 +144,14 @@ class EDocumentTests(unittest.TestCase):
 
 		def get_value(doctype, name, fieldname, as_dict=False, for_update=False):
 			test.locks.append((doctype, name, for_update))
-			row = {"Sales Invoice": test.invoice}[doctype]
+			row = {"Sales Invoice": test.sales_invoice(name)}[doctype]
+			if isinstance(fieldname, str):
+				return row.get(fieldname)
 			return {field: row.get(field) for field in fieldname}
 
-		frappe.db = SimpleNamespace(after_commit=AfterCommit(), commit=commit, get_value=get_value)
+		frappe.db = SimpleNamespace(
+			after_commit=AfterCommit(), commit=commit, get_value=get_value, rollback=lambda: None
+		)
 		frappe.log_error = lambda *args, **kwargs: test.errors.append((args, kwargs))
 		frappe.throw = throw
 		frappe.get_doc = get_doc
@@ -177,6 +180,9 @@ class EDocumentTests(unittest.TestCase):
 			"frappe.utils.file_manager": file_manager,
 			"frappe.utils.pdf": pdf,
 		}
+
+	def sales_invoice(self, name):
+		return next(row for row in [self.invoice, *self.others] if row.name == name)
 
 	def hook(self, event):
 		path = hooks.doc_events["Sales Invoice"][event]
@@ -427,6 +433,108 @@ class EDocumentTests(unittest.TestCase):
 			self.submit()
 		self.assertEqual(committed_at_send[0][PREFIX + "ettn"], self.field("ettn"))
 		self.assertEqual(self.field("e_document_status"), "Sent")
+
+	def drop_connection_on_send(self):
+		send = self.provider.send
+
+		def receive_then_drop(document):
+			send(document)
+			raise ConnectionResetError("connection lost before the answer")
+
+		with patch.object(self.provider, "send", side_effect=receive_then_drop):
+			self.submit()
+
+	def test_refused_retry_after_a_send_without_result_keeps_sending_and_blocks_cancel(self):
+		self.drop_connection_on_send()
+		self.provider.fail = True
+		self.assertEqual(self.retry_endpoint()(), {"ACC-SINV-SAMPLE-1": "Sending"})
+		self.assertEqual(self.field("e_document_status"), "Sending")
+		with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
+			self.cancel()
+		self.assertEqual(self.invoice.docstatus, 1)
+
+	def test_status_or_pdf_error_after_a_successful_send_keeps_sending(self):
+		for method in ("status", "pdf"):
+			with self.subTest(method=method):
+				self.invoice = Record(
+					doctype="Sales Invoice",
+					name=f"ACC-SINV-SAMPLE-{method}",
+					docstatus=1,
+					company=self.company.name,
+					customer=self.customer.name,
+				)
+				failure = ProviderError("provider is busy")
+				with patch.object(self.provider, method, side_effect=failure):
+					self.submit()
+				self.assertIn(self.field("ettn"), self.provider.sent)
+				self.assertEqual(self.field("e_document_status"), "Sending")
+				with self.assertRaisesRegex(Refused, "being sent or its result is not known yet"):
+					self.cancel()
+				self.assertEqual(self.invoice.docstatus, 1)
+
+	def test_refused_send_does_not_overwrite_a_parallel_send_result(self):
+		self.provider.fail = True
+		self.submit()
+		self.provider.fail = False
+		retry = self.retry_endpoint()
+		send = self.provider.send
+
+		def parallel_send_then_refuse(document):
+			# A second retry runs while this one waits for the provider and succeeds.
+			with patch.object(self.provider, "send", side_effect=send):
+				self.assertEqual(retry(invoice="ACC-SINV-SAMPLE-1"), {"ACC-SINV-SAMPLE-1": "Sent"})
+			raise ProviderError("duplicate request")
+
+		with patch.object(self.provider, "send", side_effect=parallel_send_then_refuse):
+			retry(invoice="ACC-SINV-SAMPLE-1")
+		self.assertEqual(self.field("e_document_status"), "Sent")
+		self.assertEqual(list(self.provider.sent), [self.field("ettn")])
+		with self.assertRaisesRegex(Refused, "was sent"):
+			self.cancel()
+
+	def test_fake_provider_runs_only_on_a_developer_or_trial_site(self):
+		del self.conf["developer_mode"]
+		self.submit()
+		self.provider_class.assert_not_called()
+		self.assertEqual(self.invoice.db_set_calls, [])
+		self.conf["press_tr_finance_trial_site"] = 1
+		self.submit()
+		self.assertEqual(self.field("e_document_status"), "Sent")
+
+	def test_return_invoice_is_refused_with_a_clear_error(self):
+		self.invoice.is_return = 1
+		with self.assertRaisesRegex(Refused, "return invoice"):
+			self.submit()
+		self.assertEqual(self.invoice.db_set_calls, [])
+		self.assertEqual(self.provider.received, [])
+
+	def test_queue_reports_a_failing_invoice_and_retries_the_rest(self):
+		self.provider.fail = True
+		self.submit()
+		blocked = self.invoice
+		self.invoice = Record(
+			doctype="Sales Invoice",
+			name="ACC-SINV-SAMPLE-2",
+			docstatus=1,
+			company="Other Company Ltd",
+			customer=self.customer.name,
+		)
+		self.submit()
+		self.others = [blocked]
+		self.provider.fail = False
+		retry = self.retry_endpoint()
+		get_doc = sys.modules["frappe"].get_doc
+
+		def company_denied(doctype, name, for_update=False):
+			if doctype == "Company" and self.locks[-1][1] == blocked.name:
+				raise PermissionDenied("read")
+			return get_doc(doctype, name, for_update)
+
+		with patch.object(sys.modules["frappe"], "get_doc", side_effect=company_denied):
+			retried = retry()
+		self.assertEqual(retried, {"ACC-SINV-SAMPLE-2": "Sent", blocked.name: "Failed"})
+		self.assertEqual(blocked.get(PREFIX + "e_document_status"), "Pending")
+		self.assertEqual(len(self.errors), 1)
 
 
 if __name__ == "__main__":
