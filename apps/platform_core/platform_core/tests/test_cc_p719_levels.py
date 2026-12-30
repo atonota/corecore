@@ -143,10 +143,9 @@ class TestHigherLevelWins(unittest.TestCase):
 		Guard(port).before_migrate()
 		summary = Guard(port).after_migrate()
 		self.assertEqual([row for row in port.stored_properties if row["property"] == "permlevel"], [])
-		self.assertIn(
-			{"doctype": DOCTYPE, "fieldname": FIELD, "property": "permlevel", "before": 1, "after": 2},
-			summary["app_settings"],
-		)
+		# The standard level 2 is in place and no level is written, so the history records none.
+		recorded = [*summary["app_settings"], *summary["preserved_properties"]]
+		self.assertEqual([row for row in recorded if row["property"] == "permlevel"], [])
 
 	def test_cc_p719_release_raising_a_tenant_field_level_is_kept(self) -> None:
 		bench = TrialBench(self)

@@ -184,64 +184,69 @@ def setters_before(snapshot: dict, key: tuple, live: list[dict]) -> list[dict]:
 	return [dict(row) for row in snapshot["field_setters"] if (row["doctype"], row["fieldname"]) == key]
 
 
-def _level(rows: list[dict]) -> int | None:
+def setter_level(rows: list[dict]) -> int | None:
 	return next((cint(row["value"]) for row in rows if row["property"] == "permlevel"), None)
 
 
-def level_rule(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> tuple[int, int, int]:
-	"""The one rule of a field level: the tenant's level, the level that wins and the level in place.
+def level_snapshot(port, fields: list[dict], adopted: list) -> list[dict]:
+	"""The level in effect before the upgrade of each tracked field, its own and its standard level.
 
-	The tenant's level is its setter, or its Custom Field without one; an adopted field keeps the
-	higher of both. The release raises it with a higher field level or a new setter in this upgrade.
-	A fixture or a `custom/*.json` record that ships a level writes it in every upgrade, so the
-	higher of that level and the tenant's wins. Only a level the tenant lowers while the release
-	ships none, or ships a lower one, stays as the tenant set it.
+	The level in effect is the permlevel Property Setter, or the field's own level without one:
+	the Custom Field's level, or the standard level of a field a DocField adopted earlier.
 	"""
-	field, old, new = cint(field_row.get("permlevel")), _level(before), _level(live)
-	tenant = max(field, old or 0) if adopted or old is None else old
-	written = max(release if release > field else 0, 0 if new is None or new == old else new)
-	# After the write: an adopted field has the standard level, a Custom Field the higher field level.
-	current = release if adopted else (max(field, release) if new is None else new)
-	return tenant, max(tenant, written), current
-
-
-def level_setting(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> int | None:
-	"""The permlevel Property Setter `level_rule` writes, or None when the level is in place."""
-	_tenant, target, current = level_rule(field_row, before, live, release, adopted)
-	return None if target == current else target
-
-
-def adopted_levels(port, snapshot: dict, desired: dict, level_keys: set) -> list[list[str]]:
-	"""Keep the level of the fields a standard DocField adopted in an earlier upgrade.
-
-	A fixture or a `custom/*.json` record writes its level again in each upgrade; `level_setting`
-	decides the level from the snapshot of the setters. Returns the fields that are still standard.
-	"""
-	kept = []
-	for doctype, fieldname in snapshot.get("adopted_fields", ()):
+	levels = []
+	for doctype, fieldname, row in [*((row["dt"], row["fieldname"], row) for row in fields), *((*key, None) for key in adopted)]:
 		standard = port.standard_docfield(doctype, fieldname)
-		if standard is None:
-			continue
-		kept.append([doctype, fieldname])
-		live = port.field_setter_rows(doctype, fieldname)
-		release = cint(standard.get("permlevel"))
-		level = level_setting({"permlevel": release}, setters_before(snapshot, (doctype, fieldname), live), live, release, adopted=False)
-		if level is not None:
-			level_keys.add((doctype, fieldname, "permlevel"))
-			desired[(doctype, fieldname, "permlevel")] = {
-				"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "value": str(level)
-			}
-	return kept
+		standard = None if standard is None else cint(standard.get("permlevel"))
+		own = cint(standard) if row is None else cint(row.get("permlevel"))
+		setter = setter_level(port.field_setter_rows(doctype, fieldname))
+		levels.append({"doctype": doctype, "fieldname": fieldname, "level": own if setter is None else setter, "field": own, "standard": standard})
+	return levels
 
 
-def level_record(field_row: dict, release_level: object, levels: tuple[int, int, int], preserved: list, app_settings: list) -> None:
-	"""Record the level `level_rule` decided for an adopted field: the release's or the tenant's."""
-	tenant, target, _current = levels
-	entry = {"doctype": field_row["dt"], "fieldname": field_row["fieldname"], "property": "permlevel"}
-	if target > tenant:
-		app_settings.append({**entry, "before": tenant, "after": target})
-	elif tenant and not same_setting(tenant, release_level):
-		preserved.append({**entry, "before": release_level, "after": tenant})
+class LevelKeeper:
+	"""The one rule of a field level: an upgrade does not lower the level in effect before it.
+
+	The target is the highest of the level before, the level after and a field level the release
+	raises above the one before, or any when the field becomes standard now. A target above the
+	level in place gets one permlevel setter; only a written one is recorded. So a release cannot
+	lower a level it gave, the admin can; a level a release ships in every upgrade comes back.
+	"""
+
+	def __init__(self, snapshot: dict, desired: dict, preserved: list, app_settings: list) -> None:
+		self._levels = {(row["doctype"], row["fieldname"]): row for row in snapshot.get("levels", ())}
+		self._desired, self._preserved, self._app_settings = desired, preserved, app_settings
+		self.records: dict[tuple[str, str, str], tuple[list, dict]] = {}
+
+	def keep(self, doctype: str, fieldname: str, live: list[dict], level: int, standard: bool = True, deleted: bool = False) -> None:
+		"""`level`: the standard or, not `standard`, the synced level; `deleted`: no setter is in place."""
+		prior, setter = self._levels.get((doctype, fieldname)), setter_level(live)
+		after = level if setter is None else setter
+		in_place = level if deleted else after
+		if prior is None:
+			return
+		before = prior["standard" if standard else "field"]
+		target = max(cint(prior["level"]), after, level if before is None or level > before else 0)
+		if target <= in_place:
+			return
+		key = (doctype, fieldname, "permlevel")
+		self._desired[key] = {"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "value": str(target)}
+		entry = {"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "before": in_place, "after": target}
+		self.records[key] = (self._preserved if target == cint(prior["level"]) else self._app_settings, entry)
+
+	def keep_adopted(self, port, adopted: list) -> list[list[str]]:
+		"""Keep the level of the fields a DocField adopted earlier; return the ones still standard."""
+		kept = []
+		for doctype, fieldname in adopted:
+			if (standard := port.standard_docfield(doctype, fieldname)) is not None:
+				kept.append([doctype, fieldname])
+				self.keep(doctype, fieldname, port.field_setter_rows(doctype, fieldname), cint(standard.get("permlevel")))
+		return kept
+
+	def written(self, key: tuple[str, str, str]) -> None:
+		"""Record a level setter `ensure_tenant_property` wrote."""
+		if key in self.records:
+			self.records[key][0].append(self.records[key][1])
 
 
 def adopted_setters(adopted: dict, before: list[dict], live: list[dict]) -> tuple[list[dict], dict, set]:
@@ -249,7 +254,7 @@ def adopted_setters(adopted: dict, before: list[dict], live: list[dict]) -> tupl
 
 	A setter of the tenant wins over the release's setter of the same property; the release keeps
 	its type, options and length. Returns the rows to write back, the field as the release brings
-	it and the properties the tenant set with a setter. `level_setting` writes the level.
+	it and the properties the tenant set with a setter. `LevelKeeper` decides the level.
 	"""
 	tenant = {row["property"]: row for row in before if row["property"] not in SETTER_PROPERTIES}
 	rows = {row["property"]: row for row in live}
@@ -267,7 +272,7 @@ def adopted_settings(
 	`release` is the field as the release brings it, with the setters it synced. A setting the
 	release brings and the tenant never set, such as a new `reqd` or a label setter, stays active
 	and goes into `app_settings`. A setting in `restored` came back as the tenant's own Property
-	Setter, which wins. `level_setting` writes the level and `level_record` records it.
+	Setter, which wins. `LevelKeeper` decides the level.
 	"""
 	doctype, fieldname = field_row["dt"], field_row["fieldname"]
 	label = str(field_row.get("label") or "").strip()

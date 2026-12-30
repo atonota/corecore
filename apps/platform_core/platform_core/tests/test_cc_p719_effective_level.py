@@ -7,9 +7,9 @@
 3. A hidden setting that is already in place is not recorded as dropped.
 
 Eighth review: a fixture or a `custom/*.json` record of the release ships a lower level of the field.
-4. The level of `level_setting` is written over the fixture lock, in two upgrades in a row.
+4. The level of `target_level` is written over the fixture lock, in two upgrades in a row.
 5. A field the standard DocField adopted keeps its level in the next upgrade too.
-6. The history records the level `level_setting` keeps, not the level the release brings.
+6. The history records the level `target_level` keeps, not the level the release brings.
 """
 
 from __future__ import annotations
