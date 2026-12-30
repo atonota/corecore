@@ -24,6 +24,7 @@ GIT = str(Path(GIT_PATH).absolute()) if GIT_PATH else None
 
 APP_PREFIXES = {
     "erpnext_bridge": "ERB",
+    "hrms_bridge": "HRB",
     "platform_core": "PLT",
     "press_tr": "PTR",
     "press_tr_finance": "PTF",
