@@ -27,7 +27,7 @@ HUF_HOOK = "platform_core.ai.huf_specialist.declare"
 TURKISH_MESSAGE = "ITEM-396 stok ve onay ak\u0131\u015f\u0131 durumu nedir?"
 OK_REPLY = {"run_id": "run-1", "status": "completed", "output_text": "Ready"}
 # Made-up personal values: a TCKN, a mobile number and an IBAN.
-RAW_PII = ("10000000146", "0532 123 45 67", "TR33 0006 1005 1978 6457 8413 26")
+RAW_PII = ("10000000146", "0532 000 00 01", "TR33 0006 1005 1978 6457 8413 26")
 
 
 def _load_p364():
