@@ -24,12 +24,15 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p357.
 import copy
 import hashlib
 import hmac
+import importlib
 import json
 import sys
 import time
 import unittest
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 
 from iyzico_stubs import FakeResponse, load_file
@@ -67,11 +70,17 @@ class FakePaddle:
 		self.tax_cents = "7600"
 		# A discount code that the buyer typed on Paddle's page.
 		self.discount_cents = "0"
+		# Paddle's own fee for the payment. Paddle reports it in the transaction totals.
+		self.fee_cents = "2030"
+		# A request that does not answer in time.
+		self.timeout = False
 
 	def post(self, url, headers=None, **options):
 		path = url.removeprefix(PADDLE_URL)
 		body = json.loads(options["data"])
 		self.calls.append(("POST", path, body, headers or {}))
+		if self.timeout:
+			raise sys.modules["requests"].RequestException("read timed out")
 		if path != "/transactions":
 			return FakeResponse({"error": {"code": "not_found"}}, 404)
 		transaction_id = f"txn_01j{len(self.transactions) + 1:023d}"
@@ -95,7 +104,12 @@ class FakePaddle:
 		answer["data"].update(id=transaction_id, status=self.status, custom_data=sent["custom_data"])
 		paid = str(int(subtotal) - int(self.discount_cents) + int(self.tax_cents))
 		answer["data"]["details"]["totals"].update(
-			subtotal=subtotal, discount=self.discount_cents, tax=self.tax_cents, total=paid, grand_total=paid
+			subtotal=subtotal,
+			discount=self.discount_cents,
+			tax=self.tax_cents,
+			total=paid,
+			grand_total=paid,
+			fee=self.fee_cents,
 		)
 		return FakeResponse(answer)
 
@@ -143,6 +157,23 @@ class PaddleCase(PaymentMethodsCase):
 			custom_data={"conversation_id": conversation_id, "team": record["team"], "plan": record["plan"]},
 		)
 		return json.dumps(body).encode()
+
+	def adjustment(self, conversation_id, action="refund"):
+		body = {
+			"event_id": "evt_01jzzzzzzzzzzzzzzzzzzzzzz2",
+			"event_type": "adjustment.created",
+			"data": {
+				"id": "adj_01jzzzzzzzzzzzzzzzzzzzzzz1",
+				"action": action,
+				"status": "approved",
+				"transaction_id": self.payments()[conversation_id]["token"],
+			},
+		}
+		return json.dumps(body).encode()
+
+	def remove_conf(self, key):
+		self.fake.conf.pop(key)
+		self.fake_frappe.conf = type(self.fake_frappe.conf)(**self.fake.conf)
 
 	def post_webhook(self, raw, signature=None):
 		self.fake.request.body = raw
@@ -298,10 +329,142 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		self.fake.conf["paddle_base_url"] = "https://paddle.attacker.example.test"
 		self.fake_frappe.conf = type(self.fake_frappe.conf)(**self.fake.conf)
 
+		# A site setting with another address is not ready, so Paddle is not offered.
 		with self.assertRaises(self.paddle.PaddleUnavailableError):
+			self.paddle.settings()
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
 			self.checkout()
 
 		self.assertEqual(self.payments(), {})
+		self.assertEqual(self.paddle_server.calls, [])
+
+	def test_missing_base_url_never_falls_back_to_the_sandbox(self):
+		# A live site without an address must not open the sandbox, where a test card pays.
+		self.remove_conf("paddle_base_url")
+
+		with self.assertRaises(self.paddle.PaddleUnavailableError):
+			self.paddle.settings()
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
+			self.checkout()
+
+		self.assertEqual(self.paddle_server.calls, [])
+
+	def test_paddle_checkout_needs_the_billing_address(self):
+		self.fake.records["Team"]["team-a"]["billing_address"] = None
+		self.fake.commit()
+
+		with self.assertRaises(Exception) as caught:
+			self.checkout()
+
+		self.assertIn("billing address", str(caught.exception))
+		self.assertEqual(self.paddle_server.calls, [])
+		self.assertEqual(self.payments(), {})
+
+	def test_paddle_timeout_keeps_the_record_and_a_retry_works(self):
+		self.paddle_server.timeout = True
+
+		with self.assertRaises(self.paddle.PaddleUnavailableError) as caught:
+			self.checkout()
+
+		self.assertEqual(caught.exception.http_status_code, 503)
+		(record,) = self.payments().values()
+		self.assertIsNone(record.get("token"))
+		self.paddle_server.timeout = False
+		form = self.checkout()
+		self.assertEqual(self.payments()[form["conversation_id"]]["token"], form["token"])
+		self.assertEqual(len(self.paddle_calls("POST")), 2)
+
+	def test_two_notices_at_the_same_time_open_one_right(self):
+		# Both notices pass the first status check before either one commits.
+		form = self.checkout()
+		raw = self.notification(form["conversation_id"])
+		self.paddle.FINAL_STATES = ()
+
+		first = self.post_webhook(raw)
+		second = self.post_webhook(raw)
+
+		self.assertEqual((first["status"], second["status"]), ("SUCCESS", "SUCCESS"))
+		self.assertEqual(len(self.periods()), 1)
+		self.assertEqual(len(self.fake.mails), 1)
+
+	def test_usd_record_keeps_the_lira_rate_and_the_paddle_fee(self):
+		self.fake.records["PTR Exchange Rate"] = {
+			"rate-1": {"source": "TCMB", "rate_date": self.fake_frappe.utils.getdate(), "rate": "35.1234"}
+		}
+		self.fake.commit()
+		form = self.checkout()
+
+		self.post_webhook(self.notification(form["conversation_id"]))
+
+		record = self.payments()[form["conversation_id"]]
+		self.assertEqual(Decimal(str(record["exchange_rate"])), Decimal("35.1234"))
+		self.assertEqual(record["transaction_fee"], Decimal("20.30"))
+		self.assertEqual(record["transaction_net"], Decimal("379.70"))
+
+	def test_operator_run_settles_paddle_payment_with_paddle(self):
+		form = self.checkout()
+		name = form["conversation_id"]
+		for rows in (self.fake.records, self.fake.committed):
+			rows["PTR Iyzico Payment Record"][name]["creation"] -= timedelta(days=1)
+
+		report = self.iyzico.reconcile_payments()
+
+		self.assertEqual(report["settled"], [name])
+		# iyzico is never asked about a Paddle transaction.
+		self.assertEqual(self.server.calls, [])
+		self.assertEqual(len(self.paddle_calls("GET")), 1)
+		self.assertEqual(len(self.periods()), 1)
+
+	def test_refund_and_chargeback_notices_alert_the_operator(self):
+		self.fake.records["Has Role"] = {
+			"role-1": {"role": "System Manager", "parenttype": "User", "parent": "ops@example.test"}
+		}
+		self.fake.commit()
+		form = self.checkout()
+		self.post_webhook(self.notification(form["conversation_id"]))
+
+		for action in ("refund", "chargeback"):
+			with self.subTest(action):
+				answer = self.post_webhook(self.adjustment(form["conversation_id"], action))
+				self.assertEqual(answer, {"processed": True, "replayed": False, "alerted": True})
+		self.assertEqual(len(self.fake.errors), 2)
+		alerts = [mail for mail in self.fake.mails if mail["recipients"] == ["ops@example.test"]]
+		self.assertEqual(len(alerts), 2)
+
+	def test_paid_period_lets_the_trial_site_move_to_the_plan(self):
+		# Paddle keeps no card for press_tr. The paid period of the plan is the proof.
+		trial_upgrade = importlib.import_module("press_tr.trial_upgrade")
+		self.fake.records["Site Plan"]["press-tr-trial"] = {"enabled": 1, "is_trial_plan": 1}
+		self.fake.commit()
+		self.fake_frappe.get_roles = lambda user=None: ["Press User"]
+		site = SimpleNamespace(name="site-a", team="team-a", plan="press-tr-trial")
+		self.assertTrue(trial_upgrade.needs_card(site, PLAN))
+		form = self.checkout()
+
+		self.post_webhook(self.notification(form["conversation_id"]))
+
+		self.assertFalse(trial_upgrade.needs_card(site, PLAN))
+		# The paid period opens only its own plan.
+		self.assertTrue(trial_upgrade.needs_card(site, "press-tr-growth"))
+
+
+class PaddleNotSetUp(PaddleCase):
+	"""Without the Paddle keys a team abroad pays as before CC-P357, with iyzico."""
+
+	def setUp(self):
+		super().setUp()
+		self.remove_conf("paddle_api_key")
+
+	def test_paddle_is_not_listed_without_its_keys(self):
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
+			self.list_methods(market="DE")
+
+	def test_team_abroad_still_pays_with_iyzico(self):
+		for key, fields in ((REQUEST_ID, {}), (OTHER_REQUEST_ID, {"market": "TR", "method": "card"})):
+			with self.subTest(fields):
+				form = self.start(key=key, plan=PLAN, details=DETAILS, **fields)
+				self.assertEqual(self.payments()[form["conversation_id"]]["currency"], "TRY")
+		self.assertEqual(len(self.initialize_calls()), 2)
 		self.assertEqual(self.paddle_server.calls, [])
 
 
@@ -332,6 +495,17 @@ class InvalidSignatureIsRefused(PaddleCase):
 			self.assertEqual(caught.exception.http_status_code, 401)
 
 		self.assert_nothing_changed(name)
+
+	def test_malformed_signature_header_gets_401_not_500(self):
+		form = self.checkout()
+		raw = self.notification(form["conversation_id"])
+		now = int(time.time())
+		for header in (f"ts={now};h1=\u011f\u011f", "ts=\u00b2;h1=00", f"ts={now};h1=" + "A" * 64):
+			with self.subTest(header), self.assertRaises(self.iyzico.InvalidSignatureError) as caught:
+				self.post_webhook(raw, header)
+			self.assertEqual(caught.exception.http_status_code, 401)
+
+		self.assert_nothing_changed(form["conversation_id"])
 
 	def test_signed_notice_for_another_transaction_is_refused(self):
 		form = self.checkout()
@@ -398,6 +572,9 @@ class TurkishCustomerStaysWithIyzico(PaddleCase):
 
 		self.assertEqual(self.paddle_server.calls, [])
 		self.assertEqual(self.payments(), {})
+		# The old panel request of a Russian team still pays with iyzico.
+		form = self.start(key=OTHER_REQUEST_ID, plan=PLAN, details=DETAILS)
+		self.assertEqual(self.payments()[form["conversation_id"]]["currency"], "TRY")
 
 
 if __name__ == "__main__":

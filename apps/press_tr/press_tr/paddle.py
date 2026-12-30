@@ -13,6 +13,9 @@
 - ``handle_notification`` checks the ``Paddle-Signature`` header before it reads or writes a
   record: HMAC-SHA256 with the notification secret over ``<ts>:<raw body>``. A wrong or old
   signature gets 401. A signed notification for another payment gets 422.
+- A refund or a chargeback (``adjustment.*``) is logged and mailed to the operators. The plan right
+  stays: an operator decides.
+- ``paddle_base_url`` has no default. Without it, or without a key, Paddle is not offered.
 - After a valid notification the server asks Paddle for the transaction again and applies only
   that answer (``PaymentService.confirm``). The payment record is locked there, so a repeated
   notification opens no second period and sends no second email. The plan right opens with the
@@ -31,7 +34,8 @@ from decimal import Decimal, InvalidOperation
 import frappe
 import requests
 
-from press_tr import iyzico, terms
+from press_tr import exchange_rates, iyzico, terms
+from press_tr.billing_address import BillingAddress
 from press_tr.payment_providers import (
 	FAILED,
 	FINAL_STATES,
@@ -60,6 +64,9 @@ TRANSACTION_ID = re.compile(r"txn_[0-9a-z]{26}")
 # Paddle's "paid" and "completed" both mean that the money was taken.
 PAID_STATES = ("paid", "completed")
 NOTICE_EVENTS = ("transaction.paid", "transaction.completed", "transaction.canceled")
+ADJUSTMENT_EVENTS = ("adjustment.created", "adjustment.updated")
+SIGNATURE_TIME = re.compile(r"[0-9]{1,12}")
+SIGNATURE_HASH = re.compile(r"[0-9a-f]{64}")
 # The tax category every Paddle account may use without approval.
 TAX_CATEGORY = "standard"
 
@@ -80,7 +87,8 @@ def unavailable(error=None):
 def settings():
 	api_key = getattr(frappe.conf, "paddle_api_key", None)
 	secret = getattr(frappe.conf, "paddle_webhook_secret", None)
-	base_url = getattr(frappe.conf, "paddle_base_url", None) or SANDBOX_BASE_URL
+	# No default: a live site without the address must not fall back to the sandbox.
+	base_url = getattr(frappe.conf, "paddle_base_url", None)
 	if not api_key or not secret or base_url not in ALLOWED_BASE_URLS:
 		raise PaddleUnavailableError(frappe._("This payment method is not set up.", context="press_tr"))
 	return api_key, secret, base_url
@@ -181,10 +189,18 @@ class PaddleProvider(PaymentProvider):
 	methods = frozenset({"card"})
 	currency = CURRENCY
 
+	def ready(self) -> bool:
+		try:
+			settings()
+		except PaddleUnavailableError:
+			return False
+		return True
+
 	def start_payment(self, request: PaymentRequest) -> dict:
 		settings()
 		# CC-P214: without the contract acceptance no record is written and Paddle is not called.
 		accepted = self.accept_terms(request)
+		BillingAddress(frappe.db).require_for_checkout(request.team)
 		filters = {"team": request.team, "idempotency_key": request.idempotency_key}
 		name = iyzico.find_payment(filters)
 		inserted = name is None
@@ -267,14 +283,19 @@ class PaddleProvider(PaymentProvider):
 		totals = details.get("totals") if isinstance(details, dict) else None
 		# The subtotal less a discount from Paddle's page is the price without Paddle's tax.
 		# It must equal the price we asked for, so a discounted payment goes to "Review".
-		subtotal = None
+		subtotal = fee = None
 		if isinstance(totals, dict):
 			subtotal = from_cents(totals.get("subtotal")) - from_cents(totals.get("discount") or "0")
+			fee = from_cents(totals["fee"]) if totals.get("fee") is not None else None
 		plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "plan")
+		# SA-11: the US dollar to lira rate of the day. Unknown stays empty, never 1.
+		rate = exchange_rates.current_rate()
 		return PaymentState(
 			status=SUCCESS,
 			amount=subtotal,
 			currency=transaction.get("currency_code"),
+			fee=fee,
+			exchange_rate=rate["rate"] if rate else None,
 			# A plan from another payment gives no payment id, so the payment goes to "Review".
 			payment_id=transaction_id if custom.get("plan") == plan else None,
 		)
@@ -285,9 +306,9 @@ def read_signature(header) -> tuple[int, list[str]]:
 	timestamp, signatures = None, []
 	for part in header.split(";") if isinstance(header, str) else ():
 		key, _sep, part_text = part.strip().partition("=")
-		if key == "ts" and part_text.isdigit():
+		if key == "ts" and SIGNATURE_TIME.fullmatch(part_text):
 			timestamp = int(part_text)
-		elif key == "h1" and part_text:
+		elif key == "h1" and SIGNATURE_HASH.fullmatch(part_text):
 			signatures.append(part_text)
 	if timestamp is None or not signatures:
 		raise invalid_signature()
@@ -319,6 +340,8 @@ def read_notification(raw, header) -> dict:
 def handle_notification(raw, header) -> dict:
 	"""Process one Paddle notification. A payment that already ended is not processed again."""
 	body = read_notification(raw, header)
+	if body.get("event_type") in ADJUSTMENT_EVENTS:
+		return alert_adjustment(body["data"])
 	if body.get("event_type") not in NOTICE_EVENTS:
 		return {"processed": False, "replayed": False}
 	transaction = body["data"]
@@ -336,3 +359,21 @@ def handle_notification(raw, header) -> dict:
 		return {"processed": True, "replayed": True}
 	status = PaymentService.default().confirm(name)
 	return {"processed": True, "replayed": False, "status": status}
+
+
+def alert_adjustment(adjustment) -> dict:
+	"""A refund or a chargeback of a Paddle payment. The operators get an error log and an email."""
+	transaction_id = adjustment.get("transaction_id")
+	name = None
+	if isinstance(transaction_id, str):
+		name = iyzico.find_payment({"token": transaction_id, "provider": PROVIDER})
+	title = frappe._("Paddle refund or chargeback", context="press_tr")
+	message = frappe._(
+		"Paddle reported {0} for payment {1}. Check the plan right of the team.", context="press_tr"
+	).format(str(adjustment.get("action")), name or str(transaction_id))
+	frappe.log_error(
+		title=title, message=message, reference_doctype=iyzico.PAYMENT_DOCTYPE, reference_name=name
+	)
+	exchange_rates._mail_admins(title, message)
+	frappe.db.commit()
+	return {"processed": True, "replayed": False, "alerted": True}

@@ -284,9 +284,18 @@ class PaddleWebhookAccessTests:
 		self.assertEqual(self.periods(), {})
 
 	def test_paddle_webhook_foreign_data_denied(self):
-		# A signed notification that names another team's payment changes nothing.
+		# A signed notification of team A that names team B's payment changes nothing.
 		form = self.checkout()
+		self.fake.records["Team"]["team-b"] = {
+			"user": "other@example.test",
+			"billing_address": "address-b",
+			"country": "Germany",
+		}
+		self.fake.records["Address"]["address-b"] = {"country": "Germany"}
+		self.fake.commit()
+		self.customer.team = "team-b"
 		other = self.start(key=str(uuid.uuid4()), plan=self.PLAN, market="DE", method="card")
+		self.assertEqual(self.payments()[other["conversation_id"]]["team"], "team-b")
 		body = json.loads(self.notification(form["conversation_id"]))
 		body["data"]["custom_data"]["conversation_id"] = other["conversation_id"]
 

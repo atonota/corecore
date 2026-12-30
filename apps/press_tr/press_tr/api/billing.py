@@ -153,13 +153,13 @@ def start_plan_checkout(
 		raise iyzico.PaymentMismatchError(
 			frappe._("The payment details are not valid.", context="press_tr")
 		)
-	if market is None and method is None:
-		market, method = team_market(team.name), DEFAULT_METHOD
 	service = PaymentService.default()
+	if market is None and method is None:
+		market, method = team_market(team.name, service), DEFAULT_METHOD
 	# The method check comes before the price and the details, so a closed method writes nothing.
 	provider = service.provider_for(market, method)
 	# CC-P357: the team's country decides the market, so a team in Turkey cannot pick Paddle.
-	require_team_market(team.name, market)
+	require_team_market(team.name, market, service)
 	price = plan_price(plan, provider.currency)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
 	if existing:

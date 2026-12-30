@@ -781,6 +781,8 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 
 	The return value lists the record names: ``settled`` became or already were "SUCCESS",
 	``failed`` turned "Failed", ``pending`` still wait and ``review`` need an operator.
+	CC-P357: a payment of another provider, for example Paddle, is never sent to iyzico. Its own
+	provider answers through ``PaymentService.confirm``.
 	"""
 	cutoff = frappe.utils.now_datetime() - timedelta(minutes=older_than_minutes)
 	report = {"settled": [], "failed": [], "pending": [], "review": []}
@@ -788,11 +790,14 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 	waiting = frappe.get_all(
 		PAYMENT_DOCTYPE,
 		filters={"status": "Pending", "token": ["is", "set"], "creation": ["<", cutoff]},
-		fields=["name", "token"],
+		fields=["name", "token", "provider"],
 		order_by="creation asc",
 		limit=RECONCILE_BATCH,
 	)
 	for row in waiting:
+		if row.get("provider") not in (None, "", "iyzico"):
+			report[confirm_with_provider(row["name"])].append(row["name"])
+			continue
 		try:
 			transition = settle_payment(row["token"], row["name"])
 		except (IyzicoUnavailableError, PaymentMismatchError):
@@ -809,6 +814,18 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 			report["pending"].append(row["name"])
 	report["review"].extend(review_second_payments(cutoff))
 	return report
+
+
+def confirm_with_provider(name) -> str:
+	"""Settle one payment of another provider. Return the report list of its result."""
+	from press_tr.payment_providers import PaymentService
+
+	try:
+		status = PaymentService.default().confirm(name)
+	except frappe.ValidationError:
+		# The provider did not answer, answered for another payment or is not set up. It waits.
+		return "pending"
+	return {"SUCCESS": "settled", "Failed": "failed", "Review": "review"}.get(status, "pending")
 
 
 def review_second_payments(cutoff):

@@ -294,14 +294,17 @@ paths:
                   type: string
                 event_type:
                   type: string
-                  description: Press acts on transaction.paid, transaction.completed and transaction.canceled. Other events are answered without work.
+                  description: Press acts on transaction.paid, transaction.completed and transaction.canceled. adjustment.created and adjustment.updated (refund or chargeback) are logged and mailed to every System Manager; the plan right stays. Other events are answered without work.
                 data:
                   type: object
-                  required: [id, custom_data]
+                  required: [id]
                   properties:
                     id:
                       type: string
-                      description: The Paddle transaction id that Press stored when the payment started.
+                      description: The Paddle transaction id that Press stored when the payment started. For an adjustment, the adjustment id.
+                    transaction_id:
+                      type: string
+                      description: Only in an adjustment. The Paddle transaction id of the refunded or charged back payment.
                     custom_data:
                       type: object
                       required: [conversation_id]
@@ -326,11 +329,14 @@ paths:
                         type: boolean
                       replayed:
                         type: boolean
+                      alerted:
+                        type: boolean
+                        description: True when a refund or chargeback was reported to the operators.
                       status:
                         type: string
                         enum: [Pending, SUCCESS, Failed, Review]
         "401":
-          description: The signature or the body is not valid.
+          description: The signature header is missing, malformed, old or wrong, or the body is not valid.
         "422":
           description: The notification does not match a Paddle payment of Press.
         "429":
@@ -341,7 +347,7 @@ paths:
     post:
       operationId: reconcileIyzicoPayments
       summary: Compare the waiting card payments with iyzico.
-      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.
+      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record. A payment of another provider, for example Paddle (CC-P357), is never sent to iyzico; its own provider answers.
       security:
         - deskSession: []
       requestBody:
@@ -453,7 +459,7 @@ paths:
                   description: The market code, for example TR. Send it together with method. It must be the ISO code of the team's country; a team without a country pays only in TR (CC-P357). Without both fields Press uses the team's market and the card method.
                 method:
                   type: string
-                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods. Outside TR and RU the card method goes to Paddle (CC-P357). Press then takes the US dollar price of the Site Plan record and returns the address of Paddle's own checkout page.
+                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods. Outside TR and RU the card method goes to Paddle (CC-P357) only when the Paddle key, notification secret and address are set. Press then takes the US dollar price of the Site Plan record and returns the address of Paddle's own checkout page. Without these settings the team pays in TR with iyzico.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -867,7 +873,7 @@ paths:
       x-frappe-original: [billing.payment_methods]
       operationId: listPaymentMethods
       summary: List the open payment methods of one market.
-      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. This operation changes nothing. One user may read 600 lists in 3600 seconds.
+      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. Another country code lists the Paddle card method only when Paddle is set up (CC-P357). This operation changes nothing. One user may read 600 lists in 3600 seconds.
       security:
         - pressSession: []
       parameters:

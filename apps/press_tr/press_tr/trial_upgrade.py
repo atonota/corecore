@@ -16,11 +16,14 @@ call receives it. ``set_plan`` keeps Press's dashboard whitelist because this cl
 override it.
 
 An operator (``System Manager``) may move a site without a card, as with the Enterprise plan.
+
+CC-P357: Paddle keeps the card, press_tr stores none. A paid period of the same plan that covers
+today (CC-P174) counts like a stored card, so the team does not pay twice.
 """
 
 import frappe
 
-from press_tr import iyzico, plans
+from press_tr import entitlement, iyzico, plans
 
 CHECKOUT_METHOD = "billing.start_plan_checkout"
 RESPONSE_KEY = "card_required"
@@ -55,12 +58,18 @@ def has_stored_card(team) -> bool:
 	return bool(frappe.get_all(iyzico.STORED_CARD_DOCTYPE, filters={"team": team}, pluck="name", limit=1))
 
 
+def has_paid_period(team, plan) -> bool:
+	right = entitlement.current(team)
+	return bool(right) and right["plan"] == plan
+
+
 def needs_card(site, plan, has_card=has_stored_card) -> bool:
 	if plans.OPERATOR_ROLE in frappe.get_roles():
 		return False
 	if not is_trial_plan(site.plan) or is_trial_plan(plan):
 		return False
-	return not any(has_card(team) for team in billing_teams(site.team))
+	teams = billing_teams(site.team)
+	return not any(has_card(team) or has_paid_period(team, plan) for team in teams)
 
 
 class TrialUpgradeCardPolicy:

@@ -20,6 +20,8 @@ Each provider names the ``currency`` of its price. Paddle takes the US dollar pr
 The market of a payment is the ISO code of the team's "Country" (``team_market``). A team without
 a country pays only in ``TR``. A request with another market gets 422 ``PaymentMarketMismatch``, so
 a team in Turkey or Russia cannot move its payment to Paddle.
+A provider that is not set up (``PaymentProvider.ready``) is not offered in ``other_markets``. A
+country without a ready provider pays in ``TR`` with iyzico, as before CC-P357.
 
 iyzico keeps its own signed notification and its own settlement (``press_tr.iyzico``). For an
 iyzico payment ``confirm`` uses that settlement, so the right is written in one place only.
@@ -103,6 +105,9 @@ class PaymentState:
 	amount: Decimal | None = None
 	currency: str | None = None
 	payment_id: str | None = None
+	# SA-11: the provider's fee and the rate to TRY. A provider in lira keeps 0 and 1.
+	fee: Decimal | None = Decimal("0.00")
+	exchange_rate: Decimal | None = Decimal(1)
 
 
 class PaymentProvider(ABC):
@@ -112,6 +117,10 @@ class PaymentProvider(ABC):
 	methods: frozenset[str] = frozenset()
 	# CC-P357: the currency of the plan price this provider takes.
 	currency: str = iyzico.CURRENCY
+
+	def ready(self) -> bool:
+		"""Whether the site has the settings of this provider. Paddle needs its keys and address."""
+		return True
 
 	def __init__(self, name: str):
 		# The name in the method catalog. The payment record keeps it.
@@ -166,16 +175,21 @@ def market_code(market) -> str:
 	return market.strip().upper() if isinstance(market, str) else ""
 
 
-def team_market(team: str) -> str:
-	"""CC-P357: the market of the team, from the ISO code of its "Country". ``TR`` when unknown."""
+def team_market(team: str, service: PaymentService | None = None) -> str:
+	"""CC-P357: the market of the team, from the ISO code of its "Country".
+
+	``TR`` when the country is unknown or no provider of its market is ready.
+	"""
 	country = frappe.db.get_value("Team", team, "country")
 	code = market_code(frappe.db.get_value("Country", country, "code")) if country else ""
-	return code if MARKET_CODE.fullmatch(code) else DEFAULT_MARKET
+	if code != DEFAULT_MARKET and not (service or PaymentService.default()).market_ready(code):
+		return DEFAULT_MARKET
+	return code
 
 
-def require_team_market(team: str, market) -> str:
+def require_team_market(team: str, market, service: PaymentService | None = None) -> str:
 	"""Refuse a market that is not the team's market. The team's country decides the provider."""
-	expected = team_market(team)
+	expected = team_market(team, service)
 	if market_code(market) != expected:
 		refuse(
 			PaymentMarketMismatchError,
@@ -201,11 +215,12 @@ class MethodCatalog:
 		setting = json.loads(path.read_text(encoding="utf-8"))
 		return cls(setting["markets"], setting.get("other_markets"))
 
-	def methods(self, market) -> tuple[str, list[tuple[str, str]]]:
+	def methods(self, market, ready=None) -> tuple[str, list[tuple[str, str]]]:
+		"""``ready`` tells whether a provider is set up. Only ready providers serve ``other_markets``."""
 		code = market_code(market)
 		rows = self.markets.get(code)
 		if rows is None and MARKET_CODE.fullmatch(code):
-			rows = self.other_markets
+			rows = [row for row in self.other_markets if ready is None or ready(row[1])]
 		if not rows:
 			refuse(
 				PaymentMarketClosedError,
@@ -271,15 +286,32 @@ class PaymentService:
 	def default(cls) -> PaymentService:
 		return cls(MethodCatalog.from_file(), ProviderRegistry.from_conf())
 
+	def methods(self, market) -> tuple[str, list[tuple[str, str]]]:
+		return self.catalog.methods(market, self.provider_ready)
+
+	def provider_ready(self, name: str) -> bool:
+		try:
+			return self.registry.get(name).ready()
+		except PaymentProviderUnavailableError:
+			return False
+
+	def market_ready(self, market) -> bool:
+		"""Whether a ready provider serves the market. A closed market is not ready."""
+		code = market_code(market)
+		if not MARKET_CODE.fullmatch(code):
+			return False
+		rows = self.catalog.markets.get(code, self.catalog.other_markets)
+		return any(self.provider_ready(provider) for _method, provider in rows)
+
 	def open_methods(self, market) -> dict:
-		code, rows = self.catalog.methods(market)
+		code, rows = self.methods(market)
 		return {
 			"market": code,
 			"methods": [{"method": method, "provider": provider} for method, provider in rows],
 		}
 
 	def provider_for(self, market, method) -> PaymentProvider:
-		code, rows = self.catalog.methods(market)
+		code, rows = self.methods(market)
 		names = dict(rows)
 		if not isinstance(method, str) or method not in names:
 			refuse(
@@ -342,14 +374,15 @@ class PaymentService:
 				frappe.db.set_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "status", REVIEW)
 				frappe.db.commit()
 				return REVIEW
+			fee = iyzico.money(state.fee) if state.fee is not None else None
 			frappe.db.set_value(
 				iyzico.PAYMENT_DOCTYPE,
 				conversation_id,
 				{
 					"transaction_amount": paid,
-					"transaction_fee": Decimal("0.00"),
-					"transaction_net": paid,
-					"exchange_rate": Decimal(1),
+					"transaction_fee": fee,
+					"transaction_net": paid - fee if fee is not None else None,
+					"exchange_rate": state.exchange_rate,
 					"amount_paid": paid,
 					"payment_id": state.payment_id,
 					"status": SUCCESS,
