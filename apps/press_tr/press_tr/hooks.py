@@ -94,6 +94,8 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 	# CC-P218: the suspension and archival periods in "Press Settings".
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	# CC-P358: the isolation tier of each "Site".
+	"press_tr.isolation_tier.sync_site_fields",
 	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
@@ -107,6 +109,7 @@ after_migrate = [
 	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	"press_tr.isolation_tier.sync_site_fields",
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
@@ -306,6 +309,8 @@ doc_events = {
 		"validate": [
 			"press_tr.lifecycle_periods.validate_settings",
 			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+			# CC-P761: real tenant erasure stays off until its three parts work.
+			"press_tr.press_identity.tenant_erasure.validate_real_erasure_setting",
 		]
 	},
 	# CC-P349: every credit movement carries its accounting class from "Press Settings".
@@ -329,7 +334,11 @@ doc_events = {
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
 	# CC-P189: a saved Active site, or a saved settings job, ends the company site setup request.
 	"Site": {
-		"validate": "press_tr.backup_keys.validate_site_keys",
+		# CC-P358: a blank isolation tier is tier 1.
+		"validate": [
+			"press_tr.backup_keys.validate_site_keys",
+			"press_tr.isolation_tier.validate_site_tier",
+		],
 		"on_update": [
 			"press_tr.setup_wizard.start_setup_wizard",
 			"press_tr.site_setup.settle_site_setup",
@@ -421,6 +430,8 @@ override_whitelisted_methods = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CC-P290: a team admin reads the open payment methods of a market.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 	# CW-P40: a team owner lists the open support requests of the own teams.
 	"support.list_access": "press_tr.api.support_requests.list_open_requests",
 	# CW-P47: the panel band reads the service announcements.

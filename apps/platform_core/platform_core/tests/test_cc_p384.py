@@ -381,7 +381,9 @@ class AccountingTrialSite:
 		doc: object = None,
 		user: str | None = None,
 		throw: bool = False,
+		ignore_share_permissions: bool = False,
 	) -> bool:
+		# This site shares no record, so `ignore_share_permissions` changes nothing here (CC-P387).
 		caller = user or self.user
 		allowed = ptype in self.permissions.get(caller, {}).get(doctype, set())
 		if allowed and doc is not None:

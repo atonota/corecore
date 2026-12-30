@@ -223,6 +223,14 @@ class ListFiles(unittest.TestCase):
         present = {path.name for path in SETTINGS.iterdir()}
         self.assertEqual(present, {target.list_file for target in settings.LISTS.values()})
 
+    def test_identity_sync_example_shows_an_address_the_service_accepts(self):
+        # identity-sync stops at start when Keycloak has a plain http address other than localhost.
+        entries = {entry.key: entry for entry in settings.parse_list(
+            DEPLOY / "settings/identity-sync.production.env.example")}
+        for key in ("IDENTITY_SYNC_KEYCLOAK_PUBLIC_URL", "IDENTITY_SYNC_KEYCLOAK_INTERNAL_URL"):
+            with self.subTest(key=key):
+                self.assertTrue(entries[key].value.strip("<>").startswith("https://"), entries[key].value)
+
     def test_keycloak_list_is_the_one_of_the_keycloak_folder(self):
         # One list only: the Keycloak tests read identity/keycloak/production.env.example too.
         link = SETTINGS / settings.LISTS["keycloak"].list_file

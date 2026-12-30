@@ -327,8 +327,8 @@ paths:
     post:
       x-frappe-original: [billing.start_plan_checkout]
       operationId: startPlanCheckout
-      summary: Start the card payment of one paid plan for your team.
-      description: The team owner or a team admin picks a paid self service plan (CC-P173). The team comes from the session. Payment requires a saved billing address in the same country as the team. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds. The request must carry the accepted contract texts. The team record keeps the version, the moment and the IP address of each text (CC-P214).
+      summary: Start the payment of one paid plan for your team.
+      description: The team owner or a team admin picks a paid self service plan (CC-P173) and an open payment method of a market (CC-P290). The team comes from the session. Payment requires a saved billing address in the same country as the team. Press reads the Turkish lira price from the Site Plan record of the plan and ignores any amount in the request. Press writes one PTR Iyzico Payment Record before it asks iyzico for the payment form (contracts/idempotency.md section 8). The Idempotency-Key header carries the request number. A repeated request with the same number returns the same form, keeps the first price and opens no second payment record. iyzico's own page asks for the card, so Press never receives or stores card data. One user may start 30 payments in 3600 seconds. The request must carry the accepted contract texts. The team record keeps the version, the moment and the IP address of each text (CC-P214).
       security:
         - pressSession: []
       parameters:
@@ -380,6 +380,12 @@ paths:
                   type: boolean
                   default: true
                   description: Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.
+                market:
+                  type: string
+                  description: The market code, for example TR. Send it together with method. Without both fields Press uses the TR market and the card method.
+                method:
+                  type: string
+                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -416,7 +422,7 @@ paths:
         "417":
           description: The contract texts were not accepted, or the marketing answer is not valid. Press opened no payment.
         "422":
-          description: The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.
+          description: The plan cannot be paid online, the return address is not on the panel, the same number was sent with another plan, or the market or the method is closed. A closed market or method also returns payment_error with the code PaymentMarketClosed or PaymentMethodClosed.
         "429":
           description: The user reached the payment start limit. Press opened no payment.
         "503":
@@ -788,6 +794,67 @@ paths:
           description: The plan cannot be paid online, or card_prefix is not exactly six digits.
         "429":
           description: The user reached the installment options limit.
+  /api/method/press_tr.api.billing.list_payment_methods:
+    post:
+      x-frappe-original: [billing.payment_methods]
+      operationId: listPaymentMethods
+      summary: List the open payment methods of one market.
+      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. This operation changes nothing. One user may read 600 lists in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [market]
+              properties:
+                market:
+                  type: string
+                  description: The market code, for example TR. Press trims it and writes it in capital letters.
+      responses:
+        "200":
+          description: The open payment methods of the market.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [market, methods]
+                    properties:
+                      market:
+                        type: string
+                      methods:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [method, provider]
+                          properties:
+                            method:
+                              type: string
+                              description: The method code that start_plan_checkout takes.
+                            provider:
+                              type: string
+                              description: The provider name that serves the method.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "422":
+          description: The market has no open payment method. payment_error carries the code PaymentMarketClosed and the open markets.
+        "429":
+          description: The user reached the method list limit.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -2163,7 +2230,7 @@ paths:
                         enum: [legal_hold, not_due, reopened, site_not_archived]
                         description: Why nothing was deleted.
         "403":
-          description: The caller is not a System Manager.
+          description: The caller is not a System Manager, or real tenant erasure is turned off in Press Settings. Nothing is erased.
         "417":
           description: The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.
   /api/method/press_tr.api.disk_quota.check_disk_quota:

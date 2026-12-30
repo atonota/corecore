@@ -1,0 +1,8 @@
+{
+	"markets": {
+		"TR": [
+			{"method": "card", "provider": "iyzico"},
+			{"method": "installment", "provider": "iyzico"}
+		]
+	}
+}

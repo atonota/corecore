@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364, CC-P365, CC-P367, CC-P368: bench-free CI tests.
+"""G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364, CC-P365, CC-P367, CC-P368, CC-P377, CC-P429: bench-free CI tests.
 
 The files are the privacy, model gateway, plan quota, support session and subscription tests.
-CC-P355 adds the check of the machine translation drafts.
+CC-P355 adds the check of the machine translation drafts. CC-P429 adds their human review.
+CC-P376 adds the router that takes a figure question to a report.
 """
 
 import importlib.util
@@ -14,6 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "ai/tests/test_cc_p376.py",
+    "ai/tests/test_cc_p377.py",
     "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
@@ -32,6 +35,7 @@ BENCH_FREE_TESTS = (
     "tests/test_cc_p369.py",
     "tests/test_cc_p402.py",
     "tests/test_cc_p410.py",
+    "tests/test_cc_p429.py",
     "tests/test_public_01.py",
     "tests/test_public_06.py",
 )

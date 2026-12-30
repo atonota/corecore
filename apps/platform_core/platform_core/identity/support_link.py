@@ -16,6 +16,7 @@ Any other value ends the request with 403, so an unverified id never reaches the
 After the check, every document that the request inserts, changes, renames or deletes gets one
 append-only ``Activity Log`` row that names the support session. The rows are in the same
 transaction as the change. The header gives no permission. A read request ignores it.
+A background job that the request starts keeps the link (`support_jobs`).
 """
 
 import json
@@ -65,6 +66,28 @@ def check_request() -> None:
 	):
 		support_session.deny()
 	frappe.local.plt_support_link = _verified_link(claimed.strip())
+
+
+def stored_link(record_name: str) -> SupportLink:
+	"""Return the link of a support session that a request verified before (`support_jobs`).
+
+	This does not check whether the session is still open. The link is a fact of the past, it gives no
+	permission, and the audit row of the write must name the operator also after the session ended.
+	"""
+	record = frappe.db.get_value(
+		support_session.SUPPORT_SESSION_DOCTYPE,
+		record_name,
+		["name", "consent", "operator_issuer", "operator_subject"],
+		as_dict=True,
+	)
+	if not record:
+		support_session.deny()
+	return SupportLink(
+		record_name=record["name"],
+		consent=record["consent"],
+		operator_issuer=record["operator_issuer"],
+		operator_subject=record["operator_subject"],
+	)
 
 
 def _is_customer_session() -> bool:

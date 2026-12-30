@@ -51,8 +51,10 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-work-calendar.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-closed-language.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-translation-review.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-party-address.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |

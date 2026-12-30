@@ -95,6 +95,10 @@ def ensure_fields(app_name: str | None = None) -> None:
 	import frappe
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
+	if app_name is None:
+		from platform_core.identity import support_automation
+
+		support_automation.ensure_fields()
 	if app_name is not None and app_name != "helpdesk":
 		return
 	if not frappe.db.exists("DocType", SUPPORT_TICKET_DOCTYPE):

@@ -561,8 +561,6 @@ Deletion Date,Data di eliminazione,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Fine del periodo di conservazione. La chiusura non elimina i dati.,PTR Organization Closure,needs_review
 Pending Backups,Backup in sospeso,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Siti in attesa della verifica del backup esterno.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Conservazione alla chiusura dell'organizzazione (giorni),Press Settings,needs_review
-Set a positive closure retention period.,Impostare un periodo di conservazione alla chiusura positivo.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Team Press della organizzazione chiusa.,PTR Organization Closure,needs_review
 Organization ID,ID organizzazione,PTR Organization Closure,needs_review
@@ -637,7 +635,6 @@ Compare the waiting card payments with iyzico.,Confronta con iyzico i pagamenti 
 Only payments older than this many minutes are asked.,Vengono interrogati solo i pagamenti più vecchi di questo numero di minuti.,press_tr.openapi,needs_review
 "Payment record names of this run, in the settled, failed, pending and review lists.","Nomi dei record di pagamento di questa esecuzione, negli elenchi regolati, falliti, in sospeso e in revisione.",press_tr.openapi,needs_review
 The age is not a whole number of minutes.,L'età non è un numero intero di minuti.,press_tr.openapi,needs_review
-Start the card payment of one paid plan for your team.,Avvia il pagamento con carta di un piano a pagamento per il tuo team.,press_tr.openapi,needs_review
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Il nome di un Site Plan self service aperto e a pagamento, ad esempio press-tr-starter.",press_tr.openapi,needs_review
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","I campi iyzico di acquirente, indirizzo e ritorno. Press conserva solo questi quattro campi. L'indirizzo di ritorno deve essere un indirizzo https sull'host del pannello. Senza di esso Press usa l'indirizzo del pannello.",press_tr.openapi,needs_review
 Ignored. Press always uses the price of the Site Plan record.,Ignorato. Press usa sempre il prezzo del record Site Plan.,press_tr.openapi,needs_review
@@ -646,7 +643,6 @@ The name of the payment record. get_checkout_status reads it.,Il nome del record
 The iyzico form token.,Il token del modulo iyzico.,press_tr.openapi,needs_review
 The iyzico page that asks for the card.,La pagina iyzico che richiede la carta.,press_tr.openapi,needs_review
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Un'altra richiesta con lo stesso numero sta chiedendo ora il modulo a iyzico. Inviare di nuovo lo stesso numero tra poco.,press_tr.openapi,needs_review
-"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Il piano non può essere pagato online, l'indirizzo di ritorno non è sul pannello oppure lo stesso numero è stato inviato con un altro piano.",press_tr.openapi,needs_review
 The user reached the payment start limit. Press opened no payment.,L'utente ha raggiunto il limite di avvio dei pagamenti. Press non ha aperto alcun pagamento.,press_tr.openapi,needs_review
 Read the last state of one payment of your team.,Leggi l'ultimo stato di un pagamento del tuo team.,press_tr.openapi,needs_review
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Il proprietario del team o un amministratore del team legge lo stato memorizzato di un pagamento (CC-P173). Pending significa che iyzico non ha ancora confermato il pagamento. SUCCESS significa che il pagamento è regolato. Failed significa che iyzico ha rifiutato il pagamento, quindi l'utente ricomincia con una nuova Idempotency-Key. Review significa che la risposta di iyzico non corrispondeva al pagamento, quindi il team non ha ricevuto nulla e un operatore lo verifica. Il pagamento di un altro team riceve la stessa risposta 404 di un pagamento sconosciuto. Questa operazione non modifica nulla. Un utente può leggere 600 stati in 3600 secondi.",press_tr.openapi,needs_review
@@ -887,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Nome del record PTR Organi
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Il risultato della cancellazione. Erased è false e viene indicato un motivo quando non è stato eliminato nulla.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Nome del record firmato PTR Tenant Erasure.,press_tr.openapi,needs_review
 Why nothing was deleted.,Motivo per cui non è stato eliminato nulla.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Il chiamante non è un System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Il nome della chiusura manca, la chiusura non esiste, l'account di servizio amministratore Keycloak non è impostato oppure Keycloak ha rifiutato una richiesta.",press_tr.openapi,needs_review
 Your card payment did not go through,Il pagamento con carta non è andato a buon fine,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Non è stato possibile prelevare {0} TRY dalla vostra carta salvata per la fattura {1}. Riproveremo. Potete anche pagare dalla pagina di fatturazione.,press_tr,needs_review

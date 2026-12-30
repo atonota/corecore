@@ -728,6 +728,7 @@ paths:
 
         Only the “System Manager” and “Tenant Admin” roles call this endpoint.
         The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+        A support session that acts as the tenant administrator gets 403 too.
         Every other caller gets 403. The document route of the type stays closed
         to the “Tenant Admin” role.
         The page leaves out the conversation digest, the client text and the argument hash.
@@ -797,6 +798,7 @@ paths:
         Frappe writes these audit rows. The endpoint reads them. It changes no record.
         Each row has the same columns, whatever its type.
         A “Version” row names the changed fields only. The old and new values stay in the record.
+        A support session that acts as the tenant administrator gets 403 here.
 
         Only the company administrator calls this endpoint: the “System Manager” and
         “Tenant Admin” roles. The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
@@ -893,6 +895,7 @@ paths:
         When more rows match, the endpoint gets 400 and the caller narrows the filters.
 
         Same callers as `list_audit_records`. Every other caller gets 403.
+        A support session that acts as the tenant administrator gets 403 here too.
         The endpoint allows 20 calls a minute for each user.
       security:
         - frappeSession: []

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""HTTP checks for the terms acceptance endpoints and the panel gate (CC-P215).
+"""HTTP checks for the terms acceptance endpoints and the panel gate (CC-P215, CC-P294).
 
 The user signs in through the real Keycloak callback. Only Keycloak itself is faked. The terms
-version, the users and the subjects are made up. Each test removes its own versions and records.
+version, the company, the users and the subjects are made up. Each test removes its own records.
 """
 
 import frappe
@@ -10,6 +10,7 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity.terms_acceptance import (
 	ACCEPTANCE_DOCTYPE,
+	COMPANY_DOCTYPE,
 	CURRENT_TERMS_ID,
 	VERSION_DOCTYPE,
 	publish_version,
@@ -22,6 +23,7 @@ ACCEPT = METHOD + "accept_terms"
 PANEL_CALL = "/api/method/frappe.auth.get_logged_user"
 AYSE_SUB = "sub-cc-p215-ayse"
 MEHMET_SUB = "sub-cc-p215-mehmet"
+TEST_COMPANY = "Terms HTTP Test Company"
 
 
 class TestTermsAcceptanceHttp(FrappeAPITestCase):
@@ -31,8 +33,30 @@ class TestTermsAcceptanceHttp(FrappeAPITestCase):
 		h.ensure_user(h.AYSE)
 		h.ensure_user(h.MEHMET)
 		frappe.set_user("Administrator")
+		self._old_default_company = frappe.db.get_default(COMPANY_DOCTYPE)
+		self.ensure_company()
 		self.clear_terms()
+		self.addCleanup(self.cleanup_company)
 		self.addCleanup(self.clear_terms)
+		h.refresh()
+
+	@staticmethod
+	def ensure_company():
+		if not frappe.db.exists(COMPANY_DOCTYPE, TEST_COMPANY):
+			company = frappe.get_doc(
+				doctype=COMPANY_DOCTYPE,
+				company_name=TEST_COMPANY,
+				abbr="THC",
+				default_currency="TRY",
+				country="Türkiye",
+			)
+			company.name = TEST_COMPANY
+			company.db_insert()
+		frappe.db.set_default(COMPANY_DOCTYPE, TEST_COMPANY)
+
+	def cleanup_company(self):
+		frappe.db.set_default(COMPANY_DOCTYPE, self._old_default_company)
+		frappe.db.delete(COMPANY_DOCTYPE, {"name": TEST_COMPANY})
 		h.refresh()
 
 	@staticmethod
@@ -43,7 +67,15 @@ class TestTermsAcceptanceHttp(FrappeAPITestCase):
 		h.refresh()
 
 	def publish(self, version: str):
-		publish_version(CURRENT_TERMS_ID, version)
+		for locale in ("tr", "en-GB"):
+			publish_version(
+				CURRENT_TERMS_ID,
+				version,
+				jurisdiction="TR",
+				locale=locale,
+				document_type="terms_of_use",
+				text=f"Sample terms {version} {locale}. Not legal content.",
+			)
 		h.refresh()
 
 	def signed_in(self, subject: str, email: str):
@@ -89,10 +121,11 @@ class TestTermsAcceptanceHttp(FrappeAPITestCase):
 		with h.SiteSettings(), h.jwks_patch():
 			self.publish("2026-12-01")
 			ayse = self.signed_in(AYSE_SUB, h.AYSE)
-			response = self.accept(ayse, "2026-12-01", user=MEHMET_SUB)
-		# The record carries the subject of the session, never the subject of the parameter.
+			response = self.accept(ayse, "2026-12-01", user=MEHMET_SUB, jurisdiction="GB", country="GB")
+		# The record carries the session subject and the company country, never client parameters.
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.json["message"]["user"], AYSE_SUB)
+		self.assertEqual(response.json["message"]["jurisdiction"], "TR")
 		self.assertEqual(self.records(MEHMET_SUB), 0)
 
 	def test_cc_p215_accept_new_version_and_twice(self):
