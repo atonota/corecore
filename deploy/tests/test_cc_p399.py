@@ -23,7 +23,7 @@ SUITE_PACKAGES = (
     "msgpack==1.2.4",
     "pycrdt==0.14.8",
     "pydenticon==0.3.1",
-    "pymupdf==1.27.2.2",
+    "pymupdf==v1.27.2.2",
     "tantivy==0.26.2",
     "webauthn==2.8.0",
     "wrapt==1.17.3",
