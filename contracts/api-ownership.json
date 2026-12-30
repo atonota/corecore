@@ -3578,6 +3578,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr_finance.api.e_document.retry_e_documents",
+      "app": "press_tr_finance",
+      "file": "apps/press_tr_finance/press_tr_finance/api/e_document.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "tr_localization.api.exchange.import_rates",
       "app": "tr_localization",
       "file": "apps/tr_localization/tr_localization/api/exchange.py",

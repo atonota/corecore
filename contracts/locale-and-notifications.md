@@ -113,6 +113,52 @@ Bu kural e-postaya ve uygulama bildirimine uygulanır. Tarih ve sayı da seçile
 
 Kullanıcı bağlayıcı bir metni kabul edince sistem yeni bir kayıt yazar. Şema `contracts/terms_acceptance.schema.json` dosyasıdır.
 
+### Koşul sürümü
+
+Bağlayıcı metin bir ülke ve bir dil için yayımlanır. Bu kayda koşul sürümü denir. Şemadaki yeri `$defs.terms_version` bölümüdür.
+
+Koşul sürümü şu alanları taşır:
+
+| Alan | Anlamı |
+| --- | --- |
+| `terms_id` | Koşulun kimliği. Örneğin `terms-of-use` |
+| `terms_version` | Metnin sürümü. Yeni metin yeni sürüm alır |
+| `jurisdiction` | Metnin bağlı olduğu ülke. İki büyük harfle yazılır. Örneğin `TR` |
+| `locale` | Metnin dili. Örneğin `tr` ya da `en-GB` |
+| `document_type` | Metnin türü |
+| `text_sha256` | Metnin SHA-256 özeti. Sunucu bu özeti yayında hesaplar |
+
+SHA-256 özeti, metinden hesaplanan 64 karakterlik bir parmak izidir. Metnin tek harfi değişse özet de değişir.
+
+Metnin türü dört değerden biridir:
+
+- `terms_of_use`: kullanım koşulu
+- `data_processing_agreement`: veri işleme sözleşmesi
+- `imprint`: künye
+- `accessibility_statement`: erişilebilirlik beyanı
+
+Sunucu yayımlanmış sürümün metnini değiştirmez ve silmez. Metin değişecekse yeni bir sürüm yayımlanır. Aynı sürüm başka bir metinle yayımlanmak istenirse sunucu bunu reddeder. Bu durumda eski özet geçerli kalır.
+
+Metnin içeriğini hukuk danışmanı yazar. Bu sözleşme yalnız metnin nasıl saklandığını anlatır.
+
+### Metin seçimi
+
+Ülke, şirket kaydındaki ülkeden okunur. İstemciden gelen ülkeye güvenilmez. Sunucu metni bu ülkeye ve seçilen dile göre seçer. Sıra şöyledir:
+
+1. Sunucu o ülkede seçilen dildeki metni arar.
+2. Metin yoksa aynı ana dildeki metni arar. Örneğin `tr-TR` için `tr` metnine bakar.
+3. Metin yine yoksa o ülkenin `en-GB` metnini seçer.
+4. O ülkenin `en-GB` metni de yoksa o ülkede yayında olan ilk metni seçer. Bu metin başka bir dilde olabilir.
+5. O ülkede hiç metin yoksa sunucu isteği reddeder.
+
+Örneğin `GB` için Türkçe metin yoktur. Kullanıcı Türkçeyi seçerse ekranda `en-GB` metni görünür.
+
+Örneğin `TR` için yalnız `tr` metni yayındadır. Kullanıcı `en-GB` seçerse ekranda `tr` metni görünür. Böylece kullanıcı kilitlenmez.
+
+Şirket ülkesi bulunamazsa sunucu metin aramaz. Kapı kimseyi tutmaz ve `required` değeri `false` olur. Sunucu işletmecinin göreceği tek bir hata kaydı yazar. GET isteği ve hata yanıtı geri alındığı için kayıt ertelenmiş yazılır. Bir önbellek anahtarı kaydın bir kez yazılmasını sağlar. Kayıt başlığı `CC-P294: the company country is not configured` olur. Özeti olmayan eski sürüm güncel sürüm sayılmaz.
+
+### Kabul kaydı
+
 Kayıt şu alanları taşır:
 
 | Alan | Anlamı |
@@ -120,13 +166,21 @@ Kayıt şu alanları taşır:
 | `acceptance_id` | Kaydın tek kimliği |
 | `terms_id` | Koşulun kimliği. Örneğin `terms-of-use` |
 | `terms_version` | Ekranda gösterilen metnin sürümü |
+| `jurisdiction` | Şirket kaydından okunan ve ekranda gösterilen metnin ülkesi |
 | `shown_locale` | Ekranda gösterilen metnin dili |
+| `text_sha256` | Ekranda gösterilen metnin SHA-256 özeti |
 | `user` | Kabul eden kullanıcının Keycloak kimliği (`sub`) |
 | `accepted_at` | Kabul anı. UTC saatiyle ISO 8601 biçiminde yazılır |
 
 - Kayıt yalnız eklenir. Ürün eski kaydı değiştirmez ve silmez.
 - Yeni bir kabul yeni bir kayıttır.
+- Aynı koşul, sürüm, ülke ve kullanıcı için tek kayıt olur. Veritabanındaki `unique_terms_acceptance` anahtarı bunu korur. Başka dilde aynı anda gelen ikinci istek ilk kaydı döndürür.
+- `backfill_terms_jurisdiction` yaması eski sürüm ve kabul kayıtlarına şirket ülkesini yazar. Yama özet uydurmaz ve kaç kayda dokunduğunu yazar. Şirket ülkesi yoksa kayıtları değiştirmez ve hata kaydı yazar. Aynı kişinin aynı sürüm için birden çok eski kabulü varsa yalnız ilk kabul ülkeyi alır. Sonrakiler ülkesiz kalır, böylece benzersiz anahtar migrate işlemini durdurmaz. Yama atladığı kayıtları sayar, çıktıya ve hata kaydına yazar.
+- Yama her sitede bir kez çalışır. Yalnız ülkesi boş kayıtlara dokunduğu için yeniden çalıştırmak güvenlidir. Şirket ülkesini girdikten sonra şu komutla yeniden çalıştırın: `bench --site <site> execute platform_core.identity.terms_acceptance.backfill_jurisdiction`.
+- Aynı anda gelen ikinci kabul yinelenen kayıt ya da kilitlenme hatası alırsa sunucu işlemi geri alır. Sonra ilk kabul kaydını yeniden okur ve onu döndürür.
 - Kullanıcı kayıt sırasında dili değiştirebilir. Bu durumda `shown_locale` son gösterilen metnin dilidir.
+- Kullanıcının dilinde metin yoksa `shown_locale` alanına `en-GB` yazılır.
+- Sunucu özeti yayımlanmış sürümden alır. Önce kayıtlı metnin özetini yeniden hesaplar. Özet uyuşmazsa kabulü reddeder.
 
 ## 5. Adres ve vergi numarası
 
