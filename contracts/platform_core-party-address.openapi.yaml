@@ -60,11 +60,14 @@ paths:
       operationId: updatePartyShippingAddress
       summary: Update the shipping address of a party
       description: >-
-        Sets the party's shipping address to the sent fields. When the current
-        shipping Address belongs only to this party and is not its billing
-        Address, that record changes. Otherwise a new Address of type Shipping
-        is inserted for the party and Frappe moves the shipping mark to it. The
-        billing Address keeps every field and its billing mark. The caller
+        Sets the party's shipping address to the sent fields. The current
+        shipping Address changes in place only when its type is Shipping, it
+        belongs only to this party, it has no billing mark and the party's
+        primary address field (customer_primary_address or
+        supplier_primary_address) does not point to it. Otherwise a new Address
+        of type Shipping is inserted for the party and Frappe moves the
+        shipping mark to it. A new Address needs address_line1, city and
+        country. The billing Address keeps every field and its billing mark. The caller
         needs a session, the write permission on the party and the Address
         permission that the save needs. The request cannot set the marks, the
         address type or the links.
@@ -98,7 +101,9 @@ paths:
         '403':
           description: No session, no write permission on the party or no Address permission.
         '417':
-          description: The address is empty, is not valid JSON or holds a field that cannot be set.
+          description: >-
+            The address is empty, is not valid JSON, holds a field that cannot
+            be set, or a new Address misses address_line1, city or country.
 components:
   securitySchemes:
     frappeSession:

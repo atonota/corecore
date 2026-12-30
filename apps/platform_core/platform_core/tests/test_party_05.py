@@ -101,6 +101,8 @@ class FakeSite:
 	def __init__(self, company):
 		self.company = company
 		self.customers = set()
+		# Customer.customer_primary_address: the billing address that ERPNext prints on invoices.
+		self.primary_address = {}
 		self.addresses = {}
 		self.session_user = CLERK
 
@@ -167,8 +169,14 @@ class FakeSite:
 		def throw(message, exc=_ValidationError):
 			raise exc(message)
 
+		def get_value(doctype, name, field):
+			if (doctype, field) != (CUSTOMER, "customer_primary_address") or name not in site.customers:
+				raise AssertionError((doctype, name, field))
+			return site.primary_address.get(name)
+
 		return types.SimpleNamespace(
 			_=lambda text, context=None: text,
+			db=types.SimpleNamespace(get_value=get_value),
 			session=types.SimpleNamespace(user=site.session_user),
 			get_list=get_list,
 			get_doc=get_doc,
@@ -255,11 +263,45 @@ class TestParty05(unittest.TestCase):
 			{"link_doctype": CUSTOMER, "link_name": "Bora Imports"}
 		)
 		shipping_change = self.call(
-			self.site, "update_shipping_address", CUSTOMER, "Ada Traders", {"address_line1": "3 Pier Lane"}
+			self.site,
+			"update_shipping_address",
+			CUSTOMER,
+			"Ada Traders",
+			{"address_line1": "3 Pier Lane", "city": "Bursa", "country": "Turkey"},
 		)
 		self.assertNotIn(shipping_change["shipping"], ("Ada Traders-Shipping", "Ada Traders-Billing"))
 		self.assertNotIn("address_line1", self.site.addresses["Ada Traders-Shipping"])
 		self.assertEqual(self.site.addresses["Ada Traders-Billing"]["address_line1"], "1 Invoice Street")
+
+	def assert_billing_record_is_not_edited(self, name):
+		billing_before = copy.deepcopy(self.site.addresses[name])
+		new = {"address_line1": "5 Quay Street", "city": "Samsun", "country": "Turkey"}
+		shipping_change = self.call(self.site, "update_shipping_address", CUSTOMER, "Ada Traders", new)
+		self.assertNotEqual(shipping_change["shipping"], name)
+		shipping = self.site.addresses[shipping_change["shipping"]]
+		self.assertEqual((shipping["address_type"], shipping["city"]), ("Shipping", "Samsun"))
+		self.assertEqual(self.site.addresses[name], {**billing_before, "is_shipping_address": 0})
+
+	def test_address_of_type_billing_is_not_edited_as_shipping(self):
+		# A Billing address without the billing mark is still the invoice address.
+		self.site.addresses["Ada Traders-Billing"].update(is_primary_address=0, is_shipping_address=1)
+		self.assert_billing_record_is_not_edited("Ada Traders-Billing")
+
+	def test_customer_primary_address_is_not_edited_as_shipping(self):
+		self.site.addresses["Ada Traders-Billing"]["is_shipping_address"] = 0
+		self.site.add_address(
+			"Ada Traders-Shipping", "Ada Traders", address_type="Shipping", is_shipping_address=1
+		)
+		self.site.primary_address["Ada Traders"] = "Ada Traders-Shipping"
+		self.assert_billing_record_is_not_edited("Ada Traders-Shipping")
+
+	def test_new_shipping_address_needs_line_city_and_country(self):
+		before = copy.deepcopy(self.site.addresses)
+		for values in ({"address_line1": "3 Pier Lane"}, {"address_line1": "3 Pier Lane", "city": "Bursa"}):
+			with self.assertRaises(_ValidationError) as raised:
+				self.call(self.site, "update_shipping_address", CUSTOMER, "Ada Traders", values)
+			self.assertIn("country", str(raised.exception))
+		self.assertEqual(self.site.addresses, before)
 
 	def test_role_without_write_right_changes_nothing(self):
 		for site in (self.site, self.other_site):

@@ -11,10 +11,12 @@ The gap is one Address that carries both marks. Frappe has no "update the shippi
 operation, so a caller edits that shared record and the billing address changes with it.
 `update_shipping_address` closes the gap:
 
-- When the party's shipping Address is its own record, only that record changes.
-- When it is also the billing Address, or is shared with another party, or is missing, a new
-  Address of type Shipping is inserted for the party. Frappe then moves the shipping mark to it.
-  The billing Address keeps every field and its billing mark.
+- When the party's shipping Address is its own record of type Shipping, only that record changes.
+- Otherwise a new Address of type Shipping is inserted for the party. This covers an Address of
+  another type, one with the billing mark, the party's own primary address field (for example
+  Customer.customer_primary_address), one shared with another party, or no shipping Address.
+  Frappe then moves the shipping mark to the new record. The billing Address keeps every field.
+- A new Address needs the fields that Frappe 16 makes mandatory: `NEW_ADDRESS_FIELDS`.
 
 Saves run with the caller's permissions. No `ignore_permissions` is used.
 """
@@ -31,6 +33,10 @@ BILLING_MARK = "is_primary_address"
 SHIPPING_MARK = "is_shipping_address"
 SHIPPING_TYPE = "Shipping"
 TRANSLATION_CONTEXT = "platform_core.party"
+# Party fields that point at the party's billing address outside the Address marks (ERPNext).
+PRIMARY_ADDRESS_FIELDS = {"Customer": "customer_primary_address", "Supplier": "supplier_primary_address"}
+# Fields that Frappe 16 makes mandatory on a new Address, besides address_type.
+NEW_ADDRESS_FIELDS = ("address_line1", "city", "country")
 
 # Address fields a caller may send for a shipping address. The marks, the type and the links stay
 # under this module's control, so a shipping update can never touch the billing mark.
@@ -92,6 +98,7 @@ def update_shipping_address(link_doctype: str, link_name: str, values: Mapping[s
 		shipping.update(dict(values))
 		shipping.save()
 	else:
+		_check_new_values(values)
 		shipping = frappe.get_doc(
 			{
 				"doctype": ADDRESS,
@@ -108,10 +115,24 @@ def update_shipping_address(link_doctype: str, link_name: str, values: Mapping[s
 
 def _owns_alone(address, link_doctype: str, link_name: str) -> bool:
 	"""True when the Address is only the shipping address of this one party."""
-	if address.get(BILLING_MARK):
+	if address.get("address_type") != SHIPPING_TYPE or address.get(BILLING_MARK):
+		return False
+	primary_field = PRIMARY_ADDRESS_FIELDS.get(link_doctype)
+	if primary_field and frappe.db.get_value(link_doctype, link_name, primary_field) == address.name:
 		return False
 	links = {(row.get("link_doctype"), row.get("link_name")) for row in address.get("links") or []}
 	return links == {(link_doctype, link_name)}
+
+
+def _check_new_values(values: Mapping[str, object]) -> None:
+	missing = [field for field in NEW_ADDRESS_FIELDS if not str(values.get(field) or "").strip()]
+	if missing:
+		frappe.throw(
+			_("These address fields are required: {0}", context=TRANSLATION_CONTEXT).format(
+				", ".join(missing)
+			),
+			frappe.ValidationError,
+		)
 
 
 def _check_values(values: object) -> None:
