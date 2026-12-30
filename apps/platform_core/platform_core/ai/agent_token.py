@@ -14,7 +14,7 @@ from frappe.sessions import get_expired_threshold, get_expiry_in_seconds
 from frappe.utils import now, time_diff_in_seconds
 
 from platform_core.ai import access, store
-from platform_core.ai.errors import CONTEXT, ToolDenied
+from platform_core.ai.errors import CONTEXT
 from platform_core.model_gateway.api import require_enabled
 from platform_core.session_storage import stored_sid
 
@@ -53,6 +53,9 @@ def issue() -> dict:
 
 def issue_for_specialist() -> str:
 	"""Issue or reuse a user-scoped agent token for an outbound specialist call."""
+	# Imported here so the inbound token check keeps its narrow dependency on the errors module.
+	from platform_core.ai.errors import ToolDenied
+
 	active_agent = getattr(frappe.local, "yz_agent", None)
 	if isinstance(active_agent, dict) and isinstance(active_agent.get("token"), str):
 		return active_agent["token"]

@@ -69,15 +69,25 @@ class CcP396TrialSite:
 	def __init__(
 		self, *, site_name: str = TRIAL_SITE, trial_settings: object = None, reply_body=None
 	) -> None:
-		self.p364 = _load_p364()
-		self.inner = self.p364.CcP364TrialSite()
-		self.inner.site_name = site_name
+		self.site_name = site_name
 		self.trial_settings = _trial_record() if trial_settings is None else trial_settings
 		self.opener = FakeHufOpener(reply_body)
+		self.p364 = None
+		self.inner = None
 		self.huf = None
+		# Every module the trial site loads or fakes is dropped on exit, so later tests import the real ones.
+		self._modules = patch.dict(sys.modules)
 
 	def __enter__(self):
-		site = self.inner.__enter__()
+		self._modules.start()
+		try:
+			self.p364 = _load_p364()
+			self.inner = self.p364.CcP364TrialSite()
+			self.inner.site_name = self.site_name
+			site = self.inner.__enter__()
+		except BaseException:
+			self._modules.stop()
+			raise
 		site.conf["huf_trial"] = self.trial_settings
 		self.huf = importlib.import_module("platform_core.ai.huf_specialist")
 		site._stack.enter_context(patch.object(self.huf, "_DEFAULT_OPENER", self.opener))
@@ -85,7 +95,10 @@ class CcP396TrialSite:
 		return self
 
 	def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-		self.inner.__exit__(exc_type, exc_val, exc_tb)
+		try:
+			self.inner.__exit__(exc_type, exc_val, exc_tb)
+		finally:
+			self._modules.stop()
 
 
 class HufSpecialistTests(unittest.TestCase):
@@ -187,6 +200,19 @@ class HufSpecialistTests(unittest.TestCase):
 					}
 				],
 			)
+
+	def test_trial_site_restores_every_module_it_loads_or_fakes(self) -> None:
+		with patch.dict(sys.modules):
+			for loaded_name in ("platform_core.tests.test_cc_p364", "platform_core.ai.huf_specialist"):
+				sys.modules.pop(loaded_name, None)
+			before = dict(sys.modules)
+			with CcP396TrialSite():
+				self.assertIsNot(
+					sys.modules.get("platform_core.ai.errors"), before.get("platform_core.ai.errors")
+				)
+			leaked = sorted(name for name in sys.modules if name not in before)
+			replaced = sorted(name for name in before if sys.modules.get(name) is not before[name])
+			self.assertEqual((leaked, replaced), ([], []))
 
 
 if __name__ == "__main__":
