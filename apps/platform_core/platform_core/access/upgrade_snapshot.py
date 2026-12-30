@@ -188,20 +188,60 @@ def _level(rows: list[dict]) -> int | None:
 	return next((cint(row["value"]) for row in rows if row["property"] == "permlevel"), None)
 
 
-def level_setting(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> int | None:
-	"""The one rule of a field level: the permlevel Property Setter to write, or None.
+def level_rule(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> tuple[int, int, int]:
+	"""The one rule of a field level: the tenant's level, the level that wins and the level in place.
 
 	The tenant's level is its setter, or its Custom Field without one; an adopted field keeps the
 	higher of both. The release raises it with a higher field level or a new setter in this upgrade.
-	A level the tenant lowers after an upgrade stays, because the next upgrade writes nothing new.
+	A fixture or a `custom/*.json` record that ships a level writes it in every upgrade, so the
+	higher of that level and the tenant's wins. Only a level the tenant lowers while the release
+	ships none, or ships a lower one, stays as the tenant set it.
 	"""
 	field, old, new = cint(field_row.get("permlevel")), _level(before), _level(live)
 	tenant = max(field, old or 0) if adopted or old is None else old
 	written = max(release if release > field else 0, 0 if new is None or new == old else new)
-	target = max(tenant, written)
 	# After the write: an adopted field has the standard level, a Custom Field the higher field level.
 	current = release if adopted else (max(field, release) if new is None else new)
+	return tenant, max(tenant, written), current
+
+
+def level_setting(field_row: dict, before: list[dict], live: list[dict], release: int, adopted: bool) -> int | None:
+	"""The permlevel Property Setter `level_rule` writes, or None when the level is in place."""
+	_tenant, target, current = level_rule(field_row, before, live, release, adopted)
 	return None if target == current else target
+
+
+def adopted_levels(port, snapshot: dict, desired: dict, level_keys: set) -> list[list[str]]:
+	"""Keep the level of the fields a standard DocField adopted in an earlier upgrade.
+
+	A fixture or a `custom/*.json` record writes its level again in each upgrade; `level_setting`
+	decides the level from the snapshot of the setters. Returns the fields that are still standard.
+	"""
+	kept = []
+	for doctype, fieldname in snapshot.get("adopted_fields", ()):
+		standard = port.standard_docfield(doctype, fieldname)
+		if standard is None:
+			continue
+		kept.append([doctype, fieldname])
+		live = port.field_setter_rows(doctype, fieldname)
+		release = cint(standard.get("permlevel"))
+		level = level_setting({"permlevel": release}, setters_before(snapshot, (doctype, fieldname), live), live, release, adopted=False)
+		if level is not None:
+			level_keys.add((doctype, fieldname, "permlevel"))
+			desired[(doctype, fieldname, "permlevel")] = {
+				"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "value": str(level)
+			}
+	return kept
+
+
+def level_record(field_row: dict, release_level: object, levels: tuple[int, int, int], preserved: list, app_settings: list) -> None:
+	"""Record the level `level_rule` decided for an adopted field: the release's or the tenant's."""
+	tenant, target, _current = levels
+	entry = {"doctype": field_row["dt"], "fieldname": field_row["fieldname"], "property": "permlevel"}
+	if target > tenant:
+		app_settings.append({**entry, "before": tenant, "after": target})
+	elif tenant and not same_setting(tenant, release_level):
+		preserved.append({**entry, "before": release_level, "after": tenant})
 
 
 def adopted_setters(adopted: dict, before: list[dict], live: list[dict]) -> tuple[list[dict], dict, set]:
@@ -225,9 +265,9 @@ def adopted_settings(
 	"""Keep the tenant's own settings of a field a standard DocField took over.
 
 	`release` is the field as the release brings it, with the setters it synced. A setting the
-	release brings and the tenant never set, such as a new `reqd`, a higher `permlevel` or a label
-	setter, stays active and goes into `app_settings`. A setting in `restored` came back as the
-	tenant's own Property Setter, which wins; `level_setting` writes the level.
+	release brings and the tenant never set, such as a new `reqd` or a label setter, stays active
+	and goes into `app_settings`. A setting in `restored` came back as the tenant's own Property
+	Setter, which wins. `level_setting` writes the level and `level_record` records it.
 	"""
 	doctype, fieldname = field_row["dt"], field_row["fieldname"]
 	label = str(field_row.get("label") or "").strip()
@@ -237,16 +277,15 @@ def adopted_settings(
 	if cint(field_row.get("hidden")) == 1:
 		kept["hidden"] = "1"
 	for prop, property_type in ADOPTED_PROPERTIES.items():
-		tenant_value, release_value = field_row.get(prop), release.get(prop)
-		app_higher = prop == "permlevel" and cint(release_value) > cint(tenant_value)
-		if app_higher or (prop not in restored and tenant_value in (None, "", 0) and release_value not in (None, "", 0)):
-			app_settings.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": tenant_value, "after": release_value})
-		if app_higher or tenant_value in (None, "", 0) or same_setting(tenant_value, release_value):
+		if prop == "permlevel" or prop in restored:
 			continue
-		if prop not in restored:
-			kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
-		if prop not in restored or prop == "permlevel":
-			preserved.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": release_value, "after": tenant_value})
+		tenant_value, release_value = field_row.get(prop), release.get(prop)
+		if tenant_value in (None, "", 0) and release_value not in (None, "", 0):
+			app_settings.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": tenant_value, "after": release_value})
+		if tenant_value in (None, "", 0) or same_setting(tenant_value, release_value):
+			continue
+		kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
+		preserved.append({"doctype": doctype, "fieldname": fieldname, "property": prop, "before": release_value, "after": tenant_value})
 	for prop, kept_setting in kept.items():
 		if prop not in restored:
 			desired.setdefault((doctype, fieldname, prop), {"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting})
@@ -339,6 +378,12 @@ class SiteUpgradeStore:
 		path = Path(frappe.get_site_path("private", _HISTORY_FILE))
 		lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 		return [json.loads(line) for line in lines[-limit:] if line.strip()]
+
+	def adopted_fields(self) -> set[tuple[str, str]]:
+		"""Return every tenant field a standard DocField adopted in an earlier upgrade of the site."""
+		path = Path(frappe.get_site_path("private", _HISTORY_FILE))
+		lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+		return {tuple(key) for line in lines if line.strip() for key in json.loads(line).get("adopted_fields", ())}
 
 	def field_setter_rows(self, doctype: str, fieldname: str) -> list[dict]:
 		"""Return every DocField Property Setter of one field, as `CustomField.on_trash` deletes them."""

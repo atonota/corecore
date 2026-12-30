@@ -172,7 +172,7 @@ class FakeCustomizationUpgradePort(FakeUpgradeRecords):
 		self.stored_fields.append(dict(field_row))
 		return True
 
-	def ensure_tenant_property(self, property_row: dict) -> bool:
+	def ensure_tenant_property(self, property_row: dict, level_rule: bool = False) -> bool:
 		"""Restore a tenant label or hidden Property Setter overwritten during migration."""
 		key = (property_row["doctype"], property_row["fieldname"], property_row["property"])
 		for index, existing in enumerate(self.stored_properties):

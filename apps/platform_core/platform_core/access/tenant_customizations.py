@@ -29,10 +29,13 @@ from platform_core.access.upgrade_snapshot import (
 	ADOPTED_PROPERTIES,
 	VALUE_KEYS,
 	SiteUpgradeStore,
+	adopted_levels,
 	adopted_setters,
 	adopted_settings,
 	discard_snapshot,
 	field_setter_snapshot,
+	level_record,
+	level_rule,
 	level_setting,
 	live_state,
 	read_json,
@@ -318,8 +321,14 @@ class CustomizationUpgradePort(Protocol):
 	def ensure_tenant_custom_field(self, field_row: dict) -> bool:
 		"""Restore a tenant Custom Field that migration overwrote."""
 
-	def ensure_tenant_property(self, property_row: dict) -> bool | str:
-		"""Restore a tenant label or hidden Property Setter; a reason string when it cannot apply."""
+	def ensure_tenant_property(self, property_row: dict, level_rule: bool = False) -> bool | str:
+		"""Restore a tenant label or hidden Property Setter; a reason string when it cannot apply.
+
+		`level_rule` marks the level `level_setting` decided, which a fixture does not lock.
+		"""
+
+	def adopted_fields(self) -> set[tuple[str, str]]:
+		"""Return the tenant fields a standard DocField adopted in an earlier upgrade."""
 
 	def restore_field_setters(self, doctype: str, fieldname: str, rows: list[dict]) -> list[dict]:
 		"""Write back every setter a Custom Field delete removed; return the rows that cannot apply."""
@@ -509,10 +518,12 @@ class SiteCustomizationSource(SiteUpgradeStore):
 		frappe.clear_cache(doctype=doctype)
 		return True
 
-	def ensure_tenant_property(self, property_row: dict) -> bool | str:
+	def ensure_tenant_property(self, property_row: dict, level_rule: bool = False) -> bool | str:
 		"""Restore a tenant label, hidden or adopted field setting overwritten during migration.
 
 		A setting that cannot apply returns the reason, so the guard records it in the history.
+		A fixture locks every setting but the level of `level_setting` (`level_rule`): that level
+		is already the higher of the tenant's and the fixture's level.
 		"""
 		doctype = property_row["doctype"]
 		fieldname = property_row["fieldname"]
@@ -523,7 +534,7 @@ class SiteCustomizationSource(SiteUpgradeStore):
 			return "property_not_restorable"
 		if not frappe.db.exists("DocType", doctype):
 			return "doctype_missing"
-		if (doctype, fieldname, prop) in customization.fixture_keys():
+		if not (level_rule and prop == "permlevel") and (doctype, fieldname, prop) in customization.fixture_keys():
 			return "fixture_locked"
 		field_meta = frappe.get_meta(doctype, cached=False).get_field(fieldname)
 		if field_meta is None:
@@ -808,7 +819,10 @@ class CustomizationUpgradeGuard:
 			*(candidate for candidate in incoming if (candidate["dt"], candidate["fieldname"]) in targets),
 		]
 		snapshot["reconciled"] = [*(snapshot.get("reconciled") or []), *reconciled]
-		snapshot.setdefault("field_setters", field_setter_snapshot(self._port, snapshot["fields"]))
+		# A field a standard DocField adopted earlier is no tenant field now; its level stays the tenant's.
+		snapshot.setdefault("adopted_fields", sorted(self._port.adopted_fields() - set(targets)))
+		adopted_rows = [{"dt": doctype, "fieldname": fieldname} for doctype, fieldname in snapshot["adopted_fields"]]
+		snapshot.setdefault("field_setters", field_setter_snapshot(self._port, [*snapshot["fields"], *adopted_rows]))
 		snapshot.update(target_versions=target_versions, started_at=utc_now())
 		self._port.save_snapshot(snapshot)
 		inspection["snapshot"] = {
@@ -841,6 +855,8 @@ class CustomizationUpgradeGuard:
 			for row in snapshot.get("properties", ())
 		}
 		dropped: list[dict] = []
+		level_keys: set[tuple[str, str, str]] = set()
+		adopted_fields = adopted_levels(self._port, snapshot, desired_properties, level_keys)
 		for field_row in snapshot.get("fields", ()):
 			doctype, fieldname = field_row["dt"], field_row["fieldname"]
 			adopted = self._port.standard_docfield(doctype, fieldname)
@@ -853,20 +869,24 @@ class CustomizationUpgradeGuard:
 				rows, release, restored = adopted_setters(adopted, before, live)
 				if self._port.delete_duplicate_custom_field(doctype, fieldname):
 					promoted_fields += 1
+					adopted_fields.append([doctype, fieldname])
 					if rows:
 						dropped.extend(self._port.restore_field_setters(doctype, fieldname, rows))
 				adopted_settings(field_row, release, desired_properties, preserved, app_settings, restored)
-				level = level_setting(field_row, before, live, cint(adopted.get("permlevel")), adopted=True)
+				levels = level_rule(field_row, before, live, cint(adopted.get("permlevel")), adopted=True)
+				level_record(field_row, release.get("permlevel"), levels, preserved, app_settings)
+				level = None if levels[1] == levels[2] else levels[1]
 			else:
 				synced = self._port.live_rows({(doctype, fieldname)}, set())["fields"]
 				level = level_setting(field_row, before, live, cint(synced and synced[0].get("permlevel")), adopted=False)
 				restored_fields += bool(self._port.ensure_tenant_custom_field(field_row))
 			if level is not None:
+				level_keys.add((doctype, fieldname, "permlevel"))
 				desired_properties[(doctype, fieldname, "permlevel")] = {
 					"doctype": doctype, "fieldname": fieldname, "property": "permlevel", "value": str(level)
 				}
 		for key in sorted(desired_properties):
-			outcome = self._port.ensure_tenant_property(desired_properties[key])
+			outcome = self._port.ensure_tenant_property(desired_properties[key], level_rule=key in level_keys)
 			if isinstance(outcome, str):
 				dropped.append({**desired_properties[key], "reason": outcome})
 				_LOG.warning("Tenant field setting not restored: %s", dropped[-1])
@@ -892,6 +912,7 @@ class CustomizationUpgradeGuard:
 				"finished_at": utc_now(),
 				"target_versions": snapshot.get("target_versions", {}),
 				"reconciled": snapshot.get("reconciled", []),
+				"adopted_fields": adopted_fields,
 				**summary,
 			}
 		)

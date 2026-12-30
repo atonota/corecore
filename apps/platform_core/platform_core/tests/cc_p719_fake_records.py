@@ -17,6 +17,10 @@ class FakeUpgradeRecords:
 		"""Keep one finished upgrade in memory."""
 		self.__dict__.setdefault("history", []).append(copy.deepcopy(entry))
 
+	def adopted_fields(self) -> set[tuple[str, str]]:
+		"""Return every field an earlier upgrade in memory adopted."""
+		return {tuple(key) for entry in self.__dict__.get("history", []) for key in entry.get("adopted_fields", ())}
+
 	def field_setter_rows(self, doctype: str, fieldname: str) -> list[dict]:
 		"""Return every setter of one field: the type, options and length and the tenant settings."""
 		shape = [{"property": prop, "value": setting} for prop, setting in self.live_setters.get((doctype, fieldname), {}).items()]
