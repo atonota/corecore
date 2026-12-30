@@ -1978,6 +1978,15 @@
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, then enforces optimistic version checking via update_with_version (HTTP 409 on stale version). Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
+      "route": "/api/method/platform_core.api.support_agent.get_agent_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Helpdesk Agent or Agent Manager only (CC-P387). Returns HTTP 503 when Helpdesk is not installed. Checks HD Ticket read permission with frappe.has_permission and returns a closed list of ticket fields and the HD Customer name. No invoice field or amount is returned. Not in website_user_allowed_methods. Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.support.escalate_overdue_tickets",
       "methods": [
         "POST"

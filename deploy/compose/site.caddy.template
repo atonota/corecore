@@ -84,7 +84,7 @@ __PRESS_HOST__ {
 		path /api/method/billing.start_plan_checkout /api/method/billing.checkout_status
 		path /api/method/billing.invoice_pdf
 		path /api/method/billing.list_stored_cards /api/method/billing.delete_stored_card
-		path /api/method/billing.installment_options
+		path /api/method/billing.installment_options /api/method/billing.payment_methods
 		path /api/method/support.list_access /api/method/service.announcements
 	}
 	@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
