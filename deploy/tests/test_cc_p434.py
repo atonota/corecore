@@ -62,6 +62,8 @@ class InsightsTrialTest(unittest.TestCase):
             self.assertIn(requirement + " \\\n    --hash=sha256:", lock)
         pinned = re.findall(r"(?m)^([a-z0-9-]+)==", lock)
         self.assertEqual(len(pinned), len(set(pinned)))
+        comments = [line for line in lock.splitlines() if line.startswith("#")]
+        self.assertEqual(len(comments), len(set(comments)))
 
     def test_license_and_source_are_recorded(self):
         note = DECISION.read_text()

@@ -21,6 +21,11 @@ Four Insights paths do not obey them. This thin adapter closes them:
    cross the tenant boundary. Only the site database ("Site DB"), with no connection field, is a source.
 4. Alerts. An alert runs as its author and mails the rows to any address. Alerts are refused.
 
+Where it runs. `extend_doctype_class` puts the same checks in the run methods of Insights: the build of
+every query, the query of a chart, a connection and an alert. The document in memory and its saved
+copy are checked right before each run, whatever the request looked like. The request guard stays the
+first gate.
+
 Same session. Members are Website Users (G-16). `method_allowed`, a `website_user_method_checks`
 entry, lets an active member with an Insights role call Insights methods and the generic record
 methods when every document type the call names is an Insights type. `apply_settings` removes Desk
@@ -94,6 +99,8 @@ STRUCTURED_FIELDS = frozenset({"doc", "docs", "document", "operations", "config"
 # Form fields that name a document type, and the documents whose `doctype` and `parenttype` count.
 DOCTYPE_FIELDS = ("doctype", "dt", "parenttype")
 DOCUMENT_FIELDS = ("doc", "docs", "document")
+# Frappe routes this path to a lambda (`frappe/api/v2.py:311-315`), so the path gives its name.
+V2_RUN_DOC_PATH, V2_RUN_DOC_METHOD = "/api/v2/method/run_doc_method", "frappe.api.v2.run_doc_method"
 # Generic Frappe methods the Insights web client calls, and the fields each reads its document type from.
 RECORD_METHODS = {
 	"frappe.client.get": ("doctype", "parent"),
@@ -106,7 +113,7 @@ RECORD_METHODS = {
 	"frappe.client.delete": ("doctype",),
 	"frappe.client.rename_doc": ("doctype",),
 	"frappe.handler.run_doc_method": ("docs", "dt"),
-	"frappe.api.v2.run_doc_method": ("document",),
+	V2_RUN_DOC_METHOD: ("document",),
 	"frappe.desk.reportview.get_count": ("doctype",),
 }
 # The functions of `insights.insights.doctype.insights_data_source_v3.ibis.functions` in v3.52.2.
@@ -146,7 +153,9 @@ EXPRESSION_NODES = (
 )
 # Undotted names that `frappe.handler.get_attr` resolves itself, from `cmd` or a v1 method path
 # (Frappe v16.68.0 `frappe/handler.py:291-305`, `frappe/api/v1.py:33-38`).
-LEGACY_METHODS = {"run_doc_method": "frappe.handler.run_doc_method"}
+LEGACY_METHODS = {"run_doc_method": "frappe.handler.run_doc_method", "upload_file": "frappe.handler.upload_file"}
+# `upload_file` calls the method its `method` field names (Frappe v16.68.0 `frappe/handler.py:165`).
+UPLOAD_METHOD = "frappe.handler.upload_file"
 # Generic methods that read or write any record. One whose documents the guard cannot read is refused.
 GUARDED_METHODS = frozenset(RECORD_METHODS) | SAVE_METHODS | DELETE_METHODS
 # A field of this name makes Frappe run a method on the saved record (`frappe/api/v1.py:73-76,114-131`).
@@ -320,7 +329,14 @@ def _target_name(request, command) -> str:
 			except (frappe.DoesNotExistError, ImportError):
 				return ""
 		return frappe.override_whitelisted_method(method)
-	return _dotted_name(endpoint)
+	return _route_name(endpoint, getattr(request, "path", "") or "")
+
+
+def _route_name(endpoint, path: str) -> str:
+	name = _dotted_name(endpoint)
+	if name == "frappe.api.v2.<lambda>" and path.rstrip("/") == V2_RUN_DOC_PATH:
+		return V2_RUN_DOC_METHOD
+	return name
 
 
 def is_insights_request(path: str, form: dict) -> bool:
@@ -341,6 +357,8 @@ def is_insights_request(path: str, form: dict) -> bool:
 		)
 		if isinstance(name, str) and name
 	]
+	if UPLOAD_METHOD in names and isinstance(form.get("method"), str):
+		names.append(form["method"])
 	if any(name.startswith(INSIGHTS_APP + ".") for name in names):
 		return True
 	if any(is_insights_doctype(document.get(key)) for document in _form_documents(form) for key in DOCTYPE_FIELDS):
@@ -398,24 +416,16 @@ def _record_entry_path(path: str) -> tuple[str, str]:
 	return "", ""
 
 
-def _effective_target(request, path: str, form: dict) -> str:
-	"""The method Frappe actually dispatches: `/api/` routes ignore `cmd`; root requests use `cmd`."""
-	command = form.get("cmd")
-	if path.startswith("/api/"):
-		route = _target_name(request, None)
-		if isinstance(command, str) and command and _target_name(request, command) != route:
-			return ""
-		return route
-	return _target_name(request, command)
-
-
 def _is_delete_request(path: str, method: str, target: str, form: dict) -> bool:
 	if (REFERENCE_FIELDS.keys() | set(DOCUMENT_FIELDS)) & form.keys() or carries_sql(form):
 		return False
 	doctype, name = _record_entry_path(path)
 	if method == "DELETE" and is_insights_doctype(doctype) and bool(name) and not form.get("cmd"):
 		return True
-	if target not in DELETE_METHODS or not is_insights_doctype(form.get("doctype")):
+	if target not in DELETE_METHODS or not is_insights_doctype(form.get("doctype")) or _record_path(path)[0]:
+		# A delete `cmd` on a record path names no record of its own; the path's record is checked.
+		return False
+	if not (isinstance(form.get("name"), str) and form["name"]):
 		return False
 	doctypes = form_doctypes(form)
 	return bool(doctypes) and all(is_insights_doctype(kind) for kind in doctypes)
@@ -471,7 +481,8 @@ def check_request_documents(path: str, method: str, target: str, form: dict) -> 
 	written: dict[tuple[str, str], dict] = {}
 	entry_doctype, entry_name = _record_entry_path(path)
 	# A named POST, and any request with `run_method`, runs a method on the saved record, not a merged one.
-	runs_saved = RUN_METHOD in form or (method == "POST" and bool(entry_name))
+	# A `cmd` runs instead of the path (`frappe/app.py:122-133`), so the path writes nothing then.
+	runs_saved = _truthy(form.get("cmd")) or RUN_METHOD in form or (method == "POST" and bool(entry_name))
 	if is_insights_doctype(entry_doctype) and method in WRITE_METHODS:
 		# A record write: the stored record merged with the request's changes.
 		record_name, merged = _merged_record(entry_doctype, entry_name, form, merge_saved=bool(entry_name))
@@ -518,6 +529,9 @@ def check_saved_references(path: str, form: dict, written: dict[tuple[str, str],
 	seen = set()
 	while pending:
 		doctype, name = pending.pop()
+		if is_insights_doctype(doctype) and name not in (None, "") and not isinstance(name, str):
+			# Frappe reads a number as a name too, so a name that is not text is refused, not skipped.
+			_refuse_unreadable()
 		if not (is_insights_doctype(doctype) and isinstance(name, str) and name) or (doctype, name) in seen:
 			continue
 		seen.add((doctype, name))
@@ -554,16 +568,20 @@ def guard_request() -> None:
 	targets = {_target_name(request, None), _target_name(request, form.get("cmd"))}
 	if targets & CLOSED_SOURCE_METHODS:
 		validate_data_source({})
-	target = _effective_target(request, path, form)
+	target = _target_name(request, form.get("cmd"))
 	if _is_delete_request(path, method, target, form):
 		return
 	if carries_sql(form):
 		refuse_sql()
 	if form_doctypes(form) is None:
 		# A shape the guard cannot read is refused, never passed unchecked.
-		frappe.throw(_("Insights cannot read this request.", context=CONTEXT), frappe.PermissionError)
+		_refuse_unreadable()
 	written = check_request_documents(path, method, target, form)
 	check_saved_references(path, form, written)
+
+
+def _refuse_unreadable() -> None:
+	frappe.throw(_("Insights cannot read this request.", context=CONTEXT), frappe.PermissionError)
 
 
 def _query_carries_sql(doc) -> bool:
@@ -652,10 +670,53 @@ def method_allowed(target) -> bool:
 		return False
 	if not set(INSIGHTS_ROLES) & set(frappe.get_roles(user)):
 		return False
-	name = _dotted_name(target)
+	name = _route_name(target, getattr(getattr(frappe.local, "request", None), "path", "") or "")
 	if name.startswith(INSIGHTS_APP + "."):
 		return True
 	return record_call_allowed(name, dict(frappe.form_dict))
+
+
+def check_run(doc) -> None:
+	"""Right before Insights runs `doc`: the document in memory and its saved copy pass the save checks."""
+	_validate(doc.doctype, doc)
+	name = doc.get("name")
+	saved = _saved(doc.doctype, name) if isinstance(name, str) else {}
+	if saved:
+		_validate(doc.doctype, saved)
+
+
+class GuardedInsightsQuery:
+	"""`Insights Query v3`: every run, count, export and nested query builds here (v3.52.2 `get_builder`)."""
+
+	def get_builder(self, *args, **kwargs):
+		check_run(self)
+		return super().get_builder(*args, **kwargs)
+
+
+class GuardedInsightsChart:
+	"""`Insights Chart v3`: a chart's fetch and drill run the query `get_query` makes."""
+
+	def get_query(self, *args, **kwargs):
+		check_run(self)
+		return super().get_query(*args, **kwargs)
+
+
+class GuardedInsightsDataSource:
+	"""`Insights Data Source v3`: every connection of a source opens here."""
+
+	def _get_ibis_backend(self, *args, **kwargs):
+		check_run(self)
+		return super()._get_ibis_backend(*args, **kwargs)
+
+
+def _refuse_alert_run(doc, *args, **kwargs):
+	validate_alert(doc)
+
+
+class GuardedInsightsAlert:
+	"""`Insights Alert`: no alert sends or runs its queries, by hand or by the scheduler."""
+
+	send_alert = test_alert = run_query = run_message_queries = _refuse_alert_run
 
 
 def close_saved_content() -> None:

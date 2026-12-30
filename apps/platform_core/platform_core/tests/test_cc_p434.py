@@ -55,11 +55,15 @@ GET_LIST = _named("frappe.client", "get_list")
 GET_COUNT = _named("frappe.client", "get_count")
 GET_VALUE = _named("frappe.client", "get_value")
 RUN_DOC_METHOD = _named("frappe.handler", "run_doc_method")
-V2_RUN_DOC_METHOD = _named("frappe.api.v2", "run_doc_method")
+# Frappe 16 `api/v2.py:311-315` routes `/api/v2/method/run_doc_method` to a lambda.
+V2_RUN_DOC_METHOD = _named("frappe.api.v2", "<lambda>")
+UPLOAD = _named("frappe.handler", "upload_file")
 SAVE = _named("frappe.client", "save")
 SET_VALUE = _named("frappe.client", "set_value")
 DELETE = _named("frappe.client", "delete")
 V1_RPC, V2_RPC = _named("frappe.api.v1", "handle_rpc_call"), _named("frappe.api.v2", "handle_rpc_call")
+QUERY, CHART, SOURCE, ALERT = "Insights Query v3", "Insights Chart v3", "Insights Data Source v3", "Insights Alert"
+BUILDER = json.dumps([{"type": "source", "table": {"type": "table", "data_source": "Site DB", "table_name": "tabSales Order"}}])
 NATIVE = {"doctype": "Insights Query v3", "name": "q1", "is_native_query": 1,
 	"operations": [{"type": "sql", "raw_sql": "select margin from `tabSales Order`"}]}
 
@@ -72,11 +76,13 @@ class Routes:
 
 	@staticmethod
 	def match(path: str):
+		if path == "/api/v2/method/run_doc_method":
+			return V2_RUN_DOC_METHOD, {}
+		if path == "/api/v2/method/upload_file":
+			return UPLOAD, {}
 		for prefix in ("/api/method/", "/api/v1/method/"):
 			if path.startswith(prefix):
 				return V1_RPC, {"method": path[len(prefix) :]}
-		if path == "/api/v2/method/run_doc_method":
-			return V2_RUN_DOC_METHOD, {}
 		if path.startswith("/api/v2/method/"):
 			doctype, separator, method = path[len("/api/v2/method/") :].rpartition("/")
 			return V2_RPC, {"method": method, **({"doctype": doctype} if separator else {})}
@@ -87,6 +93,8 @@ def _resolve(dotted: str):
 	"""`frappe.get_attr`: the core modules of this package, and named stand-ins for the rest."""
 	if dotted == "run_doc_method":
 		return RUN_DOC_METHOD
+	if dotted == "upload_file":
+		return UPLOAD
 	module, name = dotted.rsplit(".", 1)
 	if module.startswith("platform_core."):
 		return getattr(importlib.import_module(module), name)
@@ -118,6 +126,7 @@ class Harness:
 		self.hook_values = {**_hook_values(), "website_user_allowed_methods": []}
 		self.frappe = self._frappe()
 		self.insights_version = "3.52.2"
+		self.ran: list[tuple[str, str]] = []
 
 	def _frappe(self) -> types.ModuleType:
 		site, declared = self.site, self.hook_values
@@ -204,8 +213,22 @@ class Harness:
 		if doctype == "Insights Chart v3":
 			self.site.charts[doc["name"]] = doc
 
+	def run(self, doctype: str, method: str, user: str, fields: dict):
+		"""A run method on the class Frappe builds from `extend_doctype_class` over the Insights class."""
+		self.frappe.session.user = user
+		upstream = type("Upstream", (), {
+			"get": lambda doc, key, default=None: doc.__dict__.get(key, default),
+			method: lambda doc, *args, **kwargs: self.ran.append((doctype, method)),
+		})
+		entries = self.hook_values["extend_doctype_class"].get(doctype) or []
+		document = type("Extended", (*(self.frappe.get_attr(entry) for entry in entries), upstream), {})()
+		document.__dict__.update(fields, doctype=doctype)
+		return getattr(document, method)()
+
 	def method_allowed(self, user: str, target, form: dict) -> bool:
 		self.frappe.session.user = user
+		path = "/api/v2/method/run_doc_method" if target is V2_RUN_DOC_METHOD else "/api/method/x"
+		self.frappe.local.request = SimpleNamespace(path=path, method="POST", environ={"PATH_INFO": path})
 		self.frappe.form_dict = form
 		return importlib.import_module("platform_core.shell.native_metadata").website_method_allowed(target)
 
@@ -603,6 +626,61 @@ class InsightsTrialTest(unittest.TestCase):
 				self.harness.request(NORTH, path, form, method)
 		# A plain update still fixes the saved record.
 		self.harness.request(NORTH, "/api/resource/Insights Query v3/old-sql", cover, "PUT")
+
+	def test_c_an_insights_run_checks_the_document_and_its_saved_copy_where_it_runs(self) -> None:
+		# The run methods of Insights v3.52.2: every query build (`insights_query_v3.py:228-243`), the
+		# query of a chart (`insights_chart_v3.py:528`), a connection (`insights_data_source_v3.py:293`)
+		# and an alert (`insights_alert.py:221,392,404,501`). No request shape reaches them unchecked.
+		records = self.harness.site.records
+		records[(QUERY, "old-sql")] = dict(NATIVE, name="old-sql")
+		records[(CHART, "owner-chart")] = {"name": "owner-chart", "run_as_owner": 1}
+		cover = {"is_native_query": 0, "operations": BUILDER}
+		for doctype, method, user, fields in (
+			(QUERY, "get_builder", NORTH, {**cover, "name": "old-sql"}),
+			(QUERY, "get_builder", NORTH, {**NATIVE, "name": "new-1"}),
+			(QUERY, "get_builder", OUTSIDER, {**cover, "name": "new-1"}),
+			(CHART, "get_query", NORTH, {"name": "owner-chart", "run_as_owner": 0}),
+			(CHART, "get_query", NORTH, {"name": "c-new", "visibility": "Public"}),
+			(SOURCE, "_get_ibis_backend", NORTH, {"name": "warehouse", "host": "db.example.test"}),
+			(SOURCE, "_get_ibis_backend", NORTH, {"name": "Site DB", "is_site_db": 1, "database_name": "other"}),
+			*((ALERT, method, "Administrator", {"name": "daily"})
+				for method in ("send_alert", "test_alert", "run_query", "run_message_queries")),
+		):
+			with self.subTest(doctype=doctype, method=method, user=user, fields=fields), self.refused():
+				self.harness.run(doctype, method, user, fields)
+		self.assertEqual(self.harness.ran, [])
+		self.harness.run(QUERY, "get_builder", NORTH, {**cover, "name": "clean"})
+		self.harness.run(CHART, "get_query", SOUTH, {"name": "c1", "visibility": "Everyone"})
+		self.harness.run(SOURCE, "_get_ibis_backend", NORTH, {"name": "Site DB", "is_site_db": 1})
+		self.assertEqual(self.harness.ran, [(QUERY, "get_builder"), (CHART, "get_query"), (SOURCE, "_get_ibis_backend")])
+
+	def test_c_a_saved_sql_query_is_refused_in_every_request_shape(self) -> None:
+		# Frappe 16 runs `cmd` before any `/api/` path (`frappe/app.py:122-133`).
+		self.harness.site.records[(QUERY, "old-sql")] = dict(NATIVE, name="old-sql")
+		self.harness.site.records[(QUERY, "7")] = dict(NATIVE, name="7")
+		cover, run = {"is_native_query": 0, "operations": BUILDER}, {"method": "execute"}
+		on_record = {"cmd": "run_doc_method", "dt": QUERY, "dn": "old-sql", **run, **cover}
+		upload = {"method": "insights.api.workbooks.import_workbook", "workbook": {"queries": [{"name": "q9", "is_native_query": 1}]}}
+		for shape, path, form, method in (
+			("cmd on a record write", "/api/resource/Insights Query v3/old-sql", on_record, "PUT"),
+			("cmd on a v2 record write", "/api/v2/document/Insights Query v3/old-sql", on_record, "PATCH"),
+			("cmd on a new record", "/api/resource/Insights Query v3", on_record, "POST"),
+			("cmd on the root", "/", on_record, "POST"),
+			("dt and dn", "/api/method/run_doc_method", {"dt": QUERY, "dn": "old-sql", **run}, "POST"),
+			("number dn", "/api/method/run_doc_method", {"dt": QUERY, "dn": 7, **run}, "POST"),
+			("number name", "/api/method/frappe.client.get", {"doctype": QUERY, "name": 7}, "GET"),
+			("docs", "/api/method/run_doc_method", {"docs": {"doctype": QUERY, "name": "old-sql"}, **run}, "POST"),
+			("v2 document", "/api/v2/method/run_doc_method", {"document": {"doctype": QUERY, "name": "old-sql"}, **run}, "POST"),
+			("v2 record method", "/api/v2/document/Insights Query v3/old-sql/method/execute", {}, "POST"),
+			("run_method", "/api/resource/Insights Query v3/old-sql", {"run_method": "execute", **cover}, "POST"),
+			("upload_file", "/api/method/upload_file", upload, "POST"),
+			("v2 upload_file", "/api/v2/method/upload_file", upload, "POST"),
+		):
+			with self.subTest(shape=shape), self.refused():
+				self.harness.request(NORTH, path, form, method)
+		# Where it runs, the saved query is refused whatever the request carried.
+		with self.refused():
+			self.harness.run(QUERY, "get_builder", NORTH, {**cover, "name": "old-sql"})
 
 	def access_hooks(self):
 		"""`access.hooks` with its other rules left open, so only the Insights decision counts."""

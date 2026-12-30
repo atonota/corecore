@@ -897,6 +897,11 @@ extend_doctype_class = {
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
 	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
+	# CC-P434: Insights checks each document right before it runs, whatever the request looked like.
+	"Insights Query v3": ["platform_core.access.insights_access.GuardedInsightsQuery"],
+	"Insights Chart v3": ["platform_core.access.insights_access.GuardedInsightsChart"],
+	"Insights Data Source v3": ["platform_core.access.insights_access.GuardedInsightsDataSource"],
+	"Insights Alert": ["platform_core.access.insights_access.GuardedInsightsAlert"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [

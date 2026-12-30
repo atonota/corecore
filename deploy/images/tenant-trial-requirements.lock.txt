@@ -1,7 +1,5 @@
 # Runtime packages of the trial image outside the tenant image, with hashes for linux x86_64 and
 # aarch64 on Python 3.14: the dependencies of Helpdesk v16.4.0 (textblob) and Telephony (twilio,
-# Runtime packages of the trial image outside the tenant image, with hashes for linux x86_64 and
-# aarch64 on Python 3.14: the dependencies of Helpdesk v16.4.0 (textblob) and Telephony (twilio,
 # bleach) with their own dependencies (CC-P385), of Raven v3.3.0 (CC-P439), of Frappe Wiki v3.7.0
 # (CC-P444: markdown-it-py, mdit-py-plugins, mdurl, nh3~=0.3.7) and of Insights v3.52.2 (CC-P434).
 # blurhash-python has no Python 3.14 wheel, so its source archive is pinned. The release image does
