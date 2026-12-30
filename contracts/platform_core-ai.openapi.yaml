@@ -396,6 +396,16 @@ paths:
         A report that is only malformed gives `invalid_specialist_output` and closes nothing. An answer from the gateway cache is reported as `{"cached": true}`.
         A read specialist cannot open a write proposal through a tool. That call is refused with `agent_context`.
         If the site has no trace index and the client sends no header, `conversation_id` is a fresh value that no stored record carries.
+        Report questions (CC-P376): when an installed app declares answerable reports with the `ai_report_answers` hook,
+        the conductor's model first sees only the declared reports (`no_total_row: true`) the user may run (Report role, report right, the access engine's report gate, company access).
+        Its structured choice names a report, a period key (`today`, `yesterday`, `this_month`, `last_month`, `this_year`, `last_year`), only the declared filters and `unmet_conditions`.
+        The choice has no field for a number, a query or SQL. A choice with any other key or a non-empty `unmet_conditions` list is refused (`no_report`).
+        Link filter values and company access are verified before the report runs. The server turns the period into dates, runs the report on the user's own report path,
+        selects leaf rows of a declared tree before company narrowing, keeps only the rows of the covered companies and adds up the declared value column itself.
+        The answer and the `report` object name the report, the period, the filters and only the covered companies.
+        When the report returns no matching rows, the answer says no records were found instead of zero, `report.status` is `no_records` and `report.value` is `null`.
+        When no permitted report fits a question that asks for a figure, the answer says so. It carries no number and no report name, and `report.status` is `no_report`.
+        A question that does not ask for a figure, or a site without declarations, goes to the conductor unchanged.
       security: [{humanSession: []}]
       parameters:
         - name: Mcp-Conversation-Id
@@ -1041,6 +1051,36 @@ components:
             message: {type: string, description: "Why the work stopped, in the user's language."}
             done: {type: array, items: {type: string}, description: Tasks that finished or opened a proposal.}
             remaining: {type: array, items: {type: string}, description: Tasks that were not completed.}
+        report:
+          type: object
+          description: |
+            Set only when a report question was handled by the report router (CC-P376). `no_report` carries no other key.
+            A report without `no_total_row: true`, a report that writes its own total row, a non-empty `unmet_conditions` list,
+            an inaccessible or unknown Link or company filter, a Custom Report, a tree output without declared leaf rows and an unexpected report error give `no_report`.
+            An empty report result gives `no_records` with `value: null` instead of zero.
+            The router checks `ai_conductor_limits` first. Its time is part of the same request budget.
+            `value` is the decimal text the server added up from the report's rows. No model writes it.
+          required: [status]
+          properties:
+            status: {type: string, enum: [answered, no_report, no_records]}
+            name: {type: string, description: Name of the source report.}
+            period:
+              type: object
+              required: [key, from_date, to_date]
+              properties:
+                key: {type: string, enum: [today, yesterday, this_month, last_month, this_year, last_year]}
+                from_date: {type: string, format: date}
+                to_date: {type: string, format: date}
+            filters: {type: object, description: Filters the model chose from the report's declared filters.}
+            value_field: {type: string, description: Report column the server added up.}
+            value: {type: [string, "null"], description: Decimal total of the value column, or null when status is no_records.}
+            currency:
+              type: [string, "null"]
+              description: Currency code of every added row, taken from the value column's options. Null when the column is not Currency or status is no_records. Mixed or unknown currencies give no_report.
+            companies:
+              type: [array, "null"]
+              items: {type: string}
+              description: Only the companies covered by this report run and its filters. Null when the run is not limited by company. An empty scope gives no_report.
         budget:
           type: [object, "null"]
           description: Limits and usage of this request. Null when the limit setting is invalid.

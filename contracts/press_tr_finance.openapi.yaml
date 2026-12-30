@@ -6,6 +6,13 @@ info:
     CC-P210. Press posts a paid invoice to the operations ERPNext site. The press_tr_finance app
     binds the Press method name create-fc-invoice through override_whitelisted_methods.
     The event and document table is contracts/press_tr_finance-events.md.
+    CC-P211. A submitted Sales Invoice is sent as e-Fatura or e-Arsiv through the site's
+    e-document provider. Failed sends stay queued until retry_e_documents runs. The
+    e-document fields are read-only: a save that changes them is refused. A Sales Invoice
+    whose e-document was sent, or may have been sent, can not be cancelled until the provider
+    shows the e-document as cancelled or rejected. The fake provider runs only on a site with
+    developer_mode or press_tr_finance_trial_site. A return invoice (is_return) is refused at
+    submit and is not sent.
 security:
   - apiToken: []
 paths:
@@ -59,6 +66,66 @@ paths:
           description: >-
             Validation failed and nothing is written. For example the credit top-up document
             type is not chosen, the invoice is not Paid or a JSON field is not an object.
+  /api/method/press_tr_finance.api.e_document.retry_e_documents:
+    post:
+      operationId: retryPressFinanceEDocuments
+      summary: Retries queued e-Fatura and e-Arsiv documents on the operations site.
+      description: >-
+        A submitted Sales Invoice whose e-document status is Pending or Sending waits in the
+        queue. Pending means the provider refused the document or it was not sent yet. Sending
+        means a send started and its result is not known, for example the connection dropped.
+        With invoice the call retries that invoice. Without it the call retries the 100 queued
+        invoices with the oldest last try that the caller may submit. Each retry keeps the ETTN and the document type,
+        locks the row and commits the Sending status with the ETTN before it calls the provider.
+        The provider keeps one document per ETTN, so a retry never makes a second document. The caller needs submit permission on the Sales Invoice
+        and read permission on its company and customer. The same function runs from bench
+        execute. Only the provider named in the press_tr_finance_provider site config is used;
+        this app ships only the fake provider.
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                invoice:
+                  type: string
+                  minLength: 1
+                  description: Name of one Sales Invoice. Leave it out to retry the whole queue.
+      responses:
+        "200":
+          description: Result for each retried invoice.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    description: Sales Invoice name mapped to its result.
+                    additionalProperties:
+                      type: string
+                      enum: [Sent, Cancelled, Rejected, Dropped, Pending, Sending, Skipped, Failed]
+                      description: >-
+                        Sent, Cancelled or Rejected after a successful send. A parallel try may
+                        have written its result or a cancel may have dropped the invoice meanwhile;
+                        then that status comes back. Pending when the provider refused a document
+                        that was Pending before and no later try started. Sending when the send
+                        ended without a result, the provider gave an unknown status, a later try
+                        started, or the provider refused a retry of a possibly sent document; the
+                        invoice stays queued with the same ETTN. Failed
+                        when a queue run met an error on this invoice; the run goes on with the
+                        others. Skipped
+                        when the invoice is not queued, is not submitted or the site has no
+                        provider.
+              examples:
+                retried:
+                  value: {message: {ACC-SINV-2026-00003: Sent}}
+        "403":
+          description: The caller is a guest or lacks permission on the invoice, company or customer.
+        "404":
+          description: The invoice does not exist.
 components:
   securitySchemes:
     apiToken:

@@ -262,8 +262,12 @@ class TenantErasureTest(unittest.TestCase):
 			"keycloak_admin_client_id": "press-tenant-admin",
 			"keycloak_admin_client_secret": ADMIN_CREDENTIAL,
 		}
+		self.settings = {"custom_ptr_real_erasure_enabled": 1}
 		framework.db = SimpleNamespace(
-			get_value=self.press.get_value, set_value=self.press.set_value, delete=self.press.delete
+			get_value=self.press.get_value,
+			get_single_value=lambda doctype, field: self.settings.get(field),
+			set_value=self.press.set_value,
+			delete=self.press.delete,
 		)
 		framework.get_all = self.press.get_all
 		framework.get_doc = self.press.get_doc
