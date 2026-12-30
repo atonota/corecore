@@ -114,6 +114,31 @@ class StagedSiteUpgradeTest(unittest.TestCase):
 		self.assertEqual(outcome["next_group_status"], GROUP_HELD)
 		self.assertEqual(provider.versions, dict.fromkeys(sites, OLD))
 
+	def test_interrupted_upgrade_restores_data_and_version_before_next_group(self):
+		class InterruptedProvider(TemporarySiteProvider):
+			def upgrade(self, site, version):
+				self.backup = self.records.copy()
+				super().upgrade(site, version)
+				self.records.clear()
+				raise RuntimeError("interrupted migration")
+
+			def restore(self, site, version):
+				super().restore(site, version)
+				self.records = self.backup
+
+		sites = ["upgrade.test", "waiting.test"]
+		provider = InterruptedProvider(sites)
+		provider.versions = dict.fromkeys(sites, "16.56.0")
+		provider.records = ["before-upgrade"]
+		rollout = StagedSiteUpgrade(provider, "cc-p371", "16.68.0", sites, group_size=1)
+
+		outcome = rollout.run_next_group()
+
+		self.assertEqual(outcome["restored"], ["upgrade.test"])
+		self.assertEqual(outcome["next_group_status"], GROUP_HELD)
+		self.assertEqual(provider.versions, dict.fromkeys(sites, "16.56.0"))
+		self.assertEqual(provider.records, ["before-upgrade"])
+
 	def test_group_size_and_ids_are_checked(self):
 		provider = TemporarySiteProvider(["cc76-d-site-1.test"])
 		for size in (0, -1, True, "2"):

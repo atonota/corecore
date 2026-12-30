@@ -56,7 +56,7 @@ def validate(instance, schema, path="$"):
 	if "enum" in schema and instance not in schema["enum"]:
 		raise AssertionError(f"{path}: {instance!r} is not in {schema['enum']}")
 	kind = schema.get("type")
-	checks = {"object": dict, "array": list, "string": str, "null": type(None)}
+	checks = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 	if kind and not isinstance(instance, checks[kind]):
 		raise AssertionError(f"{path}: {instance!r} is not {kind}")
 	if "minLength" in schema and len(instance) < schema["minLength"]:

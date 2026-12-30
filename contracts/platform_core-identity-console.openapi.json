@@ -1,0 +1,1130 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "platform_core identity section",
+    "version": "0.1.0",
+    "summary": "The panel's “Identity” section: applications, return addresses, invitations and usage.",
+    "description": "The panel calls these endpoints on its own site (decision 0046). The site's server calls the identity service with the signed-in person's own short-lived token.\nThe browser never gets that token. The person comes only from the session. The identity service decides on every call which organization the person may see.\nA foreign and a missing record give the same 403.\n\nThe section is closed until the site setting `identity_console_url` holds the HTTPS address of the service. It is also closed when the site signs in with another OIDC provider."
+  },
+  "servers": [
+    {
+      "url": "/api/method",
+      "description": "Frappe endpoint root of the site"
+    }
+  ],
+  "tags": [
+    {
+      "name": "read",
+      "description": "Reads that change nothing."
+    },
+    {
+      "name": "write",
+      "description": "Changes. A POST request needs the CSRF token."
+    }
+  ],
+  "paths": {
+    "/platform_core.api.identity_console.list_organizations": {
+      "get": {
+        "tags": [
+          "read"
+        ],
+        "operationId": "identityConsoleListOrganizations",
+        "summary": "The person's own organizations.",
+        "description": "`account_ready: false` means the person has no account in the identity service yet. `service_url` is the service's own address. The person opens it and signs in once. “System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Organizations"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.create_organization": {
+      "post": {
+        "tags": [
+          "write"
+        ],
+        "operationId": "identityConsoleCreateOrganization",
+        "summary": "Opens an organization owned by the person.",
+        "description": "“System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "organization_name"
+                ],
+                "properties": {
+                  "organization_name": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Visible name.",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/CreatedOrganization"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.list_applications": {
+      "get": {
+        "tags": [
+          "read"
+        ],
+        "operationId": "identityConsoleListApplications",
+        "summary": "The applications of one organization.",
+        "description": "“System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Organization number in the identity service.",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Applications"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.get_application": {
+      "get": {
+        "tags": [
+          "read"
+        ],
+        "operationId": "identityConsoleGetApplication",
+        "summary": "One application with its return addresses.",
+        "description": "“System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Client number of the application.",
+              "pattern": "^idpass-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Application"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.register_application": {
+      "post": {
+        "tags": [
+          "write"
+        ],
+        "operationId": "identityConsoleRegisterApplication",
+        "summary": "Adds an application.",
+        "description": "An existing name in the same environment gives 409. “System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "organization",
+                  "application_name",
+                  "environment"
+                ],
+                "properties": {
+                  "organization": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Organization number in the identity service.",
+                    "minLength": 1
+                  },
+                  "application_name": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Visible name.",
+                    "minLength": 1
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "test",
+                      "live"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/RegisteredApplication"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.add_return_address": {
+      "post": {
+        "tags": [
+          "write"
+        ],
+        "operationId": "identityConsoleAddReturnAddress",
+        "summary": "Adds one exact return address.",
+        "description": "Adding the same address again changes nothing. “System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "client_id",
+                  "redirect_uri"
+                ],
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Client number of the application.",
+                    "pattern": "^idpass-[0-9a-f]{32}$"
+                  },
+                  "redirect_uri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Exact HTTPS address.",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/ReturnAddress"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.list_invitations": {
+      "get": {
+        "tags": [
+          "read"
+        ],
+        "operationId": "identityConsoleListInvitations",
+        "summary": "The invitations of one application.",
+        "description": "Only the owner of the organization reads them. “System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Client number of the application.",
+              "pattern": "^idpass-[0-9a-f]{32}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Invitations"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.invite_member": {
+      "post": {
+        "tags": [
+          "write"
+        ],
+        "operationId": "identityConsoleInviteMember",
+        "summary": "Invites a person to the connection settings of one application.",
+        "description": "The service sends the person an e-mail with the address of the accept page. If the e-mail cannot be queued, no new invitation is saved and `exc_type` names the reason. The invited person signs in with this address and accepts. “System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "client_id",
+                  "email"
+                ],
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "Client number of the application.",
+                    "pattern": "^idpass-[0-9a-f]{32}$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "E-mail address of the invited person.",
+                    "minLength": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Invitation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A missing, unknown or refused value. The address may take no e-mail of the service, or the application may be closed. No new invitation was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "exc_type"
+                  ],
+                  "properties": {
+                    "exc_type": {
+                      "type": "string",
+                      "enum": [
+                        "InvalidInput",
+                        "IdentityConsoleMailRefused",
+                        "IdentityConsoleApplicationDisabled"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "description": "More than 60 requests in one minute, or the daily e-mail limit of the person who invites or of the invited person is reached. A daily limit ends after one day.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "exc_type"
+                  ],
+                  "properties": {
+                    "exc_type": {
+                      "type": "string",
+                      "enum": [
+                        "RateLimitExceededError",
+                        "IdentityConsoleSenderLimit",
+                        "IdentityConsolePersonLimit"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/platform_core.api.identity_console.get_usage": {
+      "get": {
+        "tags": [
+          "read"
+        ],
+        "operationId": "identityConsoleGetUsage",
+        "summary": "This month's usage of one organization.",
+        "description": "“System Manager” and “Tenant Admin” only.",
+        "security": [
+          {
+            "frappeSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Organization number in the identity service.",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checked reply. It is never stored (`no-store`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Usage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidValue"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Refused"
+          },
+          "409": {
+            "$ref": "#/components/responses/State"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooMany"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "SessionExpired": {
+        "description": "The session cookie refers to a missing or expired session. Sign in again."
+      },
+      "Refused": {
+        "description": "A guest, a person without the role, or an organization or application the person may not see. `add_return_address` and `invite_member` also need a sign-in made in the last 300 seconds (`x-sensitive-operations` in platform_core-identity.openapi.yaml).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "exc_type"
+              ],
+              "properties": {
+                "exc_type": {
+                  "type": "string",
+                  "enum": [
+                    "PermissionError",
+                    "IdentityConsoleForbidden",
+                    "IdentityLinkMissing",
+                    "ReauthenticationRequired"
+                  ]
+                },
+                "error": {
+                  "type": "string",
+                  "enum": [
+                    "reauthentication_required"
+                  ],
+                  "description": "Only with `ReauthenticationRequired`."
+                },
+                "reauthentication_url": {
+                  "type": "string",
+                  "description": "Only with `ReauthenticationRequired`. The sign-in address of this site. Nothing was saved."
+                }
+              }
+            }
+          }
+        }
+      },
+      "State": {
+        "description": "The person signs in again, has no account in the service yet, or the record already exists.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "exc_type"
+              ],
+              "properties": {
+                "exc_type": {
+                  "type": "string",
+                  "enum": [
+                    "IdentityConsoleSignInAgain",
+                    "IdentityConsoleNoAccount",
+                    "IdentityConsoleConflict"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidValue": {
+        "description": "A missing, unknown or refused value.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "exc_type"
+              ],
+              "properties": {
+                "exc_type": {
+                  "type": "string",
+                  "enum": [
+                    "InvalidInput"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "TooMany": {
+        "description": "More than 60 requests in one minute."
+      },
+      "Unavailable": {
+        "description": "The section is not set up on this site, or the identity service did not answer. Only `invite_member`: `IdentityConsoleMailFailed` means that the e-mail was not sent and no new invitation was saved.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "exc_type"
+              ],
+              "properties": {
+                "exc_type": {
+                  "type": "string",
+                  "enum": [
+                    "IdentityConsoleNotConfigured",
+                    "IdentityServiceUnavailable",
+                    "IdentityConsoleMailFailed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "frappeSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sid",
+        "description": "The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header."
+      }
+    },
+    "schemas": {
+      "Organizations": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "account_ready",
+          "service_url",
+          "invitation_url",
+          "organizations"
+        ],
+        "properties": {
+          "account_ready": {
+            "type": "boolean"
+          },
+          "service_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "invitation_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "The page where an invited person accepts. `null` when the service does not name the page or the person has no account there yet."
+          },
+          "organizations": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "organization",
+                "organization_name",
+                "can_manage"
+              ],
+              "properties": {
+                "organization": {
+                  "type": "string"
+                },
+                "organization_name": {
+                  "type": "string"
+                },
+                "can_manage": {
+                  "type": "boolean",
+                  "description": "True when the person owns the organization."
+                }
+              }
+            }
+          }
+        }
+      },
+      "CreatedOrganization": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization",
+          "organization_name"
+        ],
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "organization_name": {
+            "type": "string"
+          }
+        }
+      },
+      "Applications": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization",
+          "applications"
+        ],
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "applications": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "client_id",
+                "application_name",
+                "environment"
+              ],
+              "properties": {
+                "client_id": {
+                  "type": "string"
+                },
+                "application_name": {
+                  "type": "string"
+                },
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "test",
+                    "live"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "Application": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization",
+          "client_id",
+          "application_name",
+          "environment",
+          "redirect_uris"
+        ],
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "application_name": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          },
+          "redirect_uris": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RegisteredApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization",
+          "client_id",
+          "application_name",
+          "environment"
+        ],
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "application_name": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          }
+        }
+      },
+      "ReturnAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_id",
+          "redirect_uri"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "redirect_uri": {
+            "type": "string"
+          }
+        }
+      },
+      "Invitations": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_id",
+          "invitations"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "invitations": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "email",
+                "status",
+                "email_failed"
+              ],
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "Invited",
+                    "Accepted"
+                  ]
+                },
+                "email_failed": {
+                  "type": "boolean",
+                  "description": "True: the last e-mail of a waiting invitation did not leave. A new invitation sends it again."
+                }
+              }
+            }
+          }
+        }
+      },
+      "Invitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_id",
+          "email",
+          "status",
+          "email_queued"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Invited",
+              "Accepted"
+            ]
+          },
+          "email_queued": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True: a new e-mail is in the queue. False: an e-mail was queued or sent in the last 10 minutes, or the invitation is already accepted. Null: the service does not say it."
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "organization",
+          "month",
+          "active_users",
+          "free_limit",
+          "free_remaining"
+        ],
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "active_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "free_limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "free_remaining": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -40,5 +40,9 @@ elif [[ "$status" != 0 ]]; then
     printf 'Could not read the test settings of %s.\n' "$SITE" >&2
     exit "$status"
 fi
+# Code in the bench is not proof of an install. Check the site's own app list, the app's
+# sections and a System Manager session before the tests run (SU-01).
+"$DEV_DIR/bin/compose" run --rm --no-deps tenant-web \
+    env/bin/python /workspace/dev/site_install_check.py "$SITE" --app "$APP"
 "$DEV_DIR/bin/compose" run --rm --no-deps ${test_options[@]+"${test_options[@]}"} tenant-web \
     bench --site "$SITE" run-tests --app "$APP" "$@"

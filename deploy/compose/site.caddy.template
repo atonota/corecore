@@ -84,6 +84,8 @@ __PRESS_HOST__ {
 		path /api/method/billing.start_plan_checkout /api/method/billing.checkout_status
 		path /api/method/billing.invoice_pdf
 		path /api/method/billing.list_stored_cards /api/method/billing.delete_stored_card
+		path /api/method/billing.installment_options /api/method/billing.payment_methods
+		path /api/method/support.list_access /api/method/service.announcements
 	}
 	@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
 	handle @press_private {
@@ -126,10 +128,53 @@ __TENANT_SITES__ {
 	import security_headers
 	request_header X-Request-Id {http.request.uuid}
 	import security_txt __ENV__
+	@internal_tls path /_internal /_internal/*
+	handle @internal_tls {
+		respond 404
+	}
 	handle_path /panel/assets/* {
 		root * /srv/web/__ENV__/current/assets
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 	reverse_proxy __ENV__-tenant:8080
+}
+
+# Verified custom domains (CC-P353). Caddy asks the internal endpoint before it requests a
+# certificate. An unverified domain gets no certificate and never reaches a tenant site.
+https:// {
+	import security_headers
+	request_header X-Request-Id {http.request.uuid}
+	import security_txt __ENV__
+	tls {
+		on_demand
+	}
+	@internal_tls path /_internal /_internal/*
+	handle @internal_tls {
+		respond 404
+	}
+	handle_path /panel/assets/* {
+		root * /srv/web/__ENV__/current/assets
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	reverse_proxy __ENV__-tenant:8080
+}
+
+# Internal certificate permission check (CC-P353). Bound to the container loopback only, so no
+# outside client or neighbour container reaches it. Caddy asks GET /_internal/tls-domain?domain=<name>.
+http://127.0.0.1:2020 {
+	bind 127.0.0.1
+	@tls_ask {
+		method GET
+		path /_internal/tls-domain
+	}
+	handle @tls_ask {
+		reverse_proxy __ENV__-tenant:8080 {
+			header_up Host __FIRST_SITE__
+		}
+	}
+	handle {
+		respond 404
+	}
 }

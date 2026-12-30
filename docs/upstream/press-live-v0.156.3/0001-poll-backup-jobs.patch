@@ -1,0 +1,23 @@
+Live Press change 0001: poll Backup Site jobs on every run.
+Purpose: Press v0.156.3 skips backup jobs in about 90% of the runs. A finished backup could stay
+Pending for more than 20 minutes.
+Base: Press v0.156.3. License: AGPL-3.0. Not applied by any image in this repository.
+
+diff --git a/press/press/doctype/agent_job/agent_job.py b/press/press/doctype/agent_job/agent_job.py
+index 1d2b3d440..fd53f4b4d 100644
+--- a/press/press/doctype/agent_job/agent_job.py
++++ b/press/press/doctype/agent_job/agent_job.py
+@@ -644,11 +644,8 @@ def poll_pending_jobs():
+ 	Poll pending job fetches the status of Pending Jobs from all servers.
+ 	"""
+ 	filters = {"status": ("in", ["Pending", "Running", "Undelivered"])}
+-	if random.random() > 0.1:
+-		# Experimenting with fewer polls (only for backup jobs)
+-		# Reduce poll frequency for Backup Site jobs
+-		# TODO: Replace this with something deterministic
+-		filters["job_type"] = ("!=", "Backup Site")
++	# Local: upstream skipped Backup Site jobs on ~90% of polls (random), so finished backups
++	# could stay Pending on the panel for 20+ minutes. With few servers, poll them every time.
+ 	servers = frappe.get_all(
+ 		"Agent Job",
+ 		fields=["server", "server_type"],

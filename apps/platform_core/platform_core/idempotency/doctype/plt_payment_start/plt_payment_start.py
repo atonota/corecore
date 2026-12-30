@@ -7,6 +7,11 @@ from frappe.model.document import Document
 
 
 class PLTPaymentStart(Document):
+	def before_insert(self) -> None:
+		# Administrators hold the create right only for the endpoint. A hand-made record is refused.
+		if not self.flags.get("from_billing_endpoint"):
+			self._reject()
+
 	def validate(self) -> None:
 		# The billing endpoint inserts the record. A later change would alter a replayed answer.
 		if not self.is_new():

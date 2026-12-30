@@ -19,6 +19,7 @@ BENCH_KEYS = {
 SITE_KEYS = {
     "allow_tests",
     "backup_encryption_key",
+    "data_region",
     "db_name",
     "db_password",
     "db_type",

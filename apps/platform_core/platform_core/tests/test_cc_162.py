@@ -82,6 +82,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"frappe.locale",
 			get_date_format=None,
 			get_first_day_of_the_week=None,
+			get_locale_value=None,
 			get_time_format=None,
 		),
 		"frappe.translate": _module("frappe.translate", get_all_languages=None),
@@ -378,7 +379,7 @@ class TestCC162TurkishPhoneStandardization(unittest.TestCase):
 
 	def test_local_number_requires_matching_region_setting(self):
 		parser = shell_api.PhoneNumberParser()
-		for non_turkish_region in (None, "GB", "en-GB", "DE"):
+		for non_turkish_region in (None, "GB", "en-GB", "FR"):
 			with self.subTest(region=non_turkish_region), self.assertRaises(ValueError):
 				parser.parse("0532 000 00 01", non_turkish_region)
 

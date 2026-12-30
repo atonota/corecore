@@ -48,7 +48,7 @@ Bir kişi geri almak isterse şu adımları izler:
 
 1. DevOps sorumlusu paketin `phase` dosyasındaki aşamayı okur.
 2. DevOps sorumlusu yedeğin gerekip gerekmediğine önce karar verir. Karar `rollback` ya da `rollback-restore` olur.
-3. Bu karar ilk geri almadan önce verilir. İlk `rollback` bekleyen paket kaydını siler. Sonra `rollback-restore` başarısız paketin yedeğini bulamaz.
+3. Karar ilk geri almadan sonra da verilebilir. İlk `rollback`, dönülen paketin adını başarısız paketin klasörüne yazar. Dosyanın adı `returned-to` olur. Sonra `rollback-restore` başarısız paketin yedeğini bu kayıtla bulur.
 4. Veritabanı yeni pakete uymuyorsa yedek gerekir. Yedek geri yüklenirse yedekten sonra yazılan veri silinir.
 5. Yedek gerekiyorsa DevOps sorumlusu bu kaybı önce proje sahibine onaylatır.
 6. DevOps sorumlusu Jenkins'te yükseltme işini açar.
@@ -68,6 +68,17 @@ Aşama `migrating` ise yalın `rollback` çalışmaz. Ortam bakım kipinde kalı
 - Taşımayı elle bitirir ve `resume` seçer.
 
 `resume` aşama `migrating`, `migrated` ya da `starting` iken çalışır. Aşama `migrating` ise `resume` her site için `bench migrate` komutunu yeniden çalıştırır. Aşama `migrated` ya da `starting` ise taşıma yeniden çalışmaz. `resume` ve `rollback-restore` yalnız `backend` paketinde çalışır.
+
+İlk `rollback` çalıştıktan sonra bekleyen paket kalmaz. Bu durumda `rollback-restore` şu sırayla çalışır:
+
+1. Betik `backend-failed` bağlantısındaki paketi bulur.
+2. Betik o paketin `returned-to` kaydını okur.
+3. Çalışan paket bu kayıttaki paket değilse betik durur. Örneğin arada yeni bir paket kurulmuş olabilir. Betik hiçbir hizmeti durdurmaz. Bu durumda DevOps sorumlusu ne yapılacağına karar verir.
+4. Yedek eksik ya da bozuksa betik de durur. Betik yine hiçbir hizmeti durdurmaz.
+5. Kayıt uyarsa betik başarısız paketin yedeğini çalışan pakete geri yükler.
+6. Betik yedeğin yerini `backup-restored` dosyasına yazar. Aynı yedek ikinci kez kendiliğinden geri yüklenmez.
+
+prod'da bu adımı yine bir kişi başlatır. Jenkins yedeği kendiliğinden geri yüklemez.
 
 Jenkins'in dışındaki komut biçimi şudur:
 

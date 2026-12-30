@@ -1,0 +1,83 @@
+{
+ "autoname": "field:operation_key",
+ "description": "One row per operation key. The name is the key, so one key opens at most one ERPNext record.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "operation_key",
+  "record_kind",
+  "module",
+  "request_digest",
+  "document_type",
+  "document_name"
+ ],
+ "fields": [
+  {
+   "description": "Operation key the module sent. A lowercase UUID 4 that is unique on the site.",
+   "fieldname": "operation_key",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Operation Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Record kind from the SDK contract, for example sales_invoice.",
+   "fieldname": "record_kind",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Record Kind",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Technical name of the module that sent the request.",
+   "fieldname": "module",
+   "fieldtype": "Data",
+   "label": "Module",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "SHA-256 of the checked request. The same key with other values is refused.",
+   "fieldname": "request_digest",
+   "fieldtype": "Data",
+   "label": "Request Digest",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "ERPNext document type opened for the key.",
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "ERPNext document opened for the key.",
+   "fieldname": "document_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Document Name",
+   "options": "document_type",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "ERPNext Bridge",
+ "name": "ERB Operation",
+ "naming_rule": "By fieldname",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

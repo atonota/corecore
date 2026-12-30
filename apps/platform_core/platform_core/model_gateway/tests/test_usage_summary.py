@@ -24,6 +24,7 @@ class UsageSummaryTests(unittest.TestCase):
 					"name",
 					"user",
 					"account",
+					"locale",
 					"currency",
 					"attempted_at",
 					"result",
@@ -118,6 +119,22 @@ class UsageSummaryTests(unittest.TestCase):
 			{total["user"]: reading(total) for total in summary["users"]},
 			{"first": (2, 30, 10, "3"), "second": (1, 5, 1, "0.5")},
 		)
+
+	def test_summary_separates_tokens_by_locale_and_defaults_legacy_rows_to_en_gb(self):
+		from platform_core.model_gateway import usage
+
+		rows = [
+			self.row("first", "shared", "USD", "1", locale="tr-TR", input_tokens=22, output_tokens=8),
+			self.row("second", "shared", "USD", "0.5", locale="en-GB", input_tokens=11, output_tokens=4),
+			self.row("first", "shared", "USD", "0.25", input_tokens=5, output_tokens=2),
+		]
+		with patch.object(policy, "require_user"), patch.object(ledger, "_usage", return_value=rows):
+			summary = usage.summary()
+		by_locale = {
+			entry["locale"]: (entry["requests"], entry["input_tokens"], entry["output_tokens"])
+			for entry in summary["locales"]
+		}
+		self.assertEqual(by_locale, {"en-GB": (2, 16, 6), "tr-TR": (1, 22, 8)})
 
 	def test_permission_aware_summary_query_preserves_record_filters_on_every_page(self):
 		with patch.object(ledger, "frappe") as framework, patch.object(ledger, "USAGE_PAGE_SIZE", 1):

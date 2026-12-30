@@ -1,0 +1,160 @@
+{
+ "autoname": "Prompt",
+ "description": "One month of revenue of a paid subscription invoice, spread evenly over its service period (IFRS 15).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "invoice",
+  "team",
+  "line_no",
+  "line_count",
+  "month_start",
+  "month_end",
+  "currency",
+  "amount",
+  "ecb_rate",
+  "ecb_rate_date",
+  "try_rate",
+  "try_amount",
+  "status",
+  "cancelled_by"
+ ],
+ "fields": [
+  {
+   "description": "Paid invoice whose revenue this line spreads.",
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Invoice",
+   "options": "Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Team of the invoice.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Number of this service month, starting at 1.",
+   "fieldname": "line_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Line Number",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Number of service months of the invoice.",
+   "fieldname": "line_count",
+   "fieldtype": "Int",
+   "label": "Line Count",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "First day of this service month.",
+   "fieldname": "month_start",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Month Start",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Last day of this service month.",
+   "fieldname": "month_end",
+   "fieldtype": "Date",
+   "label": "Month End",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Currency of the invoice, for example SEK.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Revenue of this month in the invoice currency. All lines add up to the invoice total.",
+   "fieldname": "amount",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Amount",
+   "precision": "2",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "ECB rate frozen on the invoice: invoice currency for one euro. Empty for a Turkish lira invoice.",
+   "fieldname": "ecb_rate",
+   "fieldtype": "Float",
+   "label": "ECB Rate",
+   "precision": "6",
+   "read_only": 1
+  },
+  {
+   "description": "Date ECB published the rate of the invoice.",
+   "fieldname": "ecb_rate_date",
+   "fieldtype": "Date",
+   "label": "ECB Rate Date",
+   "read_only": 1
+  },
+  {
+   "description": "Turkish lira for one unit of the invoice currency, from the same ECB day. It never changes.",
+   "fieldname": "try_rate",
+   "fieldtype": "Float",
+   "label": "Turkish Lira Rate",
+   "precision": "6",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Revenue of this month in Turkish lira.",
+   "fieldname": "try_amount",
+   "fieldtype": "Float",
+   "label": "Turkish Lira Amount",
+   "precision": "2",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Active",
+   "description": "Active, or Cancelled after a refund ended the subscription before this month.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Active\nCancelled",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Refund invoice or iyzico refund that cancelled this line.",
+   "fieldname": "cancelled_by",
+   "fieldtype": "Data",
+   "label": "Cancelled By",
+   "read_only": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Revenue Line",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "month_start",
+ "sort_order": "ASC"
+}

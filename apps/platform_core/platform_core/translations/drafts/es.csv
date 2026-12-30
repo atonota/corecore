@@ -1,0 +1,1653 @@
+PLT AI API,PLT AI API,,needs_review
+PLT AI Account,Cuenta de PLT AI,,needs_review
+PLT AI Manager,Gestor de PLT AI,,needs_review
+PLT AI Model,Modelo de PLT AI,,needs_review
+PLT AI Provider,Proveedor de PLT AI,,needs_review
+PLT AI Route,Ruta de PLT AI,,needs_review
+PLT AI Usage Log,Registro de uso de PLT AI,,needs_review
+API Connection,Conexión de API,,needs_review
+API Credential,Credencial de API,,needs_review
+API Name,Nombre de la API,,needs_review
+Account Currency,Moneda de la cuenta,,needs_review
+Account Name,Nombre de la cuenta,,needs_review
+Account selected for this attempt.,Cuenta seleccionada para este intento.,,needs_review
+Account that owns this API connection.,Cuenta propietaria de esta conexión de API.,,needs_review
+Adapter,Adaptador,,needs_review
+Allow the gateway to use this record.,Permite que la pasarela use este registro.,,needs_review
+Allowed Models,Modelos permitidos,,needs_review
+Apply the monthly spending cap to the account.,Aplica el límite de gasto mensual a la cuenta.,,needs_review
+Attempt Cost,Coste del intento,,needs_review
+Attempt Time,Hora del intento,,needs_review
+Authentication Type,Tipo de autenticación,,needs_review
+Base URL,URL base,PLT AI API,needs_review
+Base URL inherited by APIs without an override.,URL base heredada por las API sin anulación.,,needs_review
+"Calculated cost of the attempt, when known.","Coste calculado del intento, si se conoce.",,needs_review
+Calling User,Usuario que realiza la llamada,,needs_review
+Capabilities,Capacidades,,needs_review
+Client identifier used during the OAuth exchange.,Identificador de cliente usado durante el intercambio de OAuth.,,needs_review
+Connection selected for this attempt.,Conexión seleccionada para este intento.,,needs_review
+Context Size,Tamaño de contexto,,needs_review
+Conservative output generation rate in tokens per second for planning the request deadline.,Velocidad prudente de generación de salida en tokens por segundo para planificar el plazo de la solicitud.,,needs_review
+Controls whether the route sends masked data or uses only local models.,Controla si la ruta envía datos enmascarados o usa solo modelos locales.,,needs_review
+Cost Currency,Moneda del coste,,needs_review
+Currency of both model prices.,Moneda de ambos precios del modelo.,,needs_review
+Currency of the monthly cap.,Moneda del límite mensual.,,needs_review
+Data Policy,Política de datos,,needs_review
+Default Base URL,URL base predeterminada,,needs_review
+Display name of the API connection.,Nombre visible de la conexión de API.,,needs_review
+Display name of the account.,Nombre visible de la cuenta.,,needs_review
+Display name of the provider.,Nombre visible del proveedor.,,needs_review
+Display name of the task route.,Nombre visible de la ruta de tareas.,,needs_review
+Duration in Milliseconds,Duración en milisegundos,,needs_review
+Elapsed time of the attempt in milliseconds.,Tiempo transcurrido del intento en milisegundos.,,needs_review
+Enabled,Habilitado,PLT AI API,needs_review
+Enabled,Habilitado,PLT AI Account,needs_review
+Enabled,Habilitado,PLT AI Model,needs_review
+Enabled,Habilitado,PLT AI Provider,needs_review
+Enabled,Habilitado,PLT AI Route,needs_review
+Exact model identifier used by the provider API.,Identificador exacto del modelo usado por la API del proveedor.,,needs_review
+Fixed outcome code without provider error text.,Código de resultado fijo sin el texto de error del proveedor.,,needs_review
+HTTP protocol used to talk to the provider.,Protocolo HTTP usado para comunicarse con el proveedor.,,needs_review
+Health Status,Estado de salud,,needs_review
+How the gateway ranks eligible API and model pairs.,Cómo la pasarela ordena los pares de API y modelo elegibles.,,needs_review
+Input Price,Precio de entrada,,needs_review
+Input Tokens,Tokens de entrada,,needs_review
+Input tokens reported by the provider.,Tokens de entrada informados por el proveedor.,,needs_review
+JSON array of capabilities each eligible model must support.,Matriz JSON de capacidades que debe admitir cada modelo elegible.,,needs_review
+JSON array of provider model IDs.,Matriz JSON de ID de modelo del proveedor.,,needs_review
+JSON array of supported capability identifiers.,Matriz JSON de identificadores de capacidades admitidas.,,needs_review
+Larger values make selection more likely in weighted mode.,Los valores mayores hacen más probable la selección en modo ponderado.,,needs_review
+Latest recorded gateway health status.,Último estado de salud registrado de la pasarela.,,needs_review
+Limit Monthly Spend,Limitar el gasto mensual,,needs_review
+Maximum calendar-month spend when the cap is enabled.,Gasto máximo por mes natural cuando el límite está habilitado.,,needs_review
+Maximum model context size in tokens.,Tamaño máximo de contexto del modelo en tokens.,,needs_review
+Maximum requests in a minute. Zero removes this limit.,Máximo de solicitudes por minuto. Cero elimina este límite.,,needs_review
+Maximum tokens in a minute. Zero removes this limit.,Máximo de tokens por minuto. Cero elimina este límite.,,needs_review
+Method used to authenticate the API request.,Método usado para autenticar la solicitud de API.,,needs_review
+Model,Modelo,,needs_review
+Model Price Currency,Moneda de precios del modelo,,needs_review
+Model selected for this attempt.,Modelo seleccionado para este intento.,,needs_review
+Monthly Budget,Presupuesto mensual,,needs_review
+OAuth Token URL,URL del token de OAuth,,needs_review
+Optional base URL overriding the provider default.,URL base opcional que anula la predeterminada del proveedor.,,needs_review
+Optional caller role. A blank value restricts the route to gateway managers.,"Rol opcional del solicitante. Si se deja en blanco, la ruta queda restringida a los gestores de la pasarela.",,needs_review
+Optional organization identifier at the provider.,Identificador opcional de la organización en el proveedor.,,needs_review
+Optional project identifier at the provider.,Identificador opcional del proyecto en el proveedor.,,needs_review
+Ordered list of model and API records for this route.,Lista ordenada de registros de modelo y API para esta ruta.,,needs_review
+Organization ID,ID de la organización,,needs_review
+Output Price,Precio de salida,,needs_review
+Output Tokens,Tokens de salida,,needs_review
+Output tokens reported by the provider.,Tokens de salida informados por el proveedor.,,needs_review
+Price per million input tokens.,Precio por millón de tokens de entrada.,,needs_review
+Price per million output tokens.,Precio por millón de tokens de salida.,,needs_review
+Prices Confirmed,Precios confirmados,,needs_review
+Project ID,ID del proyecto,,needs_review
+Provider Model ID,ID del modelo del proveedor,,needs_review
+Provider selected for this attempt.,Proveedor seleccionado para este intento.,,needs_review
+Provider that owns this account.,Proveedor propietario de esta cuenta.,,needs_review
+Provider that serves this model.,Proveedor que ofrece este modelo.,,needs_review
+Requests Per Minute,Solicitudes por minuto,,needs_review
+Required Capabilities,Capacidades requeridas,,needs_review
+Required Role,Rol requerido,,needs_review
+Route,Ruta,PLT AI Usage Log,needs_review
+Route Name,Nombre de la ruta,,needs_review
+"Route used for completion, if applicable.","Ruta usada para completar, si procede.",,needs_review
+Selection Mode,Modo de selección,,needs_review
+Smaller values are tried first in priority mode.,"En modo de prioridad, se prueban primero los valores menores.",,needs_review
+Targets,Destinos,,needs_review
+Time when the provider attempt began.,Hora en que comenzó el intento con el proveedor.,,needs_review
+Token endpoint used by OAuth client credentials.,Punto de conexión de token usado por las credenciales de cliente de OAuth.,,needs_review
+Tokens Per Minute,Tokens por minuto,,needs_review
+"Treat the input and output prices as known, including when zero.","Trata los precios de entrada y salida como conocidos, incluso si son cero.",,needs_review
+Usage Reported,Uso informado,,needs_review
+User whose request caused the attempt.,Usuario cuya solicitud originó el intento.,,needs_review
+Whether the provider supplied both token counts.,Indica si el proveedor proporcionó ambos recuentos de tokens.,,needs_review
+"Write-only API key, bearer token, or OAuth client secret.","Clave de API, token de portador o secreto de cliente de OAuth (solo escritura).",,needs_review
+{0} must contain a valid JSON array.,{0} debe contener una matriz JSON válida.,,needs_review
+{0} must contain only non-empty identifiers.,{0} debe contener solo identificadores no vacíos.,,needs_review
+{0} contains duplicate identifiers.,{0} contiene identificadores duplicados.,,needs_review
+Enter a credential for the enabled API connection.,Introduzca una credencial para la conexión de API habilitada.,,needs_review
+Enter the OAuth client ID and token URL.,Introduzca el ID de cliente de OAuth y la URL del token.,,needs_review
+Add at least one model and API target.,Añada al menos un destino de modelo y API.,,needs_review
+Each target must use valid model and API document names.,Cada destino debe usar nombres de documento de modelo y API válidos.,,needs_review
+Each model and API pair may appear only once.,Cada par de modelo y API solo puede aparecer una vez.,,needs_review
+Route Cost Currency,Moneda del coste de la ruta,,needs_review
+Currency used to compare prices in cost mode.,Moneda usada para comparar precios en el modo de coste.,,needs_review
+Cost Known,Coste conocido,,needs_review
+Whether the recorded cost is known.,Indica si el coste registrado es conocido.,,needs_review
+Enter the API credential as text.,Introduzca la credencial de API como texto.,,needs_review
+Enter a credential without using the password mask.,Introduzca una credencial sin usar la máscara de contraseña.,,needs_review
+API credentials cannot be read through document methods.,Las credenciales de API no se pueden leer mediante métodos de documento.,,needs_review
+Disable the API connection before clearing its credential.,Deshabilite la conexión de API antes de borrar su credencial.,,needs_review
+"{0} must be an HTTPS address without credentials, a query, or a fragment.","{0} debe ser una dirección HTTPS sin credenciales, consulta ni fragmento.",,needs_review
+"{0} must be an HTTP or HTTPS address without credentials, a query, or a fragment.","{0} debe ser una dirección HTTP o HTTPS sin credenciales, consulta ni fragmento.",,needs_review
+Context size must be at least 1 token.,El tamaño de contexto debe ser de al menos 1 token.,,needs_review
+Output Tokens per Second,Tokens de salida por segundo,,needs_review
+Output speed must be at least 1 token per second.,La velocidad de salida debe ser de al menos 1 token por segundo.,,needs_review
+Reservation Known,Reserva conocida,,needs_review
+Whether the attempt has a bounded reserved cost.,Indica si el intento tiene un coste reservado acotado.,,needs_review
+Reserved Cost,Coste reservado,,needs_review
+Maximum estimated charge reserved before dispatch.,Cargo máximo estimado reservado antes del envío.,,needs_review
+Reserved Tokens,Tokens reservados,,needs_review
+Maximum estimated tokens reserved before dispatch.,Máximo de tokens estimados reservados antes del envío.,,needs_review
+Resolved By,Resuelto por,,needs_review
+Manager who resolved the uncertain provider charge.,Gestor que resolvió el cargo incierto del proveedor.,,needs_review
+Resolved At,Resuelto el,,needs_review
+Time when the manager resolved the uncertain provider charge.,Momento en que el gestor resolvió el cargo incierto del proveedor.,,needs_review
+Resolution Note,Nota de resolución,,needs_review
+Manager note explaining how the uncertain charge was reconciled.,Nota del gestor que explica cómo se concilió el cargo incierto.,,needs_review
+Model currency used to reserve and calculate the attempt cost.,Moneda del modelo usada para reservar y calcular el coste del intento.,,needs_review
+Failure Code,Código de fallo,,needs_review
+Fixed provider failure code recorded when an attempt outcome is uncertain.,Código fijo de fallo del proveedor registrado cuando el resultado de un intento es incierto.,,needs_review
+Attempt result before a manager reconciled the cost.,Resultado del intento antes de que un gestor concilie el coste.,,needs_review
+Previous Result,Resultado anterior,,needs_review
+PLT AI Route Target,Destino de ruta de PLT AI,,needs_review
+Model record used by this route target.,Registro de modelo usado por este destino de ruta.,,needs_review
+API connection used by this route target.,Conexión de API usada por este destino de ruta.,,needs_review
+Stores a provider account and its optional monthly spending limit.,Almacena una cuenta de proveedor y su límite de gasto mensual opcional.,,needs_review
+"Stores a provider connection, its authentication settings, and its usage limits.","Almacena una conexión de proveedor, sus ajustes de autenticación y sus límites de uso.",,needs_review
+"Stores a provider model's capabilities, context size, output speed, and prices.","Almacena las capacidades, el tamaño de contexto, la velocidad de salida y los precios de un modelo del proveedor.",,needs_review
+"Identifies a model provider, its API format, and its default connection address.","Identifica a un proveedor de modelos, su formato de API y su dirección de conexión predeterminada.",,needs_review
+"Defines the ordered model targets, selection rules, and data policy for a request.","Define los destinos de modelo ordenados, las reglas de selección y la política de datos de una solicitud.",,needs_review
+"Records provider attempts, token usage, cost, and outcome without storing message content.","Registra los intentos con el proveedor, el uso de tokens, el coste y el resultado sin almacenar el contenido de los mensajes.",,needs_review
+Links one model to one API connection in the route's target order.,Vincula un modelo con una conexión de API según el orden de destinos de la ruta.,,needs_review
+Gateway registry management requires a manager role.,La gestión del registro de la pasarela requiere un rol de gestor.,,needs_review
+Review the gateway registry update.,Revise la actualización del registro de la pasarela.,,needs_review
+Review the new gateway registry record.,Revise el nuevo registro de la pasarela.,,needs_review
+Reconcile the selected expired model gateway reservation.,Concilie la reserva caducada seleccionada de la pasarela de modelos.,PLT AI Usage Log,needs_review
+Model gateway API credential cleared.,Credencial de API de la pasarela de modelos borrada.,,needs_review
+Create a disabled model provider connection.,Cree una conexión de proveedor de modelos deshabilitada.,,needs_review
+Update a provider connection and clear its stored credential if its destination changes.,Actualice una conexión de proveedor y borre su credencial almacenada si cambia el destino.,,needs_review
+Create a model provider account.,Cree una cuenta de proveedor de modelos.,,needs_review
+Update model provider account settings.,Actualice los ajustes de la cuenta del proveedor de modelos.,,needs_review
+Clear the affected API credentials before changing the provider destination.,Borre las credenciales de API afectadas antes de cambiar el destino del proveedor.,,needs_review
+Admin panel,Panel de administración,shell.panel,needs_review
+Log in to access this resource.,Inicie sesión para acceder a este recurso.,shell.session,needs_review
+A valid DocType name is required.,Se requiere un nombre de DocType válido.,shell.metadata,needs_review
+You cannot read this DocType.,No puede leer este DocType.,shell.metadata,needs_review
+Skip to main content,Saltar al contenido principal,shell.panel,needs_review
+Go to site home,Ir al inicio del sitio,shell.panel,needs_review
+Turn on JavaScript to use the panel.,Active JavaScript para usar el panel.,shell.panel,needs_review
+A valid metadata surface is required.,Se requiere una superficie de metadatos válida.,shell.metadata,needs_review
+{0} is required.,{0} es obligatorio.,shell.metadata,needs_review
+{0} must be an array of DocType names.,{0} debe ser una matriz de nombres de DocType.,shell.metadata,needs_review
+{0} contains an unknown DocType: {1},{0} contiene un DocType desconocido: {1},shell.metadata,needs_review
+shell_restricted_fields must map DocType names to field names.,shell_restricted_fields debe asignar nombres de DocType a nombres de campo.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown DocType: {0},shell_restricted_fields contiene un DocType desconocido: {0},shell.metadata,needs_review
+shell_restricted_fields entry for {0} must be an array of field names.,La entrada de shell_restricted_fields para {0} debe ser una matriz de nombres de campo.,shell.metadata,needs_review
+shell_restricted_fields contains an unknown field: {0}.{1},shell_restricted_fields contiene un campo desconocido: {0}.{1},shell.metadata,needs_review
+The request has invalid parameters.,La solicitud tiene parámetros no válidos.,shell.request,needs_review
+PLT Mobile Account State,Estado de cuenta móvil de PLT,,needs_review
+Stores the token cutoff for mobile installation registration.,Almacena el límite de tokens para el registro de instalaciones móviles.,PLT Mobile Account State,needs_review
+The account that owns this revocation state.,Cuenta propietaria de este estado de revocación.,PLT Mobile Account State,needs_review
+Revoked through,Revocado hasta,PLT Mobile Account State,needs_review
+Registration rejects tokens issued at or before this Unix timestamp.,El registro rechaza los tokens emitidos en esta marca de tiempo Unix o antes.,PLT Mobile Account State,needs_review
+Account,Cuenta,PLT Mobile Account State,needs_review
+Account,Cuenta,PLT Mobile Installation,needs_review
+Last Audit At,Última auditoría,PLT Mobile Installation,needs_review
+The UTC time when the installation last completed its delivery audit.,Hora UTC en que la instalación completó por última vez su auditoría de entrega.,PLT Mobile Installation,needs_review
+List mobile installations for a user.,Lista las instalaciones móviles de un usuario.,,needs_review
+Propose revoking one mobile installation.,Propone revocar una instalación móvil.,,needs_review
+Propose revoking all mobile installations for a user.,Propone revocar todas las instalaciones móviles de un usuario.,,needs_review
+Only a System Manager can administer mobile installations.,Solo un administrador del sistema puede gestionar las instalaciones móviles.,,needs_review
+The mobile account is unavailable.,La cuenta móvil no está disponible.,,needs_review
+The mobile installation is unavailable.,La instalación móvil no está disponible.,,needs_review
+Revoke one installation and request Keycloak session closure.,Revoca una instalación y solicita el cierre de la sesión de Keycloak.,,needs_review
+Revoke all installations and request Keycloak session closure.,Revoca todas las instalaciones y solicita el cierre de la sesión de Keycloak.,,needs_review
+A prepared mobile revocation is required.,Se requiere una revocación móvil preparada.,,needs_review
+Count expired mobile records without deleting them.,Cuenta los registros móviles caducados sin eliminarlos.,,needs_review
+PLT Mobile Revoked Session,Sesión móvil revocada de PLT,,needs_review
+Prevents a revoked Keycloak session from accessing mobile sync.,Impide que una sesión revocada de Keycloak acceda a la sincronización móvil.,PLT Mobile Revoked Session,needs_review
+Session key,Clave de sesión,PLT Mobile Revoked Session,needs_review
+A digest of the revoked Keycloak session identifier.,Resumen del identificador de la sesión revocada de Keycloak.,PLT Mobile Revoked Session,needs_review
+Keycloak session ID,ID de sesión de Keycloak,PLT Mobile Installation,needs_review
+The verified Keycloak session that registered this installation.,Sesión verificada de Keycloak que registró esta instalación.,PLT Mobile Installation,needs_review
+Closure pending,Cierre pendiente,PLT Mobile Revoked Session,needs_review
+Last closure attempt time,Hora del último intento de cierre,PLT Mobile Revoked Session,needs_review
+Identity-sync has not confirmed closure of this Keycloak session.,Identity-sync no ha confirmado el cierre de esta sesión de Keycloak.,PLT Mobile Revoked Session,needs_review
+Notification token,Token de notificación,PLT Mobile Installation,needs_review
+The private notification binding for this installation.,Vínculo privado de notificaciones de esta instalación.,PLT Mobile Installation,needs_review
+Sequence number,Número de secuencia,PLT Mobile Change,needs_review
+Record type,Tipo de registro,PLT Mobile Change,needs_review
+Record type,Tipo de registro,PLT Mobile Delivery,needs_review
+Record ID,ID del registro,PLT Mobile Change,needs_review
+Record ID,ID del registro,PLT Mobile Delivery,needs_review
+Change type,Tipo de cambio,PLT Mobile Change,needs_review
+Target installation,Instalación de destino,PLT Mobile Change,needs_review
+Delivery key,Clave de entrega,PLT Mobile Delivery,needs_review
+Installation ID,ID de instalación,PLT Mobile Delivery,needs_review
+Installation ID,ID de instalación,PLT Mobile Installation,needs_review
+Visible,Visible,PLT Mobile Delivery,needs_review
+Stable account key,Clave estable de cuenta,PLT Mobile Installation,needs_review
+Scope,Ámbito,PLT Mobile Installation,needs_review
+Revoked,Revocado,PLT Mobile Installation,needs_review
+Operation key,Clave de operación,PLT Mobile Operation,needs_review
+Content digest,Resumen del contenido,PLT Mobile Operation,needs_review
+Original result,Resultado original,PLT Mobile Operation,needs_review
+Counter key,Clave del contador,PLT Mobile Sequence,needs_review
+Latest sequence number,Último número de secuencia,PLT Mobile Sequence,needs_review
+Oldest valid sequence,Secuencia válida más antigua,PLT Mobile Sequence,needs_review
+Records a change for mobile sync.,Registra un cambio para la sincronización móvil.,PLT Mobile Change,needs_review
+The server orders changes by this number.,El servidor ordena los cambios según este número.,PLT Mobile Change,needs_review
+The type code for the changed record.,Código de tipo del registro modificado.,PLT Mobile Change,needs_review
+The identifier of the changed record.,Identificador del registro modificado.,PLT Mobile Change,needs_review
+Indicates whether the record was updated or removed.,Indica si el registro se actualizó o se eliminó.,PLT Mobile Change,needs_review
+"When set, only this installation receives the change.","Si se establece, solo esta instalación recibe el cambio.",PLT Mobile Change,needs_review
+Tracks records delivered to a mobile installation.,Registra los registros entregados a una instalación móvil.,PLT Mobile Delivery,needs_review
+"The server derives the key from the installation ID, record type, and record ID.","El servidor deriva la clave del ID de instalación, el tipo de registro y el ID del registro.",PLT Mobile Delivery,needs_review
+Identifies the installation that received the record.,Identifica la instalación que recibió el registro.,PLT Mobile Delivery,needs_review
+The type code for the delivered record.,Código de tipo del registro entregado.,PLT Mobile Delivery,needs_review
+The identifier of the delivered record.,Identificador del registro entregado.,PLT Mobile Delivery,needs_review
+Shows the last read permission delivered by the server.,Muestra el último permiso de lectura entregado por el servidor.,PLT Mobile Delivery,needs_review
+Links a mobile installation to its account.,Vincula una instalación móvil con su cuenta.,PLT Mobile Installation,needs_review
+Identifies the mobile installation.,Identifica la instalación móvil.,PLT Mobile Installation,needs_review
+The account that owns the installation.,Cuenta propietaria de la instalación.,PLT Mobile Installation,needs_review
+The server derives this value from the stable identity link.,El servidor deriva este valor del vínculo de identidad estable.,PLT Mobile Installation,needs_review
+Identifies the sync scope for this installation.,Identifica el ámbito de sincronización de esta instalación.,PLT Mobile Installation,needs_review
+The server rejects sync for a revoked installation.,El servidor rechaza la sincronización de una instalación revocada.,PLT Mobile Installation,needs_review
+Last user activity time,Hora de la última actividad del usuario,PLT Mobile Installation,needs_review
+Mobile sync,Sincronización móvil,OpenAPI mobile.info.title,needs_review
+"The phone sends pending operations and receives changes when connectivity returns.
+Request bodies may be at most 256 KiB. Larger requests return 413.
+The server accepts up to 60 requests per account per minute. Further requests return 429.
+The server applies a one-hour idle limit per installation.
+On 401 reauthentication_required, pause sync and ask the user to sign in again.
+For mobile, use interactive Keycloak sign-in to obtain a newer auth_time, even when sid is unchanged.
+For PWA, sign in again to obtain a new browser session.
+Register the same installation again, then resume sync with its existing cursor and operation IDs.
+This version starts with an empty allowlist. The server does not accept files.
+","El teléfono envía las operaciones pendientes y recibe los cambios cuando vuelve la conectividad.
+Los cuerpos de solicitud pueden tener como máximo 256 KiB. Las solicitudes mayores devuelven 413.
+El servidor acepta hasta 60 solicitudes por cuenta y minuto. Las solicitudes adicionales devuelven 429.
+El servidor aplica un límite de inactividad de una hora por instalación.
+Con 401 reauthentication_required, pause la sincronización y pida al usuario que vuelva a iniciar sesión.
+En móvil, use el inicio de sesión interactivo de Keycloak para obtener un auth_time más reciente, aunque sid no cambie.
+En PWA, inicie sesión de nuevo para obtener una nueva sesión del navegador.
+Registre de nuevo la misma instalación y reanude la sincronización con su cursor y sus ID de operación existentes.
+Esta versión empieza con una lista de permitidos vacía. El servidor no acepta archivos.
+",OpenAPI mobile.info.description,needs_review
+Register a mobile installation,Registrar una instalación móvil,OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.summary,needs_review
+"Binds the installation to a verified Keycloak session.
+The verified auth_time starts the idle clock. A newer auth_time resets it even when sid is unchanged.
+Registering a new installation with an old auth_time does not restart the clock.
+After reauthentication, older tokens for that session cannot resume sync.
+A revoked installation cannot be reactivated. An active installation can be rebound to a new verified Keycloak session.
+","Vincula la instalación a una sesión verificada de Keycloak.
+El auth_time verificado inicia el reloj de inactividad. Un auth_time más reciente lo reinicia aunque sid no cambie.
+Registrar una instalación nueva con un auth_time antiguo no reinicia el reloj.
+Tras la reautenticación, los tokens antiguos de esa sesión no pueden reanudar la sincronización.
+Una instalación revocada no se puede reactivar. Una instalación activa puede vincularse a una nueva sesión verificada de Keycloak.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_register.post.description,needs_review
+Revoke a mobile installation,Revocar una instalación móvil,OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.summary,needs_review
+"Revokes one installation or all active installations for the account.
+The returned count reflects local revocations. The server then requests session closure.
+Revoking other installations requires a registered and recently active calling installation.
+This also applies to revoking all installations. Self-revocation is available after the idle limit.
+","Revoca una instalación o todas las instalaciones activas de la cuenta.
+El recuento devuelto refleja las revocaciones locales. Después, el servidor solicita el cierre de sesión.
+Revocar otras instalaciones requiere una instalación solicitante registrada y activa recientemente.
+Esto también se aplica a revocar todas las instalaciones. La autorrevocación está disponible tras el límite de inactividad.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_revoke.post.description,needs_review
+Record the user's last activity time,Registrar la hora de la última actividad del usuario,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","El cliente llama a este punto de conexión solo cuando el usuario actúa.
+El servidor registra su propia hora. La sincronización en segundo plano no la modifica.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,El servidor devuelve la hora de la última actividad en segundos Unix.,OpenAPI mobile.paths./platform_core.api.mobile.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Enviar los cambios móviles al servidor,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Procesa hasta 20 operaciones en orden. Si alguna operación falla, el servidor revierte todo el lote.
+Para una operación con el mismo ID y contenido, el servidor devuelve el resultado original confirmado.
+Tras un cambio de sid, registre primero la instalación. Hasta entonces, este punto de conexión responde con 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,El contenido de la operación cambió o la versión del registro está obsoleta.,OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Descargar registros al teléfono,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.summary,needs_review
+"Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.
+After a change of sid, register the installation first. Until then, this endpoint responds with 403 installation_unavailable.
+","Inicia la copia inicial cuando no se proporciona un cursor. Las llamadas posteriores usan el cursor devuelto por el servidor.
+Tras un cambio de sid, registre primero la instalación. Hasta entonces, este punto de conexión responde con 403 installation_unavailable.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,El cursor no es válido o ha caducado. Solicite una copia completa.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.responses.410.description,needs_review
+Clean up expired sync records,Limpiar los registros de sincronización caducados,OpenAPI mobile.paths./platform_core.api.mobile.v1_cleanup.post.summary,needs_review
+Revoke all mobile installations for a user,Revocar todas las instalaciones móviles de un usuario,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.summary,needs_review
+"The identity service revokes all mobile installations for the user.
+The server removes notification bindings. Repeating the request returns the same status and count.
+The server finds the user by issuer and subject.
+","El servicio de identidad revoca todas las instalaciones móviles del usuario.
+El servidor elimina los vínculos de notificación. Repetir la solicitud devuelve el mismo estado y recuento.
+El servidor busca al usuario por emisor y sujeto.
+",OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.description,needs_review
+The number of revoked installations for the user.,Número de instalaciones revocadas del usuario.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.200.description,needs_review
+The identity link was not found. The exc_type field is IdentityNotFound.,No se encontró el vínculo de identidad. El campo exc_type es IdentityNotFound.,OpenAPI mobile.paths./platform_core.api.mobile.revoke_user_installations.post.responses.404.description,needs_review
+Register a mobile installation,Registrar una instalación móvil,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.summary,needs_review
+"Registers the mobile installation using a same-origin Frappe session.
+An active installation can be reused after signing in again. A revoked installation cannot be reactivated.
+","Registra la instalación móvil mediante una sesión de Frappe del mismo origen.
+Una instalación activa puede reutilizarse tras volver a iniciar sesión. Una instalación revocada no se puede reactivar.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_register.post.description,needs_review
+Revoke a mobile installation,Revocar una instalación móvil,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.summary,needs_review
+"Revoking an installation does not end the Frappe browser session.
+Revokes one installation or all active installations for the account.
+The count reflects local revocations. The browser session stays open.
+Registering a new installation after revocation requires a new cookie session.
+","Revocar una instalación no cierra la sesión del navegador de Frappe.
+Revoca una instalación o todas las instalaciones activas de la cuenta.
+El recuento refleja las revocaciones locales. La sesión del navegador sigue abierta.
+Registrar una instalación nueva tras la revocación requiere una nueva sesión con cookie.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_revoke.post.description,needs_review
+Record the user's last activity time,Registrar la hora de la última actividad del usuario,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.summary,needs_review
+"The client calls this endpoint only when the user acts.
+The server records its own time. Background sync does not change it.
+","El cliente llama a este punto de conexión solo cuando el usuario actúa.
+El servidor registra su propia hora. La sincronización en segundo plano no la modifica.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.description,needs_review
+The server returns the last activity time in Unix seconds.,El servidor devuelve la hora de la última actividad en segundos Unix.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_activity.post.responses.200.description,needs_review
+Push mobile changes to the server,Enviar los cambios móviles al servidor,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.summary,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Procesa hasta 20 operaciones en orden. Si alguna operación falla, el servidor revierte todo el lote.
+Para una operación con el mismo ID y contenido, el servidor devuelve el resultado original confirmado.
+",OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.description,needs_review
+The operation content changed or the record version is stale.,El contenido de la operación cambió o la versión del registro está obsoleta.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_push.post.responses.409.description,needs_review
+Pull records to the phone,Descargar registros al teléfono,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.summary,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Inicia la copia inicial cuando no se proporciona un cursor. Las llamadas posteriores usan el cursor devuelto por el servidor.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.description,needs_review
+The cursor is invalid or has expired. Request a full copy.,El cursor no es válido o ha caducado. Solicite una copia completa.,OpenAPI mobile.paths./platform_core.api.mobile_pwa.v1_pull.post.responses.410.description,needs_review
+Service token verified by the identity hook with azp set to identity-sync.,Token de servicio verificado por el gancho de identidad con azp establecido en identity-sync.,OpenAPI mobile.components.securitySchemes.identitySyncBearer.description,needs_review
+The PWA and tenant site are served from the same origin.,La PWA y el sitio del inquilino se sirven desde el mismo origen.,OpenAPI mobile.components.parameters.PwaOrigin.description,needs_review
+"Server time at the start of the request, expressed in Unix seconds.","Hora del servidor al inicio de la solicitud, expresada en segundos Unix.",OpenAPI mobile.components.schemas.ServerTime.description,needs_review
+Record version required for updates and deletions.,Versión del registro requerida para actualizaciones y eliminaciones.,OpenAPI mobile.components.schemas.Operation.properties.version.description,needs_review
+Fields allowed by the command.,Campos permitidos por el comando.,OpenAPI mobile.components.schemas.Operation.properties.fields.description,needs_review
+Error code returned by the mobile endpoint.,Código de error devuelto por el punto de conexión móvil.,OpenAPI mobile.components.schemas.Error.properties.code.description,needs_review
+Error type returned if Frappe rejects the request before it reaches the endpoint.,Tipo de error devuelto si Frappe rechaza la solicitud antes de que llegue al punto de conexión.,OpenAPI mobile.components.schemas.Error.properties.exc_type.description,needs_review
+Current record visible to the user.,Registro actual visible para el usuario.,OpenAPI mobile.components.schemas.Error.properties.current.description,needs_review
+The request completed.,La solicitud se completó.,OpenAPI mobile.components.responses.DeviceSuccess.description,needs_review
+The request completed.,La solicitud se completó.,OpenAPI mobile.components.responses.RevokedSuccess.description,needs_review
+The request completed.,La solicitud se completó.,OpenAPI mobile.components.responses.AppliedOperationsSuccess.description,needs_review
+The request completed.,La solicitud se completó.,OpenAPI mobile.components.responses.CleanupResultSuccess.description,needs_review
+A page of records and the cursor for the next request.,Una página de registros y el cursor para la siguiente solicitud.,OpenAPI mobile.components.responses.Page.description,needs_review
+The request was rejected.,La solicitud fue rechazada.,OpenAPI mobile.components.responses.Error.description,needs_review
+The request rate limit was exceeded.,Se superó el límite de frecuencia de solicitudes.,OpenAPI mobile.components.responses.Throttled.description,needs_review
+The server could not complete the operation.,El servidor no pudo completar la operación.,OpenAPI mobile.components.responses.Unavailable.description,needs_review
+Seconds to wait before trying again.,Segundos de espera antes de volver a intentarlo.,OpenAPI mobile.components.responses.Unavailable.headers.Retry-After.description,needs_review
+Stores the original operation result for retries.,Almacena el resultado original de la operación para los reintentos.,PLT Mobile Operation,needs_review
+"The server derives the key from the site, account, and operation ID.","El servidor deriva la clave del sitio, la cuenta y el ID de operación.",PLT Mobile Operation,needs_review
+The server uses this digest to compare the contents of a repeated request.,El servidor usa este resumen para comparar el contenido de una solicitud repetida.,PLT Mobile Operation,needs_review
+The server stores the original request result in this field.,El servidor almacena en este campo el resultado de la solicitud original.,PLT Mobile Operation,needs_review
+Tracks the sync sequence for the site.,Registra la secuencia de sincronización del sitio.,PLT Mobile Sequence,needs_review
+The site's only counter record uses this key.,El único registro de contador del sitio usa esta clave.,PLT Mobile Sequence,needs_review
+The server assigns each new change a sequence number higher than this value.,El servidor asigna a cada cambio nuevo un número de secuencia superior a este valor.,PLT Mobile Sequence,needs_review
+The server rejects requests with a cursor below this sequence number.,El servidor rechaza las solicitudes con un cursor inferior a este número de secuencia.,PLT Mobile Sequence,needs_review
+Session binding time,Hora de vinculación de la sesión,PLT Mobile Installation,needs_review
+List your mobile installations,Lista de sus instalaciones móviles,Mobile sync API,needs_review
+Revoke one of your mobile installations,Revocar una de sus instalaciones móviles,Mobile sync API,needs_review
+A page of installations for the authenticated account.,Una página de instalaciones de la cuenta autenticada.,Mobile sync API,needs_review
+Unix time of the last reported interactive action for this installation.,Hora Unix de la última acción interactiva informada para esta instalación.,PLT Mobile Installation,needs_review
+Unix time when the server last scheduled remote session closure.,Hora Unix en que el servidor programó por última vez el cierre remoto de la sesión.,PLT Mobile Revoked Session,needs_review
+Unix time used as the idle baseline for the current authenticated session.,Hora Unix usada como referencia de inactividad de la sesión autenticada actual.,PLT Mobile Installation,needs_review
+"Lists installations for the signed-in account, ordered by installation ID.","Lista las instalaciones de la cuenta con sesión iniciada, ordenadas por ID de instalación.",Mobile sync API,needs_review
+"Revokes one owned installation. The Frappe browser session stays open.
+A browser with a valid session can register a replacement installation.
+","Revoca una instalación propia. La sesión del navegador de Frappe sigue abierta.
+Un navegador con una sesión válida puede registrar una instalación de reemplazo.
+",Mobile sync API,needs_review
+Keycloak user ID,ID de usuario de Keycloak,PLT Mobile Installation,needs_review
+The Keycloak user identifier bound to this session.,Identificador de usuario de Keycloak vinculado a esta sesión.,PLT Mobile Installation,needs_review
+PLT Mobile Change,Cambio móvil de PLT,PLT Mobile Change,needs_review
+PLT Mobile Delivery,Entrega móvil de PLT,PLT Mobile Delivery,needs_review
+PLT Mobile Installation,Instalación móvil de PLT,PLT Mobile Installation,needs_review
+PLT Mobile Operation,Operación móvil de PLT,PLT Mobile Operation,needs_review
+PLT Mobile Sequence,Secuencia móvil de PLT,PLT Mobile Sequence,needs_review
+upsert,upsert,PLT Mobile Change,needs_review
+remove,eliminar,PLT Mobile Change,needs_review
+You are not permitted to call this method.,No tiene permiso para llamar a este método.,shell.request,needs_review
+Sign in with {0},Iniciar sesión con {0},platform_core.identity,needs_review
+Redirect target must be a relative path on this site.,El destino de redirección debe ser una ruta relativa de este sitio.,platform_core.identity,needs_review
+Keycloak settings are missing: {0},Faltan ajustes de Keycloak: {0},platform_core.identity,needs_review
+The identity provider did not send a subject.,El proveedor de identidad no envió un sujeto.,platform_core.identity,needs_review
+This identity is linked to a different user.,Esta identidad está vinculada a otro usuario.,platform_core.identity,needs_review
+This user is already linked to a different identity.,Este usuario ya está vinculado a otra identidad.,platform_core.identity,needs_review
+The e-mail address is not verified by the identity provider.,El proveedor de identidad no verifica la dirección de correo electrónico.,platform_core.identity,needs_review
+Back-channel logout must not carry a session cookie.,El cierre de sesión por canal posterior no debe incluir una cookie de sesión.,platform_core.identity,needs_review
+Logout token is missing.,Falta el token de cierre de sesión.,platform_core.identity,needs_review
+Logout token rejected: {0},Token de cierre de sesión rechazado: {0},platform_core.identity,needs_review
+Identity provider keys are not available.,Las claves del proveedor de identidad no están disponibles.,platform_core.identity,needs_review
+Issuer and subject are required.,El emisor y el sujeto son obligatorios.,platform_core.identity,needs_review
+Service requests must not carry a cmd field.,Las solicitudes de servicio no deben incluir un campo cmd.,platform_core.identity,needs_review
+Service requests must not carry a session cookie.,Las solicitudes de servicio no deben incluir una cookie de sesión.,platform_core.identity,needs_review
+Service token rejected: {0},Token de servicio rechazado: {0},platform_core.identity,needs_review
+This endpoint accepts only the {0} service token.,Este punto de conexión solo acepta el token de servicio {0}.,platform_core.identity,needs_review
+E-mail differs from the linked user. Use change_email.,El correo electrónico difiere del usuario vinculado. Use change_email.,platform_core.identity,needs_review
+The first link requires a verified e-mail address.,El primer vínculo requiere una dirección de correo electrónico verificada.,platform_core.identity,needs_review
+This e-mail is already linked to a different identity.,Este correo electrónico ya está vinculado a otra identidad.,platform_core.identity,needs_review
+No user is linked to this identity.,Ningún usuario está vinculado a esta identidad.,platform_core.identity,needs_review
+The new e-mail address belongs to another user.,La nueva dirección de correo electrónico pertenece a otro usuario.,platform_core.identity,needs_review
+Issuer is not the configured identity provider.,El emisor no es el proveedor de identidad configurado.,platform_core.identity,needs_review
+Field {0} is required.,El campo {0} es obligatorio.,platform_core.identity,needs_review
+E-mail address is not valid.,La dirección de correo electrónico no es válida.,platform_core.identity,needs_review
+Field {0} must be true or false.,El campo {0} debe ser verdadero o falso.,platform_core.identity,needs_review
+Field {0} must be a list of role profile names.,El campo {0} debe ser una lista de nombres de perfiles de rol.,platform_core.identity,needs_review
+Role profile {0} does not exist.,El perfil de rol {0} no existe.,platform_core.identity,needs_review
+Role profile grants desk access: {0},El perfil de rol concede acceso al escritorio: {0},platform_core.identity,needs_review
+Password sign-in is disabled. Sign in with the identity provider.,El inicio de sesión con contraseña está deshabilitado. Inicie sesión con el proveedor de identidad.,platform_core.identity,needs_review
+This page is not available. Use the application.,Esta página no está disponible. Use la aplicación.,platform_core.identity,needs_review
+Sign in with the identity provider is not configured.,El inicio de sesión con el proveedor de identidad no está configurado.,platform_core.identity,needs_review
+The identity provider refused or cancelled the sign-in.,El proveedor de identidad rechazó o canceló el inicio de sesión.,platform_core.identity,needs_review
+The sign-in response is incomplete.,La respuesta del inicio de sesión está incompleta.,platform_core.identity,needs_review
+"This sign-in attempt is unknown, expired or already used. Please try again.","Este intento de inicio de sesión es desconocido, ha caducado o ya se usó. Inténtelo de nuevo.",platform_core.identity,needs_review
+The sign-in cookie is missing. Please start again in this browser.,Falta la cookie de inicio de sesión. Vuelva a empezar en este navegador.,platform_core.identity,needs_review
+This sign-in was started in a different browser.,Este inicio de sesión se inició en otro navegador.,platform_core.identity,needs_review
+The identity provider could not be reached.,No se pudo contactar con el proveedor de identidad.,platform_core.identity,needs_review
+The identity provider did not return an identity token.,El proveedor de identidad no devolvió un token de identidad.,platform_core.identity,needs_review
+The identity token is not valid ({0}).,El token de identidad no es válido ({0}).,platform_core.identity,needs_review
+The identity provider keys are not available.,Las claves del proveedor de identidad no están disponibles.,platform_core.identity,needs_review
+There is no account for this e-mail address. Sign-up is closed.,No hay ninguna cuenta para esta dirección de correo electrónico. El registro está cerrado.,platform_core.identity,needs_review
+You cannot access the panel with this account.,No puede acceder al panel con esta cuenta.,platform_core.identity,needs_review
+Sign in with your panel account. Sign-up is closed.,Inicie sesión con su cuenta del panel. El registro está cerrado.,platform_core.identity,needs_review
+Sign in with another account,Iniciar sesión con otra cuenta,platform_core.identity,needs_review
+This user is disabled.,Este usuario está deshabilitado.,platform_core.identity,needs_review
+Sign-in failed,Error al iniciar sesión,platform_core.identity,needs_review
+You hit the rate limit because of too many requests. Please try after sometime.,Ha alcanzado el límite de frecuencia por exceso de solicitudes. Inténtelo de nuevo más tarde.,platform_core.identity,needs_review
+Required sign-in arguments are missing.,Faltan los argumentos de inicio de sesión requeridos.,platform_core.identity,needs_review
+Local sign-in is disabled. Sign in with the identity provider.,El inicio de sesión local está deshabilitado. Inicie sesión con el proveedor de identidad.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be provisioned.,Este correo electrónico pertenece a un usuario del escritorio y no se puede aprovisionar.,platform_core.identity,needs_review
+Field {0} is longer than {1} characters.,El campo {0} supera los {1} caracteres.,platform_core.identity,needs_review
+Field {0} must be text.,El campo {0} debe ser texto.,platform_core.identity,needs_review
+This account cannot be anonymized.,Esta cuenta no se puede anonimizar.,platform_core.identity,needs_review
+Remove required field {0} from clear_fields.,Quite el campo obligatorio {0} de clear_fields.,platform_core.identity,needs_review
+Remove required field {0} from the account deletion scope.,Quite el campo obligatorio {0} del alcance de eliminación de la cuenta.,platform_core.identity,needs_review
+Repair Version record {0} before account deletion.,Repare el registro de versión {0} antes de eliminar la cuenta.,platform_core.identity,needs_review
+Mobile token rejected: {0},Token móvil rechazado: {0},platform_core.identity,needs_review
+Request body is too large.,El cuerpo de la solicitud es demasiado grande.,platform_core.identity,needs_review
+The identity provider did not confirm a fresh sign-in.,El proveedor de identidad no confirmó un inicio de sesión reciente.,platform_core.identity,needs_review
+Sign in,Iniciar sesión,platform_core.identity,needs_review
+Use your {0} account to continue.,Use su cuenta de {0} para continuar.,platform_core.identity,needs_review
+Sign in with password,Iniciar sesión con contraseña,platform_core.identity,needs_review
+E-mail,Correo electrónico,platform_core.identity,needs_review
+Password,Contraseña,platform_core.identity,needs_review
+Sign-in failed. Check your e-mail and password.,Error al iniciar sesión. Compruebe su correo electrónico y contraseña.,platform_core.identity,needs_review
+The server could not be reached. Try again.,No se pudo contactar con el servidor. Inténtelo de nuevo.,platform_core.identity,needs_review
+PLT Identity Link,Vínculo de identidad de PLT,,needs_review
+Issuer,Emisor,PLT Identity Link,needs_review
+Subject,Sujeto,PLT Identity Link,needs_review
+Links one identity at the identity provider (issuer and subject) to one Frappe user. The pair is the permanent key of the user. The e-mail address is only contact data and may change.,Vincula una identidad del proveedor de identidad (emisor y sujeto) con un usuario de Frappe. El par es la clave permanente del usuario. La dirección de correo electrónico es solo un dato de contacto y puede cambiar.,PLT Identity Link,needs_review
+"Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.","Dirección del proveedor de identidad tal como figura en la reclamación iss del token, por ejemplo https://idp.example.test/realms/platform. Junto con el sujeto es única.",PLT Identity Link,needs_review
+Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Identificador estable del usuario en el proveedor de identidad (la reclamación sub). Junto con el emisor es único. Nunca cambia cuando cambia el correo electrónico.,PLT Identity Link,needs_review
+The Frappe user this identity signs in as. One user has at most one link.,Usuario de Frappe con el que inicia sesión esta identidad. Un usuario tiene como máximo un vínculo.,PLT Identity Link,needs_review
+Last Token Issued At,Última emisión de token,PLT Identity Link,needs_review
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Hora de emisión (iat, segundos Unix) del token de ID verificado más reciente aplicado a este vínculo. Se rechaza un inicio de sesión con un token más antiguo, para que no pueda restaurar un rol que un token más reciente eliminó.",PLT Identity Link,needs_review
+The deletion key is not configured: {0},La clave de eliminación no está configurada: {0},platform_core.identity,needs_review
+This identity was deleted and cannot be used again.,Esta identidad fue eliminada y no se puede volver a usar.,platform_core.identity,needs_review
+PLT Identity Deletion,Eliminación de identidad de PLT,,needs_review
+Identity Hash,Hash de identidad,PLT Identity Deletion,needs_review
+State,Estado,PLT Identity Deletion,needs_review
+User,Usuario,PLT Identity Deletion,needs_review
+Deleted At,Eliminado el,PLT Identity Deletion,needs_review
+Shared Titles,Títulos compartidos,PLT Identity Deletion,needs_review
+Disabled,Deshabilitado,PLT Identity Deletion,needs_review
+Anonymized,Anonimizado,PLT Identity Deletion,needs_review
+"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Registra que una identidad fue eliminada (registro de proyecto O-27). No conserva ninguna identidad en bruto: solo el resumen HMAC-SHA256 del par emisor y sujeto. El aprovisionamiento, la habilitación y los cambios de correo electrónico consultan primero este registro, por lo que una identidad eliminada no puede volver.",PLT Identity Deletion,needs_review
+"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Resumen HMAC-SHA256 del par emisor y sujeto, como 64 caracteres hexadecimales. El sitio proporciona la clave HMAC de eliminación. El par en bruto no se almacena.",PLT Identity Deletion,needs_review
+"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Deshabilitado: el paso 1 cerró la cuenta, sus sesiones y sus claves de API. Anonimizado: el paso 2 eliminó los datos personales.",PLT Identity Deletion,needs_review
+Current name of the Frappe user. It is the anonymous name after step 2.,Nombre actual del usuario de Frappe. Es el nombre anónimo tras el paso 2.,PLT Identity Deletion,needs_review
+When step 1 recorded the deletion.,Momento en que el paso 1 registró la eliminación.,PLT Identity Deletion,needs_review
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Resúmenes HMAC-SHA256 de los títulos que la persona eliminada compartió con otro registro, uno por línea. El título en sí no se almacena. Una eliminación posterior del otro registro sigue tratando estos títulos como compartidos (AJA-6071).",PLT Identity Deletion,needs_review
+Unknown field: {0},Campo desconocido: {0},platform_core.identity,needs_review
+The identity endpoint failed.,El punto de conexión de identidad falló.,platform_core.identity,needs_review
+The requested method could not be resolved.,No se pudo resolver el método solicitado.,shell.request,needs_review
+PLT Access Rule,Regla de acceso de PLT,PLT Access Rule,needs_review
+A rule that narrows which records of a document type a role may read or change. Role permissions grant access; Access Rules only narrow it.,Una regla que restringe qué registros de un tipo de documento puede leer o modificar un rol. Los permisos de rol conceden acceso; las reglas de acceso solo lo restringen.,PLT Access Rule,needs_review
+Title,Título,PLT Access Rule,needs_review
+Is Active,Está activa,PLT Access Rule,needs_review
+Document Type,Tipo de documento,PLT Access Rule,needs_review
+Role,Rol,PLT Access Rule,needs_review
+Scope,Ámbito,PLT Access Rule,needs_review
+Allow Read,Permitir lectura,PLT Access Rule,needs_review
+Allow Write,Permitir escritura,PLT Access Rule,needs_review
+Allow Submit,Permitir validación,PLT Access Rule,needs_review
+Allow Cancel,Permitir cancelación,PLT Access Rule,needs_review
+Conditions,Condiciones,PLT Access Rule,needs_review
+Filters,Filtros,PLT Access Rule,needs_review
+Description,Descripción,PLT Access Rule,needs_review
+Short name of the rule. Shown when a permission is explained.,Nombre corto de la regla. Se muestra cuando se explica un permiso.,PLT Access Rule,needs_review
+Only active rules are applied. An inactive rule does not govern its document type.,Solo se aplican las reglas activas. Una regla inactiva no rige su tipo de documento.,PLT Access Rule,needs_review
+"Document type whose records this rule narrows. Child tables, single and virtual document types and the document types of the permission system are not accepted.","Tipo de documento cuyos registros restringe esta regla. No se aceptan tablas secundarias, tipos de documento únicos ni virtuales, ni los tipos de documento del sistema de permisos.",PLT Access Rule,needs_review
+"Which records the rule selects relative to the user: own (the user's records), team (the user and everyone reporting to them through Employee.reports_to), department (the user's department and its sub-departments), company (the user's company) or all (every record).","Qué registros selecciona la regla respecto al usuario: own (los registros del usuario), team (el usuario y quienes le reportan mediante Employee.reports_to), department (el departamento del usuario y sus subdepartamentos), company (la empresa del usuario) o all (todos los registros).",PLT Access Rule,needs_review
+"Field of the document type that ties a record to a user, employee, department or company, for example employee or owner. Required unless the scope is all. Use name when the record itself is the employee, department or company.","Campo del tipo de documento que vincula un registro con un usuario, empleado, departamento o empresa, por ejemplo employee u owner. Es obligatorio salvo que el ámbito sea all. Use name cuando el propio registro sea el empleado, departamento o empresa.",PLT Access Rule,needs_review
+Order in which rules are listed when a permission is explained. Lower numbers come first. It never changes the decision.,Orden en que se listan las reglas cuando se explica un permiso. Los números menores van primero. Nunca cambia la decisión.,PLT Access Rule,needs_review
+"The rule covers reading, listing, printing, emailing, exporting, reporting and sharing.","La regla cubre leer, listar, imprimir, enviar por correo, exportar, informar y compartir.",PLT Access Rule,needs_review
+The rule covers changing a saved record.,La regla cubre modificar un registro guardado.,PLT Access Rule,needs_review
+The rule covers creating and amending a record. The new values must satisfy the rule.,La regla cubre crear y enmendar un registro. Los nuevos valores deben cumplir la regla.,PLT Access Rule,needs_review
+The rule covers deleting a record.,La regla cubre eliminar un registro.,PLT Access Rule,needs_review
+The rule covers submitting a record.,La regla cubre validar un registro.,PLT Access Rule,needs_review
+The rule covers cancelling a submitted record.,La regla cubre cancelar un registro validado.,PLT Access Rule,needs_review
+"Extra conditions as a JSON list of [field, operator, value] rows. All rows must hold. Operators: =, !=, in, not in. A value may be a constant or one of $user, $user.employee, $user.department, $user.company.","Condiciones adicionales como una lista JSON de filas [campo, operador, valor]. Todas las filas deben cumplirse. Operadores: =, !=, in, not in. Un valor puede ser una constante o uno de $user, $user.employee, $user.department, $user.company.",PLT Access Rule,needs_review
+Why this rule exists. Free text for administrators and assistants.,Por qué existe esta regla. Texto libre para administradores y asistentes.,PLT Access Rule,needs_review
+PLT Access Rule,Regla de acceso de PLT,,needs_review
+"Access Rules cannot govern child tables, single or virtual document types.",Las reglas de acceso no pueden regir tablas secundarias ni tipos de documento únicos o virtuales.,,needs_review
+Access Rules cannot govern {0}.,Las reglas de acceso no pueden regir {0}.,,needs_review
+"Child tables, single and virtual document types are not supported.",No se admiten tablas secundarias ni tipos de documento únicos o virtuales.,,needs_review
+Document type {0} not found.,No se encontró el tipo de documento {0}.,,needs_review
+"Each filter must be a [field, operator, value] row.","Cada filtro debe ser una fila [campo, operador, valor].",,needs_review
+Field levels of {0} cannot be changed here.,Aquí no se pueden cambiar los niveles de campo de {0}.,,needs_review
+Filter field {0} is not a column of {1}.,El campo de filtro {0} no es una columna de {1}.,,needs_review
+Filter operator must be one of: {0},El operador del filtro debe ser uno de: {0},,needs_review
+Filter values must be finite numbers.,Los valores del filtro deben ser números finitos.,,needs_review
+Filter values must be text or numbers.,Los valores del filtro deben ser texto o números.,,needs_review
+"Filters must be a list of [field, operator, value] rows.","Los filtros deben ser una lista de filas [campo, operador, valor].",,needs_review
+Filters must be valid JSON.,Los filtros deben ser JSON válido.,,needs_review
+Match Field is required unless the scope is all.,El campo de coincidencia es obligatorio salvo que el ámbito sea all.,,needs_review
+Match Field {0} must point to one of: {1},El campo de coincidencia {0} debe apuntar a uno de: {1},,needs_review
+No permission to change field levels.,No tiene permiso para cambiar los niveles de campo.,,needs_review
+No permission to change role permissions.,No tiene permiso para cambiar los permisos de rol.,,needs_review
+No permission to create Access Rules.,No tiene permiso para crear reglas de acceso.,,needs_review
+No permission to read Access Rules.,No tiene permiso para leer reglas de acceso.,,needs_review
+No permission to read {0}.,No tiene permiso para leer {0}.,,needs_review
+Only a System Manager can explain another user's permission.,Solo un administrador del sistema puede explicar el permiso de otro usuario.,,needs_review
+Operator {0} needs a non-empty list of values.,El operador {0} necesita una lista de valores no vacía.,,needs_review
+Permission level must be between 0 and {0}.,El nivel de permiso debe estar entre 0 y {0}.,,needs_review
+Permission level must be between 1 and {0}.,El nivel de permiso debe estar entre 1 y {0}.,,needs_review
+Prepared Report is switched off for {0}: the report reads data governed by Access Rules.,El informe preparado está desactivado para {0}: el informe lee datos regidos por reglas de acceso.,,needs_review
+Report {0} cannot apply the field levels of {1}.,El informe {0} no puede aplicar los niveles de campo de {1}.,,needs_review
+Role {0} not found.,No se encontró el rol {0}.,,needs_review
+Roles without an active Access Rule have no access to {0}: {1},Los roles sin una regla de acceso activa no tienen acceso a {0}: {1},,needs_review
+Scope must be one of: {0},El ámbito debe ser uno de: {0},,needs_review
+"Search function {0} is not allowed on {1}, which is governed by Access Rules.","La función de búsqueda {0} no está permitida en {1}, que está regido por reglas de acceso.",,needs_review
+Select at least one operation for the rule.,Seleccione al menos una operación para la regla.,,needs_review
+The proposal does not change the rule.,La propuesta no modifica la regla.,,needs_review
+This file belongs to a prepared report that is switched off.,Este archivo pertenece a un informe preparado que está desactivado.,,needs_review
+Unknown field: {0},Campo desconocido: {0},platform_core.access,needs_review
+Unknown variable {0}. Allowed: {1},Variable desconocida {0}. Permitidas: {1},,needs_review
+User {0} not found.,No se encontró el usuario {0}.,,needs_review
+Variables can only be used with = and !=.,Las variables solo se pueden usar con = y !=.,,needs_review
+Write access needs read access.,El acceso de escritura requiere acceso de lectura.,,needs_review
+ptype must be one of: {0},ptype debe ser uno de: {0},,needs_review
+{0} is not a field of {1}.,{0} no es un campo de {1}.,,needs_review
+{0} {1} not found.,No se encontró {0} {1}.,,needs_review
+List the Access Rules that narrow which records each role may use.,Lista las reglas de acceso que restringen qué registros puede usar cada rol.,,needs_review
+Explain why a user may or may not read or change one record. Details about rules are returned to administrators only.,Explica por qué un usuario puede o no leer o modificar un registro. Los detalles de las reglas solo se devuelven a los administradores.,,needs_review
+Propose a new Access Rule from structured fields. The first rule on a document type removes access for every role without a rule. This only opens a proposal. A human must approve it before anything changes.,Propone una nueva regla de acceso a partir de campos estructurados. La primera regla de un tipo de documento quita el acceso a todos los roles sin regla. Esto solo abre una propuesta. Una persona debe aprobarla antes de que cambie nada.,,needs_review
+"Propose a change to a saved Access Rule, including switching it off. Narrowing a rule removes access. This only opens a proposal. A human must approve it before anything changes.","Propone un cambio en una regla de acceso guardada, incluido desactivarla. Restringir una regla quita acceso. Esto solo abre una propuesta. Una persona debe aprobarla antes de que cambie nada.",,needs_review
+Report {0} reads data with its own code. Only a System Manager may run it while Access Rules exist.,El informe {0} lee datos con su propio código. Solo un administrador del sistema puede ejecutarlo mientras existan reglas de acceso.,,needs_review
+Auto Email Report is switched off for {0}: the report reads data governed by Access Rules.,El informe automático por correo está desactivado para {0}: el informe lee datos regidos por reglas de acceso.,,needs_review
+Report {0} refers to a report that cannot be found.,El informe {0} hace referencia a un informe que no se encuentra.,,needs_review
+"Create an Access Rule on {0} for role {1}: scope {2}, operations {3}.","Crear una regla de acceso en {0} para el rol {1}: ámbito {2}, operaciones {3}.",,needs_review
+Roles listed in roles_without_access can no longer read this document type once the rule is active.,Los roles listados en roles_without_access ya no podrán leer este tipo de documento una vez que la regla esté activa.,,needs_review
+Change Access Rule {0} ({1}) on {2}: {3}.,Cambiar la regla de acceso {0} ({1}) en {2}: {3}.,,needs_review
+Roles listed in roles_without_access can no longer read this document type once the change is saved.,Los roles listados en roles_without_access ya no podrán leer este tipo de documento una vez guardado el cambio.,,needs_review
+"Processes up to 20 operations in order. If any operation fails, the server rolls back the entire batch.
+For an operation with the same ID and content, the server returns the original committed result.
+","Procesa hasta 20 operaciones en orden. Si alguna operación falla, el servidor revierte todo el lote.
+Para una operación con el mismo ID y contenido, el servidor devuelve el resultado original confirmado.
+",OpenAPI mobile.paths./platform_core.api.mobile.v1_push.post.description,needs_review
+Starts the initial copy when no cursor is provided. Later calls use the cursor returned by the server.,Inicia la copia inicial cuando no se proporciona un cursor. Las llamadas posteriores usan el cursor devuelto por el servidor.,OpenAPI mobile.paths./platform_core.api.mobile.v1_pull.post.description,needs_review
+Stores the original operation result for retries.,Almacena el resultado original de la operación para los reintentos.,Mobile Operation.description,needs_review
+"The server derives the key from the site, account, and operation ID.","El servidor deriva la clave del sitio, la cuenta y el ID de operación.",Mobile Operation.fields.operation_key.description,needs_review
+The server uses this digest to compare the contents of a repeated request.,El servidor usa este resumen para comparar el contenido de una solicitud repetida.,Mobile Operation.fields.content_digest.description,needs_review
+The server stores the original request result in this field.,El servidor almacena en este campo el resultado de la solicitud original.,Mobile Operation.fields.result.description,needs_review
+Tracks the sync sequence for the site.,Registra la secuencia de sincronización del sitio.,Mobile Sequence.description,needs_review
+The site's only counter record uses this key.,El único registro de contador del sitio usa esta clave.,Mobile Sequence.fields.sequence_key.description,needs_review
+The server assigns each new change a sequence number higher than this value.,El servidor asigna a cada cambio nuevo un número de secuencia superior a este valor.,Mobile Sequence.fields.sequence.description,needs_review
+The server rejects requests with a cursor below this sequence number.,El servidor rechaza las solicitudes con un cursor inferior a este número de secuencia.,Mobile Sequence.fields.retention_floor.description,needs_review
+This action needs a human session.,Esta acción requiere una sesión humana.,platform_core.ai,needs_review
+This action cannot run inside a transaction with pending writes.,Esta acción no se puede ejecutar dentro de una transacción con escrituras pendientes.,platform_core.ai,needs_review
+"Send either a session cookie or an agent token, not both.","Envíe una cookie de sesión o un token de agente, no ambos.",platform_core.ai,needs_review
+AI Action Log entries cannot be deleted.,Las entradas del registro de acciones de IA no se pueden eliminar.,platform_core.ai,needs_review
+AI Action Log is append-only.,El registro de acciones de IA es de solo adición.,platform_core.ai,needs_review
+Field {0} is secret.,El campo {0} es secreto.,platform_core.ai,needs_review
+You may not read field {0}.,No puede leer el campo {0}.,platform_core.ai,needs_review
+DocType {0} does not exist.,El DocType {0} no existe.,platform_core.ai,needs_review
+Your roles do not allow tool {0}.,Sus roles no permiten la herramienta {0}.,platform_core.ai,needs_review
+An earlier action on this target has an unknown result. A human must resolve it first.,Una acción anterior sobre este destino tiene un resultado desconocido. Una persona debe resolverla primero.,platform_core.ai,needs_review
+Proposal not found.,No se encontró la propuesta.,platform_core.ai,needs_review
+This proposal belongs to another user.,Esta propuesta pertenece a otro usuario.,platform_core.ai,needs_review
+You may not approve this proposal.,No puede aprobar esta propuesta.,platform_core.ai,needs_review
+Unknown status.,Estado desconocido.,platform_core.ai,needs_review
+start must be between 0 and {0}.,start debe estar entre 0 y {0}.,platform_core.ai,needs_review
+The target changed after the preview.,El destino cambió después de la vista previa.,platform_core.ai,needs_review
+Only a pending proposal can be rejected.,Solo se puede rechazar una propuesta pendiente.,platform_core.ai,needs_review
+outcome must be succeeded or failed.,outcome debe ser succeeded o failed.,platform_core.ai,needs_review
+Only a proposal with an unknown result can be resolved.,Solo se puede resolver una propuesta con resultado desconocido.,platform_core.ai,needs_review
+The preview of tool {0} must be an object.,La vista previa de la herramienta {0} debe ser un objeto.,platform_core.ai,needs_review
+The preview of tool {0} is not valid: {1},La vista previa de la herramienta {0} no es válida: {1},platform_core.ai,needs_review
+The preview of versioned tool {0} must return {1}.,La vista previa de la herramienta versionada {0} debe devolver {1}.,platform_core.ai,needs_review
+The retention period is between {0} and {1} days.,El período de retención está entre {0} y {1} días.,platform_core.ai,needs_review
+You may not create custom fields.,No puede crear campos personalizados.,platform_core.ai,needs_review
+Select and Link fields need options.,Los campos Select y Link necesitan opciones.,platform_core.ai,needs_review
+insert_after names a field that does not exist.,insert_after indica un campo que no existe.,platform_core.ai,needs_review
+You may not change field properties.,No puede cambiar las propiedades del campo.,platform_core.ai,needs_review
+options can change only on a Select field.,options solo puede cambiar en un campo Select.,platform_core.ai,needs_review
+This role has more than one rule at this level. Change it in the permission manager.,Este rol tiene más de una regla en este nivel. Cámbielo en el gestor de permisos.,platform_core.ai,needs_review
+permissions takes known permission types.,permissions admite tipos de permiso conocidos.,platform_core.ai,needs_review
+The user already has this role.,El usuario ya tiene este rol.,platform_core.ai,needs_review
+The user does not have this role.,El usuario no tiene este rol.,platform_core.ai,needs_review
+DocType {0} is closed to AI tools.,El DocType {0} está cerrado a las herramientas de IA.,platform_core.ai,needs_review
+Field {0} already exists.,El campo {0} ya existe.,platform_core.ai,needs_review
+{0} takes text.,{0} admite texto.,platform_core.ai,needs_review
+Permissions of DocType {0} do not change through AI.,Los permisos del DocType {0} no cambian mediante IA.,platform_core.ai,needs_review
+Permissions of role {0} do not change through AI.,Los permisos del rol {0} no cambian mediante IA.,platform_core.ai,needs_review
+Unknown role: {0},Rol desconocido: {0},platform_core.ai,needs_review
+Role {0} does not change through AI.,El rol {0} no cambia mediante IA.,platform_core.ai,needs_review
+Role {0} gives desk access. An end user cannot have it.,El rol {0} da acceso al escritorio. Un usuario final no puede tenerlo.,platform_core.ai,needs_review
+{0} takes true or false.,{0} admite verdadero o falso.,platform_core.ai,needs_review
+{0} takes a number from 0 to 9.,{0} admite un número del 0 al 9.,platform_core.ai,needs_review
+You have no permission on DocType {0}.,No tiene permiso sobre el DocType {0}.,platform_core.ai,needs_review
+Read child rows through their parent document.,Lea las filas secundarias a través de su documento principal.,platform_core.ai,needs_review
+This report reads a DocType that is closed to AI tools.,Este informe lee un DocType que está cerrado a las herramientas de IA.,platform_core.ai,needs_review
+Reports are closed until the access engine's report gate is installed.,Los informes están cerrados hasta que se instale la puerta de informes del motor de acceso.,platform_core.ai,needs_review
+"A filter is a value or an [operator, value] pair.","Un filtro es un valor o un par [operador, valor].",platform_core.ai,needs_review
+order_by takes a field name and asc or desc.,order_by admite un nombre de campo y asc o desc.,platform_core.ai,needs_review
+You may not read DocType {0}.,No puede leer el DocType {0}.,platform_core.ai,needs_review
+You may not run report {0}.,No puede ejecutar el informe {0}.,platform_core.ai,needs_review
+Report {0} is prepared in the background.,El informe {0} se prepara en segundo plano.,platform_core.ai,needs_review
+Change child rows through their parent document.,Cambie las filas secundarias a través de su documento principal.,platform_core.ai,needs_review
+data must name at least one field.,data debe nombrar al menos un campo.,platform_core.ai,needs_review
+The document changed after the preview.,El documento cambió después de la vista previa.,platform_core.ai,needs_review
+Only a draft of a submittable DocType can be submitted.,Solo se puede validar un borrador de un DocType validable.,platform_core.ai,needs_review
+Only a submitted document can be cancelled.,Solo se puede cancelar un documento validado.,platform_core.ai,needs_review
+Cancel a submitted document before deleting it.,Cancele un documento validado antes de eliminarlo.,platform_core.ai,needs_review
+DocType {0} is closed to AI write tools.,El DocType {0} está cerrado a las herramientas de escritura de IA.,platform_core.ai,needs_review
+DocType {0} changes only through admin tools.,El DocType {0} solo cambia mediante herramientas de administración.,platform_core.ai,needs_review
+Framework DocType {0} is closed to AI write tools.,El DocType del framework {0} está cerrado a las herramientas de escritura de IA.,platform_core.ai,needs_review
+Field {0} takes a list of rows.,El campo {0} admite una lista de filas.,platform_core.ai,needs_review
+Rows cannot carry their own tables.,Las filas no pueden llevar sus propias tablas.,platform_core.ai,needs_review
+You may not create {0}.,No puede crear {0}.,platform_core.ai,needs_review
+Field {0} cannot be set.,El campo {0} no se puede establecer.,platform_core.ai,needs_review
+Field {0} is secret. A human enters it.,El campo {0} es secreto. Lo introduce una persona.,platform_core.ai,needs_review
+Field {0} holds personal data. It cannot filter or sort.,El campo {0} contiene datos personales. No se puede usar para filtrar ni ordenar.,platform_core.ai,needs_review
+Field {0} shows a masked value. Send the real value or leave the field out.,El campo {0} muestra un valor enmascarado. Envíe el valor real o deje fuera el campo.,platform_core.ai,needs_review
+You may not write field {0}.,No puede escribir en el campo {0}.,platform_core.ai,needs_review
+A row name must be an existing row of this document. New rows carry no name.,El nombre de una fila debe ser una fila existente de este documento. Las filas nuevas no llevan nombre.,platform_core.ai,needs_review
+Row field {0} cannot be set.,El campo de fila {0} no se puede establecer.,platform_core.ai,needs_review
+You may not write row field {0}.,No puede escribir en el campo de fila {0}.,platform_core.ai,needs_review
+PLT AI Action Log,Registro de acciones de PLT AI,,needs_review
+PLT AI Action Proposal,Propuesta de acción de PLT AI,,needs_review
+"Append-only log of every call an AI makes through the AI access layer, and of every denial. One row per step: call, preview, approval, rejection, execution. It stores a hash of the arguments, never the arguments themselves.","Registro de solo adición de cada llamada que una IA hace a través de la capa de acceso de IA y de cada denegación. Una fila por paso: llamada, vista previa, aprobación, rechazo, ejecución. Almacena un hash de los argumentos, nunca los argumentos.",PLT AI Action Log,needs_review
+User,Usuario,PLT AI Action Log,needs_review
+User on whose behalf the action ran.,Usuario en cuyo nombre se ejecutó la acción.,PLT AI Action Log,needs_review
+Principal,Principal,PLT AI Action Log,needs_review
+"How the caller proved its identity: a human session, an agent token or MCP OAuth.","Cómo el solicitante demostró su identidad: una sesión humana, un token de agente o MCP OAuth.",PLT AI Action Log,needs_review
+Session ID,ID de sesión,PLT AI Action Log,needs_review
+Client Info,Información del cliente,PLT AI Action Log,needs_review
+"Fixed name of the MCP client if the layer knows it, otherwise ""other"". The client's own text is not stored.","Nombre fijo del cliente MCP si la capa lo conoce; en caso contrario, ""other"". El texto propio del cliente no se almacena.",PLT AI Action Log,needs_review
+Stage,Etapa,PLT AI Action Log,needs_review
+Step of the flow this row records.,Paso del flujo que registra esta fila.,PLT AI Action Log,needs_review
+Tool,Herramienta,PLT AI Action Log,needs_review
+Name of the tool that was called.,Nombre de la herramienta que se llamó.,PLT AI Action Log,needs_review
+Tool Class,Clase de herramienta,PLT AI Action Log,needs_review
+Kind of the tool.,Tipo de herramienta.,PLT AI Action Log,needs_review
+Target DocType,DocType de destino,PLT AI Action Log,needs_review
+DocType or report the call was aimed at.,DocType o informe al que iba dirigida la llamada.,PLT AI Action Log,needs_review
+Target Name,Nombre del destino,PLT AI Action Log,needs_review
+Name of the document the call was aimed at.,Nombre del documento al que iba dirigida la llamada.,PLT AI Action Log,needs_review
+Arguments Hash,Hash de argumentos,PLT AI Action Log,needs_review
+SHA-256 of the call arguments. The arguments themselves are not stored.,SHA-256 de los argumentos de la llamada. Los argumentos en sí no se almacenan.,PLT AI Action Log,needs_review
+Decision,Decisión,PLT AI Action Log,needs_review
+"Whether the layer allowed the step, denied it, or it failed unexpectedly.","Indica si la capa permitió el paso, lo denegó o falló inesperadamente.",PLT AI Action Log,needs_review
+Deny Reason,Motivo de denegación,PLT AI Action Log,needs_review
+"Code that says why the step was denied, for example permission or expired.","Código que indica por qué se denegó el paso, por ejemplo permission o expired.",PLT AI Action Log,needs_review
+Proposal,Propuesta,PLT AI Action Log,needs_review
+Write proposal this step belongs to.,Propuesta de escritura a la que pertenece este paso.,PLT AI Action Log,needs_review
+Approval State,Estado de aprobación,PLT AI Action Log,needs_review
+Status of the proposal when this row was written.,Estado de la propuesta cuando se escribió esta fila.,PLT AI Action Log,needs_review
+Result,Resultado,PLT AI Action Log,needs_review
+Outcome of an executed write. Unknown means the outcome could not be confirmed.,Resultado de una escritura ejecutada. Desconocido significa que no se pudo confirmar el resultado.,PLT AI Action Log,needs_review
+Version,Versión,PLT AI Action Log,needs_review
+"Version document the write produced, if any.","Documento de versión que produjo la escritura, si lo hay.",PLT AI Action Log,needs_review
+IP Address,Dirección IP,PLT AI Action Log,needs_review
+Network address the request came from.,Dirección de red desde la que llegó la solicitud.,PLT AI Action Log,needs_review
+Duration (ms),Duración (ms),PLT AI Action Log,needs_review
+How long the step took in milliseconds.,Cuánto duró el paso en milisegundos.,PLT AI Action Log,needs_review
+"A write that an AI asked for and that waits for a human. It holds the preview the human sees, the digest that binds the approval to that preview, and the outcome. Nothing is written to the target until the owner approves the proposal.","Una escritura que una IA solicitó y que espera a una persona. Contiene la vista previa que ve la persona, el resumen que vincula la aprobación a esa vista previa y el resultado. No se escribe nada en el destino hasta que el propietario apruebe la propuesta.",PLT AI Action Proposal,needs_review
+User,Usuario,PLT AI Action Proposal,needs_review
+User who asked for the write. Only this user gives the first approval.,Usuario que solicitó la escritura. Solo este usuario da la primera aprobación.,PLT AI Action Proposal,needs_review
+Principal,Principal,PLT AI Action Proposal,needs_review
+Identity type that opened the proposal.,Tipo de identidad que abrió la propuesta.,PLT AI Action Proposal,needs_review
+Session ID,ID de sesión,PLT AI Action Proposal,needs_review
+Tool,Herramienta,PLT AI Action Proposal,needs_review
+Name of the write tool that will run after approval.,Nombre de la herramienta de escritura que se ejecutará tras la aprobación.,PLT AI Action Proposal,needs_review
+Tool Class,Clase de herramienta,PLT AI Action Proposal,needs_review
+"Kind of the tool: write, admin or app.","Tipo de herramienta: escritura, administración o aplicación.",PLT AI Action Proposal,needs_review
+Target DocType,DocType de destino,PLT AI Action Proposal,needs_review
+DocType the write is aimed at.,DocType al que se dirige la escritura.,PLT AI Action Proposal,needs_review
+Target Name,Nombre del destino,PLT AI Action Proposal,needs_review
+Document the write is aimed at. Empty for a new document.,Documento al que se dirige la escritura. Vacío para un documento nuevo.,PLT AI Action Proposal,needs_review
+Target Key,Clave del destino,PLT AI Action Proposal,needs_review
+Hash of the target. Blocks a blind retry on the same target.,Hash del destino. Bloquea un reintento a ciegas sobre el mismo destino.,PLT AI Action Proposal,needs_review
+Target Version,Versión del destino,PLT AI Action Proposal,needs_review
+Version marker of the target when the preview was made.,Marca de versión del destino cuando se creó la vista previa.,PLT AI Action Proposal,needs_review
+Arguments,Argumentos,PLT AI Action Proposal,needs_review
+Validated tool arguments as JSON. Never holds a secret field.,Argumentos validados de la herramienta como JSON. Nunca contiene un campo secreto.,PLT AI Action Proposal,needs_review
+Preview,Vista previa,PLT AI Action Proposal,needs_review
+"What the human sees before approving, as JSON.","Lo que ve la persona antes de aprobar, como JSON.",PLT AI Action Proposal,needs_review
+Digest,Resumen,PLT AI Action Proposal,needs_review
+SHA-256 that binds an approval to this exact preview.,SHA-256 que vincula una aprobación a esta vista previa exacta.,PLT AI Action Proposal,needs_review
+Destructive,Destructiva,PLT AI Action Proposal,needs_review
+Set when the tool may destroy or overwrite data.,Se establece cuando la herramienta puede destruir o sobrescribir datos.,PLT AI Action Proposal,needs_review
+Billable,Facturable,PLT AI Action Proposal,needs_review
+Set when the tool may cost money.,Se establece cuando la herramienta puede costar dinero.,PLT AI Action Proposal,needs_review
+Risk Level,Nivel de riesgo,PLT AI Action Proposal,needs_review
+Risk level from R0 to R3. The server sets it from the tool when the proposal opens. The model cannot set it.,Nivel de riesgo de R0 a R3. El servidor lo establece a partir de la herramienta cuando se abre la propuesta. El modelo no puede establecerlo.,PLT AI Action Proposal,needs_review
+Source Proposal,Propuesta de origen,PLT AI Action Proposal,needs_review
+The applied proposal this proposal reverts. Empty on an ordinary proposal.,La propuesta aplicada que revierte esta propuesta. Vacío en una propuesta ordinaria.,PLT AI Action Proposal,needs_review
+Revert Values,Valores a revertir,PLT AI Action Proposal,needs_review
+Old values of the fields the applied action changed. A revert proposal is built from them.,Valores antiguos de los campos que cambió la acción aplicada. A partir de ellos se construye una propuesta de reversión.,PLT AI Action Proposal,needs_review
+Applied Version,Versión aplicada,PLT AI Action Proposal,needs_review
+The target's version right after the applied action. A revert is refused if the target changed since.,Versión del destino justo después de la acción aplicada. Se rechaza una reversión si el destino cambió desde entonces.,PLT AI Action Proposal,needs_review
+Expires At,Caduca el,PLT AI Action Proposal,needs_review
+Moment after which the proposal can no longer be approved.,Momento a partir del cual la propuesta ya no se puede aprobar.,PLT AI Action Proposal,needs_review
+Status,Estado,PLT AI Action Proposal,needs_review
+Where the proposal stands. An R3 proposal waits for a second approval after the owner approves it. Consumed means execution has started.,En qué punto está la propuesta. Una propuesta R3 espera una segunda aprobación después de que la apruebe el propietario. Consumida significa que la ejecución ha comenzado.,PLT AI Action Proposal,needs_review
+Result,Resultado,PLT AI Action Proposal,needs_review
+Outcome of the execution. Unknown blocks new proposals on the same target.,Resultado de la ejecución. Desconocido bloquea nuevas propuestas sobre el mismo destino.,PLT AI Action Proposal,needs_review
+Result Document,Documento resultante,PLT AI Action Proposal,needs_review
+Name of the document the execution touched.,Nombre del documento que tocó la ejecución.,PLT AI Action Proposal,needs_review
+Error,Error,PLT AI Action Proposal,needs_review
+Why the proposal was rejected or the execution failed.,Por qué se rechazó la propuesta o falló la ejecución.,PLT AI Action Proposal,needs_review
+Decided At,Decidido el,PLT AI Action Proposal,needs_review
+"When a human approved, rejected or resolved the proposal.","Cuándo una persona aprobó, rechazó o resolvió la propuesta.",PLT AI Action Proposal,needs_review
+First Approved At,Primera aprobación el,PLT AI Action Proposal,needs_review
+When the owner gave the first approval of an R3 proposal. Nothing runs at that moment.,Cuándo el propietario dio la primera aprobación de una propuesta R3. En ese momento no se ejecuta nada.,PLT AI Action Proposal,needs_review
+Second Approver,Segundo aprobador,PLT AI Action Proposal,needs_review
+Second person who approved an R3 proposal. Not the owner. Has write permission on the target.,Segunda persona que aprobó una propuesta R3. No es el propietario. Tiene permiso de escritura sobre el destino.,PLT AI Action Proposal,needs_review
+Second Approved At,Segunda aprobación el,PLT AI Action Proposal,needs_review
+When the second person approved the R3 proposal.,Cuándo la segunda persona aprobó la propuesta R3.,PLT AI Action Proposal,needs_review
+Preview Digest,Resumen de la vista previa,PLT AI Action Proposal,needs_review
+SHA-256 of the whole preview and its target. The server previews again at approval and compares.,SHA-256 de toda la vista previa y su destino. El servidor vuelve a crear la vista previa al aprobar y compara.,PLT AI Action Proposal,needs_review
+You do not have permission for this action.,No tiene permiso para esta acción.,platform_core.ai,needs_review
+The record was not found.,No se encontró el registro.,platform_core.ai,needs_review
+The tool refused the input.,La herramienta rechazó la entrada.,platform_core.ai,needs_review
+The digest is not valid.,El resumen no es válido.,platform_core.ai,needs_review
+A proposal cannot change after it is opened or decided.,Una propuesta no puede cambiar después de abrirse o decidirse.,platform_core.ai,needs_review
+"Ask for a preview first, then send its confirmation token. Nothing was deleted.",Solicite primero una vista previa y luego envíe su token de confirmación. No se eliminó nada.,platform_core.ai,needs_review
+The delete failed and was rolled back. Nothing was deleted.,La eliminación falló y se revirtió. No se eliminó nada.,platform_core.ai,needs_review
+Field {0} must be an integer from {1} to {2}.,El campo {0} debe ser un entero de {1} a {2}.,platform_core.identity,needs_review
+The identity link changed. Try again.,El vínculo de identidad cambió. Inténtelo de nuevo.,platform_core.identity,needs_review
+You do not have permission to read identity links.,No tiene permiso para leer vínculos de identidad.,platform_core.identity,needs_review
+Bootstrap data,Datos de arranque,shell.performance,needs_review
+DocType metadata,Metadatos de DocType,shell.performance,needs_review
+Warm cache,Caché caliente,shell.performance,needs_review
+Cold cache,Caché fría,shell.performance,needs_review
+O-31 shell benchmark,Prueba de rendimiento del shell O-31,shell.performance,needs_review
+Sample data contains {0} employees and {1} leave records.,Los datos de ejemplo contienen {0} empleados y {1} registros de permisos.,shell.performance,needs_review
+Requests ran sequentially over local HTTP. The account had the HR User role.,Las solicitudes se ejecutaron en secuencia por HTTP local. La cuenta tenía el rol HR User.,shell.performance,needs_review
+Server timing starts when the server receives the request and ends when response headers are ready.,El tiempo del servidor empieza cuando el servidor recibe la solicitud y termina cuando las cabeceras de respuesta están listas.,shell.performance,needs_review
+The benchmark cleared the Frappe site and process caches before each cold-cache request.,La prueba borró el sitio de Frappe y las cachés del proceso antes de cada solicitud con caché fría.,shell.performance,needs_review
+The benchmark kept the database and operating system caches intact.,La prueba mantuvo intactas las cachés de la base de datos y del sistema operativo.,shell.performance,needs_review
+| Endpoint | Cache | Requests | p50 (ms) | p95 (ms) | Limit (ms) | Result |,| Punto de conexión | Caché | Solicitudes | p50 (ms) | p95 (ms) | Límite (ms) | Resultado |,shell.performance,needs_review
+MCP token rejected.,Token de MCP rechazado.,platform_core.identity,needs_review
+MCP identity provider unavailable.,Proveedor de identidad de MCP no disponible.,platform_core.identity,needs_review
+Send either a session cookie or a bearer token.,Envíe una cookie de sesión o un token de portador.,platform_core.ai,needs_review
+MCP call counters are internal.,Los contadores de llamadas de MCP son internos.,platform_core.ai,needs_review
+Authentication required,Se requiere autenticación,platform_core.ai,needs_review
+MCP call allowance unavailable.,Cuota de llamadas de MCP no disponible.,platform_core.ai,needs_review
+You may not read a record in the page context.,No puede leer un registro en el contexto de la página.,platform_core.ai,needs_review
+"The page context is invalid. Send doctype, and optionally name and up to {0} selected_names.","El contexto de la página no es válido. Envíe doctype y, opcionalmente, name y hasta {0} selected_names.",platform_core.ai,needs_review
+No permission to read this document type.,No tiene permiso para leer este tipo de documento.,,needs_review
+No permission to search this document type.,No tiene permiso para buscar este tipo de documento.,,needs_review
+The collection summary parameters are invalid.,Los parámetros del resumen de la colección no son válidos.,shell.collection,needs_review
+The collection list parameters are invalid.,Los parámetros de la lista de la colección no son válidos.,shell.collection,needs_review
+Connection Status,Estado de la conexión,PLT AI API,needs_review
+Result of the latest live connection check. The system sets it; a changed credential or address resets it to not_checked.,Resultado de la última comprobación de conexión en vivo. Lo establece el sistema; un cambio de credencial o dirección lo restablece a not_checked.,PLT AI API,needs_review
+Connection Checked At,Conexión comprobada el,PLT AI API,needs_review
+Time of the latest live connection check.,Hora de la última comprobación de conexión en vivo.,PLT AI API,needs_review
+Catalog Provider,Proveedor del catálogo,PLT AI Provider,needs_review
+Provider definition id from the shipped catalog. The connection form sets it; empty for providers added by hand.,ID de definición del proveedor del catálogo incluido. Lo establece el formulario de conexión; vacío para los proveedores añadidos a mano.,PLT AI Provider,needs_review
+AI LLM,LLM de IA,,needs_review
+Large language model providers.,Proveedores de modelos de lenguaje de gran tamaño.,,needs_review
+OpenAI API with an organization API key.,API de OpenAI con una clave de API de organización.,,needs_review
+Anthropic API with a workspace API key.,API de Anthropic con una clave de API de espacio de trabajo.,,needs_review
+Gemini API with a Google AI Studio API key.,API de Gemini con una clave de API de Google AI Studio.,,needs_review
+OpenAI-compatible service,Servicio compatible con OpenAI,,needs_review
+A service that accepts the OpenAI request format at its own address.,Un servicio que acepta el formato de solicitud de OpenAI en su propia dirección.,,needs_review
+A model server in the platform's own network. Needs no credential.,Un servidor de modelos en la red propia de la plataforma. No necesita credencial.,,needs_review
+API key,Clave de API,,needs_review
+Secret API key from the provider console.,Clave de API secreta de la consola del proveedor.,,needs_review
+Secret bearer token of the service.,Token de portador secreto del servicio.,,needs_review
+Optional organization identifier. The gateway sends it with every request of this account.,Identificador de organización opcional. La pasarela lo envía con cada solicitud de esta cuenta.,,needs_review
+Optional project identifier. The gateway sends it with every request of this account.,Identificador de proyecto opcional. La pasarela lo envía con cada solicitud de esta cuenta.,,needs_review
+Service address without a path to the operation.,Dirección del servicio sin la ruta a la operación.,,needs_review
+Address of the model server in the platform's own network.,Dirección del servidor de modelos en la red propia de la plataforma.,,needs_review
+Account name,Nombre de la cuenta,,needs_review
+Name of the provider account in this site.,Nombre de la cuenta del proveedor en este sitio.,,needs_review
+Connection name,Nombre de la conexión,,needs_review
+Name of this API connection.,Nombre de esta conexión de API.,,needs_review
+Service address,Dirección del servicio,,needs_review
+No verification provider is configured.,No hay ningún proveedor de verificación configurado.,platform_core.identity,needs_review
+The notice signature is not valid.,La firma del aviso no es válida.,platform_core.identity,needs_review
+The notice fields are not valid.,Los campos del aviso no son válidos.,platform_core.identity,needs_review
+Sign in to continue.,Inicie sesión para continuar.,platform_core.identity,needs_review
+The action field must be a non-empty text of at most 140 characters.,El campo action debe ser un texto no vacío de como máximo 140 caracteres.,platform_core.identity,needs_review
+The action {0} is not allowed now ({1}).,La acción {0} no está permitida ahora ({1}).,platform_core.identity,needs_review
+A final step cannot run inside a transaction with pending writes.,Un paso final no puede ejecutarse dentro de una transacción con escrituras pendientes.,platform_core.identity,needs_review
+The action {0} is not allowed now ({1}: {2}).,La acción {0} no está permitida ahora ({1}: {2}).,platform_core.identity,needs_review
+"The plan {0} passed the gate, but billing is not connected yet. Nothing was written.","El plan {0} superó la puerta, pero la facturación aún no está conectada. No se escribió nada.",platform_core.identity,needs_review
+The plan field must be a non-empty text of at most 140 characters.,El campo plan debe ser un texto no vacío de como máximo 140 caracteres.,platform_core.identity,needs_review
+The corporate provider exception breaks the rule {0}.,La excepción de proveedor corporativo incumple la regla {0}.,platform_core.identity,needs_review
+The first record of a provider and organisation supersedes no record.,El primer registro de un proveedor y una organización no sustituye a ningún registro.,platform_core.identity,needs_review
+This record must supersede the current record {0}.,Este registro debe sustituir al registro actual {0}.,platform_core.identity,needs_review
+Only a current grant can be revoked.,Solo se puede revocar una concesión vigente.,platform_core.identity,needs_review
+The provider {0} already has an exception for another organisation.,El proveedor {0} ya tiene una excepción para otra organización.,platform_core.identity,needs_review
+Only the approval endpoint fills the approval fields.,Solo el punto de conexión de aprobación rellena los campos de aprobación.,platform_core.identity,needs_review
+An approved exception record cannot change. Open a new record that supersedes it.,Un registro de excepción aprobado no puede cambiar. Abra un registro nuevo que lo sustituya.,platform_core.identity,needs_review
+An exception record cannot be deleted. Open a revocation record instead.,Un registro de excepción no se puede eliminar. Abra en su lugar un registro de revocación.,platform_core.identity,needs_review
+Only the system writes the Added By field.,Solo el sistema escribe el campo Añadido por.,platform_core.identity,needs_review
+The user already has an active membership in this organisation: {0}.,El usuario ya tiene una membresía activa en esta organización: {0}.,platform_core.identity,needs_review
+Only a grant record waiting for approval can be approved.,Solo se puede aprobar un registro de concesión que espera aprobación.,platform_core.identity,needs_review
+This action needs a human session.,Esta acción requiere una sesión humana.,platform_core.identity,needs_review
+Connected App,Aplicación conectada,,needs_review
+You cannot open this exception record.,No puede abrir este registro de excepción.,platform_core.identity,needs_review
+You cannot read the organisation memberships.,No puede leer las membresías de la organización.,platform_core.identity,needs_review
+The sign-in service is not available. Try again later.,El servicio de inicio de sesión no está disponible. Inténtelo más tarde.,platform_core.identity,needs_review
+This sign-in information cannot be read on this site.,Esta información de inicio de sesión no se puede leer en este sitio.,platform_core.identity,needs_review
+This endpoint takes no parameters.,Este punto de conexión no admite parámetros.,platform_core.identity,needs_review
+This session is not linked to a {0} account.,Esta sesión no está vinculada a una cuenta de {0}.,platform_core.identity,needs_review
+This endpoint does not take this parameter.,Este punto de conexión no admite este parámetro.,platform_core.identity,needs_review
+This sign-in platform is not valid.,Esta plataforma de inicio de sesión no es válida.,platform_core.identity,needs_review
+This sign-in platform is not open on this site.,Esta plataforma de inicio de sesión no está habilitada en este sitio.,platform_core.identity,needs_review
+This is your last way to sign in. Add another way before you remove it.,Esta es su última forma de iniciar sesión. Añada otra antes de quitarla.,platform_core.identity,needs_review
+This account link was finished by a different person.,Otra persona completó este vínculo de cuenta.,platform_core.identity,needs_review
+PLT AI File Job,Trabajo de archivo de PLT AI,,needs_review
+PLT AI File Chunk,Fragmento de archivo de PLT AI,,needs_review
+Route,Ruta,PLT AI File Job,needs_review
+Source File,Archivo de origen,PLT AI File Job,needs_review
+Instruction,Instrucción,PLT AI File Job,needs_review
+Output Limit,Límite de salida,PLT AI File Job,needs_review
+Status,Estado,PLT AI File Job,needs_review
+Failure Code,Código de fallo,PLT AI File Job,needs_review
+Chunk Count,Número de fragmentos,PLT AI File Job,needs_review
+Estimate Known,Estimación conocida,PLT AI File Job,needs_review
+Estimated Cost,Coste estimado,PLT AI File Job,needs_review
+Currency,Moneda,PLT AI File Job,needs_review
+Chunks,Fragmentos,PLT AI File Job,needs_review
+Chunk Index,Índice del fragmento,PLT AI File Chunk,needs_review
+First Page,Primera página,PLT AI File Chunk,needs_review
+Last Page,Última página,PLT AI File Chunk,needs_review
+Content,Contenido,PLT AI File Chunk,needs_review
+Status,Estado,PLT AI File Chunk,needs_review
+Failure Code,Código de fallo,PLT AI File Chunk,needs_review
+Result,Resultado,PLT AI File Chunk,needs_review
+File Job,Trabajo de archivo,PLT AI Usage Log,needs_review
+Chunk Index,Índice del fragmento,PLT AI Usage Log,needs_review
+Session ID,ID de sesión,PLT AI Usage Log,needs_review
+No permission to explain permissions.,No tiene permiso para explicar permisos.,,needs_review
+Not permitted,No permitido,,needs_review
+Not permitted,No permitido,platform_core.identity,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Solo un administrador del sistema puede dar o cambiar los roles System Manager y Administrator.,,needs_review
+Only a System Manager can give or change the System Manager and Administrator roles.,Solo un administrador del sistema puede dar o cambiar los roles System Manager y Administrator.,platform_core.identity,needs_review
+Only a System Manager can give a role desk access.,Solo un administrador del sistema puede dar acceso al escritorio a un rol.,,needs_review
+Only a System Manager can change the permissions of {0}.,Solo un administrador del sistema puede cambiar los permisos de {0}.,,needs_review
+No permission to manage role permissions.,No tiene permiso para gestionar los permisos de rol.,,needs_review
+Child tables take the permissions of their parent type.,Las tablas secundarias toman los permisos de su tipo principal.,,needs_review
+permlevel and if_owner must be whole numbers.,permlevel e if_owner deben ser números enteros.,,needs_review
+permlevel must be from 0 to 9 and if_owner must be 0 or 1.,permlevel debe estar entre 0 y 9 e if_owner debe ser 0 o 1.,,needs_review
+permissions must name only these rights: {0},permissions solo debe nombrar estos derechos: {0},,needs_review
+The role has no permission row at this level.,El rol no tiene ninguna fila de permiso en este nivel.,,needs_review
+Only a System Manager can give or change the role {0}.,Solo un administrador del sistema puede dar o cambiar el rol {0}.,,needs_review
+A run needs the preview_digest of its preview.,Una ejecución necesita el preview_digest de su vista previa.,platform_core.identity,needs_review
+No permission to manage users.,No tiene permiso para gestionar usuarios.,platform_core.identity,needs_review
+The tenant needs at least one active Tenant Admin. This change would remove the last one.,El inquilino necesita al menos un Tenant Admin activo. Este cambio quitaría al último.,platform_core.identity,needs_review
+You can give only rights you hold. The {0} right on {1} is not yours.,Solo puede dar los derechos que usted tiene. El derecho {0} sobre {1} no es suyo.,platform_core.identity,needs_review
+Only a System Manager can give the role {0}.,Solo un administrador del sistema puede dar el rol {0}.,platform_core.identity,needs_review
+Role profile {0} not found.,No se encontró el perfil de rol {0}.,platform_core.identity,needs_review
+The invitation changed after the preview. Preview it again.,La invitación cambió después de la vista previa. Vuelva a previsualizarla.,platform_core.identity,needs_review
+The invitation service is not available. Try again later.,El servicio de invitaciones no está disponible. Inténtelo más tarde.,platform_core.identity,needs_review
+The invitation service refused the invitation fields.,El servicio de invitaciones rechazó los campos de la invitación.,platform_core.identity,needs_review
+This e-mail belongs to a desk user and cannot be invited.,Este correo electrónico pertenece a un usuario del escritorio y no se puede invitar.,platform_core.identity,needs_review
+This site cannot invite into this organization.,Este sitio no puede invitar a esta organización.,platform_core.identity,needs_review
+This user is not a user of this tenant.,Este usuario no es un usuario de este inquilino.,platform_core.identity,needs_review
+dry_run must be true or false.,dry_run debe ser verdadero o falso.,platform_core.identity,needs_review
+email must be an e-mail address.,email debe ser una dirección de correo electrónico.,platform_core.identity,needs_review
+role_profiles must be a list of role profile names.,role_profiles debe ser una lista de nombres de perfiles de rol.,platform_core.identity,needs_review
+{0} must be a name.,{0} debe ser un nombre.,,needs_review
+{0} must be a text of at most {1} characters.,{0} debe ser un texto de como máximo {1} caracteres.,platform_core.identity,needs_review
+{0} must be a whole number in range.,{0} debe ser un número entero dentro del rango.,,needs_review
+PLT Reseller Customer Link,Vínculo de cliente de revendedor de PLT,,needs_review
+PLT Reseller Customer Request,Solicitud de cliente de revendedor de PLT,,needs_review
+Platform Operator,Operador de la plataforma,,needs_review
+Reseller Tenant,Inquilino revendedor,,needs_review
+Customer Tenant,Inquilino cliente,,needs_review
+Customer Name,Nombre del cliente,,needs_review
+Site Status,Estado del sitio,PLT Reseller Customer Link,needs_review
+Pending,Pendiente,PLT Reseller Customer Link,needs_review
+Active,Activo,PLT Reseller Customer Link,needs_review
+Suspended,Suspendido,PLT Reseller Customer Link,needs_review
+Contact Email,Correo electrónico de contacto,,needs_review
+Status,Estado,PLT Reseller Customer Request,needs_review
+Pending,Pendiente,PLT Reseller Customer Request,needs_review
+Approved,Aprobado,PLT Reseller Customer Request,needs_review
+Requested By,Solicitado por,,needs_review
+Approved By,Aprobado por,,needs_review
+Approved On,Aprobado el,,needs_review
+Enter the customer name. It can have at most {0} characters.,Introduzca el nombre del cliente. Puede tener como máximo {0} caracteres.,,needs_review
+Enter a valid contact e-mail address.,Introduzca una dirección de correo electrónico de contacto válida.,,needs_review
+The customer request does not exist.,La solicitud de cliente no existe.,,needs_review
+Only a pending customer request can be approved.,Solo se puede aprobar una solicitud de cliente pendiente.,,needs_review
+PLT Help Topic,Tema de ayuda de PLT,PLT Help Topic,needs_review
+"Help content linked to a field, component or route of the user interface. The help panel shows tenant content first, then application content, then the field description.","Contenido de ayuda vinculado a un campo, componente o ruta de la interfaz de usuario. El panel de ayuda muestra primero el contenido del inquilino, luego el de la aplicación y después la descripción del campo.",PLT Help Topic,needs_review
+Title,Título,PLT Help Topic,needs_review
+Short name of the help topic. Shown as the heading in the help panel.,Nombre corto del tema de ayuda. Se muestra como encabezado en el panel de ayuda.,PLT Help Topic,needs_review
+Status,Estado,PLT Help Topic,needs_review
+"Publishing state. Only published topics are shown to users. A topic is written as a draft, reviewed and then published.","Estado de publicación. Solo se muestran a los usuarios los temas publicados. Un tema se redacta como borrador, se revisa y luego se publica.",PLT Help Topic,needs_review
+Draft,Borrador,PLT Help Topic,needs_review
+In Review,En revisión,PLT Help Topic,needs_review
+Published,Publicado,PLT Help Topic,needs_review
+Archived,Archivado,PLT Help Topic,needs_review
+Layer,Capa,PLT Help Topic,needs_review
+"Who provides the content. Tenant content comes first, then application content. Help on a custom field must be tenant content.","Quién aporta el contenido. El contenido del inquilino va primero, luego el de la aplicación. La ayuda de un campo personalizado debe ser contenido del inquilino.",PLT Help Topic,needs_review
+Tenant,Inquilino,PLT Help Topic,needs_review
+App,Aplicación,PLT Help Topic,needs_review
+Content Owner,Responsable del contenido,PLT Help Topic,needs_review
+"User responsible for this content. Standard fields belong to the application team, custom fields to the tenant administrator.",Usuario responsable de este contenido. Los campos estándar pertenecen al equipo de la aplicación y los personalizados al administrador del inquilino.,PLT Help Topic,needs_review
+Target Type,Tipo de destino,PLT Help Topic,needs_review
+"What the topic explains: a field of a document type, a user interface component or a route.","Lo que explica el tema: un campo de un tipo de documento, un componente de la interfaz de usuario o una ruta.",PLT Help Topic,needs_review
+Field,Campo,PLT Help Topic,needs_review
+Component,Componente,PLT Help Topic,needs_review
+Route,Ruta,PLT Help Topic,needs_review
+Document Type,Tipo de documento,PLT Help Topic,needs_review
+Document type of the field. Required when the target type is Field.,Tipo de documento del campo. Obligatorio cuando el tipo de destino es Campo.,PLT Help Topic,needs_review
+Field Name,Nombre del campo,PLT Help Topic,needs_review
+"Field name in the document type, custom fields included. Required when the target type is Field.","Nombre del campo en el tipo de documento, incluidos los campos personalizados. Obligatorio cuando el tipo de destino es Campo.",PLT Help Topic,needs_review
+Component ID,ID del componente,PLT Help Topic,needs_review
+Identifier of the user interface component. Required when the target type is Component.,Identificador del componente de la interfaz de usuario. Obligatorio cuando el tipo de destino es Componente.,PLT Help Topic,needs_review
+Route Pattern,Patrón de ruta,PLT Help Topic,needs_review
+"Route the topic applies to, for example /app/sales-invoice. Required when the target type is Route.","Ruta a la que se aplica el tema, por ejemplo /app/sales-invoice. Obligatorio cuando el tipo de destino es Ruta.",PLT Help Topic,needs_review
+Application that owns the target. For a field it is filled from the document type when the topic is saved.,Aplicación propietaria del destino. En un campo se rellena a partir del tipo de documento al guardar el tema.,PLT Help Topic,needs_review
+Language,Idioma,PLT Help Topic,needs_review
+Language of the content. Leave empty to show the topic in every language.,Idioma del contenido. Déjelo vacío para mostrar el tema en todos los idiomas.,PLT Help Topic,needs_review
+Version,Versión,PLT Help Topic,needs_review
+Application version the content applies to. Leave empty to show the topic in every version.,Versión de la aplicación a la que se aplica el contenido. Déjelo vacío para mostrar el tema en todas las versiones.,PLT Help Topic,needs_review
+Target Roles,Roles de destino,PLT Help Topic,needs_review
+Roles that see the topic. Leave empty to show the topic to every role.,Roles que ven el tema. Déjelo vacío para mostrar el tema a todos los roles.,PLT Help Topic,needs_review
+Content,Contenido,PLT Help Topic,needs_review
+"Help text in plain text. Do not write record data, personal data or secrets here.","Texto de ayuda en texto sin formato. No escriba aquí datos de registros, datos personales ni secretos.",PLT Help Topic,needs_review
+PLT Help Topic Role,Rol del tema de ayuda de PLT,PLT Help Topic Role,needs_review
+A role that sees a help topic.,Un rol que ve un tema de ayuda.,PLT Help Topic Role,needs_review
+Role,Rol,PLT Help Topic Role,needs_review
+Role that sees the help topic.,Rol que ve el tema de ayuda.,PLT Help Topic Role,needs_review
+Select the document type of the field.,Seleccione el tipo de documento del campo.,,needs_review
+Enter the field name.,Introduzca el nombre del campo.,,needs_review
+Field {1} does not exist in {0}.,El campo {1} no existe en {0}.,,needs_review
+Help on custom field {1} of {0} must be tenant content.,La ayuda del campo personalizado {1} de {0} debe ser contenido del inquilino.,,needs_review
+Enter the component identifier.,Introduzca el identificador del componente.,,needs_review
+Enter the route pattern.,Introduzca el patrón de ruta.,,needs_review
+Select a valid target type.,Seleccione un tipo de destino válido.,,needs_review
+No help is available for this field.,No hay ayuda disponible para este campo.,shell.help,needs_review
+A valid field is required.,Se requiere un campo válido.,shell.help,needs_review
+Select an installed application.,Seleccione una aplicación instalada.,shell.help,needs_review
+Tour URL,URL del recorrido,PLT Help Topic,needs_review
+Documentation URL,URL de la documentación,PLT Help Topic,needs_review
+Support URL,URL de soporte,PLT Help Topic,needs_review
+Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,URL HTTPS o ruta relativa del mismo sitio opcional. Déjelo en blanco si no está disponible.,PLT Help Topic,needs_review
+Help links must use HTTPS or a same-site relative path.,Los enlaces de ayuda deben usar HTTPS o una ruta relativa del mismo sitio.,,needs_review
+A valid component identifier is required.,Se requiere un identificador de componente válido.,,needs_review
+Record,Registro,shell.record_preview,needs_review
+Sign in to open this record.,Inicie sesión para abrir este registro.,shell.record_preview,needs_review
+This feature is unavailable for this action.,Esta función no está disponible para esta acción.,,needs_review
+Your plan does not include this export.,Su plan no incluye esta exportación.,,needs_review
+Log in to check feature access.,Inicie sesión para comprobar el acceso a las funciones.,,needs_review
+Feature status is unavailable for this app.,El estado de la función no está disponible para esta aplicación.,,needs_review
+You cannot read this app's records.,No puede leer los registros de esta aplicación.,,needs_review
+Sign in to continue.,Inicie sesión para continuar.,platform_core.shell,needs_review
+You are not allowed to do this.,No tiene permiso para hacer esto.,platform_core.shell,needs_review
+The requested item was not found.,No se encontró el elemento solicitado.,platform_core.shell,needs_review
+Too many requests. Try again later.,Demasiadas solicitudes. Inténtelo más tarde.,platform_core.shell,needs_review
+The server could not complete the request.,El servidor no pudo completar la solicitud.,platform_core.shell,needs_review
+The request could not be completed.,No se pudo completar la solicitud.,platform_core.shell,needs_review
+Something went wrong. Reload the page.,Algo salió mal. Recargue la página.,platform_core.idempotency,needs_review
+This action was sent with different details. Reload the page and try again.,Esta acción se envió con detalles distintos. Recargue la página e inténtelo de nuevo.,platform_core.idempotency,needs_review
+Processing,Procesando,platform_core.idempotency,needs_review
+Idempotency keys are internal.,Las claves de idempotencia son internas.,platform_core.idempotency,needs_review
+A site administrator must sign in with a passkey or a security key.,Un administrador del sitio debe iniciar sesión con una clave de acceso o una llave de seguridad.,platform_core.identity,needs_review
+Sign in again to continue this operation.,Inicie sesión de nuevo para continuar con esta operación.,platform_core.identity,needs_review
+The sign-in options are not valid.,Las opciones de inicio de sesión no son válidas.,platform_core.identity,needs_review
+The support session is not authorized.,La sesión de soporte no está autorizada.,platform_core.identity,needs_review
+Only a System Manager can add fields to {0}.,Solo un administrador del sistema puede añadir campos a {0}.,,needs_review
+Only a System Manager can change the field {0}.,Solo un administrador del sistema puede cambiar el campo {0}.,,needs_review
+A tenant cannot add a field of type {0}.,Un inquilino no puede añadir un campo de tipo {0}.,,needs_review
+A tenant field cannot link to {0}.,Un campo de inquilino no puede vincularse a {0}.,,needs_review
+Only a System Manager can set {0} on a field.,Solo un administrador del sistema puede establecer {0} en un campo.,,needs_review
+Workspaces cannot be changed while developer mode is on.,Los espacios de trabajo no se pueden cambiar mientras el modo de desarrollador está activado.,,needs_review
+Only a System Manager can add or delete a workspace.,Solo un administrador del sistema puede añadir o eliminar un espacio de trabajo.,,needs_review
+Only a System Manager can change the workspace {0}.,Solo un administrador del sistema puede cambiar el espacio de trabajo {0}.,,needs_review
+Only a System Manager can change {0} of a workspace.,Solo un administrador del sistema puede cambiar {0} de un espacio de trabajo.,,needs_review
+Only a System Manager can change field properties.,Solo un administrador del sistema puede cambiar las propiedades del campo.,,needs_review
+Only a System Manager can customize {0}.,Solo un administrador del sistema puede personalizar {0}.,,needs_review
+Only the label and the hidden flag of a field can change here.,Aquí solo se pueden cambiar la etiqueta y el indicador de oculto de un campo.,,needs_review
+The field {0} is a system field.,El campo {0} es un campo del sistema.,,needs_review
+Field {0} not found in {1}.,No se encontró el campo {0} en {1}.,,needs_review
+The label must have from 1 to {0} characters.,La etiqueta debe tener de 1 a {0} caracteres.,,needs_review
+The hidden flag must be 0 or 1.,El indicador de oculto debe ser 0 o 1.,,needs_review
+The field has no such setting.,El campo no tiene ese ajuste.,,needs_review
+Workspace {0} not found.,No se encontró el espacio de trabajo {0}.,,needs_review
+Only a shared workspace can change here.,Aquí solo se puede cambiar un espacio de trabajo compartido.,,needs_review
+Only the operator changes the workspace {0}.,Solo el operador cambia el espacio de trabajo {0}.,,needs_review
+The order must be a number from 0 up.,El orden debe ser un número a partir de 0.,,needs_review
+"Send the hidden flag, the order or both.","Envíe el indicador de oculto, el orden o ambos.",,needs_review
+PLT Bulk Job,Trabajo masivo de PLT,,needs_review
+PLT Bulk Job Row,Fila de trabajo masivo de PLT,,needs_review
+Each row needs its own key.,Cada fila necesita su propia clave.,platform_core.idempotency,needs_review
+Bulk job records are internal.,Los registros de trabajos masivos son internos.,platform_core.idempotency,needs_review
+This record changed after you opened it.,Este registro cambió después de que lo abriera.,platform_core.version_check,needs_review
+New task: {title},Nueva tarea: {title},platform_core.notification,needs_review
+You have a new task: {title}. Due date: {due_date}.,Tiene una nueva tarea: {title}. Fecha límite: {due_date}.,platform_core.notification,needs_review
+An event key is required.,Se requiere una clave de evento.,platform_core.notification,needs_review
+Choose a market before you buy.,Elija un mercado antes de comprar.,platform_core.market_gate,needs_review
+Purchases are not open in this market.,Las compras no están abiertas en este mercado.,platform_core.market_gate,needs_review
+The RUM beacon must be a JSON object.,La baliza RUM debe ser un objeto JSON.,,needs_review
+The RUM beacon has a field that is not allowed.,La baliza RUM tiene un campo que no está permitido.,,needs_review
+"The route must be a route template, such as /panel/leave-application/:name.","La ruta debe ser una plantilla de ruta, como /panel/leave-application/:name.",,needs_review
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","Envíe al menos uno de LCP, INP, CLS, FCP y TTFB.",,needs_review
+A metric value is out of range.,El valor de una métrica está fuera de rango.,,needs_review
+The sample rate must be above 0 and at most 1.,La tasa de muestreo debe ser mayor que 0 y como máximo 1.,,needs_review
+The navigation type is not known.,El tipo de navegación no se conoce.,,needs_review
+"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.","La página de inicio de un rol no puede ser el escritorio. Solo un usuario con el rol {0} abre el escritorio. Escriba una página del panel, como {1}.",,needs_review
+Home page not saved,Página de inicio no guardada,,needs_review
+Staff access is denied.,Acceso del personal denegado.,platform_core.identity,needs_review
+Choose whether the billing party is a person or a company.,Elija si la parte facturada es una persona o una empresa.,platform_core.billing_identity,needs_review
+Enter the name or the company title.,Introduzca el nombre o la razón social.,platform_core.billing_identity,needs_review
+Choose the billing country.,Elija el país de facturación.,platform_core.billing_identity,needs_review
+Enter the street address.,Introduzca la dirección postal.,platform_core.billing_identity,needs_review
+Enter the district.,Introduzca el distrito.,platform_core.billing_identity,needs_review
+Enter the province.,Introduzca la provincia.,platform_core.billing_identity,needs_review
+Enter the city.,Introduzca la ciudad.,platform_core.billing_identity,needs_review
+Enter the region.,Introduzca la región.,platform_core.billing_identity,needs_review
+Enter the postal code.,Introduzca el código postal.,platform_core.billing_identity,needs_review
+Contact us for pricing.,Contáctenos para conocer los precios.,platform_core.identity,needs_review
+The user who accepted the terms is missing.,Falta el usuario que aceptó los términos.,platform_core.identity,needs_review
+The language of the shown terms is not valid.,El idioma de los términos mostrados no es válido.,platform_core.identity,needs_review
+The terms are not offered in this language.,Los términos no se ofrecen en este idioma.,platform_core.identity,needs_review
+PLT Tour Progress,Progreso del recorrido de PLT,PLT Tour Progress,needs_review
+Progress of one user in one interface tour or task list. The tour engine reads it to resume the tour and to show only new steps after a tour version change. Users change it only through the tour API.,Progreso de un usuario en un recorrido de la interfaz o lista de tareas. El motor de recorridos lo lee para reanudar el recorrido y mostrar solo los pasos nuevos tras un cambio de versión del recorrido. Los usuarios lo cambian solo mediante la API de recorridos.,PLT Tour Progress,needs_review
+Tour ID,ID del recorrido,PLT Tour Progress,needs_review
+Tour Version,Versión del recorrido,PLT Tour Progress,needs_review
+Current Step,Paso actual,PLT Tour Progress,needs_review
+Seen Steps,Pasos vistos,PLT Tour Progress,needs_review
+User who owns this progress. The record is deleted with the user.,Usuario propietario de este progreso. El registro se elimina junto con el usuario.,PLT Tour Progress,needs_review
+"Stable identifier of the tour, defined by the user interface. Example: leave-application.","Identificador estable del recorrido, definido por la interfaz de usuario. Ejemplo: leave-application.",PLT Tour Progress,needs_review
+Version of the tour content the user last saw. A newer version shows only the steps the user has not seen.,Versión del contenido del recorrido que el usuario vio por última vez. Una versión más reciente muestra solo los pasos que el usuario no ha visto.,PLT Tour Progress,needs_review
+Active: the tour is open or opens again. Snoozed: it opens again on the next visit. Skipped: closed for this version. Completed: finished for this version.,Active: el recorrido está abierto o se abre de nuevo. Snoozed: se abre de nuevo en la próxima visita. Skipped: cerrado para esta versión. Completed: terminado para esta versión.,PLT Tour Progress,needs_review
+Step identifier to resume the tour from. Empty when there is none.,Identificador del paso desde el que reanudar el recorrido. Vacío si no hay ninguno.,PLT Tour Progress,needs_review
+"JSON list of step identifiers the user has seen, in first-seen order.","Lista JSON de identificadores de los pasos que el usuario ha visto, en el orden en que los vio por primera vez.",PLT Tour Progress,needs_review
+The tour progress is not valid.,El progreso del recorrido no es válido.,shell.tour,needs_review
+PLT Record Link,Vínculo de registro de PLT,PLT Record Link,needs_review
+A private link to a record. The recipient needs their own read permission.,Un vínculo privado a un registro. El destinatario necesita su propio permiso de lectura.,PLT Record Link,needs_review
+Token hash,Hash del token,PLT Record Link,needs_review
+SHA-256 hash of the private link token.,Hash SHA-256 del token del vínculo privado.,PLT Record Link,needs_review
+Target type,Tipo de destino,PLT Record Link,needs_review
+Document type of the linked record.,Tipo de documento del registro vinculado.,PLT Record Link,needs_review
+Target name,Nombre del destino,PLT Record Link,needs_review
+Name of the linked record.,Nombre del registro vinculado.,PLT Record Link,needs_review
+Target created at,Destino creado el,PLT Record Link,needs_review
+Creation time of the linked record. A later record with the same name does not match.,Hora de creación del registro vinculado. Un registro posterior con el mismo nombre no coincide.,PLT Record Link,needs_review
+Expires at,Caduca el,PLT Record Link,needs_review
+Date and time when the link expires.,Fecha y hora en que caduca el vínculo.,PLT Record Link,needs_review
+Revoked at,Revocado el,PLT Record Link,needs_review
+Date and time when the link was revoked. Empty while it has not been revoked.,Fecha y hora en que se revocó el vínculo. Vacío mientras no se haya revocado.,PLT Record Link,needs_review
+PLT Record Access Request,Solicitud de acceso a registro de PLT,PLT Record Access Request,needs_review
+A private request to read a record. The request grants no access.,Una solicitud privada para leer un registro. La solicitud no concede acceso.,PLT Record Access Request,needs_review
+Record link,Vínculo de registro,PLT Record Access Request,needs_review
+Private link used to request access. Empty for a direct request.,Vínculo privado usado para solicitar acceso. Vacío en una solicitud directa.,PLT Record Access Request,needs_review
+Target type,Tipo de destino,PLT Record Access Request,needs_review
+Document type of the requested record.,Tipo de documento del registro solicitado.,PLT Record Access Request,needs_review
+Target name,Nombre del destino,PLT Record Access Request,needs_review
+Name of the requested record.,Nombre del registro solicitado.,PLT Record Access Request,needs_review
+The list export parameters are invalid.,Los parámetros de exportación de la lista no son válidos.,shell.list_export,needs_review
+ID,ID,shell.list_export,needs_review
+PLT Tenant Branding,Marca del inquilino de PLT,PLT Tenant Branding,needs_review
+Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.,Marca de este sitio de inquilino: su logotipo y su color principal. El panel la lee del arranque del shell y la aplica sobre el tema del producto. Los valores vacíos significan el valor predeterminado del producto.,PLT Tenant Branding,needs_review
+Logo,Logotipo,PLT Tenant Branding,needs_review
+Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,Archivo de imagen público de este sitio que se muestra como logotipo del inquilino. La dirección empieza por /files/. Se rechazan los archivos privados y las direcciones de otros sitios. Vacío significa el logotipo del producto.,PLT Tenant Branding,needs_review
+Primary Color,Color principal,PLT Tenant Branding,needs_review
+"Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Color principal del inquilino en seis dígitos hexadecimales, por ejemplo #0a7d5a. El panel comprueba su contraste antes de usarlo. Vacío significa el color del producto.",PLT Tenant Branding,needs_review
+Accent Color,Color de acento,PLT Tenant Branding,needs_review
+"Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Color de acento opcional del inquilino en seis dígitos hexadecimales, por ejemplo #b35c1e. Vacío significa el acento del producto.",PLT Tenant Branding,needs_review
+Use a public image file of this site as the logo.,Use como logotipo un archivo de imagen público de este sitio.,shell.branding,needs_review
+{0} must be a six-digit hex color such as #12ab34.,"{0} debe ser un color hexadecimal de seis dígitos, como #12ab34.",shell.branding,needs_review
+Logo file does not exist on this site.,El archivo del logotipo no existe en este sitio.,shell.branding,needs_review
+"Logo must be a PNG, JPEG, WebP or GIF image.","El logotipo debe ser una imagen PNG, JPEG, WebP o GIF.",shell.branding,needs_review
+PLT Tenant Settings,Ajustes del inquilino de PLT,PLT Tenant Settings,needs_review
+"Safe tenant-level regional, format and session settings managed by the Tenant Admin role. Changes sync only the allow-listed fields to System Settings.","Ajustes regionales, de formato y de sesión seguros a nivel de inquilino, gestionados por el rol Tenant Admin. Los cambios sincronizan con los ajustes del sistema solo los campos permitidos.",PLT Tenant Settings,needs_review
+Language and Region,Idioma y región,PLT Tenant Settings,needs_review
+Language,Idioma,PLT Tenant Settings,needs_review
+Default interface language for this tenant site.,Idioma de interfaz predeterminado de este sitio de inquilino.,PLT Tenant Settings,needs_review
+tr,tr,PLT Tenant Settings,needs_review
+en-GB,en-GB,PLT Tenant Settings,needs_review
+en,en,PLT Tenant Settings,needs_review
+Time Zone,Zona horaria,PLT Tenant Settings,needs_review
+Default IANA time zone for this tenant site.,Zona horaria IANA predeterminada de este sitio de inquilino.,PLT Tenant Settings,needs_review
+Formats,Formatos,PLT Tenant Settings,needs_review
+Date Format,Formato de fecha,PLT Tenant Settings,needs_review
+Default date display pattern for this tenant site.,Patrón predeterminado de visualización de fechas de este sitio de inquilino.,PLT Tenant Settings,needs_review
+Time Format,Formato de hora,PLT Tenant Settings,needs_review
+Default time display pattern for this tenant site.,Patrón predeterminado de visualización de la hora de este sitio de inquilino.,PLT Tenant Settings,needs_review
+Number Format,Formato de número,PLT Tenant Settings,needs_review
+Default number formatting pattern for this tenant site.,Patrón predeterminado de formato de números de este sitio de inquilino.,PLT Tenant Settings,needs_review
+Session,Sesión,PLT Tenant Settings,needs_review
+Session Expiry (hours:minutes),Caducidad de la sesión (horas:minutos),PLT Tenant Settings,needs_review
+Users are signed out after this idle period in hours:minutes format.,"Se cierra la sesión de los usuarios tras este período de inactividad, en formato horas:minutos.",PLT Tenant Settings,needs_review
+Email,Correo electrónico,PLT Tenant Settings,needs_review
+Email Domain,Dominio de correo electrónico,PLT Tenant Settings,needs_review
+Configured mail domain for this tenant site. Managed by the platform and read-only here.,Dominio de correo configurado para este sitio de inquilino. Lo gestiona la plataforma y aquí es de solo lectura.,PLT Tenant Settings,needs_review
+Outgoing Email Account,Cuenta de correo saliente,PLT Tenant Settings,needs_review
+Configured outgoing mail account address for this tenant site. Managed by the platform and read-only here.,Dirección de la cuenta de correo saliente configurada para este sitio de inquilino. La gestiona la plataforma y aquí es de solo lectura.,PLT Tenant Settings,needs_review
+Email Domain and Outgoing Email Account are read-only.,El dominio de correo electrónico y la cuenta de correo saliente son de solo lectura.,shell.tenant_settings,needs_review
+Session Expiry must use hours:minutes format such as 00:30.,"La caducidad de la sesión debe usar el formato horas:minutos, como 00:30.",shell.tenant_settings,needs_review
+Session Expiry must be between 00:01 and 01:00.,La caducidad de la sesión debe estar entre 00:01 y 01:00.,shell.tenant_settings,needs_review
+Select a supported time zone.,Seleccione una zona horaria admitida.,shell.tenant_settings,needs_review
+Select a supported language.,Seleccione un idioma admitido.,shell.tenant_settings,needs_review
+Select a supported date format.,Seleccione un formato de fecha admitido.,shell.tenant_settings,needs_review
+Select a supported time format.,Seleccione un formato de hora admitido.,shell.tenant_settings,needs_review
+Select a supported number format.,Seleccione un formato de número admitido.,shell.tenant_settings,needs_review
+PLT Saved List View,Vista de lista guardada de PLT,PLT Saved List View,needs_review
+User,Usuario,PLT Saved List View,needs_review
+Label,Etiqueta,PLT Saved List View,needs_review
+"One user's saved view of one DocType list in the panel. A view keeps a search text, one filter and a sort order. Users change it only through the list view API.","Vista guardada de un usuario de una lista de DocType en el panel. Una vista conserva un texto de búsqueda, un filtro y un orden. Los usuarios la cambian solo mediante la API de vistas de lista.",PLT Saved List View,needs_review
+User who owns this view. The record is deleted with the user.,Usuario propietario de esta vista. El registro se elimina junto con el usuario.,PLT Saved List View,needs_review
+Reference DocType,DocType de referencia,PLT Saved List View,needs_review
+DocType whose list the view belongs to.,DocType al que pertenece la lista de la vista.,PLT Saved List View,needs_review
+Name of the view that the user sees.,Nombre de la vista que ve el usuario.,PLT Saved List View,needs_review
+Search,Buscar,PLT Saved List View,needs_review
+Text searched in the title field. Empty when there is none.,Texto buscado en el campo de título. Vacío si no hay ninguno.,PLT Saved List View,needs_review
+Filter Field,Campo de filtro,PLT Saved List View,needs_review
+List field the view filters by. Empty when there is none.,Campo de la lista por el que filtra la vista. Vacío si no hay ninguno.,PLT Saved List View,needs_review
+Filter Value,Valor del filtro,PLT Saved List View,needs_review
+Value the filter field must equal.,Valor al que debe ser igual el campo de filtro.,PLT Saved List View,needs_review
+Sort Field,Campo de orden,PLT Saved List View,needs_review
+List field the rows are sorted by.,Campo de la lista por el que se ordenan las filas.,PLT Saved List View,needs_review
+Sort Direction,Dirección del orden,PLT Saved List View,needs_review
+Ascending or descending order.,Orden ascendente o descendente.,PLT Saved List View,needs_review
+The saved list view is not valid.,La vista de lista guardada no es válida.,shell.list_view,needs_review
+The saved list view was not found.,No se encontró la vista de lista guardada.,shell.list_view,needs_review
+Record ID,ID del registro,,needs_review
+The record ID cannot be changed.,El ID del registro no se puede cambiar.,,needs_review
+"Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.","ID permanente aleatorio de este registro. Los vínculos lo usan en lugar del nombre del registro, que puede contener datos personales. El sistema lo establece una vez y nunca cambia.",,needs_review
+Record not found.,No se encontró el registro.,,needs_review
+"This document loads a file from an address that is not allowed, so the PDF was not created.","Este documento carga un archivo desde una dirección no permitida, por lo que no se creó el PDF.",,needs_review
+PDF not created,PDF no creado,,needs_review
+Only the platform team edits application help. Edit tenant help instead.,Solo el equipo de la plataforma edita la ayuda de la aplicación. Edite la ayuda del inquilino.,,needs_review
+Send the help topic to review before you publish it.,Envíe el tema de ayuda a revisión antes de publicarlo.,,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Referencia opaca indexada por el resumen SHA-256 de la conversación en la base de datos del agente durante 90 días.,PLT AI Action Log,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Referencia opaca indexada por el resumen SHA-256 de la conversación en la base de datos del agente durante 90 días.,PLT AI Action Proposal,needs_review
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Referencia opaca indexada por el resumen SHA-256 de la conversación en la base de datos del agente durante 90 días.,PLT AI Usage Log,needs_review
+PLT AI Settings,Ajustes de PLT AI,,needs_review
+AI availability for this site.,Disponibilidad de la IA para este sitio.,PLT AI Settings,needs_review
+Disable AI,Deshabilitar IA,PLT AI Settings,needs_review
+Block new AI calls on this site.,Bloquea las nuevas llamadas de IA en este sitio.,PLT AI Settings,needs_review
+Required Connection,Conexión requerida,PLT AI Settings,needs_review
+Required Model,Modelo requerido,PLT AI Settings,needs_review
+Send every model request of this site to this connection. Other connections are never used.,Envía todas las solicitudes de modelo de este sitio a esta conexión. Nunca se usan otras conexiones.,PLT AI Settings,needs_review
+The model used on the required connection.,Modelo usado en la conexión requerida.,PLT AI Settings,needs_review
+"Choose both the required connection and its model, or leave both empty.","Elija tanto la conexión requerida como su modelo, o deje ambos vacíos.",platform_core.model_gateway,needs_review
+The required model does not belong to the provider of the required connection.,El modelo requerido no pertenece al proveedor de la conexión requerida.,platform_core.model_gateway,needs_review
+AI is disabled on this site.,La IA está deshabilitada en este sitio.,platform_core.model_gateway,needs_review
+The write was stopped because it matched these instruction patterns: {0}.,Se detuvo la escritura porque coincidía con estos patrones de instrucciones: {0}.,platform_core.ai,needs_review
+PLT Discovery State,Estado de descubrimiento de PLT,PLT Discovery State,needs_review
+"State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.",Estado de un usuario respecto a una sugerencia de descubrimiento. El motor de descubrimiento cuenta los días en que se mostró la sugerencia y registra si el usuario la descartó o realizó la tarea sugerida. Los usuarios lo cambian solo mediante la API de descubrimiento.,PLT Discovery State,needs_review
+User,Usuario,PLT Discovery State,needs_review
+Rule ID,ID de la regla,PLT Discovery State,needs_review
+Impressions,Impresiones,PLT Discovery State,needs_review
+Last Shown On,Última vez mostrada,PLT Discovery State,needs_review
+Dismissed,Descartada,PLT Discovery State,needs_review
+Completed,Completada,PLT Discovery State,needs_review
+User who owns this state. The record is deleted with the user.,Usuario propietario de este estado. El registro se elimina junto con el usuario.,PLT Discovery State,needs_review
+Identifier of the discovery rule an application declared. Example: define-leave-types.,Identificador de la regla de descubrimiento que declaró una aplicación. Ejemplo: define-leave-types.,PLT Discovery State,needs_review
+Number of different days the suggestion was shown to the user. The suggestion stops after the limit.,Número de días distintos en que se mostró la sugerencia al usuario. La sugerencia se detiene al llegar al límite.,PLT Discovery State,needs_review
+Last day the suggestion was shown to the user.,Último día en que se mostró la sugerencia al usuario.,PLT Discovery State,needs_review
+The user closed the suggestion. It is never shown to this user again.,El usuario cerró la sugerencia. No se volverá a mostrar a este usuario.,PLT Discovery State,needs_review
+The user did the suggested task after seeing the suggestion. This counts as an activation.,El usuario realizó la tarea sugerida tras ver la sugerencia. Cuenta como una activación.,PLT Discovery State,needs_review
+The suggestion is not valid.,La sugerencia no es válida.,shell.discovery,needs_review
+The plan of this site does not include AI use.,El plan de este sitio no incluye el uso de IA.,platform_core.model_gateway,needs_review
+{0}: the linked record could not be found in {1}.,{0}: no se pudo encontrar el registro vinculado en {1}.,platform_core.sdk,needs_review
+The identity provider did not send an issuer.,El proveedor de identidad no envió un emisor.,platform_core.identity,needs_review
+The identity provider sent an inconsistent identity.,El proveedor de identidad envió una identidad incoherente.,platform_core.identity,needs_review
+The identity provider did not verify the sign-in.,El proveedor de identidad no verificó el inicio de sesión.,platform_core.identity,needs_review
+This identity belongs to a different organisation.,Esta identidad pertenece a otra organización.,platform_core.identity,needs_review
+You have no active membership in this company.,No tiene ninguna membresía activa en esta empresa.,platform_core.identity,needs_review
+This site has no company identity. Sign-in is closed.,Este sitio no tiene identidad de empresa. El inicio de sesión está cerrado.,platform_core.identity,needs_review
+This request is not valid for this site.,Esta solicitud no es válida para este sitio.,platform_core.site_guard,needs_review
+OAuth Client ID,ID de cliente de OAuth,PLT AI API,needs_review
+Weight,Peso,PLT AI API,needs_review
+Provider,Proveedor,PLT AI Account,needs_review
+Byte Count,Número de bytes,PLT AI File Chunk,needs_review
+Provider,Proveedor,PLT AI Model,needs_review
+Provider Name,Nombre del proveedor,PLT AI Provider,needs_review
+Provider,Proveedor,PLT AI Usage Log,needs_review
+Domain,Dominio,PLT Enterprise IdP Domain,needs_review
+Verification Method,Método de verificación,PLT Enterprise IdP Domain,needs_review
+Verification Record,Registro de verificación,PLT Enterprise IdP Domain,needs_review
+Verified On,Verificado el,PLT Enterprise IdP Domain,needs_review
+Allowed Domains,Dominios permitidos,PLT Enterprise IdP Exception,needs_review
+Approval Principal,Principal de aprobación,PLT Enterprise IdP Exception,needs_review
+Expires On,Caduca el,PLT Enterprise IdP Exception,needs_review
+Kind,Tipo,PLT Enterprise IdP Exception,needs_review
+Organization,Organización,PLT Enterprise IdP Exception,needs_review
+Provider Alias,Alias del proveedor,PLT Enterprise IdP Exception,needs_review
+Provider Document,Documento del proveedor,PLT Enterprise IdP Exception,needs_review
+Reason,Motivo,PLT Enterprise IdP Exception,needs_review
+Supersedes,Sustituye a,PLT Enterprise IdP Exception,needs_review
+Attempt ID,ID del intento,PLT Idempotency Key,needs_review
+Endpoint,Punto de conexión,PLT Idempotency Key,needs_review
+Finished At,Finalizado el,PLT Idempotency Key,needs_review
+Idempotency Key,Clave de idempotencia,PLT Idempotency Key,needs_review
+Lock Expires At,El bloqueo caduca el,PLT Idempotency Key,needs_review
+Organization,Organización,PLT Idempotency Key,needs_review
+Request Digest,Resumen de la solicitud,PLT Idempotency Key,needs_review
+Response Status,Estado de la respuesta,PLT Idempotency Key,needs_review
+Result Document Type,Tipo de documento resultante,PLT Idempotency Key,needs_review
+Result Name,Nombre del resultado,PLT Idempotency Key,needs_review
+Calls,Llamadas,PLT MCP Call Budget,needs_review
+Case ID,ID del caso,PLT Verification Case,needs_review
+Decided Attempt,Intento decidido,PLT Verification Case,needs_review
+Latest Attempt,Último intento,PLT Verification Case,needs_review
+Outcome,Resultado,PLT Verification Case,needs_review
+Attempt,Intento,PLT Verification Notice,needs_review
+Case ID,ID del caso,PLT Verification Notice,needs_review
+Event ID,ID del evento,PLT Verification Notice,needs_review
+Outcome,Resultado,PLT Verification Notice,needs_review
+The content of the file does not match the {0} file type.,El contenido del archivo no coincide con el tipo de archivo {0}.,,needs_review
+The {0} file type is not allowed.,El tipo de archivo {0} no está permitido.,,needs_review
+This module is not available.,Este módulo no está disponible.,platform_core.shell,needs_review
+Module parameters must be an object.,Los parámetros del módulo deben ser un objeto.,platform_core.api,needs_review
+The enabled value must be true or false.,El valor de enabled debe ser verdadero o falso.,platform_core.api,needs_review
+A suspicious instruction was found in the tool arguments. The call was stopped.,Se encontró una instrucción sospechosa en los argumentos de la herramienta. Se detuvo la llamada.,platform_core.ai,needs_review
+The record save parameters are invalid.,Los parámetros para guardar el registro no son válidos.,shell.record_edit,needs_review
+This value is already in use. Enter a different value.,Este valor ya está en uso. Introduzca un valor distinto.,shell.record_edit,needs_review
+You cannot change one of these fields.,No puede cambiar uno de estos campos.,shell.record_edit,needs_review
+Another member changed this record after you opened it. Open the latest version and save again.,Otro miembro cambió este registro después de que usted lo abriera. Abra la última versión y guarde de nuevo.,shell.record_edit,needs_review
+The form changed after you opened it. Refresh the form. Your entries are kept.,El formulario cambió después de que lo abriera. Actualice el formulario. Se conservan sus entradas.,shell.record_edit,needs_review
+PLT SaaS Connection,Conexión SaaS de PLT,,needs_review
+"Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Registro de conexión de un propietario de SaaS en el producto de identidad (nota de decisión 0024, función 3). Contiene el interruptor de la ruta del panel y los ID de cliente de los paneles que pueden usarla. Un registro por propietario de SaaS. Los paneles no guardan copia de estos valores. Ningún ajuste de aquí cierra las páginas Mi cuenta.",PLT SaaS Connection,needs_review
+SaaS Owner,Propietario de SaaS,PLT SaaS Connection,needs_review
+"Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.","ID de organización de Keycloak del propietario de SaaS, la empresa que conecta el producto de identidad con su producto. Es el mismo valor que en la membresía de organización de PLT. Un registro por propietario de SaaS. No se puede cambiar tras crear el registro.",PLT SaaS Connection,needs_review
+Panel Path Enabled,Ruta del panel habilitada,PLT SaaS Connection,needs_review
+Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.,Interruptor de la ruta del panel. Desactivado: solo las páginas Mi cuenta gestionan la cuenta. Activado: los paneles listados también pueden llamar a la API de cuenta para el usuario con sesión iniciada. Empieza desactivado.,PLT SaaS Connection,needs_review
+Allowed Panel Client IDs,ID de cliente de panel permitidos,PLT SaaS Connection,needs_review
+JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.,Lista JSON de los ID de cliente de los paneles que pueden usar la ruta del panel. Empieza como una lista vacía. Quitar un ID de cliente cierra la ruta del panel para ese panel.,PLT SaaS Connection,needs_review
+Allowed panel client ids must be a list of texts.,Los ID de cliente de panel permitidos deben ser una lista de textos.,platform_core.identity,needs_review
+Each allowed panel client id must be a non-empty text.,Cada ID de cliente de panel permitido debe ser un texto no vacío.,platform_core.identity,needs_review
+SaaS owner is required.,El propietario de SaaS es obligatorio.,platform_core.identity,needs_review
+PLT Role Change,Cambio de roles de PLT,PLT Role Change,needs_review
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,Un cambio guardado de los roles de un miembro en el sitio de esta empresa. El sistema lo escribe después de guardar el registro de usuario. Nadie lo edita ni lo elimina. No contiene ninguna clave de sesión.,PLT Role Change,needs_review
+Organization,Organización,PLT Role Change,needs_review
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,ID de organización de Keycloak de la empresa del sitio (el ajuste del sitio keycloak_organization_id). Vacío cuando el sitio no tiene ajuste de empresa.,PLT Role Change,needs_review
+Site,Sitio,PLT Role Change,needs_review
+Name of the Frappe site where the roles changed.,Nombre del sitio de Frappe donde cambiaron los roles.,PLT Role Change,needs_review
+Member,Miembro,PLT Role Change,needs_review
+The member whose roles changed.,El miembro cuyos roles cambiaron.,PLT Role Change,needs_review
+Changed By,Cambiado por,PLT Role Change,needs_review
+The user who saved the change.,El usuario que guardó el cambio.,PLT Role Change,needs_review
+Changed At,Cambiado el,PLT Role Change,needs_review
+Date and time when the change was saved.,Fecha y hora en que se guardó el cambio.,PLT Role Change,needs_review
+Old Roles,Roles anteriores,PLT Role Change,needs_review
+"The member's roles before the change, one role on each line. Empty for a new member.","Los roles del miembro antes del cambio, un rol por línea. Vacío para un miembro nuevo.",PLT Role Change,needs_review
+New Roles,Roles nuevos,PLT Role Change,needs_review
+"The member's roles after the change, one role on each line.","Los roles del miembro después del cambio, un rol por línea.",PLT Role Change,needs_review
+Added Roles,Roles añadidos,PLT Role Change,needs_review
+"Roles the change gave, one role on each line.","Roles que dio el cambio, un rol por línea.",PLT Role Change,needs_review
+Removed Roles,Roles quitados,PLT Role Change,needs_review
+"Roles the change took away, one role on each line.","Roles que quitó el cambio, un rol por línea.",PLT Role Change,needs_review
+Only a private file address can be requested.,Solo se puede solicitar una dirección de archivo privado.,platform_core.access,needs_review
+"The request must name a member, not Administrator.","La solicitud debe nombrar a un miembro, no a Administrator.",platform_core.access,needs_review
+The user {0} does not exist.,El usuario {0} no existe.,platform_core.access,needs_review
+Module {0} works only with core versions {1}. This site's core version is {2}.,El módulo {0} solo funciona con las versiones del núcleo {1}. La versión del núcleo de este sitio es {2}.,platform_core.shell,needs_review
+Module {0} does not declare which core versions it supports.,El módulo {0} no declara qué versiones del núcleo admite.,platform_core.shell,needs_review
+This module has no such setting.,Este módulo no tiene ese ajuste.,platform_core.shell,needs_review
+"The setting value must be short text, a number or true or false.","El valor del ajuste debe ser texto corto, un número o verdadero o falso.",platform_core.shell,needs_review
+The event name is not valid.,El nombre del evento no es válido.,platform_core.shell,needs_review
+Event payload must be an object.,La carga del evento debe ser un objeto.,platform_core.shell,needs_review
+Field {0} is closed to summaries.,El campo {0} está cerrado a los resúmenes.,platform_core.ai,needs_review
+The model returned no valid summary.,El modelo no devolvió ningún resumen válido.,platform_core.ai,needs_review
+The selection is outside the field.,La selección está fuera del campo.,platform_core.ai,needs_review
+Only the company administrator can change company settings.,Solo el administrador de la empresa puede cambiar los ajustes de la empresa.,shell.tenant_settings,needs_review
+This service account is not allowed to run this operation.,Esta cuenta de servicio no tiene permiso para ejecutar esta operación.,platform_core.access,needs_review
+Field {0} is not a reference field.,El campo {0} no es un campo de referencia.,platform_core.ai,needs_review
+Invalid document.,Documento no válido.,platform_core.ai,needs_review
+PLT AI Prompt Template,Plantilla de prompt de PLT AI,,needs_review
+Stores versioned prompt templates and their publication state for the model gateway.,Almacena las plantillas de prompt versionadas y su estado de publicación para la pasarela de modelos.,PLT AI Prompt Template,needs_review
+Template ID,ID de la plantilla,PLT AI Prompt Template,needs_review
+Stable identifier shared across versions of one prompt template.,Identificador estable compartido entre las versiones de una plantilla de prompt.,PLT AI Prompt Template,needs_review
+Template Version,Versión de la plantilla,PLT AI Prompt Template,needs_review
+Positive integer version number of this prompt template.,Número de versión entero positivo de esta plantilla de prompt.,PLT AI Prompt Template,needs_review
+Publication Status,Estado de publicación,PLT AI Prompt Template,needs_review
+Controls whether the gateway may use this template version in live requests.,Controla si la pasarela puede usar esta versión de la plantilla en solicitudes en vivo.,PLT AI Prompt Template,needs_review
+Message Role,Rol del mensaje,PLT AI Prompt Template,needs_review
+Message role assigned when the rendered prompt enters the model request.,Rol de mensaje asignado cuando el prompt renderizado entra en la solicitud al modelo.,PLT AI Prompt Template,needs_review
+Prompt Content,Contenido del prompt,PLT AI Prompt Template,needs_review
+Prompt text with optional braced variable placeholders.,Texto del prompt con marcadores de variable opcionales entre llaves.,PLT AI Prompt Template,needs_review
+Enter a valid prompt template identifier.,Introduzca un identificador de plantilla de prompt válido.,PLT AI Prompt Template,needs_review
+Prompt template version must be at least 1.,La versión de la plantilla de prompt debe ser al menos 1.,PLT AI Prompt Template,needs_review
+Select a valid prompt template status.,Seleccione un estado de plantilla de prompt válido.,PLT AI Prompt Template,needs_review
+Select a valid prompt template message role.,Seleccione un rol de mensaje de plantilla de prompt válido.,PLT AI Prompt Template,needs_review
+Enter prompt template content.,Introduzca el contenido de la plantilla de prompt.,PLT AI Prompt Template,needs_review
+This prompt template version already exists.,Esta versión de la plantilla de prompt ya existe.,PLT AI Prompt Template,needs_review
+A published prompt template version cannot be modified.,Una versión publicada de una plantilla de prompt no se puede modificar.,PLT AI Prompt Template,needs_review
+Template ID,ID de la plantilla,PLT AI Usage Log,needs_review
+"Prompt template identifier pinned for this attempt, if any.","Identificador de la plantilla de prompt fijado para este intento, si lo hay.",PLT AI Usage Log,needs_review
+Template Version,Versión de la plantilla,PLT AI Usage Log,needs_review
+"Published prompt template version pinned for this attempt, if any.","Versión publicada de la plantilla de prompt fijada para este intento, si la hay.",PLT AI Usage Log,needs_review
+Field translation is not permitted.,No se permite la traducción de campos.,platform_core.ai,needs_review
+No translation route is configured.,No hay ninguna ruta de traducción configurada.,platform_core.ai,needs_review
+The translation requested a tool.,La traducción solicitó una herramienta.,platform_core.ai,needs_review
+The model returned no valid translation.,El modelo no devolvió ninguna traducción válida.,platform_core.ai,needs_review
+The translation does not keep the variables of the text. It was not used.,La traducción no conserva las variables del texto. No se usó.,platform_core.ai,needs_review
+This company address is already reserved by another application.,Esta dirección de empresa ya está reservada por otra aplicación.,platform_core.identity,needs_review
+Company address is not valid.,La dirección de empresa no es válida.,platform_core.identity,needs_review
+PLT Company Address,Dirección de empresa de PLT,PLT Company Address,needs_review
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.","Una dirección de empresa (el subdominio de un futuro sitio de empresa) reservada para una aplicación. La dirección se normaliza y es el nombre del registro, por lo que la base de datos rechaza una segunda reserva de la misma dirección. Solo la escribe el punto de conexión reserve_company_address.",PLT Company Address,needs_review
+Address,Dirección,PLT Company Address,needs_review
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Subdominio normalizado, por ejemplo acme-yazilim: letras ASCII minúsculas, dígitos y guiones simples, de 3 a 63 caracteres. También es el nombre del registro.",PLT Company Address,needs_review
+Application,Aplicación,PLT Company Address,needs_review
+Identifier of the application that holds the address. Only this application gets the address.,Identificador de la aplicación que posee la dirección. Solo esta aplicación obtiene la dirección.,PLT Company Address,needs_review
+Reserved At,Reservada el,PLT Company Address,needs_review
+Date and time when the address was reserved.,Fecha y hora en que se reservó la dirección.,PLT Company Address,needs_review
+This download address is not valid.,Esta dirección de descarga no es válida.,,needs_review
+This download address has expired.,Esta dirección de descarga ha caducado.,,needs_review
+The module cannot add the field {0} to {1}.,El módulo no puede añadir el campo {0} a {1}.,platform_core.shell,needs_review
+You do not have permission to download this invoice.,No tiene permiso para descargar esta factura.,platform_core.invoices,needs_review
+The invoice download parameters are invalid.,Los parámetros de descarga de la factura no son válidos.,platform_core.invoices,needs_review
+Sign in is required to read response times.,Se requiere iniciar sesión para leer los tiempos de respuesta.,,needs_review
+This session belongs to another company site.,Esta sesión pertenece a otro sitio de empresa.,,needs_review
+Company response times belong only to the active company site.,Los tiempos de respuesta de la empresa pertenecen solo al sitio de empresa activo.,,needs_review
+Response time query accepts no parameters.,La consulta de tiempos de respuesta no admite parámetros.,,needs_review
+Only a company administrator may read response times.,Solo un administrador de la empresa puede leer los tiempos de respuesta.,,needs_review
+No company site is active for this request.,No hay ningún sitio de empresa activo para esta solicitud.,,needs_review
+Module {0} does not declare its version.,El módulo {0} no declara su versión.,platform_core.shell,needs_review
+Module {0} is not on the organisation's approved list.,El módulo {0} no está en la lista aprobada de la organización.,platform_core.shell,needs_review
+Version {1} of module {0} is not approved. Approved versions: {2}.,La versión {1} del módulo {0} no está aprobada. Versiones aprobadas: {2}.,platform_core.shell,needs_review
+The storage area of this organization is not set up correctly.,El área de almacenamiento de esta organización no está configurada correctamente.,platform_core.file_storage,needs_review
+The storage area of this organization has no connection.,El área de almacenamiento de esta organización no tiene conexión.,platform_core.file_storage,needs_review
+The file name cannot be stored.,El nombre del archivo no se puede almacenar.,platform_core.file_storage,needs_review
+The stored file could not be deleted.,No se pudo eliminar el archivo almacenado.,platform_core.file_storage,needs_review
+This site is under maintenance. Try saving again after the maintenance window.,Este sitio está en mantenimiento. Vuelva a intentar guardar después de la ventana de mantenimiento.,platform_core.maintenance_window,needs_review
+Field {0} accepts only a defined option.,El campo {0} solo acepta una opción definida.,platform_core.ai,needs_review
+Too many requests for this company. Try again in {0} seconds.,Demasiadas solicitudes para esta empresa. Inténtelo de nuevo en {0} segundos.,platform_core.company_rate_limit,needs_review
+The module did not answer within its time budget.,El módulo no respondió dentro de su presupuesto de tiempo.,platform_core.shell,needs_review
+Access from this network is not allowed for this company.,No se permite el acceso desde esta red para esta empresa.,platform_core.identity.network_policy,needs_review
+Plan quota exceeded for this action.,Se superó la cuota del plan para esta acción.,,needs_review
+Enter a valid date in YYYY-MM-DD format.,Introduzca una fecha válida en formato AAAA-MM-DD.,platform_core.shell,needs_review
+Correct the highlighted fields and try again.,Corrija los campos resaltados e inténtelo de nuevo.,platform_core.shell,needs_review
+A valid read purpose is required.,Se requiere un propósito de lectura válido.,shell.metadata,needs_review
+shell_field_purposes must map DocType names to field purpose rules.,shell_field_purposes debe asignar nombres de DocType a reglas de propósito de campo.,shell.metadata,needs_review
+shell_field_purposes contains an unknown DocType: {0},shell_field_purposes contiene un DocType desconocido: {0},shell.metadata,needs_review
+shell_field_purposes entry for {0} must map field names to purpose lists.,La entrada de shell_field_purposes para {0} debe asignar nombres de campo a listas de propósitos.,shell.metadata,needs_review
+shell_field_purposes contains an unknown field: {0}.{1},shell_field_purposes contiene un campo desconocido: {0}.{1},shell.metadata,needs_review
+shell_field_purposes entry for {0}.{1} must list valid read purposes.,La entrada de shell_field_purposes para {0}.{1} debe listar propósitos de lectura válidos.,shell.metadata,needs_review
+Audit event fields must be valid text.,Los campos del evento de auditoría deben ser texto válido.,platform_core.audit,needs_review
+Audit history requires an active company site.,El historial de auditoría requiere un sitio de empresa activo.,platform_core.audit,needs_review
+Sign in to record an audit event.,Inicie sesión para registrar un evento de auditoría.,platform_core.audit,needs_review
+Session belongs to another company site.,La sesión pertenece a otro sitio de empresa.,platform_core.audit,needs_review
+Audit actor must match the authenticated session user.,El actor de la auditoría debe coincidir con el usuario de la sesión autenticada.,platform_core.audit,needs_review
+Audit history records are append-only and cannot be modified.,Los registros del historial de auditoría son de solo adición y no se pueden modificar.,platform_core.audit,needs_review
+Audit history records are append-only and cannot be deleted.,Los registros del historial de auditoría son de solo adición y no se pueden eliminar.,platform_core.audit,needs_review
+Field {0} does not take text suggestions.,El campo {0} no admite sugerencias de texto.,platform_core.ai,needs_review
+Invalid text or cursor.,Texto o cursor no válido.,platform_core.ai,needs_review
+"Please correct the date. Enter a valid day, month and year.","Corrija la fecha. Introduzca un día, mes y año válidos.",platform_core.ai,needs_review
+You may not read file {0}.,No puede leer el archivo {0}.,platform_core.ai,needs_review
+Field {0} does not take file suggestions.,El campo {0} no admite sugerencias de archivo.,platform_core.ai,needs_review
+A cited source could not be verified. Cite only records you read with the read tools.,No se pudo verificar una fuente citada. Cite solo los registros que leyó con las herramientas de lectura.,platform_core.ai,needs_review
+Invalid table cell.,Celda de tabla no válida.,platform_core.ai,needs_review
+The table row no longer exists.,La fila de la tabla ya no existe.,platform_core.ai,needs_review
+Field {0} has no valid confidence threshold.,El campo {0} no tiene un umbral de confianza válido.,platform_core.ai,needs_review
+The extraction input is too long.,La entrada de extracción es demasiado larga.,platform_core.ai,needs_review
+The model returned no valid extraction.,El modelo no devolvió ninguna extracción válida.,platform_core.ai,needs_review
+Target Field,Campo de destino,PLT AI Action Log,needs_review
+Id of the field a field decision was about. The field value is not stored.,ID del campo sobre el que trató una decisión de campo. El valor del campo no se almacena.,PLT AI Action Log,needs_review
+Reject Reason,Motivo del rechazo,PLT AI Action Log,needs_review
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Código fijo que indica por qué el usuario rechazó una sugerencia del modelo, por ejemplo incorrect o personal_data. El texto libre no se almacena.",PLT AI Action Log,needs_review
+Model Version,Versión del modelo,PLT AI Action Log,needs_review
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,ID del modelo que la pasarela de modelos informó para la sugerencia. Desconocido significa que la pasarela no informó ninguno.,PLT AI Action Log,needs_review
+The model version is not valid.,La versión del modelo no es válida.,platform_core.ai,needs_review
+Give a reject reason only for a rejected field.,Indique un motivo de rechazo solo para un campo rechazado.,platform_core.ai,needs_review
+The reject reason is not valid.,El motivo del rechazo no es válido.,platform_core.ai,needs_review
+Membership is unavailable.,La membresía no está disponible.,platform_core.identity,needs_review
+The membership limit has been reached.,Se alcanzó el límite de membresías.,platform_core.identity,needs_review
+No active plan with a valid membership limit is available.,No hay ningún plan activo con un límite de membresías válido.,platform_core.identity,needs_review
+The plan quota for this period has been reached.,Se alcanzó la cuota del plan para este período.,,needs_review
+The number is not valid.,El número no es válido.,shell.number_bounds,needs_review
+Choose a readable number field.,Elija un campo numérico legible.,shell.number_bounds,needs_review
+{0} must be at least {1}.,{0} debe ser al menos {1}.,shell.number_bounds,needs_review
+{0} must be at most {1}.,{0} debe ser como máximo {1}.,shell.number_bounds,needs_review
+{0} must be between {1} and {2}.,{0} debe estar entre {1} y {2}.,shell.number_bounds,needs_review
+The limits of {0} are not valid. Ask a System Manager to correct the field definition.,Los límites de {0} no son válidos. Pida a un administrador del sistema que corrija la definición del campo.,shell.number_bounds,needs_review
+The calculation type {0} is registered twice or has no name.,El tipo de cálculo {0} está registrado dos veces o no tiene nombre.,shell.calculation,needs_review
+{0} is not a calculation handler.,{0} no es un controlador de cálculo.,shell.calculation,needs_review
+The calculation type {0} is not registered.,El tipo de cálculo {0} no está registrado.,shell.calculation,needs_review
+The calculation for {0} has invalid source fields.,El cálculo de {0} tiene campos de origen no válidos.,shell.calculation,needs_review
+Each source value must be a number.,Cada valor de origen debe ser un número.,shell.calculation,needs_review
+The package cannot hold every record and attachment. Nothing was sent.,El paquete no puede contener todos los registros y archivos adjuntos. No se envió nada.,platform_core.sdk.delivery,needs_review
+No permission to upload files.,No tiene permiso para subir archivos.,platform_core.access,needs_review
+This upload is not available.,Esta subida no está disponible.,platform_core.access,needs_review
+Only a System Manager may upload a public file.,Solo un administrador del sistema puede subir un archivo público.,platform_core.access,needs_review
+Both target document type and target record name are required together.,El tipo de documento de destino y el nombre del registro de destino son obligatorios a la vez.,platform_core.access,needs_review
+The file name is not valid.,El nombre del archivo no es válido.,platform_core.access,needs_review
+Chunk count must be between 1 and {0}.,El número de fragmentos debe estar entre 1 y {0}.,platform_core.access,needs_review
+Total file size must be between 1 and {0} bytes.,El tamaño total del archivo debe estar entre 1 y {0} bytes.,platform_core.access,needs_review
+Chunk count cannot exceed total file size.,El número de fragmentos no puede superar el tamaño total del archivo.,platform_core.access,needs_review
+Chunk index is outside the upload range.,El índice del fragmento está fuera del rango de la subida.,platform_core.access,needs_review
+Chunk payload must be non-empty bytes.,La carga del fragmento debe ser de bytes no vacíos.,platform_core.access,needs_review
+Uploaded chunks exceed the declared file size.,Los fragmentos subidos superan el tamaño de archivo declarado.,platform_core.access,needs_review
+Uploaded chunk content conflicts with the stored chunk.,El contenido del fragmento subido entra en conflicto con el fragmento almacenado.,platform_core.access,needs_review
+Upload is incomplete; missing chunks remain.,La subida está incompleta; faltan fragmentos.,platform_core.access,needs_review
+Assembled file size does not match the declared size.,El tamaño del archivo ensamblado no coincide con el tamaño declarado.,platform_core.access,needs_review
+Expected an integer field.,Se esperaba un campo entero.,platform_core.access,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Se esperaba contenido de fragmento en base64 o un archivo de fragmento subido.,platform_core.access,needs_review
+No permission to import this document type.,No tiene permiso para importar este tipo de documento.,,needs_review
+Send the table as text.,Envíe la tabla como texto.,,needs_review
+The table file is too large to preview.,El archivo de la tabla es demasiado grande para la vista previa.,,needs_review
+The file has no header row.,El archivo no tiene fila de encabezado.,,needs_review
+The file has more than {0} rows.,El archivo tiene más de {0} filas.,,needs_review
+No field matches the column {0}.,Ningún campo coincide con la columna {0}.,,needs_review
+The field {0} has more than one column.,El campo {0} tiene más de una columna.,,needs_review
+The required column {0} is missing.,Falta la columna obligatoria {0}.,,needs_review
+The row has more cells than the header.,La fila tiene más celdas que el encabezado.,,needs_review
+{0} must not be empty.,{0} no debe estar vacío.,,needs_review
+{0} must be a whole number.,{0} debe ser un número entero.,,needs_review
+{0} must be a number.,{0} debe ser un número.,,needs_review
+{0} must be a date such as 13.11.2026.,{0} debe ser una fecha como 13.11.2026.,,needs_review
+{0} must be Yes or No.,{0} debe ser Sí o No.,,needs_review
+{0} must be one of: {1}.,{0} debe ser uno de: {1}.,,needs_review
+You can mark only your own notification as read.,Solo puede marcar como leída su propia notificación.,platform_core.notification,needs_review
+Sign in to see your notifications.,Inicie sesión para ver sus notificaciones.,platform_core.notification,needs_review
+The notification limit must be a whole number.,El límite de notificaciones debe ser un número entero.,platform_core.notification,needs_review
+This site does not serve that company.,Este sitio no atiende a esa empresa.,platform_core.identity,needs_review
+You have no active membership in that company.,No tiene ninguna membresía activa en esa empresa.,platform_core.identity,needs_review
+Field {0} must be one of: {1}.,El campo {0} debe ser uno de: {1}.,platform_core.identity,needs_review
+The company is closed permanently and cannot be opened again.,La empresa está cerrada de forma permanente y no se puede volver a abrir.,platform_core.identity,needs_review
+This plan is not available for this app.,Este plan no está disponible para esta aplicación.,,needs_review
+This plan's member limit is not valid.,El límite de miembros de este plan no es válido.,,needs_review
+The site has no company setting. Members cannot be counted.,El sitio no tiene ajuste de empresa. No se pueden contar los miembros.,,needs_review
+Log in to change the plan.,Inicie sesión para cambiar el plan.,,needs_review
+Only the company administrator can change the plan.,Solo el administrador de la empresa puede cambiar el plan.,,needs_review
+This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,Este plan permite {0} miembros y la empresa tiene {1} miembros activos. Finalice {2} membresía(s) antes de elegir este plan.,,needs_review
+This payment notice is not valid.,Este aviso de pago no es válido.,,needs_review
+The provider did not confirm this payment notice.,El proveedor no confirmó este aviso de pago.,,needs_review
+No permission to verify domains.,No tiene permiso para verificar dominios.,platform_core.net,needs_review
+Enter a public domain name.,Introduzca un nombre de dominio público.,platform_core.net,needs_review
+The DNS record could not be read. Try again later.,No se pudo leer el registro DNS. Inténtelo más tarde.,platform_core.net,needs_review
+The DNS record does not hold the current verification value.,El registro DNS no contiene el valor de verificación actual.,platform_core.net,needs_review
+Request a new verification value for this domain.,Solicite un nuevo valor de verificación para este dominio.,platform_core.net,needs_review
+This domain belongs to another site.,Este dominio pertenece a otro sitio.,platform_core.net,needs_review
+The DNS service is not set up.,El servicio DNS no está configurado.,platform_core.net,needs_review
+PLT Tax Invoice,Factura fiscal de PLT,DocType,needs_review
+Invoice Number,Número de factura,PLT Tax Invoice,needs_review
+Issued On,Emitida el,PLT Tax Invoice,needs_review
+Currency,Moneda,PLT Tax Invoice,needs_review
+Gross Amount,Importe bruto,PLT Tax Invoice,needs_review
+Frozen Snapshot JSON,JSON de instantánea congelada,PLT Tax Invoice,needs_review
+PLT Tax Refund,Reembolso fiscal de PLT,DocType,needs_review
+Idempotency Key,Clave de idempotencia,PLT Tax Refund,needs_review
+Request Digest,Resumen de la solicitud,PLT Tax Refund,needs_review
+Invoice Number,Número de factura,PLT Tax Refund,needs_review
+Refund Number,Número de reembolso,PLT Tax Refund,needs_review
+Issued On,Emitida el,PLT Tax Refund,needs_review
+Currency,Moneda,PLT Tax Refund,needs_review
+Net Amount,Importe neto,PLT Tax Refund,needs_review
+Tax Amount,Importe del impuesto,PLT Tax Refund,needs_review
+Gross Amount,Importe bruto,PLT Tax Refund,needs_review
+Refunded Line IDs JSON,JSON de ID de líneas reembolsadas,PLT Tax Refund,needs_review
+Refund Snapshot JSON,JSON de instantánea del reembolso,PLT Tax Refund,needs_review
+PLT Subscription Refund,Reembolso de suscripción de PLT,DocType,needs_review
+Refund Key,Clave del reembolso,PLT Subscription Refund,needs_review
+Payment Number,Número de pago,PLT Subscription Refund,needs_review
+Refund Amount,Importe del reembolso,PLT Subscription Refund,needs_review
+Remaining Amount,Importe restante,PLT Subscription Refund,needs_review
+An issued invoice cannot be modified.,Una factura emitida no se puede modificar.,platform_core.billing,needs_review
+An issued invoice cannot be renamed.,Una factura emitida no se puede renombrar.,platform_core.billing,needs_review
+An issued invoice cannot be deleted.,Una factura emitida no se puede eliminar.,platform_core.billing,needs_review
+A recorded refund cannot be modified.,Un reembolso registrado no se puede modificar.,platform_core.billing,needs_review
+A recorded refund cannot be renamed.,Un reembolso registrado no se puede renombrar.,platform_core.billing,needs_review
+A recorded refund cannot be deleted.,Un reembolso registrado no se puede eliminar.,platform_core.billing,needs_review
+Quota counters are internal.,Los contadores de cuota son internos.,platform_core.access,needs_review
+Counter Key,Clave del contador,PLT Quota Counter,needs_review
+Used Units,Unidades usadas,PLT Quota Counter,needs_review
+Choose comfortable or compact.,Elija cómodo o compacto.,platform_core.locale,needs_review
+PLT Consent Preference,Preferencia de consentimiento de PLT,,needs_review
+Consent ID,ID del consentimiento,PLT Consent Preference,needs_review
+Performance,Rendimiento,PLT Consent Preference,needs_review
+Product Analytics,Analítica de producto,PLT Consent Preference,needs_review
+Advertising Measurement,Medición publicitaria,PLT Consent Preference,needs_review
+Personalization,Personalización,PLT Consent Preference,needs_review
+Updated At (UTC),Actualizado el (UTC),PLT Consent Preference,needs_review
+Withdrawn At (UTC),Retirado el (UTC),PLT Consent Preference,needs_review
+Send the consent choices as an object.,Envíe las opciones de consentimiento como un objeto.,platform_core.identity,needs_review
+A consent purpose is not known.,Un propósito de consentimiento no se conoce.,platform_core.identity,needs_review
+A consent choice must be true or false.,Una opción de consentimiento debe ser verdadera o falsa.,platform_core.identity,needs_review
+The measurement event is not valid.,El evento de medición no es válido.,platform_core.identity,needs_review
+The metrics endpoint accepts no parameters.,El punto de conexión de métricas no admite parámetros.,,needs_review
+The table file has no data rows.,El archivo de la tabla no tiene filas de datos.,,needs_review
+events must be a list of audit event objects.,events debe ser una lista de objetos de eventos de auditoría.,platform_core.access,needs_review
+PLT Support Session,Sesión de soporte de PLT,PLT Support Session,needs_review
+Immutable audit record of one customer-approved support session on this company's site. The server writes it when the session opens and stamps its end time when the session ends. Nobody edits or deletes it. It holds no session key.,Registro de auditoría inmutable de una sesión de soporte aprobada por el cliente en el sitio de esta empresa. El servidor lo escribe cuando se abre la sesión y marca su hora de fin cuando termina. Nadie lo edita ni lo elimina. No contiene ninguna clave de sesión.,PLT Support Session,needs_review
+Consent,Consentimiento,PLT Support Session,needs_review
+Identifier of the approved Press customer support consent bound to this session.,Identificador del consentimiento de soporte de cliente de Press aprobado y vinculado a esta sesión.,PLT Support Session,needs_review
+Consent Version,Versión del consentimiento,PLT Support Session,needs_review
+Policy version of the customer consent verified when the support session opened.,Versión de la política del consentimiento del cliente verificada cuando se abrió la sesión de soporte.,PLT Support Session,needs_review
+Operator Issuer,Emisor del operador,PLT Support Session,needs_review
+Verified Keycloak issuer URL (iss) of the support operator.,URL del emisor de Keycloak verificado (iss) del operador de soporte.,PLT Support Session,needs_review
+Operator Subject,Sujeto del operador,PLT Support Session,needs_review
+Verified permanent Keycloak subject identifier (sub) of the support operator.,Identificador permanente verificado del sujeto de Keycloak (sub) del operador de soporte.,PLT Support Session,needs_review
+Keycloak Session ID,ID de sesión de Keycloak,PLT Support Session,needs_review
+Identifier of the support operator's active Keycloak session when the support session opened.,Identificador de la sesión activa de Keycloak del operador de soporte cuando se abrió la sesión de soporte.,PLT Support Session,needs_review
+Scope,Ámbito,PLT Support Session,needs_review
+"Approved read-only record scope on this site, formatted as DocType/RecordName lines.","Ámbito aprobado de registros de solo lectura en este sitio, con formato de líneas DocType/NombreDelRegistro.",PLT Support Session,needs_review
+Started At,Iniciada el,PLT Support Session,needs_review
+Date and time when the consented support session opened on this site.,Fecha y hora en que se abrió en este sitio la sesión de soporte con consentimiento.,PLT Support Session,needs_review
+Expires At,Caduca el,PLT Support Session,needs_review
+Maximum end date and time granted by the customer consent when the session opened.,Fecha y hora máximas de fin concedidas por el consentimiento del cliente cuando se abrió la sesión.,PLT Support Session,needs_review
+Ended At,Finalizada el,PLT Support Session,needs_review
+"Date and time when the support session ended due to revocation, expiry or closure.","Fecha y hora en que terminó la sesión de soporte por revocación, caducidad o cierre.",PLT Support Session,needs_review
+No permission to manage event subscriptions.,No tiene permiso para gestionar suscripciones a eventos.,platform_core.webhooks,needs_review
+The receiver address is not allowed. Use a public HTTPS address.,La dirección del receptor no está permitida. Use una dirección HTTPS pública.,platform_core.webhooks,needs_review
+"Event name, company and receiver address are required.","El nombre del evento, la empresa y la dirección del receptor son obligatorios.",platform_core.webhooks,needs_review
+The undelivered notification was not found.,No se encontró la notificación no entregada.,platform_core.webhooks,needs_review
+This notification is already queued or already redelivered.,Esta notificación ya está en cola o ya se volvió a entregar.,platform_core.webhooks,needs_review
+Event Name,Nombre del evento,PLT Event Subscription,needs_review
+Company,Empresa,PLT Event Subscription,needs_review
+Receiver URL,URL del receptor,PLT Event Subscription,needs_review
+Enabled,Habilitado,PLT Event Subscription,needs_review
+Signing Secret,Secreto de firma,PLT Event Subscription,needs_review
+Subscription,Suscripción,PLT Undelivered Event,needs_review
+Event Name,Nombre del evento,PLT Undelivered Event,needs_review
+Company,Empresa,PLT Undelivered Event,needs_review
+Delivery ID,ID de entrega,PLT Undelivered Event,needs_review
+Body,Cuerpo,PLT Undelivered Event,needs_review
+Attempts,Intentos,PLT Undelivered Event,needs_review
+Last HTTP Status,Último estado HTTP,PLT Undelivered Event,needs_review
+Status,Estado,PLT Undelivered Event,needs_review
+Pending,Pendiente,PLT Undelivered Event,needs_review
+Queued,En cola,PLT Undelivered Event,needs_review
+Redelivered,Reenviada,PLT Undelivered Event,needs_review
+Queued At,En cola el,PLT Undelivered Event,needs_review
+You can only read or change your own profile.,Solo puede leer o cambiar su propio perfil.,platform_core.identity,needs_review
+The e-mail address cannot be changed here. Change it on the account page.,La dirección de correo electrónico no se puede cambiar aquí. Cámbiela en la página de la cuenta.,platform_core.identity,needs_review
+Send at least one profile field.,Envíe al menos un campo del perfil.,platform_core.identity,needs_review
+The first name is required and has at most 140 characters.,El nombre es obligatorio y tiene como máximo 140 caracteres.,platform_core.identity,needs_review
+The last name has at most 140 characters.,El apellido tiene como máximo 140 caracteres.,platform_core.identity,needs_review
+The profile image must be a file uploaded to this site.,La imagen de perfil debe ser un archivo subido a este sitio.,platform_core.identity,needs_review
+This language is not open.,Este idioma no está habilitado.,platform_core.identity,needs_review
+This time zone is not known.,Esta zona horaria no se conoce.,platform_core.identity,needs_review
+Send at least one notification setting.,Envíe al menos un ajuste de notificación.,platform_core.identity,needs_review
+A notification setting is true or false.,Un ajuste de notificación es verdadero o falso.,platform_core.identity,needs_review
+This upload has expired. Start a new upload.,Esta subida ha caducado. Inicie una nueva subida.,platform_core.access,needs_review
+No permission to remove expired uploads.,No tiene permiso para eliminar subidas caducadas.,platform_core.access,needs_review
+No permission to read audit records.,No tiene permiso para leer registros de auditoría.,platform_core.access,needs_review
+The audit record filters are invalid: {0},Los filtros de registros de auditoría no son válidos: {0},platform_core.access,needs_review
+Not permitted.,No permitido.,platform_core.support,needs_review
+Enter a valid support ticket identifier.,Introduzca un identificador de ticket de soporte válido.,platform_core.support,needs_review
+Enter a reply message.,Introduzca un mensaje de respuesta.,platform_core.support,needs_review
+Reply message is too long.,El mensaje de respuesta es demasiado largo.,platform_core.support,needs_review
+Attachment list is not valid.,La lista de adjuntos no es válida.,platform_core.support,needs_review
+Expected an integer field.,Se esperaba un campo entero.,platform_core.support,needs_review
+Expected base64 chunk content or an uploaded chunk file.,Se esperaba contenido de fragmento en base64 o un archivo de fragmento subido.,platform_core.support,needs_review
+File key is not valid.,La clave del archivo no es válida.,platform_core.support,needs_review
+Enter the current ticket version.,Introduzca la versión actual del ticket.,platform_core.support,needs_review
+Enter at least one ticket field to update.,Introduzca al menos un campo del ticket para actualizar.,platform_core.support,needs_review
+Enter a valid ticket subject.,Introduzca un asunto de ticket válido.,platform_core.support,needs_review
+Enter a valid ticket description.,Introduzca una descripción de ticket válida.,platform_core.support,needs_review
+Ticket status must be Open or Closed.,El estado del ticket debe ser Abierto o Cerrado.,platform_core.support,needs_review
+The content of the file does not match the {0} file type.,El contenido del archivo no coincide con el tipo de archivo {0}.,platform_core.support,needs_review
+The {0} file type is not allowed.,El tipo de archivo {0} no está permitido.,platform_core.support,needs_review
+The requested DocType does not exist.,El DocType solicitado no existe.,shell.text_normalization,needs_review
+{0} is not valid.,{0} no es válido.,platform_core.panel_reports,needs_review
+The report filters are too large.,Los filtros del informe son demasiado grandes.,platform_core.panel_reports,needs_review
+The report filters are not valid.,Los filtros del informe no son válidos.,platform_core.panel_reports,needs_review
+You may not read this report result.,No puede leer el resultado de este informe.,platform_core.panel_reports,needs_review
+You may not run report {0}.,No puede ejecutar el informe {0}.,platform_core.panel_reports,needs_review
+You may not print this record.,No puede imprimir este registro.,platform_core.panel_reports,needs_review
+This print format cannot print this record.,Este formato de impresión no puede imprimir este registro.,platform_core.panel_reports,needs_review
+Report {0} does not show the company of its rows.,El informe {0} no muestra la empresa de sus filas.,platform_core.panel_reports,needs_review
+PLT Work Calendar,Calendario laboral de PLT,PLT Work Calendar,needs_review
+"Business days of one country in one year: the working days of the week, public holidays and make-up working days. The SDK functions is_business_day and add_business_days read these records.","Días hábiles de un país en un año: los días laborables de la semana, los festivos y los días laborables de recuperación. Las funciones del SDK is_business_day y add_business_days leen estos registros.",PLT Work Calendar,needs_review
+Country,País,PLT Work Calendar,needs_review
+Country of the calendar. Business days are always asked for one country.,País del calendario. Los días hábiles siempre se consultan para un solo país.,PLT Work Calendar,needs_review
+Year,Año,PLT Work Calendar,needs_review
+Calendar year. One record holds one country and one year.,Año natural. Un registro contiene un país y un año.,PLT Work Calendar,needs_review
+Working Days,Días laborables,PLT Work Calendar,needs_review
+Weekdays that are working days in a normal week. Exception days below override this week.,Días de la semana que son laborables en una semana normal. Los días de excepción de abajo anulan esta semana.,PLT Work Calendar,needs_review
+Monday,Lunes,PLT Work Calendar,needs_review
+Tuesday,Martes,PLT Work Calendar,needs_review
+Wednesday,Miércoles,PLT Work Calendar,needs_review
+Thursday,Jueves,PLT Work Calendar,needs_review
+Friday,Viernes,PLT Work Calendar,needs_review
+Saturday,Sábado,PLT Work Calendar,needs_review
+Sunday,Domingo,PLT Work Calendar,needs_review
+Tick when Monday is a working day in a normal week of this country.,Marque si el lunes es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Tuesday is a working day in a normal week of this country.,Marque si el martes es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Wednesday is a working day in a normal week of this country.,Marque si el miércoles es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Thursday is a working day in a normal week of this country.,Marque si el jueves es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Friday is a working day in a normal week of this country.,Marque si el viernes es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Saturday is a working day in a normal week of this country.,Marque si el sábado es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Tick when Sunday is a working day in a normal week of this country.,Marque si el domingo es laborable en una semana normal de este país.,PLT Work Calendar,needs_review
+Exception Days,Días de excepción,PLT Work Calendar,needs_review
+Public holidays and make-up working days of the year. A holiday is a day off. A make-up working day is worked although the normal week has it off.,Festivos y días laborables de recuperación del año. Un festivo es un día libre. Un día laborable de recuperación se trabaja aunque la semana normal lo tenga libre.,PLT Work Calendar,needs_review
+Exception days of this year. Each date is listed once. The import from the holiday source replaces this list.,Días de excepción de este año. Cada fecha aparece una vez. La importación desde la fuente de festivos reemplaza esta lista.,PLT Work Calendar,needs_review
+PLT Work Calendar Exception,Excepción del calendario laboral de PLT,PLT Work Calendar Exception,needs_review
+One public holiday or make-up working day of a work calendar.,Un festivo o día laborable de recuperación de un calendario laboral.,PLT Work Calendar Exception,needs_review
+Date,Fecha,PLT Work Calendar Exception,needs_review
+Date of the exception day. It must fall in the year of the calendar.,Fecha del día de excepción. Debe caer en el año del calendario.,PLT Work Calendar Exception,needs_review
+Exception Type,Tipo de excepción,PLT Work Calendar Exception,needs_review
+Holiday,Festivo,PLT Work Calendar Exception,needs_review
+Working Day,Día laborable,PLT Work Calendar Exception,needs_review
+Holiday makes the date a day off. Working Day makes the date a make-up working day.,Festivo convierte la fecha en un día libre. Día laborable convierte la fecha en un día laborable de recuperación.,PLT Work Calendar Exception,needs_review
+Description,Descripción,PLT Work Calendar Exception,needs_review
+"Short name of the day, for example the name of the public holiday.","Nombre corto del día, por ejemplo el nombre del festivo.",PLT Work Calendar Exception,needs_review
+Invalid work calendar,Calendario laboral no válido,platform_core.sdk.work_calendar,needs_review
+No permission to import work calendars.,No tiene permiso para importar calendarios laborales.,platform_core.api.work_calendar,needs_review
+Select a valid country.,Seleccione un país válido.,platform_core.api.work_calendar,needs_review
+Enter the year as a whole number.,Introduzca el año como un número entero.,platform_core.api.work_calendar,needs_review
+The holiday source has no calendar for this country and year.,La fuente de festivos no tiene calendario para este país y año.,platform_core.api.work_calendar,needs_review
+The site has no holiday source.,El sitio no tiene fuente de festivos.,platform_core.sdk.work_calendar,needs_review
+Select the country of the work calendar.,Seleccione el país del calendario laboral.,platform_core.sdk.work_calendar,needs_review
+Enter the year of the work calendar.,Introduzca el año del calendario laboral.,platform_core.sdk.work_calendar,needs_review
+Select at least one working day of the week.,Seleccione al menos un día laborable de la semana.,platform_core.sdk.work_calendar,needs_review
+An exception day is a holiday or a working day.,Un día de excepción es un festivo o un día laborable.,platform_core.sdk.work_calendar,needs_review
+The holiday source answered for another country or year.,La fuente de festivos respondió para otro país o año.,platform_core.sdk.work_calendar,needs_review
+Enter a valid exception date.,Introduzca una fecha de excepción válida.,platform_core.sdk.work_calendar,needs_review
+Field {0} mixes Latin letters with Cyrillic or Greek letters in one word.,El campo {0} mezcla letras latinas con letras cirílicas o griegas en una misma palabra.,platform_core.identity,needs_review
+Another user of this site has a name that looks the same.,Otro usuario de este sitio tiene un nombre de aspecto idéntico.,platform_core.identity,needs_review
+Field {0} contains an invisible character.,El campo {0} contiene un carácter invisible.,platform_core.identity,needs_review
+Unknown tenant currency role.,Rol de moneda del inquilino desconocido.,platform_core.locale,needs_review
+Enter a three-letter ISO 4217 currency code.,Introduzca un código de moneda ISO 4217 de tres letras.,platform_core.locale,needs_review

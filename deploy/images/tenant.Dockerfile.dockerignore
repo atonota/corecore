@@ -11,6 +11,7 @@
 !identity/atonota_login/
 !identity/atonota_login/**
 !contracts/
+!contracts/critical_messages.json
 !contracts/platform_core-access.openapi.yaml
 !contracts/platform_core-ai.openapi.yaml
 !contracts/platform_core-identity.openapi.yaml
@@ -24,3 +25,6 @@
 !deploy/
 !deploy/images/
 !deploy/images/tenant-egress.py
+!deploy/images/tenant-egress-proxy.py
+!deploy/images/tenant-fonts.conf
+!deploy/images/tenant-requirements.lock.txt

@@ -1,0 +1,137 @@
+Live Press change 0002: no RAND() or FIELD() in order_by.
+Purpose: Frappe v15.114 and later reject SQL functions in order_by. Python picks the random sample
+and the message priority instead.
+Base: Press v0.156.3. License: AGPL-3.0. Not applied by any image in this repository.
+
+diff --git a/press/press/doctype/agent_job/agent_job.py b/press/press/doctype/agent_job/agent_job.py
+index fd53f4b4d..3bea78e64 100644
+--- a/press/press/doctype/agent_job/agent_job.py
++++ b/press/press/doctype/agent_job/agent_job.py
+@@ -682,10 +682,10 @@ def fail_old_jobs():
+ 			"job_id": ("!=", 0),
+ 			"creation": ("<", add_days(None, -2)),
+ 		},
+-		limit=100,
+-		order_by="RAND()",
+ 		pluck="name",
+ 	)
++	# Local: Frappe >= v15.114 rejects RAND() in order_by; sample randomly in Python instead
++	failed_jobs = random.sample(failed_jobs, k=min(100, len(failed_jobs)))
+ 	update_status(failed_jobs, "Failure")
+ 
+ 	delivery_failed_jobs = frappe.db.get_all(
+@@ -695,10 +695,9 @@ def fail_old_jobs():
+ 			"creation": ("<", add_days(None, -2)),
+ 			"status": ("!=", "Delivery Failure"),
+ 		},
+-		limit=100,
+-		order_by="RAND()",
+ 		pluck="name",
+ 	)
++	delivery_failed_jobs = random.sample(delivery_failed_jobs, k=min(100, len(delivery_failed_jobs)))
+ 
+ 	update_status(delivery_failed_jobs, "Delivery Failure")
+ 
+diff --git a/press/press/doctype/site/site.py b/press/press/doctype/site/site.py
+index 9477d074e..d8bc9c45b 100644
+--- a/press/press/doctype/site/site.py
++++ b/press/press/doctype/site/site.py
+@@ -13,6 +13,7 @@ from functools import cached_property, wraps
+ from typing import Any, Literal
+ 
+ import dateutil.parser
++import random
+ import frappe
+ import frappe.utils
+ import pytz
+@@ -5569,9 +5570,9 @@ def sync_sites_setup_wizard_complete_status():
+ 			"team": ("!=", team_name),
+ 		},
+ 		pluck="name",
+-		order_by="RAND()",
+-		limit=100,
+ 	)
++	# Local: Frappe >= v15.114 rejects RAND() in order_by; sample randomly in Python instead
++	sites = random.sample(sites, k=min(100, len(sites)))
+ 	for site in sites:
+ 		frappe.enqueue(
+ 			"press.press.doctype.site.site.fetch_setup_wizard_complete_status_if_site_exists",
+diff --git a/press/press/doctype/site/sync.py b/press/press/doctype/site/sync.py
+index ff7e4e5c3..0b289d42e 100644
+--- a/press/press/doctype/site/sync.py
++++ b/press/press/doctype/site/sync.py
+@@ -1,6 +1,7 @@
+ # Copyright (c) 2024, Frappe and contributors
+ # For license information, please see license.txt
+ 
++import random
+ import frappe
+ 
+ 
+@@ -14,9 +15,9 @@ def sync_setup_wizard_status():
+ 			"domain": ("in", ("erpnext.com", "frappe.cloud", "frappehr.com", "frappedesk.com")),
+ 		},
+ 		pluck="name",
+-		order_by="RAND()",
+-		limit=20,
+ 	)
++	# Local: Frappe >= v15.114 rejects RAND() in order_by; sample randomly in Python instead
++	sites = random.sample(sites, k=min(20, len(sites)))
+ 
+ 	for site_name in sites:
+ 		site = frappe.get_doc("Site", site_name)
+diff --git a/press/press/doctype/telegram_message/telegram_message.py b/press/press/doctype/telegram_message/telegram_message.py
+index 395826152..8c24ed0b3 100644
+--- a/press/press/doctype/telegram_message/telegram_message.py
++++ b/press/press/doctype/telegram_message/telegram_message.py
+@@ -80,16 +80,18 @@ class TelegramMessage(Document):
+ 
+ 	@staticmethod
+ 	def get_one() -> "TelegramMessage | None":
+-		first = frappe.get_all(
++		# Local: Frappe >= v15.114 rejects FIELD() in order_by; order by priority in Python instead
++		queued = frappe.get_all(
+ 			"Telegram Message",
+ 			filters={"status": "Queued"},
+-			order_by="FIELD(priority, 'High', 'Medium', 'Low'), creation ASC",
+-			limit=1,
+-			pluck="name",
++			fields=["name", "priority"],
++			order_by="creation ASC",
+ 		)
+-		if first:
+-			return frappe.get_doc("Telegram Message", first[0])
+-		return None
++		if not queued:
++			return None
++		rank = {"High": 0, "Medium": 1, "Low": 2}
++		first = min(queued, key=lambda m: rank.get(m.priority, len(rank)))  # min() keeps creation order on ties
++		return frappe.get_doc("Telegram Message", first.name)
+ 
+ 	@staticmethod
+ 	def send_one() -> None:
+diff --git a/press/press/doctype/virtual_machine/virtual_machine.py b/press/press/doctype/virtual_machine/virtual_machine.py
+index 80c1c5e6a..7aea062f3 100644
+--- a/press/press/doctype/virtual_machine/virtual_machine.py
++++ b/press/press/doctype/virtual_machine/virtual_machine.py
+@@ -10,6 +10,7 @@ from contextlib import suppress
+ 
+ import boto3
+ import botocore
++import random
+ import frappe
+ import pydo
+ import rq
+@@ -3458,10 +3459,10 @@ def snapshot_aws_servers():
+ 			"series": "f",
+ 			"disable_server_snapshot": 0,
+ 		},
+-		order_by="RAND()",
+ 		pluck="name",
+-		limit_page_length=50,
+ 	)
++	# Local: Frappe >= v15.114 rejects RAND() in order_by; sample randomly in Python instead
++	machines = random.sample(machines, k=min(50, len(machines)))
+ 	for machine in machines:
+ 		if has_job_timeout_exceeded():
+ 			return

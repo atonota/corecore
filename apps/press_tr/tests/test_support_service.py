@@ -104,6 +104,7 @@ class SupportServiceTest(unittest.TestCase):
 		self.targets = {
 			name: object()
 			for name in [
+				"create_support_access_on_behalf",
 				"request_access",
 				"approve_access",
 				"revoke_access",
@@ -385,6 +386,15 @@ class SupportServiceTest(unittest.TestCase):
 		self.assertEqual(values["status"], "Pending")
 		self.assertEqual(values["login_as_administrator"], 1)
 		doc.insert.assert_called_once_with()
+
+	def test_request_rejects_closed_scopes_and_view_admin_combination(self):
+		for bad_call in (
+			lambda: self.service.request_access("tenant.example.test", "Control attempt", scope="control"),
+			lambda: self.service.request_access("tenant.example.test", "Impersonate attempt", scope="impersonate"),
+			lambda: self.service.request_access("tenant.example.test", "Escalation attempt", True, scope="view"),
+		):
+			with self.assertRaises(PermissionError):
+				bad_call()
 
 	def test_state_audit_keeps_reason_and_escapes_markup(self):
 		doc = FakeDocument(request(reason="<script>bad</script>"))

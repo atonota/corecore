@@ -41,7 +41,7 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "create": 0,
+   "create": 1,
    "delete": 0,
    "if_owner": 1,
    "read": 1,
@@ -49,7 +49,7 @@
    "write": 0
   },
   {
-   "create": 0,
+   "create": 1,
    "delete": 0,
    "if_owner": 1,
    "read": 1,

@@ -1,6 +1,6 @@
 {
  "actions": [],
- "autoname": "UUID",
+ "autoname": "",
  "description": "Records provider attempts, token usage, cost, and outcome without storing message content.",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -31,8 +31,10 @@
   "resolution_note",
   "file_job",
   "chunk_index",
+  "locale",
   "template_id",
-  "template_version"
+  "template_version",
+  "template_locale"
  ],
  "fields": [
   {
@@ -258,6 +260,14 @@
    "read_only": 1
   },
   {
+   "description": "BCP 47 locale tag active for the calling user during this attempt.",
+   "fieldname": "locale",
+   "fieldtype": "Data",
+   "label": "Locale",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "description": "Prompt template identifier pinned for this attempt, if any.",
    "fieldname": "template_id",
    "fieldtype": "Data",
@@ -271,6 +281,13 @@
    "fieldtype": "Int",
    "label": "Template Version",
    "non_negative": 1,
+   "read_only": 1
+  },
+  {
+   "description": "BCP 47 locale tag of the published prompt template pinned for this attempt, if any.",
+   "fieldname": "template_locale",
+   "fieldtype": "Data",
+   "label": "Template Locale",
    "read_only": 1
   }
  ],

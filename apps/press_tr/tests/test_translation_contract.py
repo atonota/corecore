@@ -8,6 +8,14 @@ import unittest
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "press_tr"
+REPO_ROOT = APP.parents[2]
+CRITICAL_MESSAGES = REPO_ROOT / "contracts/critical_messages.json"
+LOCALES_CONTRACT = REPO_ROOT / "contracts/locales.json"
+HTML_TRANSLATION = re.compile(
+	r"""_\(\s*(["'])(?P<source>.*?)\1(?:\s*,\s*context\s*=\s*(["'])(?P<context>.*?)\3)?\s*\)""",
+	re.DOTALL,
+)
+NAMED_PLACEHOLDER = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
 
 
 class TranslationContractTest(unittest.TestCase):
@@ -68,6 +76,53 @@ class TranslationContractTest(unittest.TestCase):
 		for source in re.findall(r"^ +(?:summary|description): (.+)$", path.read_text(), re.MULTILINE):
 			with self.subTest(source=source):
 				self.assertIn((source, "press_tr.openapi"), keys)
+
+	def test_html_templates_have_turkish_translations(self):
+		with (APP / "translations/tr.csv").open(encoding="utf-8", newline="") as stream:
+			catalog = {(row[0], row[2]): row[1] for row in csv.reader(stream) if len(row) == 3}
+		for html_path in sorted(APP.rglob("*.html")):
+			for match in HTML_TRANSLATION.finditer(html_path.read_text(encoding="utf-8")):
+				source = match.group("source")
+				context = match.group("context")
+				with self.subTest(template=html_path.name, source=source):
+					self.assertIn((source, context), catalog)
+					translated = catalog[(source, context)].strip()
+					self.assertTrue(translated)
+					self.assertEqual(
+						NAMED_PLACEHOLDER.findall(source),
+						NAMED_PLACEHOLDER.findall(translated),
+					)
+
+	def test_critical_announcement_templates_exist_in_every_translated_language(self):
+		if not (CRITICAL_MESSAGES.is_file() and LOCALES_CONTRACT.is_file()):
+			return
+		critical_entries = json.loads(CRITICAL_MESSAGES.read_text(encoding="utf-8"))["messages"]
+		# The other open languages fall back to English (CC-P334).
+		languages = json.loads(LOCALES_CONTRACT.read_text(encoding="utf-8"))["translated_languages"]
+		for message in critical_entries:
+			for place in message["used_in"]:
+				if place["surface"] != "backend" or place["app"] != "apps/press_tr/press_tr":
+					continue
+				template_rel = place.get("template")
+				self.assertTrue(template_rel, f"{message['key']} must reference a template")
+				template_path = APP / template_rel
+				self.assertTrue(template_path.is_file(), f"{template_path} is missing")
+				template_calls = [
+					(match.group("source"), match.group("context"))
+					for match in HTML_TRANSLATION.finditer(template_path.read_text(encoding="utf-8"))
+				]
+				self.assertIn((place["source"], place.get("context")), template_calls)
+				for language in languages:
+					if language == "en":
+						continue
+					csv_path = APP / "translations" / f"{language}.csv"
+					self.assertTrue(csv_path.is_file(), f"{csv_path} is missing")
+					with csv_path.open(encoding="utf-8", newline="") as stream:
+						catalog = {(row[0], row[2]): row[1] for row in csv.reader(stream) if len(row) == 3}
+					for source, context in template_calls:
+						with self.subTest(key=message["key"], language=language, source=source):
+							self.assertIn((source, context), catalog)
+							self.assertTrue(catalog[(source, context)].strip())
 
 
 class GuestRateLimitContractTest(unittest.TestCase):

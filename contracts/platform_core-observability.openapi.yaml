@@ -15,11 +15,12 @@ info:
     a service token (CC-P193).
     The browser sends first-party real user monitoring (RUM) beacons to
     the collection point below. No third party receives the data.
-    A beacon names no person. It has a route template, web-vitals values, the sample rate
-    and the navigation type. Any other field is refused. The server does not add the user,
-    the IP address or the browser name. Each accepted beacon becomes one JSON line in the
-    `platform_core.rum` site log. DevOps forwards that log to Grafana for p75 and p95 views.
-    Sampling happens in the browser. The client sends the sample rate it used.
+    A beacon names no person. It has a route template, web-vitals values, the sample rate,
+    the navigation type, and optional `locale` and `market` tags from the open language and
+    open market lists (CC-P318). Any other field or unlisted tag is refused. The server does
+    not add the user, the IP address or the browser name. Each accepted beacon becomes one
+    JSON line in the `platform_core.rum` site log. DevOps forwards that log to Grafana for
+    p75 and p95 views. Sampling happens in the browser. The client sends the sample rate it used.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -38,8 +39,11 @@ paths:
         and fragments are refused, so a record name or an e-mail address cannot pass.
         Metric names are LCP, INP, FCP and TTFB in milliseconds, from 0 to 120000, and CLS
         without a unit, from 0 to 100. At least one metric is required. The sample rate is
-        above 0 and at most 1; the default is 1. The endpoint allows 120 calls a minute
-        from one address. Writes one log line and no database record.
+        above 0 and at most 1; the default is 1. When `locale` is sent, its language must be
+        open in `contracts/locales.json` (for example `tr` or `en-GB`). When `market` is sent,
+        it must be an open market code in `platform_core/config/open_markets.json` (such as
+        `TR`). Any unlisted `locale` or `market` is refused with 417. The endpoint allows 120
+        calls a minute from one address. Writes one log line and no database record.
       requestBody:
         required: true
         content:
@@ -54,6 +58,8 @@ paths:
                 CLS: 0.03
               sample_rate: 0.1
               navigation_type: navigate
+              locale: tr
+              market: TR
       responses:
         '200':
           description: The beacon was stored.
@@ -72,8 +78,9 @@ paths:
                         const: true
         '417':
           description: >-
-            Frappe ValidationError. A field or value is invalid. An unsupported navigation_type
-            value or a non-string value returns 417. No beacon is stored.
+            Frappe ValidationError. A field or value is invalid, or `locale` or `market` is not
+            in the open language or open market list. An unsupported navigation_type value or a
+            non-string value returns 417. No beacon is stored.
         '429':
           description: >-
             Too many beacons from one address, or from one company in the current
@@ -131,9 +138,10 @@ paths:
       summary: Read the active company's metrics in Prometheus text format
       description: |
         Returns the metrics of the active company site in Prometheus text exposition format
-        0.0.4 (CC-P193). Prometheus scrapes every company site as its own target, with the scrape
-        job name `platform`. The output has no company, site, user, record or address label;
-        the scrape target already names the company. The only label is `queue`.
+        0.0.4 (CC-P193, CC-P318). Prometheus scrapes every company site as its own target, with
+        the scrape job name `platform`. The output has no company, site, user, record, search
+        query or address label; the scrape target already names the company. The only labels are
+        `queue` and the open language `locale`.
 
         Only a verified Keycloak service token whose `azp` is `platform-metrics` may call this
         endpoint. The site setting `identity_service_azp` must list `platform-metrics`. Prometheus
@@ -152,6 +160,9 @@ paths:
           this company site has been in the queue, 0 when the queue has none.
         - `platform_queue_scan_truncated{queue}` (gauge): 1 when the queue held more than 10000
           jobs, so the scan read only its head and the job count is a minimum; otherwise 0.
+        - `platform_list_search_zero_results_total{locale}` (counter): list searches on this
+          company site that returned zero results, broken down by open language (`en`, `tr`)
+          without recording the user, query text or DocType (CC-P318).
 
         Counters live in the site cache for 24 hours after the last write, so they may reset;
         Prometheus `rate()` handles a reset. Jobs of other sites in the shared queue are not
@@ -178,6 +189,10 @@ paths:
                 # HELP platform_queue_oldest_job_age_seconds Seconds the oldest waiting job of the company site has been in the queue, 0 when empty.
                 # TYPE platform_queue_oldest_job_age_seconds gauge
                 platform_queue_oldest_job_age_seconds{queue="long"} 615.2
+                # HELP platform_list_search_zero_results_total List searches of the company site that returned zero results, by open language.
+                # TYPE platform_list_search_zero_results_total counter
+                platform_list_search_zero_results_total{locale="en"} 0
+                platform_list_search_zero_results_total{locale="tr"} 1
         '401':
           description: >-
             ServiceTokenRejected. The token is invalid, expired, from a client not listed in
@@ -190,6 +205,36 @@ paths:
           description: Frappe ValidationError. A query parameter was supplied.
         '429':
           description: Too many requests from the service client.
+  /platform_core.api.observability.get_label_fallbacks:
+    get:
+      operationId: getLabelFallbacks
+      security:
+        - frappeSession: []
+      summary: Read source-label fallback counts for the active company site
+      description: |
+        Only company administrators can read these Prometheus 0.0.4 counters.
+        Each field or choice label displayed in the source language after all
+        translation lookups miss adds one to the requested language and DocType
+        context. Descriptions and source-language requests are excluded.
+        The site cache holds no user, record name or label text in these counters.
+        Clearing the site cache resets the counters. No parameters are accepted.
+      responses:
+        '200':
+          description: Prometheus text exposition format 0.0.4
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                # HELP platform_label_fallbacks_total Labels displayed in the source language after translation misses.
+                # TYPE platform_label_fallbacks_total counter
+                platform_label_fallbacks_total{language="tr",context="Delivery Form"} 1
+        '403':
+          description: The caller lacks permission or selected a different site.
+        '417':
+          description: An unsupported parameter was supplied.
+        '429':
+          description: Too many requests from one user.
 components:
   securitySchemes:
     frappeSession:
@@ -303,3 +348,15 @@ components:
           type: string
           enum: [navigate, reload, back-forward, back-forward-cache, prerender, restore]
           description: Navigation type that web-vitals reports.
+        locale:
+          type: string
+          pattern: '^[a-z]{2}(-[A-Z]{2})?$'
+          description: >-
+            Interface language tag from the open language list in `contracts/locales.json`,
+            such as `tr` or `en-GB`. Any unlisted language is refused.
+        market:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: >-
+            Two-letter market code from the open market list in
+            `platform_core/config/open_markets.json`, such as `TR`. Any unlisted market is refused.

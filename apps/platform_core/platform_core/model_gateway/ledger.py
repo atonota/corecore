@@ -35,6 +35,7 @@ def _usage(filters, *, ignore_permissions=True):
 		"name",
 		"user",
 		"account",
+		"locale",
 		"input_tokens",
 		"output_tokens",
 		"usage_known",
@@ -59,6 +60,11 @@ def _usage(filters, *, ignore_permissions=True):
 		if len(page) < USAGE_PAGE_SIZE:
 			return
 		filters = {**filters, "name": [">", page[-1].name]}
+
+
+def attempts_since(user, since):
+	"""Return the names of the user's gateway attempts recorded at or after `since` (CC-P377)."""
+	return [row.name for row in _usage({"user": user, "attempted_at": [">=", since]})]
 
 
 def remaining(account):
@@ -124,16 +130,25 @@ def begin(
 	file_job=None,
 	chunk_index=None,
 	session_id=None,
+	locale=None,
 	template_id=None,
 	template_version=None,
+	template_locale=None,
 ):
 	# This internal audit writer only inserts fields assembled from authorized records.
 	# No caller can supply values directly or grant creation rights to their REST identity.
+	from platform_core.model_gateway import prompt_templates
+
+	resolved_locale = (
+		prompt_templates.normalize_locale(locale, allow_extensions=True)
+		if locale is not None
+		else prompt_templates.SiteUserLocaleReader.for_current_site().current_locale()
+	) or prompt_templates.DEFAULT_LOCALE
 	reference = store_reference(session_id)
 	log = frappe.get_doc(
 		{
 			"doctype": "PLT AI Usage Log",
-			"name": uuid4().hex,
+			"name": str(uuid4()),
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
 			"session_id": reference,
@@ -150,8 +165,10 @@ def begin(
 			"reserved_tokens": tokens,
 			"file_job": file_job,
 			"chunk_index": chunk_index,
+			"locale": resolved_locale,
 			"template_id": template_id,
 			"template_version": template_version,
+			"template_locale": template_locale,
 		}
 	)
 	log.db_insert()
@@ -186,3 +203,34 @@ def finish(name, model, result, duration_ms, usage=None, *, failure_code=None):
 		},
 	)
 	frappe.db.commit()  # nosemgrep
+
+
+def has_recorded_call(usage_log_name, *, session_id=None, user=None) -> bool:
+	"""Return true when `usage_log_name` is a recorded gateway attempt for `user` and `session_id`."""
+	if not isinstance(usage_log_name, str):
+		return False
+	trimmed_name = usage_log_name.strip()
+	if not trimmed_name or trimmed_name != usage_log_name or len(trimmed_name) > 140:
+		return False
+	expected_user = frappe.session.user if user is None else user
+	if not isinstance(expected_user, str) or not expected_user or expected_user == "Guest":
+		return False
+	stored_rows = frappe.get_all(
+		"PLT AI Usage Log",
+		filters={"name": trimmed_name},
+		fields=["name", "user", "session_id"],
+		limit=1,
+	)
+	if not stored_rows:
+		return False
+	usage_row = stored_rows[0]
+	if usage_row.get("user") != expected_user:
+		return False
+	stored_reference = usage_row.get("session_id")
+	if session_id is None:
+		return not stored_reference
+	if not isinstance(stored_reference, str) or not stored_reference:
+		return False
+	from platform_core.model_gateway.trace_storage import audit_references
+
+	return stored_reference in set(audit_references(session_id, "PLT AI Usage Log"))

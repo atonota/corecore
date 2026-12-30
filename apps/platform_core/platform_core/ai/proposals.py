@@ -19,6 +19,7 @@ from platform_core.ai import (
 	registry,
 	risk,
 	schema_check,
+	specialist_writes,
 	store,
 	timestamps,
 	versioning,
@@ -148,6 +149,8 @@ def _run_preview(tool: registry.AiTool, arguments: dict) -> dict:
 				tool.name, "; ".join(problems)
 			),
 		)
+	# A specialist's preview shows the record's own old values, not the specialist's (CC-P369).
+	spec = specialist_writes.preview_guard().apply(tool, spec)
 	if tool.tool_class == "app" and tool.versioned:
 		# The tool asked the layer to guard the target's version. Without all three values the
 		# layer could neither lock the row nor compare versions, so the action stops here.
@@ -677,7 +680,7 @@ def _error_text(tool: registry.AiTool, error: Exception) -> str:
 		return "validation_error"
 	# The traceback names the place of the failure. The error's own text is left out.
 	frappe.log_error(
-		title=f"AI tool {tool.name} failed during execution",
+		title=_("AI tool {0} failed during execution", context="platform_core.ai").format(tool.name),
 		message=traceback_without_text(error),
 	)
 	return "internal_error"

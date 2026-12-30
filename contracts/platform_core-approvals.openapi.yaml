@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: Platform Core pending approvals API
+  version: 0.2.0
+  description: >-
+    CC-P410 contract. Frappe Workflow opens one Workflow Action row when a
+    record enters a step that waits for a role. This endpoint returns, from
+    every module of the site, the records that the signed-in user can approve
+    at the moment of the request. Each open row is checked again on every
+    request. The user must hold one of the row's roles now, may read the
+    record under the record and company rules, and must get at least one
+    transition from Frappe's get_transitions for the record's current state.
+    A user does not approve their own record unless the transition allows
+    self approval. A user who loses a role loses the item on the next request.
+    The endpoint changes nothing. Refusal texts use the translation context
+    platform_core.approvals.
+x-implementation-status: implemented
+security:
+  - session: []
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.pending_approvals.list_pending_approvals:
+    get:
+      operationId: listPendingApprovals
+      summary: One page of the records that the signed-in user can approve now
+      description: >-
+        Items come oldest request first. A page holds at most page_length
+        items. The page is built after the checks, so every item on it is
+        approvable now. One request checks at most 200 open rows. When rows
+        are left, has_more is true and next_cursor is set. Send next_cursor
+        as cursor to continue. A page may therefore hold fewer items than
+        page_length, or none, while has_more is true. To read the whole list,
+        follow next_cursor until it is null and do not add to start. A caller
+        without a session receives 403. Start or page_length that is not a
+        whole number, or a cursor that is not valid, receives 417. Frappe gives the Workflow Action read
+        right to the Desk User role only, so a user without that right also
+        receives 403.
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: >-
+            Number of approvable items to skip on the first page. Negative
+            values count as 0. A request with a cursor does not use it.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: page_length
+          in: query
+          required: false
+          description: Page size. Values are kept between 1 and 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: >-
+            next_cursor of the previous page. The list continues after the
+            last checked row. The cursor gives no right. Every row is checked
+            for the signed-in user again.
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '200':
+          description: One page of pending approvals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [approvals, start, page_length, has_more, next_cursor]
+                    properties:
+                      approvals:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            - module
+                            - reference_doctype
+                            - reference_name
+                            - step
+                            - actions
+                            - requested_by
+                            - requested_at
+                            - waiting_seconds
+                          properties:
+                            module:
+                              type: string
+                              description: Frappe module of the record's DocType.
+                            reference_doctype:
+                              type: string
+                              description: DocType of the record.
+                            reference_name:
+                              type: string
+                              description: Name of the record.
+                            step:
+                              type: [string, 'null']
+                              description: Current workflow state of the record.
+                            actions:
+                              type: array
+                              items:
+                                type: string
+                              description: Workflow actions the user may take now.
+                            requested_by:
+                              type: string
+                              description: User who moved the record into this step.
+                            requested_at:
+                              type: string
+                              description: Site time when the step started, "YYYY-MM-DD HH:MM:SS".
+                            waiting_seconds:
+                              type: integer
+                              minimum: 0
+                              description: Seconds the record has waited in this step.
+                      start:
+                        type: integer
+                        minimum: 0
+                        description: The start value of the request.
+                      page_length:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+                        description: Page size used.
+                      has_more:
+                        type: boolean
+                        description: True when open rows are left to check. It is true exactly when next_cursor is set.
+                      next_cursor:
+                        type: [string, 'null']
+                        maxLength: 512
+                        description: Opaque cursor of the next page, or null at the end of the list.
+        '403':
+          description: No session, or no read right on Workflow Action.
+        '417':
+          description: Start or page_length is not a whole number, or the cursor is not valid.
+        '429':
+          description: More than 120 requests of the user in 60 seconds.

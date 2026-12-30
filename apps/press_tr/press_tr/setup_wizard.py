@@ -19,8 +19,13 @@ Rules:
   missing, no job starts and one Error Log row records why.
 """
 
+import json
+from pathlib import Path
+
 import frappe
 
+# Copy of contracts/locales.json. contracts/tests check that the copy is equal.
+LOCALES_FILE = Path(__file__).resolve().parent / "config" / "public_locales.json"
 JOB_TYPE = "Complete Setup Wizard"
 SKIP_TITLE = "press_tr setup wizard skipped"
 # Apps whose setup wizard stages run with the payload below and need nothing more.
@@ -61,6 +66,10 @@ def start_setup_wizard(doc, method=None):
 	Agent(doc.server, server_type="Server").complete_setup_wizard(doc, payload)
 
 
+def _open_languages() -> list[str]:
+	return json.loads(LOCALES_FILE.read_text(encoding="utf-8"))["open_languages"]
+
+
 def _owner_payload(doc, team):
 	if not team.user:
 		return None
@@ -68,9 +77,11 @@ def _owner_payload(doc, team):
 	if not user:
 		return None
 	# Frappe setup_complete looks up the Language by its name, not by its code.
+	# A new site never starts in a closed language (D-19). English is the default then.
 	language = None
 	if user.language:
-		row = frappe.db.get_value("Language", user.language, ["language_name"], as_dict=True)
+		code = user.language if user.language.split("-")[0] in _open_languages() else "en"
+		row = frappe.db.get_value("Language", code, ["language_name"], as_dict=True)
 		language = row.language_name if row else None
 
 	payload = {

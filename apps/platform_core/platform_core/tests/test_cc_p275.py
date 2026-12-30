@@ -24,6 +24,7 @@ import unittest
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
+from platform_core import locale_chain
 from platform_core.tests.test_cc_p247 import PACKAGE, CCP247Sandbox, session_locale
 
 HOST = "https://cc-p275-pdf.test"
@@ -45,7 +46,15 @@ def _load_with_frappe(module_name: str, frappe_stand_in) -> types.ModuleType:
 		return importlib.import_module(module_name)
 
 
-class TestCCP275TextDirection(unittest.TestCase):
+class OpenedLanguages(unittest.TestCase):
+	"""Arabic and Korean are closed for users. These tests open them to keep the region rules checked."""
+
+	def setUp(self):
+		super().setUp()
+		self.enterContext(patch.object(locale_chain, "OPEN_LANGUAGES", ("en", "tr", "ar", "ko")))
+
+
+class TestCCP275TextDirection(OpenedLanguages):
 	def test_cc_p275_a_arabic_user_gets_rtl(self):
 		payload = _sandbox("a", "ar-EG", "EG").open_panel()
 		self.assertEqual(payload["locale"]["text_direction"], "rtl")
@@ -73,7 +82,7 @@ class TestCCP275TextDirection(unittest.TestCase):
 				self.assertEqual(session_locale.text_direction(language_tag), direction)
 
 
-class TestCCP275TrendColours(unittest.TestCase):
+class TestCCP275TrendColours(OpenedLanguages):
 	def test_cc_p275_b_user_in_japan_sees_a_rise_in_red(self):
 		# The English (United Kingdom) interface would point to green. The region decides.
 		payload = _sandbox("b", "en-GB", "JP").open_panel()

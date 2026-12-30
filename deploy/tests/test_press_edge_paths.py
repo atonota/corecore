@@ -58,11 +58,15 @@ class PressEdgePathTests(unittest.TestCase):
         # CC-04 adds site_setup.request. CC-70 adds site_setup.progress. CC-08 adds the two team invitation link methods.
         # CC-32 adds the invitation list and the cancel. CC-20 adds subscription.stop_renewal.
         # CC-P173 adds the plan payment start and its status. CC-P212 adds the e-invoice PDF.
-        # CC-P206 adds the stored card list and delete.
+        # CC-P206 adds the stored card list and delete. CC-P209 adds the installment options.
+        # CC-P290 adds the payment method list. CW-P40 adds the open support requests.
+        # CW-P47 adds the service announcements.
+        self.assertIn("press_tr.api.support_requests.list_open_requests", methods)
+        self.assertIn("press_tr.api.announcements.list_service_announcements", methods)
         self.assertIn("press_tr.renewal.stop_renewal", methods)
         self.assertIn("press_tr.outbound_email.feedback.receive", methods)
-        self.assertEqual(len(methods), 22)
-        self.assertEqual(len([method for method in methods if method.startswith("press_tr.api.billing.")]), 6)
+        self.assertEqual(len(methods), 26)
+        self.assertEqual(len([method for method in methods if method.startswith("press_tr.api.billing.")]), 8)
 
     def test_real_edge_opens_public_names_and_closes_internal_paths(self):
         docker = shlex.split(os.environ.get("EDGE_TEST_DOCKER", "docker"))

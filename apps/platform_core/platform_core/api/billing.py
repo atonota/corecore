@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""Panel billing endpoints that read Press with the site's service identity (CC-P359, SZ-7).
+"""Billing endpoints of the panel.
 
-The panel never calls Press itself. These endpoints call the Press SaaS API with the `X-Site`
-and `X-Site-Token` headers of this site. Press then answers with the data of the team that owns
-the site. The caller's session stays on this site. Contract:
-contracts/platform_core-billing.openapi.yaml.
+- CC-P265: billing address form formats by billing country. Contract:
+  `contracts/platform_core-invoices.openapi.yaml` and `contracts/billing_identity.schema.json`.
+  No external address validation service is called.
+- CC-P359, SZ-7: plans, payment start, invoices, invoice PDF, payment methods and credit. The panel
+  never calls Press itself. These endpoints call the Press SaaS API with the `X-Site` and
+  `X-Site-Token` headers of this site. Press then answers with the data of the team that owns the
+  site. The caller's session stays on this site. Contract: contracts/platform_core-billing.openapi.yaml.
 """
 
 from __future__ import annotations
@@ -19,8 +22,15 @@ import frappe
 from frappe.rate_limiter import rate_limit
 import requests
 
+from platform_core.billing_identity import (
+	AddressFormatReadService,
+	AddressFormatRepository,
+	CONTEXT,
+)
 from platform_core.identity import site_membership
+from platform_core.sdk.genui import ComponentCatalog
 
+ALLOWED_QUERY_KEYS = frozenset({"billing_country", "cmd", "_lang"})
 TRANSLATION_CONTEXT = "platform_core.billing"
 ADMIN_ROLES = frozenset({"System Manager", "Tenant Admin"})
 BASE_URL_SETTING = "press_subscription_url"
@@ -114,6 +124,13 @@ def _refused() -> None:
 		frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
 	)
 
+
+def _signed_in_user() -> str:
+	"""Return the session user or refuse a guest before any further check."""
+	caller = _text(getattr(frappe.session, "user", ""))
+	if not caller or caller == "Guest":
+		_refused()
+	return caller
 
 def _invalid(text: str) -> None:
 	_fail(frappe.ValidationError, text)
@@ -275,8 +292,10 @@ class PaymentStarts:
 	@staticmethod
 	def _insert(intent: Mapping[str, Any]):
 		record = frappe.get_doc({"doctype": PAYMENT_START_DOCTYPE, **intent})
-		# ignore-permissions: the caller passed the administrator check and nobody may create this record type by hand. Only its owner reads it.
-		record.insert(ignore_permissions=True)
+		# Only administrators hold the create right. The record refuses an insert without this flag,
+		# so the REST resource API cannot create one by hand.
+		record.flags.from_billing_endpoint = True
+		record.insert()
 		return record
 
 	@staticmethod
@@ -383,6 +402,12 @@ def _run(use_case: Callable[[BillingService], Any]) -> Any:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def list_plans() -> dict:
 	"""CC-P359: the plans Press offers to this site. Any active member may read them."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	return _run(lambda service: service.list_plans())
 
 
@@ -390,6 +415,12 @@ def list_plans() -> dict:
 @rate_limit(limit=10, seconds=3600, user_based=True, ip_based=False, methods=["POST"])
 def start_payment(amount=None) -> dict:
 	"""CC-P359: start a credit payment of the team. Only a team administrator may do it."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	return _run(lambda service: service.start_payment(amount))
 
 
@@ -397,6 +428,12 @@ def start_payment(amount=None) -> dict:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def list_invoices() -> dict:
 	"""CC-P359: the invoices of the team that owns this site."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	return _run(lambda service: service.list_invoices())
 
 
@@ -404,6 +441,12 @@ def list_invoices() -> dict:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def download_invoice_pdf(invoice=None) -> None:
 	"""CC-P359: the PDF of one invoice of the team that owns this site."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	name, content = _run(lambda service: service.invoice_pdf(invoice))
 	frappe.local.response["filename"] = f"{name}.pdf"
 	frappe.local.response["filecontent"] = content
@@ -417,6 +460,12 @@ def download_invoice_pdf(invoice=None) -> None:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def list_payment_methods() -> dict:
 	"""CC-P359: the saved payment methods of the team, without card numbers."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	return _run(lambda service: service.list_payment_methods())
 
 
@@ -424,4 +473,45 @@ def list_payment_methods() -> dict:
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def get_credit() -> dict:
 	"""CC-P359: the available credit of the team."""
+	caller = _signed_in_user()
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(
+			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
 	return _run(lambda service: service.credit())
+
+
+def address_format_read_service(
+	*,
+	format_repository: AddressFormatRepository | None = None,
+	component_catalog: ComponentCatalog | None = None,
+) -> AddressFormatReadService:
+	"""Compose the billing address format read service with server-side collaborators."""
+	return AddressFormatReadService(
+		format_repository=format_repository,
+		component_catalog=component_catalog,
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def get_address_format(billing_country: str = "") -> dict[str, Any]:
+	"""Return the ordered fields, required fields, postal code rule and base GenUI components (CC-P265)."""
+	caller = getattr(getattr(frappe, "session", None), "user", None)
+	if not isinstance(caller, str) or not caller.strip() or caller == "Guest":
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	if not frappe.has_permission("User", "read", doc=caller, user=caller):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	if not site_membership.may_open_session(caller):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+
+	query_map = getattr(frappe, "form_dict", None) or {}
+	unexpected_keys = set(query_map) - ALLOWED_QUERY_KEYS
+	if unexpected_keys:
+		frappe.throw(
+			frappe._("Unsupported request parameters.", context=CONTEXT),
+			frappe.ValidationError,
+		)
+
+	return address_format_read_service().read_format(billing_country)

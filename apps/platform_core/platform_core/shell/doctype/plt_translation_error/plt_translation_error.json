@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "creation": "2026-12-27 12:00:00.000000",
+ "description": "One MQM error that a reviewer marked on a translation report (CC-P312).",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "error_type",
+  "severity",
+  "weight"
+ ],
+ "fields": [
+  {
+   "description": "MQM error type: accuracy, fluency, terminology, style or design.",
+   "fieldname": "error_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Error Type",
+   "options": "Accuracy\nFluency\nTerminology\nStyle\nDesign",
+   "reqd": 1
+  },
+  {
+   "description": "MQM severity. Minor weighs 1, major weighs 5 and critical weighs 10.",
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Severity",
+   "options": "Minor\nMajor\nCritical",
+   "reqd": 1
+  },
+  {
+   "description": "Weight of the error. The server sets it from the severity on every save.",
+   "fieldname": "weight",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Weight",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-27 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Translation Error",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

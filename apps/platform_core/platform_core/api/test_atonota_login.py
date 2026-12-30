@@ -75,11 +75,14 @@ class TestAtonotaLoginEndpoints(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.set_user("Administrator")
-		# Membership evidence comes from an active organisation membership record (G-160, AJA-363).
+		# Membership evidence comes from an active organisation membership record (G-160, AJA-363, CC-P346).
+		from platform_core.identity import enterprise_membership
+
 		frappe.db.delete(MEMBERSHIP, {"organization": ORGANIZATION})
-		frappe.get_doc(
-			{"doctype": MEMBERSHIP, "organization": ORGANIZATION, "user": MEMBER, "status": "active"}
-		).insert()
+		with enterprise_membership.identity_sync_write():
+			frappe.get_doc(
+				{"doctype": MEMBERSHIP, "organization": ORGANIZATION, "user": MEMBER, "status": "active"}
+			).insert()
 		frappe.db.delete("ToDo", {"description": ("like", f"%{decision_api.TASK_MARK}%")})
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 

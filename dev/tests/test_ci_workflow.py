@@ -61,6 +61,8 @@ GATES = {
     "dev-tests": (
         "python3.14 -B -m unittest discover -s dev/tests",
         "python3.14 -B -m unittest discover -s dev/api_ownership",
+        # CC-P248: the Turkish tool choice set runs with a fake model and needs no bench.
+        "python3.14 -B -m unittest discover -s apps/platform_core/platform_core/ai/tests -p test_cc_p248.py -v",
         BENCH_PULL_COMMAND,
         BENCH_CONFIG_COMMAND,
     ),
@@ -308,6 +310,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(lock_problems(hashed), [])
         self.assertEqual(lock_problems("a==1.0\n"), ["a==1.0"])
         self.assertEqual(lock_problems("a>=1.0 --hash=sha256:" + "0" * 64 + "\n"), ["a>=1.0 --hash=sha256:" + "0" * 64])
+
+    def test_press_install_packs_the_commit_under_test(self):
+        # A pinned commit kept this gate green after an app that the packer still named was removed.
+        self.assertEqual(self.jobs["press-install"]["env"]["CORE_SOURCE"], "${{ github.sha }}")
 
     def test_theme_gate_runs_chromium_and_webkit_at_320_and_1366(self):
         # AJA-4363: overflow, axe and keyboard checks of the login theme. Firefox never runs.

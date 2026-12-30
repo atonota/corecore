@@ -84,6 +84,10 @@ class Document(SimpleNamespace):
 		self._store.insert(self)
 		return self
 
+	def db_insert(self):
+		self._store.insert(self)
+		return self
+
 	def save(self, ignore_permissions=False):
 		self._store.records[self.doctype][self.name] = self._values()
 		return self
@@ -227,6 +231,10 @@ class FakeFrappe:
 		picked_value = matched_name if field == "name" else row.get(field)
 		return {field: picked_value} if as_dict else picked_value
 
+	def count(self, doctype, filters=None):
+		rows = self.records.get(doctype, {})
+		return sum(1 for name, row in rows.items() if self._matches(name, row, filters))
+
 	def delete_doc(self, doctype, name, ignore_permissions=False, delete_permanently=False):
 		rows = self.records.get(doctype, {})
 		if name not in rows:
@@ -303,6 +311,7 @@ class FakeFrappe:
 		frappe.rate_limiter = rate_limiter
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
+			count=self.count,
 			get_value=self.get_value,
 			set_value=self.set_value,
 			commit=self.commit,
@@ -505,8 +514,14 @@ def load(test, fake, iyzico, *modules):
 	patcher = patch.dict(sys.modules, {"press_tr.api": api})
 	patcher.start()
 	test.addCleanup(patcher.stop)
-	# CC-P214: press_tr.iyzico imports press_tr.terms. A copy from another test holds another frappe.
-	for name in ("press_tr.terms", "press_tr.iyzico", *modules):
+	# CC-P214, CC-P290: press_tr.iyzico and payment_providers import press_tr.terms. A copy from another test holds another frappe.
+	for name in (
+		"press_tr.terms",
+		"press_tr.iyzico",
+		"press_tr.payment_providers",
+		"press_tr.fake_payment_provider",
+		*modules,
+	):
 		sys.modules.pop(name, None)
 		# `from press_tr import terms` reads the package attribute first. A stale one wins.
 		parent, _dot, child = name.rpartition(".")

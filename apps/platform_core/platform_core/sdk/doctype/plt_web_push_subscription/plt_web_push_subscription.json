@@ -1,0 +1,107 @@
+{
+ "actions": [],
+ "autoname": "field:subscription_key",
+ "creation": "2026-12-27 14:00:00.000000",
+ "description": "Stored browser web push subscription of one signed-in member on this site (CC-P362). Created and deleted only through the platform_core.api.web_push endpoints.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "subscription_key",
+  "user",
+  "endpoint",
+  "p256dh_key",
+  "auth_key",
+  "expiration_time",
+  "enabled",
+  "last_delivery_id"
+ ],
+ "fields": [
+  {
+   "description": "SHA-256 digest of the normalized HTTPS push endpoint URL.",
+   "fieldname": "subscription_key",
+   "fieldtype": "Data",
+   "label": "Subscription Key",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Member who enabled browser web push on this device.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Public HTTPS push service endpoint returned by the browser Push API.",
+   "fieldname": "endpoint",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Endpoint",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Browser ECDH P-256 public key in base64url or base64 encoding.",
+   "fieldname": "p256dh_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "P-256 Public Key",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Browser push authentication key in base64url or base64 encoding.",
+   "fieldname": "auth_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Authentication Key",
+   "length": 128,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Optional browser subscription expiration timestamp in Unix milliseconds.",
+   "fieldname": "expiration_time",
+   "fieldtype": "Data",
+   "label": "Expiration Time",
+   "length": 32,
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "description": "1 while this browser subscription is active for push delivery.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled",
+   "read_only": 1
+  },
+  {
+   "description": "Last delivered notification identifier used to avoid duplicate delivery.",
+   "fieldname": "last_delivery_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Last Delivery ID",
+   "length": 140,
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-27 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Web Push Subscription",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

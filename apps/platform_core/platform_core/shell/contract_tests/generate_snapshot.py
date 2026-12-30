@@ -22,9 +22,23 @@ PROJECTION_COMPONENTS = (
 	"Formatting",
 	"Language",
 	"Branding",
+	"Terms",
+	"TermOverride",
 	"Locale",
 	"CalendarDate",
 	"Instant",
+	"TzdbVersion",
+	"WallTime",
+	"WallClockEvent",
+	"WallClockChange",
+	"WallClockRecalculation",
+	"PagePreviewLink",
+	"PagePreview",
+	"PublicPageBlock",
+	"PublicPageSeo",
+	"PublicPage",
+	"PublicPageNotFound",
+	"PublicPageSourceConfig",
 )
 
 

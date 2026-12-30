@@ -64,8 +64,8 @@ class TestOrganizationMembership(IntegrationTestCase):
 		).insert()
 
 	def member(self, organization, user=MEMBER, status="active", **changes):
-		frappe.set_user(ADMIN)
-		try:
+		frappe.set_user("Administrator")
+		with enterprise_membership.identity_sync_write():
 			return frappe.get_doc(
 				{
 					"doctype": MEMBERSHIP,
@@ -75,8 +75,6 @@ class TestOrganizationMembership(IntegrationTestCase):
 					**changes,
 				}
 			).insert()
-		finally:
-			frappe.set_user("Administrator")
 
 	def test_member_of_required_organisation_gets_the_enterprise_role(self):
 		self.member(REQUIRED_ORG)
@@ -99,10 +97,9 @@ class TestOrganizationMembership(IntegrationTestCase):
 
 	def test_ending_the_membership_takes_the_role_back(self):
 		doc = self.member(REQUIRED_ORG)
-		frappe.set_user(ADMIN)
-		doc.status = "ended"
-		doc.save()
-		frappe.set_user("Administrator")
+		with enterprise_membership.identity_sync_write():
+			doc.status = "ended"
+			doc.save()
 		self.assertEqual(enterprise_membership.required_realm_roles(MEMBER), [])
 
 	def test_one_member_of_two_organisations_needs_the_role_once(self):
@@ -123,25 +120,28 @@ class TestOrganizationMembership(IntegrationTestCase):
 
 	def test_added_by_is_the_session_user(self):
 		doc = self.member(REQUIRED_ORG, added_by=OTHER)
-		self.assertEqual(doc.added_by, ADMIN)
-		frappe.set_user(ADMIN)
+		self.assertEqual(doc.added_by, "Administrator")
 		doc.added_by = OTHER
-		with self.assertRaises(frappe.ValidationError):
+		with enterprise_membership.identity_sync_write(), self.assertRaises(frappe.ValidationError):
 			doc.save()
-		frappe.set_user("Administrator")
+		# CC-P346: manual modification by a System Manager is refused before field checks.
+		frappe.set_user(ADMIN)
+		try:
+			fresh = frappe.get_doc(MEMBERSHIP, doc.name)
+			fresh.status = "ended"
+			with self.assertRaises(frappe.PermissionError):
+				fresh.save()
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_member_and_organisation_never_change(self):
 		doc = self.member(REQUIRED_ORG)
-		frappe.set_user(ADMIN)
-		try:
-			for field, replacement in (("user", OTHER), ("organization", FREE_ORG)):
-				with self.subTest(field=field):
-					fresh = frappe.get_doc(MEMBERSHIP, doc.name)
-					fresh.set(field, replacement)
-					with self.assertRaises(frappe.ValidationError):
-						fresh.save()
-		finally:
-			frappe.set_user("Administrator")
+		for field, replacement in (("user", OTHER), ("organization", FREE_ORG)):
+			with self.subTest(field=field):
+				fresh = frappe.get_doc(MEMBERSHIP, doc.name)
+				fresh.set(field, replacement)
+				with enterprise_membership.identity_sync_write(), self.assertRaises(frappe.ValidationError):
+					fresh.save()
 
 	def test_one_policy_per_organisation(self):
 		with self.assertRaises(frappe.DuplicateEntryError):

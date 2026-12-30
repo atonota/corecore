@@ -12,7 +12,7 @@
 # The sdist build fetches Go code with GO111MODULE=off, without a pinned version (review 1,
 # finding 2). So the arm64 build runs only for a local trial with PRESS_LOCAL_ARM64_TRIAL=1.
 # bin/build-release builds every release image for linux/amd64 and never sets this argument.
-FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS dockerfile-wheel
+FROM frappe/erpnext:v16.64.1@sha256:c5b0fa5039cda463406452d1298b723079fb915ab88806e16db66dcfe5c33e8d AS dockerfile-wheel
 USER root
 ARG TARGETARCH
 ARG GO_VERSION=1.21.13
@@ -32,7 +32,7 @@ RUN set -eu; mkdir -p /wheels; \
     PATH="/usr/local/go/bin:$PATH" GO111MODULE=off uv build --wheel --out-dir /wheels /tmp/dockerfile-3.2.0.tar.gz
 
 # Build the locked Semgrep sources with the maintained glob library.
-FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS semgrep-wheel
+FROM frappe/erpnext:v16.64.1@sha256:c5b0fa5039cda463406452d1298b723079fb915ab88806e16db66dcfe5c33e8d AS semgrep-wheel
 COPY --chown=1000:0 deploy/images/build_semgrep.py deploy/images/press-requirements.lock.txt deploy/images/semgrep/requirements.txt /tmp/source/
 RUN set -eu; \
     env/bin/python -m pip install --no-deps --require-hashes -r /tmp/source/requirements.txt; \
@@ -44,7 +44,7 @@ RUN set -eu; \
     /home/frappe/frappe-bench/env/bin/python build_semgrep.py; \
     /home/frappe/frappe-bench/env/bin/python -m pip wheel --no-build-isolation --no-deps --no-index -w /tmp/semgrep-wheel ./semgrep-1.79.0
 
-FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS press
+FROM frappe/erpnext:v16.64.1@sha256:c5b0fa5039cda463406452d1298b723079fb915ab88806e16db66dcfe5c33e8d AS press
 # uv keeps no download cache in the layers. An ARG reaches every RUN but not the final image.
 ARG UV_NO_CACHE=1
 ARG PRESS_TAG=v0.154.1
@@ -108,8 +108,8 @@ RUN set -eu; \
 # The dashboard lock is installed first, so the root postinstall finds it complete.
 # "bench build" would load the hooks of every built app after bundling. Press's hooks.py reads the
 # database at import (press/api/account.py get_frappe_io_auth_url), and the build has no site.
-# No app declares after_build or after_app_build (the grep below fails the build if one does),
-# so the same two steps of "bench build" run here directly: bundle and compile translations.
+# Run Frappe's cross-app hooks explicitly. Stop if another app adds a build hook
+# that would require loading site-dependent hooks during the image build.
 # The desk bundles of frappe and erpnext must stay in assets.json next to the Press bundle.
 # The dashboard build reads socketio_port from common_site_config.json (dashboard/src/socket.js);
 # 9000 is the port of the press-socket service. It holds no secret.
@@ -118,12 +118,14 @@ RUN ln -s ../assets sites/assets \
     && bench set-config -gp socketio_port 9000 \
     && (cd apps/press/dashboard && yarn install --frozen-lockfile --non-interactive) \
     && (cd apps/press && yarn install --frozen-lockfile --non-interactive) \
-    && ! grep -lE '^[[:space:]]*after_(app_)?build[[:space:]]*(\+?=|:)' apps/*/*/hooks.py \
+    && ! grep -lE '^[[:space:]]*after_(app_)?build[[:space:]]*(\+?=|:)' apps/erpnext/*/hooks.py apps/press/*/hooks.py apps/press_tr/*/hooks.py \
     && cd sites \
     && /home/frappe/frappe-bench/env/bin/python -c "import frappe, frappe.commands; frappe.init(''); \
 from frappe.bundler import bundle; bundle('production', apps='press,press_tr'); \
 from frappe.gettext.translate import compile_translations; \
-[compile_translations(app) for app in ('press', 'press_tr')]" \
+[compile_translations(app) for app in ('press', 'press_tr')]; \
+from pkgutil import resolve_name; from frappe.hooks import after_app_build; \
+[resolve_name(fn)(['press', 'press_tr']) for fn in after_app_build]" \
     && cd .. \
     && test -f apps/press/press/public/dashboard/index.html \
     && python3 -c "import json, sys; bundles = json.load(open('assets/assets.json')); \

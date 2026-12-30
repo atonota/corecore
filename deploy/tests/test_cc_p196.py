@@ -51,8 +51,8 @@ PRESS_RULE = [
 
 
 def site_blocks(template: str) -> dict[str, str]:
-    """The top-level site blocks of a template, by their placeholder name."""
-    return dict(re.findall(r"(?ms)^(__[A-Z_]+__) \{\n(.*?)^\}", template))
+    """The top-level public site blocks of a template, by their placeholder or scheme name."""
+    return dict(re.findall(r"(?ms)^(__[A-Z_]+__|https://) \{\n(.*?)^\}", template))
 
 
 class EdgeRequestIdTemplateTest(unittest.TestCase):

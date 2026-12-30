@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""HTTP entry points for customer support ticket replies, attachments and edits (CC-P234, SA-30).
+"""HTTP entry points for customer support tickets: create, list, read, reply, attach, edit and SLA escalation.
+
+Tasks: CC-P233, CC-P234, CC-P315, CC-P385, CC-P386, SA-30.
 
 Domain rules, tenant scoping, chunked upload verification and version checks live in
 `platform_core.customer_support`. Contract: `contracts/platform_core-support.openapi.yaml`.
@@ -14,7 +16,7 @@ from collections.abc import Sequence
 
 import frappe
 
-from platform_core import customer_support
+from platform_core import customer_support, support_escalation
 from platform_core.idempotency import write_guard
 
 TICKET_DOCTYPE = customer_support.TICKET_DOCTYPE
@@ -24,6 +26,11 @@ TRANSLATION_CONTEXT = customer_support.TRANSLATION_CONTEXT
 def customer_support_service() -> customer_support.CustomerSupportService:
 	"""Return the production `CustomerSupportService` for the active tenant site."""
 	return customer_support.default_customer_support_service()
+
+
+def support_escalation_service() -> support_escalation.SupportEscalationService:
+	"""Return the production `SupportEscalationService` for the active tenant site."""
+	return support_escalation.default_support_escalation_service()
 
 
 def _mark_private_response() -> None:
@@ -43,6 +50,8 @@ def _require_authenticated_user() -> str:
 			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
 			frappe.PermissionError,
 		)
+	# CC-P385: a site without the separate Helpdesk app answers with a clear HTTP 503 error.
+	customer_support.require_helpdesk_installed()
 	return user
 
 
@@ -96,6 +105,63 @@ def _read_chunk_bytes(encoded_content: str | None) -> bytes:
 		),
 		frappe.ValidationError,
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_ticket(
+	subject: str,
+	description: str,
+) -> dict[str, object]:
+	"""Open an idempotent company support ticket carrying customer locale and follow-the-sun queue."""
+	user = _require_authenticated_user()
+	if not frappe.has_permission(TICKET_DOCTYPE, "create", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	payload = write_guard.merged_request_payload(
+		{
+			"subject": subject,
+			"description": description,
+		}
+	)
+	return customer_support_service().create_ticket(
+		subject=subject,
+		description=description,
+		idempotency_key=write_guard.read_idempotency_header(),
+		request_payload=payload,
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_tickets(
+	start: int = 0,
+	page_length: int = customer_support.DEFAULT_TICKET_PAGE_LENGTH,
+) -> dict[str, object]:
+	"""Return one page of the caller's company support tickets on this site, newest first (CC-P233)."""
+	user = _require_authenticated_user()
+	if not frappe.has_permission(TICKET_DOCTYPE, "read", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().list_tickets(start=start, page_length=page_length)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_ticket(ticket: str) -> dict[str, object]:
+	"""Return the caller's company support ticket with the customer and support team messages."""
+	user = _require_authenticated_user()
+	target_doc = ticket.strip() if isinstance(ticket, str) and ticket.strip() else None
+	if not frappe.has_permission(TICKET_DOCTYPE, "read", doc=target_doc, user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return customer_support_service().get_ticket(ticket=ticket)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -204,3 +270,18 @@ def update_ticket(
 		description=description,
 		status=status,
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def escalate_overdue_tickets() -> dict[str, object]:
+	"""Escalate each open ticket past its Helpdesk SLA time once to its escalation contact (CC-P386)."""
+	user = _require_authenticated_user()
+	support_escalation.require_escalation_role(user)
+	# The check assigns tickets, so the caller must also be able to write Helpdesk tickets.
+	if not frappe.has_permission(TICKET_DOCTYPE, "write", user=user):
+		frappe.throw(
+			frappe._("Not permitted.", context=TRANSLATION_CONTEXT),
+			frappe.PermissionError,
+		)
+	_mark_private_response()
+	return support_escalation_service().run()

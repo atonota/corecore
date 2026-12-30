@@ -1,0 +1,41 @@
+# The trial environment only: the tenant image plus Helpdesk and Telephony (CC-P385,
+# docs/decisions/0048-helpdesk-telephony-trial.md) and Raven (CC-P439,
+# docs/decisions/0049-raven-trial.md). deploy/parity/parity.py builds it on top of the
+# tenant image. deploy/bin/build-release never builds it, so no release image carries these apps.
+#   docker build -f deploy/images/tenant-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
+ARG TENANT_IMAGE
+FROM ${TENANT_IMAGE}
+# Separate apps from their own repositories at pinned commits. AGPL-3.0; their code is not changed
+# or copied into our apps. Helpdesk requires Frappe >=16.68,<17 and Telephony.
+ARG HELPDESK_TAG=v16.4.0
+ARG HELPDESK_COMMIT=251c77ee432d943c5bba371a517c7b3c858e8346
+ARG TELEPHONY_COMMIT=ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896
+# Raven v3.3.0 requires Frappe >=15.111.0,<=17.0.0-dev. AGPL-3.0, https://github.com/frappe/raven.
+ARG RAVEN_TAG=v3.3.0
+ARG RAVEN_COMMIT=a3ff80b9421f537352d93373dc04c3056ef73871
+RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpdesk.git apps/helpdesk \
+    && test "$(git -C apps/helpdesk rev-parse HEAD)" = "$HELPDESK_COMMIT" \
+    && git init -q apps/telephony \
+    && git -C apps/telephony fetch -q --depth 1 https://github.com/frappe/telephony.git "$TELEPHONY_COMMIT" \
+    && git -C apps/telephony checkout -q FETCH_HEAD \
+    && test "$(git -C apps/telephony rev-parse HEAD)" = "$TELEPHONY_COMMIT" \
+    && (cd apps/helpdesk && yarn install --frozen-lockfile) \
+    && git clone --depth 1 --branch "$RAVEN_TAG" https://github.com/frappe/raven.git apps/raven \
+    && test "$(git -C apps/raven rev-parse HEAD)" = "$RAVEN_COMMIT" \
+    && (cd apps/raven && yarn install --frozen-lockfile)
+# blurhash-python, a Raven dependency, has no Python 3.14 wheel. Its source needs a C compiler.
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
+# The lock lists every package missing from the tenant image, so --no-deps installs exactly the lock.
+# "uv pip check" below stops the build when a dependency is missing.
+COPY deploy/images/tenant-trial-requirements.lock.txt /tmp/tenant-trial-requirements.lock.txt
+# The Helpdesk page reads socketio_port from common_site_config.json at build time.
+RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-trial-requirements.lock.txt \
+    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/raven \
+    && uv pip check --python env/bin/python \
+    && printf '\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
+    && bench set-config -gp socketio_port 9000 \
+    && bench build --apps telephony,helpdesk,raven
