@@ -2304,7 +2304,7 @@ paths:
                         enum: [legal_hold, not_due, reopened, site_not_archived]
                         description: Why nothing was deleted.
         "403":
-          description: The caller is not a System Manager.
+          description: The caller is not a System Manager, or real tenant erasure is turned off in Press Settings. Nothing is erased.
         "417":
           description: The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.
   /api/method/press_tr.api.disk_quota.check_disk_quota:

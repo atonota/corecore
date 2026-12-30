@@ -561,8 +561,6 @@ Deletion Date,Raderingsdatum,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Slutet på lagringsperioden. Stängning raderar inte data.,PTR Organization Closure,needs_review
 Pending Backups,Väntande säkerhetskopior,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Webbplatser som väntar på verifiering av extern säkerhetskopia.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Lagring efter organisationsstängning (dagar),Press Settings,needs_review
-Set a positive closure retention period.,Ange en positiv lagringsperiod efter stängning.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Press-team för den stängda organisationen.,PTR Organization Closure,needs_review
 Organization ID,Organisations-ID,PTR Organization Closure,needs_review
@@ -885,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Namn på posten PTR Organi
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Raderingsresultatet. Erased är false och en orsak anges när ingenting raderades.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Namn på den signerade posten PTR Tenant Erasure.,press_tr.openapi,needs_review
 Why nothing was deleted.,Varför ingenting raderades.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Anroparen är inte en systemansvarig.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Stängningens namn saknas, stängningen finns inte, Keycloak-adminstjänstekontot är inte angivet eller Keycloak nekade en begäran.",press_tr.openapi,needs_review
 Your card payment did not go through,Din kortbetalning gick inte igenom,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Vi kunde inte ta {0} TRY från ditt sparade kort för faktura {1}. Vi försöker igen. Du kan också betala från faktureringssidan.,press_tr,needs_review
