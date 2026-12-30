@@ -82,31 +82,37 @@ COLUMNS = {
 		{"fieldname": "qty", "label": "Quantity", "fieldtype": "Float"},
 	],
 }
+
+
+def _declared(report, description, value_field, **extra):
+	return rq.parse_declaration(
+		{
+			"report": report,
+			"description": description,
+			"value_field": value_field,
+			"no_total_row": True,
+			**extra,
+		}
+	)
+
+
 CATALOG = [
-	rq.parse_declaration(
-		{
-			"report": SALES,
-			"description": "Total sales amount of submitted sales invoices.",
-			"value_field": "grand_total",
-			"filters": ["customer_group"],
-		}
+	_declared(
+		SALES, "Total sales amount of submitted sales invoices.", "grand_total", filters=["customer_group"]
 	),
-	rq.parse_declaration(
-		{
-			"report": PURCHASES,
-			"description": "Total purchase amount of submitted purchase invoices.",
-			"value_field": "grand_total",
-			"filters": ["supplier_group"],
-		}
+	_declared(
+		PURCHASES,
+		"Total purchase amount of submitted purchase invoices.",
+		"grand_total",
+		filters=["supplier_group"],
 	),
-	rq.parse_declaration(
-		{"report": STOCK, "description": "Quantity in stock per warehouse.", "value_field": "qty"}
-	),
+	_declared(STOCK, "Quantity in stock per warehouse.", "qty"),
 ]
 TR = {
 	rq.ANSWER_TEXT: "{0}: {1}. Kaynak rapor: {2}. Dönem: {3} - {4}. Süzgeçler: {5}. Şirketler: {6}.",
 	rq.ALL_COMPANIES_TEXT: "şirketle sınırlı değil",
 	rq.NO_FILTERS_TEXT: "yok",
+	rq.NO_RECORDS_TEXT: "kayıt bulunamadı",
 	rq.MISSING_TEXT: "Bu soruyu yanıtlayan ve çalıştırabileceğiniz bir rapor yok. Sayı verilmedi.",
 }
 
@@ -233,11 +239,68 @@ class ReportAnswerTest(unittest.TestCase):
 		router(model, FakeSource()).route("Geçen ay ne kadar sattık?")
 
 		messages, schema, _limit = model.calls[0]
-		self.assertEqual({"kind", "language", "report", "period", "filters"}, set(schema["properties"]))
+		self.assertEqual(
+			{"kind", "language", "report", "period", "filters", "unmet_conditions"},
+			set(schema["properties"]),
+		)
+		self.assertIn("unmet_conditions", schema["required"])
 		self.assertFalse(schema["additionalProperties"])
 		self.assertEqual([SALES, PURCHASES, STOCK, None], schema["properties"]["report"]["enum"])
 		self.assertIn("Never write a number, a query or SQL.", messages[0]["content"])
+		self.assertIn("unmet_conditions", messages[0]["content"])
 		self.assertEqual("Geçen ay ne kadar sattık?", messages[-1]["content"])
+
+	def test_unmet_conditions_prevent_answering(self):
+		for unmet, question in (
+			(["month: March"], "Mart ayında ne kadar sattık?"),
+			(["customer: Yildiz AS"], "Geçen ay Yıldız AŞ'ye ne kadar sattık?"),
+			("March", "Mart ayında ne kadar sattık?"),
+		):
+			with self.subTest(unmet=unmet):
+				model = FakeModel(
+					{
+						"kind": "report",
+						"language": "tr",
+						"report": SALES,
+						"period": "this_year",
+						"unmet_conditions": unmet,
+					}
+				)
+				source = FakeSource()
+
+				routed = router(model, source).route(question)
+
+				self.assertEqual({"status": "no_report"}, routed["report"])
+				self.assertEqual([], source.runs)
+				self.assertFalse(any(character.isdigit() for character in routed["answer"]))
+				self.assertNotIn(SALES, routed["answer"])
+
+		clean = FakeModel({**LAST_MONTH_SALES, "unmet_conditions": []})
+		self.assertEqual("5499.75", router(clean, FakeSource()).route(QUESTION)["report"]["value"])
+
+	def test_empty_report_result_says_no_records_found_instead_of_zero(self):
+		model = FakeModel(
+			{
+				"kind": "report",
+				"language": "tr",
+				"report": SALES,
+				"period": "this_month",
+				"filters": {"customer_group": "Wholesale"},
+			}
+		)
+
+		routed = router(model, FakeSource()).route("Bu ay toptanda ne kadar sattık?")
+
+		self.assertEqual("no_records", routed["report"]["status"])
+		self.assertIsNone(routed["report"]["value"])
+		self.assertIsNone(routed["report"]["currency"])
+		self.assertEqual(["Demo TR"], routed["report"]["companies"])
+		self.assertEqual(
+			"Sales Amount: kayıt bulunamadı. Kaynak rapor: Sales Summary. Dönem: 2026-12-01 - 2026-12-31. "
+			"Süzgeçler: customer_group = Wholesale. Şirketler: Demo TR.",
+			routed["answer"],
+		)
+		self.assertNotIn("0,00", routed["answer"])
 
 	def test_a_number_or_query_text_from_the_model_is_refused(self):
 		for extra in ({"value": "999999"}, {"sql": "SELECT SUM(grand_total) FROM tabSales"}):
@@ -313,7 +376,12 @@ class NoReportTest(unittest.TestCase):
 
 	def test_report_without_the_value_column_gives_no_number(self):
 		broken = rq.parse_declaration(
-			{"report": STOCK, "description": "Stock value.", "value_field": "stock_value"}
+			{
+				"report": STOCK,
+				"description": "Stock value.",
+				"value_field": "stock_value",
+				"no_total_row": True,
+			}
 		)
 		model = FakeModel({"kind": "report", "language": "tr", "report": STOCK, "period": "this_month"})
 		routed = rq.ReportQuestionRouter(model, [broken], FakeSource(), lambda: TODAY, translate).route(
@@ -374,6 +442,7 @@ class DeclarationAndPeriodTest(unittest.TestCase):
 			{"report": SALES, "description": "x", "value_field": "grand_total", "filters": ["from_date"]},
 			{"report": SALES, "description": "", "value_field": "grand_total"},
 			{"report": SALES, "description": "x", "value_field": "SUM(x)"},
+			{"report": SALES, "description": "x", "value_field": "grand_total", "no_total_row": "yes"},
 		):
 			with self.subTest(raw=raw), self.assertRaises(rq.InvalidDeclarationError):
 				rq.parse_declaration(raw)
@@ -444,11 +513,28 @@ class FigureRulesTest(unittest.TestCase):
 		self.assertEqual({"status": "no_report"}, self.route([CURRENCY, AMOUNT], parent_only)["report"])
 
 	def test_declared_leaf_rows_of_a_tree_are_added_up_once(self):
-		leaves = rq.parse_declaration(
-			{"report": SALES, "description": "Sales tree.", "value_field": "grand_total", "leaf_rows": True}
-		)
+		leaves = _declared(SALES, "Sales tree.", "grand_total", leaf_rows=True)
 		routed = self.route([CURRENCY, AMOUNT], TREE_ROWS, catalog=[leaves])
 		self.assertEqual("15", routed["report"]["value"])
+
+	def test_report_without_declared_no_total_row_is_refused(self):
+		undeclared = rq.parse_declaration(
+			{"report": SALES, "description": "Sales with own total.", "value_field": "grand_total"}
+		)
+		model = FakeModel(LAST_MONTH_SALES)
+		source = TableSource([CURRENCY, AMOUNT], TOTAL_ROWS)
+		routed = rq.ReportQuestionRouter(model, [undeclared], source, lambda: TODAY, translate).route(
+			QUESTION
+		)
+		self.assertEqual({"status": "no_report"}, routed["report"])
+		self.assertEqual([], source.runs)
+		self.assertNotIn(SALES, model.calls[0][0][0]["content"])
+
+	def test_real_zero_row_remains_answered_zero(self):
+		routed = self.route([CURRENCY, AMOUNT], [{"currency": "TRY", "grand_total": 0}])
+		self.assertEqual("answered", routed["report"]["status"])
+		self.assertEqual("0", routed["report"]["value"])
+		self.assertEqual("TRY", routed["report"]["currency"])
 
 	def test_empty_company_scope_is_refused_instead_of_zero(self):
 		routed = self.route([CURRENCY, AMOUNT], [], companies=())
@@ -539,6 +625,44 @@ TOTAL_ROWS = [
 ]
 
 
+COMPANY_COLUMN = {"fieldname": "company", "label": "Company", "fieldtype": "Link", "options": "Company"}
+
+
+def _field(fieldname, fieldtype, options):
+	return SimpleNamespace(fieldname=fieldname, fieldtype=fieldtype, options=options)
+
+
+DEFAULT_METAS = {
+	"Sales Invoice": [
+		_field("company", "Link", "Company"),
+		_field("customer_group", "Link", "Customer Group"),
+		_field("items", "Table", "Sales Invoice Item"),
+	],
+	"Sales Invoice Item": [_field("warehouse", "Link", "Warehouse")],
+	"Warehouse": [_field("company", "Link", "Company")],
+}
+DEFAULT_RECORDS = {
+	(doctype, name): SimpleNamespace(doctype=doctype, name=name, **extra)
+	for doctype, name, extra in (
+		("Company", "Demo TR", {}),
+		("Company", "Demo Export", {}),
+		("Company", "Other Co", {}),
+		("Customer Group", "Retail", {}),
+		("Customer Group", "Wholesale", {}),
+		("Customer Group", "Secret Group", {}),
+		("Warehouse", "WH-TR", {"company": "Demo TR"}),
+		("Warehouse", "WH-Other", {"company": "Other Co"}),
+	)
+}
+DENIED_RECORDS = {("Customer Group", "Secret Group"), ("Company", "Stale Co")}
+
+
+def fake_meta(fields):
+	by_name = {field.fieldname: field for field in fields}
+	tables = [field for field in fields if field.fieldtype == "Table"]
+	return SimpleNamespace(fields=list(fields), get_field=by_name.get, get_table_fields=lambda: list(tables))
+
+
 class FakeFrappe(types.ModuleType):
 	"""Stands in for `frappe`. It reads the declared reports from `declared_hooks`."""
 
@@ -554,12 +678,26 @@ def fake_frappe(hooks=(), conf=None):
 	frappe = FakeFrappe(hooks)
 	frappe.PermissionError = type("PermissionError", (Exception,), {})
 	frappe.ValidationError = type("ValidationError", (Exception,), {})
+	frappe.DoesNotExistError = type("DoesNotExistError", (frappe.ValidationError,), {})
 	frappe.flags = SimpleNamespace(mute_messages=False)
 	frappe.session = SimpleNamespace(user=MEMBER)
 	frappe.local = SimpleNamespace(lang="tr")
 	frappe.conf = conf or {}
 	frappe._ = lambda message, lang=None, context=None: message
 	frappe.format_value = lambda number, df: str(number)
+	frappe.get_meta = lambda doctype: fake_meta(DEFAULT_METAS.get(doctype, ()))
+
+	def get_doc(doctype, name):
+		if (doctype, name) not in DEFAULT_RECORDS:
+			raise frappe.DoesNotExistError(f"{doctype} {name}")
+		return DEFAULT_RECORDS[(doctype, name)]
+
+	def has_permission(doctype, ptype="read", doc=None, user=None):
+		target = getattr(doc, "name", doc)
+		return (doctype, target) not in DENIED_RECORDS
+
+	frappe.get_doc = get_doc
+	frappe.has_permission = has_permission
 	frappe_utils = types.ModuleType("frappe.utils")
 	frappe_utils.getdate = lambda: TODAY
 	frappe.utils = frappe_utils
@@ -586,35 +724,42 @@ def fake_module(name, **members):
 
 
 class FakeRunner:
-	def __init__(self, report):
+	def __init__(self, report, allowed_companies=None):
 		self.report = report
+		self.allowed_companies = None if allowed_companies is None else set(allowed_companies)
 
 	def check(self, user, report_name):
 		return self.report
 
 	def narrow(self, user, report, columns, rows):
-		return list(rows)
+		if self.allowed_companies is None or user == "Administrator":
+			return list(rows)
+		return [row for row in rows if row.get("company") in self.allowed_companies]
 
 
 class FakeAccessApi:
 	def __init__(self, output, companies=("Demo TR",), error=None):
 		self.output, self.companies, self.error = output, companies, error
+		self.calls = []
 
 	def execute_panel_report(self, report_name, filters):
+		self.calls.append((report_name, dict(filters)))
 		if self.error:
 			raise self.error
 		return self.output
 
 	def panel_report_companies(self, user, columns):
-		return self.companies
+		return None if user == "Administrator" else self.companies
 
 
-def site_source(report, output, errors=None, **api):
+def site_source(
+	report, output, errors=None, user=MEMBER, allowed_companies=None, blocked=frozenset(), api=None, **api_kw
+):
 	return rq.SiteReportSource(
-		MEMBER,
-		panel_runner=FakeRunner(report),
-		access_api=FakeAccessApi(output, **api),
-		blocked_doctypes=frozenset(),
+		user,
+		panel_runner=FakeRunner(report, allowed_companies),
+		access_api=api or FakeAccessApi(output, **api_kw),
+		blocked_doctypes=blocked,
 		column_guard=lambda report, columns, value_field: None,
 		log_error=(errors if errors is not None else []).append,
 	)
@@ -628,8 +773,8 @@ class SiteReportSourceTest(unittest.TestCase):
 		stack.enter_context(site_modules())
 		self.addCleanup(stack.close)
 
-	def output(self, rows, add_total_row=0):
-		return {"columns": [CURRENCY, AMOUNT], "result": rows, "add_total_row": add_total_row}
+	def output(self, rows, add_total_row=0, **extra):
+		return {"columns": [CURRENCY, AMOUNT], "result": rows, "add_total_row": add_total_row, **extra}
 
 	def test_custom_report_is_refused(self):
 		source = site_source(
@@ -646,6 +791,24 @@ class SiteReportSourceTest(unittest.TestCase):
 		_columns, rows, _companies = site_source(with_flag, self.output(TOTAL_ROWS[:2])).run(CATALOG[0], {})
 		self.assertEqual(TOTAL_ROWS[:2], rows)
 
+	def test_undeclared_or_report_written_total_row_is_refused(self):
+		undeclared = rq.parse_declaration(
+			{"report": SALES, "description": "Sales.", "value_field": "grand_total"}
+		)
+		api = FakeAccessApi(self.output(TOTAL_ROWS))
+		source = site_source(REPORT, None, api=api)
+		self.assertFalse(source.may_run(undeclared))
+		with self.assertRaises(rq.ReportRefusedError):
+			source.run(undeclared, {})
+		self.assertEqual([], api.calls)
+
+		for output in (
+			self.output(TOTAL_ROWS, skip_total_row=1),
+			self.output([*TOTAL_ROWS[:2], {**TOTAL_ROWS[2], "is_total_row": 1}]),
+		):
+			with self.subTest(output=output), self.assertRaises(rq.ReportRefusedError):
+				site_source(REPORT, output).run(CATALOG[0], {})
+
 	def test_unexpected_report_error_is_logged_by_type_and_refused(self):
 		errors = []
 		source = site_source(REPORT, {}, errors, error=KeyError("customer secret"))
@@ -656,8 +819,92 @@ class SiteReportSourceTest(unittest.TestCase):
 	def test_company_scope_of_the_run(self):
 		_columns, _rows, companies = site_source(REPORT, self.output(TOTAL_ROWS[:2])).run(CATALOG[0], {})
 		self.assertEqual(("Demo TR",), companies)
+		api = FakeAccessApi(self.output(TOTAL_ROWS[:2]), companies=[])
+		empty_source = site_source(REPORT, None, api=api)
+		self.assertFalse(empty_source.may_run(CATALOG[0]))
 		with self.assertRaises(rq.ReportRefusedError):
-			site_source(REPORT, self.output(TOTAL_ROWS[:2]), companies=[]).run(CATALOG[0], {})
+			empty_source.run(CATALOG[0], {})
+		self.assertEqual([], api.calls)
+
+	def test_link_and_company_filters_are_checked_before_the_report_runs(self):
+		entry = _declared(
+			SALES,
+			"Sales.",
+			"grand_total",
+			filters=["customer_group", "warehouse", "company", "unknown_filter"],
+		)
+		for bad_filters, blocked in (
+			({"customer_group": "Retial"}, frozenset()),
+			({"customer_group": "Secret Group"}, frozenset()),
+			({"warehouse": "WH-Other"}, frozenset()),
+			({"company": "Other Co"}, frozenset()),
+			({"company": "Missing Co"}, frozenset()),
+			({"unknown_filter": "x"}, frozenset()),
+			({"customer_group": "Retail"}, frozenset({"Customer Group"})),
+		):
+			with self.subTest(bad_filters=bad_filters, blocked=blocked):
+				api = FakeAccessApi(self.output([]))
+				source = site_source(REPORT, None, blocked=blocked, api=api)
+				choice = {**LAST_MONTH_SALES, "filters": bad_filters}
+				routed = rq.ReportQuestionRouter(
+					FakeModel(choice), [entry], source, lambda: TODAY, translate, turkish_number
+				).route(QUESTION)
+				self.assertEqual({"status": "no_report"}, routed["report"])
+				self.assertEqual([], api.calls)
+				self.assertNotIn("0,00", routed["answer"])
+
+	def test_only_covered_companies_are_reported(self):
+		entry = _declared(SALES, "Sales.", "grand_total", filters=["company", "warehouse"])
+		rows = [
+			{"company": "Demo TR", "currency": "TRY", "grand_total": 100},
+			{"company": "Demo Export", "currency": "TRY", "grand_total": 250},
+		]
+		report_out = {"columns": [COMPANY_COLUMN, CURRENCY, AMOUNT], "result": rows, "add_total_row": 0}
+		scope = ("Demo TR", "Demo Export", "Stale Co")
+
+		unfiltered = site_source(
+			REPORT, report_out, companies=scope, allowed_companies=("Demo TR", "Demo Export")
+		)
+		_columns, kept, companies = unfiltered.run(entry, {})
+		self.assertEqual(["Demo TR", "Demo Export"], list(companies))
+		self.assertEqual(2, len(kept))
+
+		for chosen in ({"company": "Demo TR"}, {"warehouse": "WH-TR"}):
+			with self.subTest(chosen=chosen):
+				filtered = site_source(
+					REPORT, report_out, companies=scope, allowed_companies=("Demo TR", "Demo Export")
+				)
+				choice = {**LAST_MONTH_SALES, "filters": chosen}
+				routed = rq.ReportQuestionRouter(
+					FakeModel(choice), [entry], filtered, lambda: TODAY, translate, turkish_number
+				).route("Geçen ay Demo TR'de ne kadar sattık?")
+				self.assertEqual("100", routed["report"]["value"])
+				self.assertEqual(["Demo TR"], routed["report"]["companies"])
+				self.assertTrue(routed["answer"].endswith("Şirketler: Demo TR."))
+
+		admin = site_source(REPORT, report_out, user="Administrator", companies=None)
+		_columns, admin_rows, admin_companies = admin.run(entry, {"company": "Demo TR"})
+		self.assertEqual(["Demo TR"], admin_companies)
+		self.assertEqual([rows[0]], admin_rows)
+
+	def test_leaf_rows_are_selected_before_company_narrowing(self):
+		entry = _declared(SALES, "Sales tree.", "grand_total", leaf_rows=True)
+		tree_rows = [
+			{"account": "Sales", "indent": 0, "company": "Demo TR", "grand_total": 30, "currency": "TRY"},
+			{"account": "Retail", "indent": 1, "company": "Demo TR", "grand_total": 10, "currency": "TRY"},
+			{"account": "Export", "indent": 1, "company": "Demo TR", "grand_total": 20, "currency": "TRY"},
+			{"account": "Foreign", "indent": 2, "company": "Other Co", "grand_total": 15, "currency": "TRY"},
+			{"account": "Direct", "indent": 2, "company": "Demo TR", "grand_total": 5, "currency": "TRY"},
+		]
+		only_other_child = tree_rows[:4]
+		for rows, expected in ((only_other_child, "10"), (tree_rows, "15")):
+			with self.subTest(expected=expected):
+				report_out = {"columns": [COMPANY_COLUMN, CURRENCY, AMOUNT], "result": rows}
+				source = site_source(REPORT, report_out, allowed_companies=("Demo TR",))
+				routed = rq.ReportQuestionRouter(
+					FakeModel(LAST_MONTH_SALES), [entry], source, lambda: TODAY, translate
+				).route(QUESTION)
+				self.assertEqual(expected, routed["report"]["value"])
 
 
 class SiteEntryTest(unittest.TestCase):
@@ -679,7 +926,7 @@ class SiteEntryTest(unittest.TestCase):
 		logged = []
 		errors = fake_module("errors", log_tool_error=lambda tool, error: logged.append(type(error).__name__))
 		hooks = [
-			{"report": SALES, "description": "Sales.", "value_field": "grand_total"},
+			{"report": SALES, "description": "Sales.", "value_field": "grand_total", "no_total_row": True},
 			{"report": "Broken"},
 		]
 		model = FakeModel(LAST_MONTH_SALES)

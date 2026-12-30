@@ -2488,6 +2488,7 @@ The page or record was not found.,Sayfa veya kayıt bulunamadı.,platform_core.a
 {0}: {1}. Source report: {2}. Period: {3} to {4}. Filters: {5}. Companies: {6}.,{0}: {1}. Kaynak rapor: {2}. Dönem: {3} - {4}. Süzgeçler: {5}. Şirketler: {6}.,platform_core.ai
 not limited to a company,şirketle sınırlı değil,platform_core.ai
 none,yok,platform_core.ai
+no records found,kayıt bulunamadı,platform_core.ai
 "No report you may run answers this question, so no figure is given. Ask your administrator for a report that covers it.",Bu soruyu yanıtlayan ve çalıştırabileceğiniz bir rapor yok. Bu yüzden sayı verilmedi. Bunu kapsayan bir rapor için yöneticinize başvurun.,platform_core.ai
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status

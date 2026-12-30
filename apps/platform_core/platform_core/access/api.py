@@ -39,6 +39,23 @@ def panel_report_companies(user: str, columns: list) -> list[str] | None:
 	return list(dict.fromkeys(panel_reports.user_companies(user)))
 
 
+def user_report_companies(user: str) -> list[str] | None:
+	"""The companies assigned to the user for reports, or None for Administrator."""
+	if user == "Administrator":
+		return None
+	return list(dict.fromkeys(panel_reports.user_companies(user)))
+
+
+def report_company_bound(doctype: str | None) -> bool:
+	"""Whether `doctype` belongs to a Company (`panel_reports.company_bound`)."""
+	return panel_reports.company_bound(doctype)
+
+
+def narrow_report_companies(columns: list, rows: list, companies: set[str] | list[str]) -> list:
+	"""Keep only the rows of `companies` when `columns` shows a company."""
+	return panel_reports.CompanyScope(companies).rows(columns, rows)
+
+
 def execute_panel_report(report_name: str, filters: dict) -> dict:
 	"""Run a report through Frappe after `panel_report_runner().check` allowed it."""
 	return panel_reports.execute_report(report_name, filters)
