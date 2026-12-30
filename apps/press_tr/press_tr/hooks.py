@@ -94,6 +94,8 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 	# CC-P218: the suspension and archival periods in "Press Settings".
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	# CC-P358: the isolation tier of each "Site".
+	"press_tr.isolation_tier.sync_site_fields",
 	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
@@ -107,6 +109,7 @@ after_migrate = [
 	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	"press_tr.isolation_tier.sync_site_fields",
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
@@ -331,7 +334,11 @@ doc_events = {
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
 	# CC-P189: a saved Active site, or a saved settings job, ends the company site setup request.
 	"Site": {
-		"validate": "press_tr.backup_keys.validate_site_keys",
+		# CC-P358: a blank isolation tier is tier 1.
+		"validate": [
+			"press_tr.backup_keys.validate_site_keys",
+			"press_tr.isolation_tier.validate_site_tier",
+		],
 		"on_update": [
 			"press_tr.setup_wizard.start_setup_wizard",
 			"press_tr.site_setup.settle_site_setup",
