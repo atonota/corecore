@@ -318,6 +318,7 @@ class OrganizationClosureTest(unittest.TestCase):
 		)
 		modules.start()
 		self.addCleanup(modules.stop)
+		load("press_tr.press_identity.closure_periods", APP / "press_identity" / "closure_periods.py")
 		self.closure = load(
 			"press_tr.press_identity.organization_closure", APP / "press_identity" / "organization_closure.py"
 		)

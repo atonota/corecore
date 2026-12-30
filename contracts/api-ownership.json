@@ -2258,6 +2258,30 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.party_address.get_preferred_addresses",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.party_address.update_shipping_address",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.data_protection.country_rule",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/data_protection.py",
@@ -3549,6 +3573,18 @@
       "version": "0.1.0",
       "methods": [
         "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr_finance.api.e_document.retry_e_documents",
+      "app": "press_tr_finance",
+      "file": "apps/press_tr_finance/press_tr_finance/api/e_document.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
         "POST"
       ],
       "access": "authenticated"

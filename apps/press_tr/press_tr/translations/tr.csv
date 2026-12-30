@@ -581,8 +581,15 @@ Legal Hold,Yasal Koruma,PTR Organization Closure
 Keep the data beyond the deletion date for legal reasons.,Yasal nedenlerle verileri silme gününden sonra da saklayın.,PTR Organization Closure
 Pending Backups,Bekleyen Yedekler,PTR Organization Closure
 Sites awaiting offsite backup verification.,Bu sitelerin dış depodaki yedekleri doğrulama bekliyor.,PTR Organization Closure
-Organization Closure Retention (Days),Kurum Kapandıktan Sonra Saklama Süresi (Gün),Press Settings
-Set a positive closure retention period.,Kapanış için sıfırdan büyük bir saklama süresi girin.,press_tr
+Closure Withdrawal Period (Days),Kapanıştan Vazgeçme Süresi (Gün),Press Settings
+"Days after an organization closes in which the customer may withdraw the closure and download its data. Access stops at closure. Today the sites are still archived at closure, as soon as their offsite backup is verified.","Kurum kapandıktan sonra müşterinin kapanıştan vazgeçebileceği ve verisini indirebileceği gün sayısı. Erişim kapanışta durur. Bugün siteler, dış yedekleri doğrulanır doğrulanmaz kapanışta arşivlenir.",Press Settings
+Backup Erasure Period (Days),Yedek Silme Süresi (Gün),Press Settings
+Days after the live data is deleted by which the backups of a closed organization are deleted.,Canlı veri silindikten sonra kapanan kurumun yedeklerinin en geç silineceği gün sayısı.,Press Settings
+Enable Real Tenant Erasure,Gerçek Kiracı Silmeyi Aç,Press Settings
+"Off by default. While it is off no closed tenant is erased, also not by hand. It can be turned on only when three parts work: the customer can withdraw a closure, the company admin can download the site backup, and the customer gets an email when the backups are deleted. The published contract keeps backups at least six months. Keep this off until the new contract text with the 180 day backup period is published.","Varsayılan olarak kapalıdır. Kapalıyken kapanan kiracı silinmez, elle de silinmez. Ayar yalnız üç parça çalışınca açılabilir: müşteri kapanıştan vazgeçebilir, şirket yöneticisi site yedeğini indirebilir ve yedekler silinince müşteriye e-posta gider. Yayındaki sözleşme yedekleri en az altı ay saklar. 180 günlük yedek süresini yazan yeni sözleşme metni yayına girene kadar bu ayarı kapalı tutun.",Press Settings
+Set a positive closure period.,Kapanış için sıfırdan büyük bir süre girin.,press_tr
+Real tenant erasure is turned off in Press Settings. Nothing was erased.,Press ayarlarında gerçek kiracı silme kapalıdır. Hiçbir şey silinmedi.,press_tr
+Real tenant erasure cannot be turned on yet. Missing: {0}.,Gerçek kiracı silme henüz açılamaz. Eksik parçalar: {0}.,press_tr
 Team,Takım,PTR Organization Closure
 Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organization Closure
 Organization ID,Kurum Kimliği,PTR Organization Closure
@@ -928,7 +935,7 @@ Name of the PTR Organization Closure record to erase.,Silinecek “PTR Organizat
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Silme sonucu. Hiçbir şey silinmediyse `erased` yanlış olur ve neden yazılır.,press_tr.openapi
 Name of the signed PTR Tenant Erasure record.,İmzalı “PTR Tenant Erasure” kaydının adı.,press_tr.openapi
 Why nothing was deleted.,Hiçbir şeyin silinmeme nedeni.,press_tr.openapi
-The caller is not a System Manager.,Çağıran kişi Sistem Yöneticisi değildir.,press_tr.openapi
+"The caller is not a System Manager, or real tenant erasure is turned off in Press Settings. Nothing is erased.",Çağıran kişi Sistem Yöneticisi değildir ya da Press ayarlarında gerçek kiracı silme kapalıdır. Hiçbir şey silinmez.,press_tr.openapi
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Kapanış adı eksiktir, kapanış yoktur, Keycloak yönetici servis hesabı girilmemiştir ya da Keycloak bir isteği reddetmiştir.",press_tr.openapi
 Your card payment did not go through,Kartınızdan ödeme alınamadı,press_tr
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,{1} numaralı fatura için kayıtlı kartınızdan {0} TL alamadık. Ödemeyi yeniden deneyeceğiz. Ödemeyi fatura sayfasından da yapabilirsiniz.,press_tr
@@ -1047,6 +1054,10 @@ Sites whose team got the warning e-mail in this run.,Takımı bu çalıştırmad
 Sites whose warning could not be sent. The next run tries again.,Uyarısı gönderilemeyen sitelerdir. Sonraki çalıştırma uyarıyı yeniden dener.,press_tr.openapi
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
 You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
+"The isolation tier must be 1, 2 or 3.","Yalıtım kademesi 1, 2 ya da 3 olmalıdır.",press_tr
+Only an operator can change the requested isolation tier.,İstenen yalıtım kademesini yalnız operatör değiştirebilir.,press_tr
+Requested Isolation Tier,İstenen Yalıtım Kademesi,Site
+"The isolation tier requested for this site. Only an operator changes it. 1: shared bench. 2: own bench, own database user and own encryption key. 3: own server, own network and own secrets. New sites start at tier 1.","Bu site için istenen yalıtım kademesidir. Kademeyi yalnız operatör değiştirir. 1: Paylaşımlı bench. 2: Ayrı bench, ayrı veritabanı kullanıcısı ve ayrı şifreleme anahtarı. 3: Ayrı sunucu, ayrı ağ ve ayrı sırlar. Yeni site 1. kademeyle başlar.",Site
 Support Scope,Destek kapsamı,Support Access
 Single customer-consented support capability requested for this record.,Bu kayıt için müşteri rızasıyla istenen tekil destek kapsamı.,Support Access
 Status: Outage,Durum: Kesinti,press_tr.announcement

@@ -13,7 +13,7 @@ class ClosureArchiveTest(unittest.TestCase):
 	setUp = base.OrganizationClosureTest.setUp
 	close_event = base.OrganizationClosureTest.close_event
 
-	def start(self, days=30):
+	def start(self, days=180):
 		self.jobs = []
 		self.sites = {}
 		self.backups = {}
@@ -26,7 +26,8 @@ class ClosureArchiveTest(unittest.TestCase):
 				name=name, team=team, status="Active", backup=Mock(return_value=backup), archive=Mock()
 			)
 		f = self.framework
-		f.db.get_single_value = lambda dt, field: days
+		periods = {"custom_ptr_closure_withdrawal_days": 32, "custom_ptr_backup_erasure_days": days}
+		f.db.get_single_value = lambda dt, field: periods[field]
 		f.log_error = Mock()
 		f.set_user = lambda user: setattr(f.session, "user", user)
 		f.enqueue = lambda method, enqueue_after_commit, **kw: self.jobs.append((method, kw))
@@ -78,14 +79,14 @@ class ClosureArchiveTest(unittest.TestCase):
 
 	def test_deletion_date_uses_press_setting(self):
 		self.start()
-		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=30))
+		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 180))
 		self.assertFalse(self.record["legal_hold"])
 
 	def test_custom_retention_survives_duplicate_event(self):
-		self.start(47)
+		self.start(200)
 		self.close_event("org-a")
 		self.drain()
-		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=47))
+		self.assertEqual(self.record["delete_on"], self.press.clock_time.date() + timedelta(days=32 + 200))
 		self.sites["a.test"].backup.assert_called_once()
 
 	def test_failed_backup_is_logged_without_archiving(self):
