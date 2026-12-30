@@ -561,8 +561,6 @@ Deletion Date,Deletion Date,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,End of the retention period. Closure does not delete data.,PTR Organization Closure,needs_review
 Pending Backups,Pending Backups,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Sites awaiting offsite backup verification.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Organisation Closure Retention (Days),Press Settings,needs_review
-Set a positive closure retention period.,Set a positive closure retention period.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Press team of the closed organisation.,PTR Organization Closure,needs_review
 Organization ID,Organisation ID,PTR Organization Closure,needs_review
@@ -885,7 +883,6 @@ Name of the PTR Organization Closure record to erase.,Name of the PTR Organisati
 The erasure result. Erased is false and a reason is given when nothing was deleted.,The erasure result. Erased is false and a reason is given when nothing was deleted.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Name of the signed PTR Tenant Erasure record.,press_tr.openapi,needs_review
 Why nothing was deleted.,Why nothing was deleted.,press_tr.openapi,needs_review
-The caller is not a System Manager.,The caller is not a System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.",press_tr.openapi,needs_review
 Your card payment did not go through,Your card payment did not go through,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,press_tr,needs_review
