@@ -623,7 +623,6 @@ class CcP363TrialSite:
 
 		api_pkg = _make_module("platform_core.api")
 		api_pkg.__path__ = [str(APP_ROOT / "platform_core" / "api")]
-
 		modules.update(
 			{
 				"platform_core.api": api_pkg,
