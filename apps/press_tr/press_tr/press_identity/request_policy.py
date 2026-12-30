@@ -37,6 +37,9 @@ GUEST_METHODS = (
 	# CC-P212: the operations site writes an e-invoice result over the private network. The HMAC
 	# signature over the timestamp and the raw body is checked before any record is read.
 	"press_tr.api.billing.record_e_invoice_result",
+	# CC-P359: a tenant site starts a credit payment. Press's SaaS site check proves the site, then
+	# the contract acceptance is checked and kept before the payment intent. The method is rate limited.
+	"press_tr.api.site_billing.start_credit_payment",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",
