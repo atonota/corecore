@@ -17,6 +17,7 @@ called. All names and subjects are made up.
 """
 
 import ast
+import hashlib
 import importlib
 import importlib.util
 import sys
@@ -92,13 +93,20 @@ def _load():
 			_=lambda text, context=None: text,
 			PermissionError=ForbiddenError,
 			ValidationError=InvalidError,
+			DuplicateEntryError=type("DuplicateEntryError", (Exception,), {"http_status_code": 409}),
 			AuthenticationError=type("AuthenticationError", (Exception,), {"http_status_code": 401}),
 			DoesNotExistError=type("DoesNotExistError", (Exception,), {"http_status_code": 404}),
 		),
+		"frappe.model": _module("frappe.model"),
+		"frappe.model.document": _module("frappe.model.document", Document=object),
 		"platform_core.identity.site_settings": _site_settings(),
 	}
 	with patch.dict(sys.modules, stand_ins):
-		for name in (MODULE, "platform_core.identity.exceptions"):
+		for name in (
+			MODULE,
+			"platform_core.identity.doctype.plt_terms_version.plt_terms_version",
+			"platform_core.identity.exceptions",
+		):
 			sys.modules.pop(name, None)
 		return importlib.import_module(MODULE)
 
@@ -141,7 +149,12 @@ class TrialSite:
 		self.site = site
 		self.inserted: list[tuple] = []
 		self.locks: list[tuple] = []
-		self.tables = {VERSION: [], ACCEPTANCE: [], LINK: []}
+		self.tables = {
+			VERSION: [],
+			ACCEPTANCE: [],
+			LINK: [],
+			"Company": [Row(name="CC P215 Company", country="TR")],
+		}
 		self.frappe = SimpleNamespace(
 			local=SimpleNamespace(site=site, request=None, form_dict={}, response_headers={}),
 			session=SimpleNamespace(user="Guest", data={}),
@@ -155,9 +168,22 @@ class TrialSite:
 	# Records of the trial site.
 	def publish(self, version: str, terms_id: str = "terms-of-use"):
 		rows = self.tables[VERSION]
-		rows.append(
-			Row(name=f"ver-{len(rows) + 1}", terms_id=terms_id, terms_version=version, creation=len(rows))
-		)
+		for locale in ("tr", "en", "en-GB"):
+			text = f"Sample terms {version} {locale}. Not legal content."
+			digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+			rows.append(
+				Row(
+					name=f"ver-{len(rows) + 1}",
+					terms_id=terms_id,
+					terms_version=version,
+					jurisdiction="TR",
+					locale=locale,
+					document_type="terms_of_use",
+					text=text,
+					text_sha256=digest,
+					creation=len(rows),
+				)
+			)
 
 	def link(self, user: str, subject: str, issuer: str = ISSUER):
 		self.tables[LINK].append(Row(user=user, subject=subject, issuer=issuer))
@@ -197,14 +223,20 @@ class TrialSite:
 			if isinstance(wanted, tuple) and wanted[0] == "in":
 				if row.get(field) not in wanted[1]:
 					return False
+			elif isinstance(wanted, tuple) and wanted[0] == "is":
+				if bool(row.get(field)) != (wanted[1] == "set"):
+					return False
 			elif row.get(field) != wanted:
 				return False
 		return True
 
 	def _rows(self, doctype, filters):
+		if doctype == "DocType":
+			name = filters.get("name") if isinstance(filters, dict) else filters
+			return [Row(name=name)] if name in self.tables else []
 		if isinstance(filters, str):
 			filters = {"name": filters}
-		return [row for row in self.tables[doctype] if self._matches(row, filters)]
+		return [row for row in self.tables.get(doctype, []) if self._matches(row, filters)]
 
 	def _get_all(self, doctype, filters=None, fields=None, pluck=None, order_by=None, limit=None, **_options):
 		rows = self._rows(doctype, filters)
@@ -299,7 +331,18 @@ class TestCCP215AcceptCurrentTerms(SiteTest):
 		self.assertFalse(body["required"])
 		self.assertEqual(len(site.acceptances()), 1)
 		self.assertEqual(site.inserted, [(ACCEPTANCE, True)])
-		self.assertIn((VERSION, (("terms_id", "terms-of-use"), ("terms_version", "2026-12-01"))), site.locks)
+		self.assertIn(
+			(
+				VERSION,
+				(
+					("jurisdiction", "TR"),
+					("locale", "tr"),
+					("terms_id", "terms-of-use"),
+					("terms_version", "2026-12-01"),
+				),
+			),
+			site.locks,
+		)
 
 		self.assertEqual(site.request(PANEL_DATA), (200, {"ok": True}))
 		self.assertEqual(site.request("/panel/records")[0], 200)
