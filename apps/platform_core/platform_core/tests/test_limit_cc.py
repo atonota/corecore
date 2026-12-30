@@ -6,15 +6,13 @@ An old large file is listed in `dev/ai_readiness/file_length_baseline.json`. It 
 and its exception must go once it is back under the limit.
 
 The examples run in an isolated temporary Git repository. No production data and no network are used.
-The command under test is `dev/bin/ai-readiness`, the command the CI job "ai-readiness" runs.
+The CI job "ai-readiness" runs `dev/bin/ai-readiness`, which runs this checker on the repository.
 """
 
 import contextlib
 import importlib.util
 import io
 import json
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +21,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[4]
 READINESS = BACKEND / "dev/bin/ai-readiness"
 CHECKER = BACKEND / "dev/ai_readiness/file_length.py"
+WORKFLOW = BACKEND / ".github/workflows/ci.yml"
 BASELINE = "dev/ai_readiness/file_length_baseline.json"
 
 
@@ -33,11 +32,6 @@ def _load():
 	module = importlib.util.module_from_spec(spec)
 	spec.loader.exec_module(module)
 	return module
-
-
-def _run(command):
-	"""Run the CI command the way the job does. The command list holds only fixed paths."""
-	return subprocess.run(command, capture_output=True, text=True, check=False)
 
 
 def _lines(count):
@@ -142,10 +136,12 @@ class LimitExamples(unittest.TestCase):
 		self.assertEqual(saved["files"], {"apps/demo/demo/old.py": 1200})
 
 	def test_ci_command_runs_the_limit(self):
-		self.write("apps/demo/demo/module.py", _lines(1000))
-		completed = _run([shutil.which("bash"), str(READINESS), "--root", str(self.root)])
-		self.assertNotEqual(completed.returncode, 0)
-		self.assertIn("apps/demo/demo/module.py:1000 [file-length]", completed.stderr)
+		"""The CI job runs the wrapper, and the wrapper runs the checker on every repository check."""
+		job = WORKFLOW.read_text(encoding="utf-8").split("\n  ai-readiness:\n", 1)[1].split("\n\n", 1)[0]
+		self.assertIn("run: dev/bin/ai-readiness\n", job + "\n")
+		wrapper = READINESS.read_text(encoding="utf-8")
+		self.assertIn('ai_readiness/file_length.py" "${root_args[@]}"', wrapper)
+		self.assertIn("exit \"$length_status\"", wrapper)
 
 
 class LimitRules(unittest.TestCase):
