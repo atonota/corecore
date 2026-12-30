@@ -1,8 +1,9 @@
-"""A terms acceptance keeps the terms version and the shown language (AJA-1781, AJA-1733).
+"""A terms acceptance keeps the terms version, company country, shown language and digest (AJA-1781, CC-P294).
 
-The record shape is `contracts/terms_acceptance.schema.json` (AJA-1776). A new acceptance writes a
-new record. An old record is never changed or deleted. The record keeps the language of the text
-on the screen, not the account language of the user.
+The record shape is `contracts/terms_acceptance.schema.json` (AJA-1776, CC-P294). A new acceptance
+writes a new record. An old record is never changed or deleted. The record keeps the language of
+the text on the screen, not the account language of the user, and reads the country from the
+company record.
 """
 
 import json
@@ -13,6 +14,7 @@ from frappe.tests import IntegrationTestCase
 from platform_core.identity import terms_acceptance
 from platform_core.identity.terms_acceptance import (
 	ACCEPTANCE_DOCTYPE,
+	COMPANY_DOCTYPE,
 	VERSION_DOCTYPE,
 	TermsAcceptanceRefused,
 	accept,
@@ -22,6 +24,32 @@ from platform_core.identity.terms_acceptance import (
 
 TERMS = "test-terms-of-use"
 SUBJECT = "00000000-0000-4000-8000-000000000781"
+COUNTRY = "TR"
+TEST_COMPANY = "Terms Test Company"
+
+
+def ensure_test_company() -> None:
+	if not frappe.db.exists(COMPANY_DOCTYPE, TEST_COMPANY):
+		company = frappe.get_doc(
+			doctype=COMPANY_DOCTYPE,
+			company_name=TEST_COMPANY,
+			abbr="TTC",
+			default_currency="TRY",
+			country="Türkiye",
+		)
+		company.name = TEST_COMPANY
+		company.db_insert()
+
+
+def publish(version, locale):
+	return publish_version(
+		TERMS,
+		version,
+		jurisdiction=COUNTRY,
+		locale=locale,
+		document_type="terms_of_use",
+		text=f"Sample terms {version} {locale}. Not legal content.",
+	)
 
 
 class TestTermsAcceptance(IntegrationTestCase):
@@ -30,9 +58,15 @@ class TestTermsAcceptance(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.lang = frappe.local.lang
 		self.addCleanup(setattr, frappe.local, "lang", self.lang)
+		self._old_default_company = frappe.db.get_default(COMPANY_DOCTYPE)
+		ensure_test_company()
+		frappe.db.set_default(COMPANY_DOCTYPE, TEST_COMPANY)
+		self.addCleanup(frappe.db.set_default, COMPANY_DOCTYPE, self._old_default_company)
+		self.addCleanup(frappe.db.delete, COMPANY_DOCTYPE, {"name": TEST_COMPANY})
 		frappe.db.delete(ACCEPTANCE_DOCTYPE, {"terms_id": TERMS})
 		frappe.db.delete(VERSION_DOCTYPE, {"terms_id": TERMS})
-		publish_version(TERMS, "2026-11-01")
+		for locale in ("tr", "en", "en-GB"):
+			publish("2026-11-01", locale)
 
 	def count(self):
 		return frappe.db.count(ACCEPTANCE_DOCTYPE, {"terms_id": TERMS})
@@ -44,6 +78,7 @@ class TestTermsAcceptance(IntegrationTestCase):
 
 		saved = record(row.name)
 		self.assertEqual(saved["shown_locale"], "tr")
+		self.assertEqual(saved["jurisdiction"], COUNTRY)
 		self.assertEqual(saved["terms_version"], "2026-11-01")
 		self.assertEqual(saved["terms_id"], TERMS)
 		self.assertEqual(saved["user"], SUBJECT)
@@ -57,7 +92,7 @@ class TestTermsAcceptance(IntegrationTestCase):
 
 	def test_old_acceptance_keeps_old_version_after_new_version(self):
 		old = accept(TERMS, "2026-11-01", "en", SUBJECT)
-		publish_version(TERMS, "2026-12-01")
+		publish("2026-12-01", "tr")
 		new = accept(TERMS, "2026-12-01", "tr", SUBJECT)
 
 		self.assertEqual(self.count(), 2)

@@ -13,3 +13,4 @@ platform_core.patches.add_reseller_link_list_index
 platform_core.patches.ensure_active_membership_unique
 platform_core.patches.backfill_membership_ended_on
 platform_core.patches.text_gateway_links
+platform_core.patches.backfill_terms_jurisdiction
