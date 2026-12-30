@@ -96,6 +96,8 @@ class FakeCustomizationUpgradePort:
 		self.adopted_standard_fields = set(adopted_standard_fields or set())
 		self.snapshots: dict[str, dict] = {}
 		self.deleted_duplicates: list[tuple[str, str]] = []
+		self.live_setters: dict[tuple[str, str], dict] = {}
+		self.standard_doctypes: set[str] = set()
 
 	def site_name(self) -> str:
 		"""Return the synthetic tenant site host name."""
@@ -122,22 +124,28 @@ class FakeCustomizationUpgradePort:
 		"""Store the pre-upgrade customization snapshot keyed by site."""
 		self.snapshots[self._site] = copy.deepcopy(snapshot)
 
-	def pop_snapshot(self) -> dict | None:
-		"""Remove and return the stored pre-upgrade snapshot for this site."""
-		return self.snapshots.pop(self._site, None)
+	def load_snapshot(self) -> dict | None:
+		"""Return the unfinished snapshot of this site, or None."""
+		return copy.deepcopy(self.snapshots.get(self._site))
+
+	def clear_snapshot(self) -> None:
+		"""Delete the snapshot of this site after a successful restore."""
+		self.snapshots.pop(self._site, None)
+
+	def field_setters(self, doctype: str, fieldname: str) -> dict:
+		"""Return the stored type, options and length setters of one field."""
+		return dict(self.live_setters.get((doctype, fieldname), {}))
+
+	def file_backed_doctypes(self, target_doctypes: set[str]) -> set[str]:
+		"""Return the target types that an application file defines."""
+		return set(target_doctypes) & self.standard_doctypes
 
 	def standard_docfield(self, doctype: str, fieldname: str) -> dict | None:
 		"""Return the standard DocField after schema sync if adopted."""
 		if (doctype, fieldname) not in self.adopted_standard_fields:
 			return None
-		return next(
-			(
-				dict(row)
-				for row in self.incoming
-				if row["dt"] == doctype and row["fieldname"] == fieldname and row.get("source") == "doctype"
-			),
-			None,
-		)
+		matches = (row for row in self.incoming if (row["dt"], row["fieldname"], row.get("source")) == (doctype, fieldname, "doctype"))
+		return next((dict(row) for row in matches), None)
 
 	def delete_duplicate_custom_field(self, doctype: str, fieldname: str) -> bool:
 		"""Remove a Custom Field row after compatible adoption into a standard DocField."""
@@ -474,6 +482,7 @@ class TrialTenantSite:
 		stack = ExitStack()
 		local = frappe._dict(
 			site=self.name,
+			site_path=str(self.bench.root / "sites" / self.name),
 			lang="en",
 			flags=frappe._dict(mute_messages=True),
 			message_log=[],

@@ -16,8 +16,9 @@ the tenant and names what an upgrade can break. Run it with
 """
 
 from collections import Counter
-import copy
 import json
+import logging
+import os
 from pathlib import Path
 from typing import Protocol
 
@@ -27,6 +28,7 @@ from frappe.utils import cint
 
 from platform_core.access import customization, tenant_admin
 
+_LOG = logging.getLogger(__name__)
 FORMAT = "platform_core.tenant_customizations"
 VERSION = 1
 FIELD_PREFIX = "custom_"
@@ -182,7 +184,11 @@ def _field_problems(row, counts: dict, conflict_targets: set[tuple[str, str]] | 
 	return problems
 
 
-_SNAPSHOT_ATTR = "platform_upgrade_customization_snapshots"
+_SNAPSHOT_FILE = "platform_upgrade_customizations.json"
+# Settings of a Property Setter that decide which stored values a field keeps.
+_SETTER_PROPERTIES = ("fieldtype", "options", "length")
+# Settings a standard field takes over from the tenant field of the same name.
+ADOPTED_PROPERTIES = {"reqd": "Check", "default": "Text", "read_only": "Check", "unique": "Check", "description": "Text"}
 _TEXT_WIDENING: dict[str, frozenset[str]] = {
 	"Data": frozenset({"Small Text", "Text", "Long Text"}),
 	"Small Text": frozenset({"Text", "Long Text"}),
@@ -269,11 +275,20 @@ class CustomizationUpgradePort(Protocol):
 	def incoming_fields(self, target_doctypes: set[str]) -> list[dict]:
 		"""Return incoming application field definitions touching `target_doctypes`."""
 
+	def field_setters(self, doctype: str, fieldname: str) -> dict:
+		"""Return the stored type, options and length Property Setters of one field."""
+
+	def file_backed_doctypes(self, target_doctypes: set[str]) -> set[str]:
+		"""Return the target types an application file defines."""
+
 	def save_snapshot(self, snapshot: dict) -> None:
 		"""Persist the pre-upgrade tenant customization snapshot for the active site."""
 
-	def pop_snapshot(self) -> dict | None:
-		"""Remove and return the pre-upgrade snapshot for the active site, or None."""
+	def load_snapshot(self) -> dict | None:
+		"""Return the unfinished snapshot of the active site, or None."""
+
+	def clear_snapshot(self) -> None:
+		"""Delete the snapshot of the active site after a successful restore."""
 
 	def standard_docfield(self, doctype: str, fieldname: str) -> dict | None:
 		"""Return the standard DocField definition after schema sync, or None."""
@@ -298,15 +313,48 @@ def _incoming_entry(app_name: str, source: str, doctype_name: str, spec: dict) -
 		"options": spec.get("options"),
 		"length": cint(spec.get("length")),
 		"label": spec.get("label"),
-		"type_only": bool(spec.get("type_only")),
 	}
 
 
-def _candidate_against(current_field: dict, candidate: dict) -> dict:
-	"""A `fieldtype` Property Setter changes only the type; the field keeps its options and length."""
-	if not candidate.get("type_only"):
-		return candidate
-	return {**candidate, "options": current_field.get("options"), "length": current_field.get("length")}
+def _setter_entry(app_name: str, source: str, doctype_name: str, setter: dict) -> dict | None:
+	"""One incoming type, options or length Property Setter of a field, or None."""
+	prop = setter.get("property")
+	if (
+		prop not in _SETTER_PROPERTIES
+		or setter.get("doctype_or_field") not in (None, "", "DocField")
+		or not setter.get("field_name")
+		or setter.get("value") in (None, "")
+	):
+		return None
+	setting = cint(setter["value"]) if prop == "length" else str(setter["value"])
+	return {
+		"app": app_name,
+		"source": source,
+		"dt": doctype_name,
+		"fieldname": str(setter["field_name"]),
+		"fieldtype": setting if prop == "fieldtype" else None,
+		"setter": {prop: setting},
+	}
+
+
+def _overrides(candidate: dict) -> dict | None:
+	"""The settings a Property Setter candidate changes, or None for a full field definition."""
+	if candidate.get("setter"):
+		return dict(candidate["setter"])
+	if candidate.get("type_only"):
+		return {"fieldtype": candidate["fieldtype"]}
+	return None
+
+
+def _apply_setters(spec: dict, setters: dict) -> dict:
+	"""Frappe applies Property Setters on top of a field (`Meta.apply_property_setters`)."""
+	merged = {**spec, **{key: setters[key] for key in _SETTER_PROPERTIES if key in setters}}
+	merged["length"] = cint(merged.get("length"))
+	return merged
+
+
+def _same_setting(left: object, right: object) -> bool:
+	return str(left or "").strip() == str(right or "").strip() or (left in (None, "", 0) and right in (None, "", 0))
 
 
 def _read_json(path: Path) -> object:
@@ -352,7 +400,33 @@ class SiteCustomizationSource:
 			"options": getattr(field_meta, "options", None),
 			"length": cint(getattr(field_meta, "length", 0)),
 			"label": getattr(field_meta, "label", None),
+			"is_custom_field": cint(getattr(field_meta, "is_custom_field", 0)),
 		}
+
+	def field_setters(self, doctype: str, fieldname: str) -> dict:
+		"""Return the stored type, options and length Property Setters of one field."""
+		# list-limit: at most one row for each of the three properties of one field.
+		rows = frappe.get_all(
+			"Property Setter",
+			filters={
+				"doctype_or_field": "DocField",
+				"doc_type": doctype,
+				"field_name": fieldname,
+				"property": ("in", list(_SETTER_PROPERTIES)),
+			},
+			fields=["property", "value"],
+		)
+		return {row.property: cint(row.value) if row.property == "length" else row.value for row in rows}
+
+	def file_backed_doctypes(self, target_doctypes: set[str]) -> set[str]:
+		"""Return the target types an application file defines (`custom` is off)."""
+		if not target_doctypes:
+			return set()
+		# list-limit: only the types that hold a tenant field or setting.
+		names = frappe.get_all(
+			"DocType", filters={"name": ("in", sorted(target_doctypes)), "custom": 0}, pluck="name"
+		)
+		return set(names)
 
 	def incoming_fields(self, target_doctypes: set[str]) -> list[dict]:
 		"""Read incoming field definitions for `target_doctypes` from installed apps on disk."""
@@ -371,27 +445,33 @@ class SiteCustomizationSource:
 			self._collect_hook_fields(app_name, target_doctypes, collected)
 		return collected
 
-	def save_snapshot(self, snapshot: dict) -> None:
-		"""Save `snapshot` on `frappe.local` keyed by site so multi-site runs stay isolated."""
-		snapshots = getattr(frappe.local, _SNAPSHOT_ATTR, None)
-		if not isinstance(snapshots, dict):
-			snapshots = {}
-			setattr(frappe.local, _SNAPSHOT_ATTR, snapshots)
-		snapshots[self.site_name()] = copy.deepcopy(snapshot)
+	@staticmethod
+	def _snapshot_path() -> Path:
+		return Path(frappe.get_site_path("private", _SNAPSHOT_FILE))
 
-	def pop_snapshot(self) -> dict | None:
-		"""Remove and return the pre-upgrade snapshot for the active site."""
-		snapshots = getattr(frappe.local, _SNAPSHOT_ATTR, None)
-		if not isinstance(snapshots, dict):
-			return None
-		return snapshots.pop(self.site_name(), None)
+	def save_snapshot(self, snapshot: dict) -> None:
+		"""Write `snapshot` into the site folder; a crash mid-write leaves the old file whole."""
+		path = self._snapshot_path()
+		path.parent.mkdir(parents=True, exist_ok=True)
+		partial = path.with_suffix(".partial")
+		partial.write_text(json.dumps(snapshot, sort_keys=True, default=str), encoding="utf-8")
+		os.replace(partial, path)
+
+	def load_snapshot(self) -> dict | None:
+		"""Return the unfinished snapshot of the active site, or None."""
+		stored = _read_json(self._snapshot_path())
+		return stored if isinstance(stored, dict) else None
+
+	def clear_snapshot(self) -> None:
+		"""Delete the snapshot of the active site after a successful restore."""
+		self._snapshot_path().unlink(missing_ok=True)
 
 	def standard_docfield(self, doctype: str, fieldname: str) -> dict | None:
 		"""Return the standard DocField row on `doctype` after schema sync, or None."""
 		found = frappe.db.get_value(
 			"DocField",
 			{"parent": doctype, "fieldname": fieldname},
-			["fieldname", "fieldtype", "label", "options", "length"],
+			["fieldname", "fieldtype", "label", "options", "length", *ADOPTED_PROPERTIES],
 			as_dict=True,
 		)
 		return dict(found) if found else None
@@ -449,12 +529,13 @@ class SiteCustomizationSource:
 		return True
 
 	def ensure_tenant_property(self, property_row: dict) -> bool:
-		"""Restore an unlocked tenant label or hidden Property Setter overwritten during migration."""
+		"""Restore a tenant label, hidden or adopted field setting overwritten during migration."""
 		doctype = property_row["doctype"]
 		fieldname = property_row["fieldname"]
 		prop = property_row["property"]
 		desired_text = str(property_row["value"])
-		if prop not in customization.PROPERTIES or not frappe.db.exists("DocType", doctype):
+		property_type = customization.PROPERTIES.get(prop) or ADOPTED_PROPERTIES.get(prop)
+		if not property_type or not frappe.db.exists("DocType", doctype):
 			return False
 		if (doctype, fieldname, prop) in customization.fixture_keys():
 			return False
@@ -482,7 +563,7 @@ class SiteCustomizationSource:
 				"field_name": fieldname,
 				"property": prop,
 				"value": desired_text,
-				"property_type": customization.PROPERTIES[prop],
+				"property_type": property_type,
 				"is_system_generated": 0,
 			}
 		)
@@ -555,21 +636,9 @@ class SiteCustomizationSource:
 					if not isinstance(setter, dict):
 						continue
 					target_dt = setter.get("doc_type") or payload.get("doctype")
-					if (
-						target_dt in target_doctypes
-						and setter.get("doctype_or_field") in (None, "", "DocField")
-						and setter.get("property") == "fieldtype"
-						and setter.get("field_name")
-						and setter.get("value")
-					):
-						collected.append(
-							_incoming_entry(
-								app_name,
-								"property_setter",
-								str(target_dt),
-								{"fieldname": setter["field_name"], "fieldtype": setter["value"], "type_only": True},
-							)
-						)
+					entry = _setter_entry(app_name, "property_setter", str(target_dt), setter)
+					if target_dt in target_doctypes and entry:
+						collected.append(entry)
 
 	@staticmethod
 	def _collect_fixture_files(
@@ -598,22 +667,10 @@ class SiteCustomizationSource:
 					and record.get("fieldtype")
 				):
 					collected.append(_incoming_entry(app_name, "fixture", str(record["dt"]), record))
-				elif (
-					record.get("doctype") == "Property Setter"
-					and record.get("doc_type") in target_doctypes
-					and record.get("doctype_or_field") in (None, "", "DocField")
-					and record.get("property") == "fieldtype"
-					and record.get("field_name")
-					and record.get("value")
-				):
-					collected.append(
-						_incoming_entry(
-							app_name,
-							"fixture",
-							str(record["doc_type"]),
-							{"fieldname": record["field_name"], "fieldtype": record["value"], "type_only": True},
-						)
-					)
+				elif record.get("doctype") == "Property Setter" and record.get("doc_type") in target_doctypes:
+					entry = _setter_entry(app_name, "fixture", str(record["doc_type"]), record)
+					if entry:
+						collected.append(entry)
 
 	@staticmethod
 	def _collect_hook_fields(app_name: str, target_doctypes: set[str], collected: list[dict]) -> None:
@@ -632,76 +689,119 @@ class CustomizationUpgradeGuard:
 	def __init__(self, port: CustomizationUpgradePort) -> None:
 		self._port = port
 
-	def inspect(self) -> dict:
-		"""Compare tenant Custom Fields and Property Setters against incoming app field definitions."""
+	def _after_specs(self, before: dict, doctype: str, fieldname: str, candidates: list[dict]) -> list[tuple[dict, dict]]:
+		"""Pair each incoming source with the effective field after the upgrade.
+
+		The effective field is the shipped definition with the Property Setters that stay in the
+		database and the setters the release ships. `before` is the effective field today.
+		"""
+		incoming_setters: dict = {}
+		for candidate in candidates:
+			incoming_setters.update(_overrides(candidate) or {})
+		remaining = {**self._port.field_setters(doctype, fieldname), **incoming_setters}
+		pairs = [
+			(candidate, _apply_setters(candidate, remaining))
+			for candidate in candidates
+			if _overrides(candidate) is None
+		]
+		if not pairs and incoming_setters:
+			first = next(candidate for candidate in candidates if _overrides(candidate) is not None)
+			pairs.append((first, _apply_setters(before, incoming_setters)))
+		return pairs
+
+	def _conflicts_for(self, origin: str, before: dict, doctype: str, fieldname: str, candidates: list[dict]) -> list[dict]:
+		found = []
+		for candidate, after in self._after_specs(before, doctype, fieldname, candidates):
+			if is_compatible_fieldtype_change(before, after):
+				continue
+			found.append(
+				{
+					"reason": "fieldtype_conflict" if before.get("fieldtype") != after.get("fieldtype") else "options_conflict",
+					"origin": origin,
+					"doctype": doctype,
+					"fieldname": fieldname,
+					"current_fieldtype": before.get("fieldtype"),
+					"incoming_fieldtype": after.get("fieldtype"),
+					"current_options": before.get("options"),
+					"incoming_options": after.get("options"),
+					"app": candidate.get("app", ""),
+					"source": candidate.get("source", ""),
+				}
+			)
+		return found
+
+	def inspect(self, snapshot: dict | None = None) -> dict:
+		"""Compare tenant customizations against incoming app fields; `snapshot` replaces the live rows."""
 		site = self._port.site_name()
-		fields = self._port.tenant_fields()
-		properties = self._port.tenant_properties()
+		fields = snapshot["fields"] if snapshot else self._port.tenant_fields()
+		properties = snapshot["properties"] if snapshot else self._port.tenant_properties()
 		target_doctypes = {row["dt"] for row in fields} | {row["doctype"] for row in properties}
 		incoming = self._port.incoming_fields(target_doctypes)
 		fields_by_target = {(row["dt"], row["fieldname"]): row for row in fields}
 		incoming_by_target: dict[tuple[str, str], list[dict]] = {}
 		for candidate in incoming:
 			incoming_by_target.setdefault((candidate["dt"], candidate["fieldname"]), []).append(candidate)
+		shipped = {candidate["dt"] for candidate in incoming if candidate.get("source") == "doctype"}
+		removed_doctypes = self._port.file_backed_doctypes(target_doctypes) - shipped
+		missing = [
+			{"reason": "doctype_removed", "doctype": doctype, "fieldname": None} for doctype in sorted(removed_doctypes)
+		]
 
 		conflicts: list[dict] = []
 		adopted_fields: list[dict] = []
 		for (doctype, fieldname), field_row in sorted(fields_by_target.items()):
-			for candidate in incoming_by_target.get((doctype, fieldname), ()):
-				if not is_compatible_fieldtype_change(field_row, _candidate_against(field_row, candidate)):
-					conflicts.append(
-						{
-							"reason": "fieldtype_conflict",
-							"origin": "custom_field",
-							"doctype": doctype,
-							"fieldname": fieldname,
-							"current_fieldtype": field_row["fieldtype"],
-							"incoming_fieldtype": candidate["fieldtype"],
-							"app": candidate.get("app", ""),
-							"source": candidate.get("source", ""),
-						}
-					)
-				elif candidate.get("source") == "doctype":
-					adopted_fields.append(
-						{
-							"doctype": doctype,
-							"fieldname": fieldname,
-							"current_fieldtype": field_row["fieldtype"],
-							"incoming_fieldtype": candidate["fieldtype"],
-							"app": candidate.get("app", ""),
-						}
-					)
+			candidates = incoming_by_target.get((doctype, fieldname), [])
+			before = _apply_setters(field_row, self._port.field_setters(doctype, fieldname))
+			found = self._conflicts_for("custom_field", before, doctype, fieldname, candidates)
+			conflicts.extend(found)
+			if not found:
+				adopted_fields.extend(
+					{
+						"doctype": doctype,
+						"fieldname": fieldname,
+						"current_fieldtype": field_row["fieldtype"],
+						"incoming_fieldtype": candidate["fieldtype"],
+						"app": candidate.get("app", ""),
+					}
+					for candidate in candidates
+					if candidate.get("source") == "doctype"
+				)
 
 		customized_standard = sorted({(row["doctype"], row["fieldname"]) for row in properties} - set(fields_by_target))
 		for doctype, fieldname in customized_standard:
-			current_spec = self._port.current_field(doctype, fieldname)
-			if current_spec is None:
+			if doctype in removed_doctypes:
 				continue
-			for candidate in incoming_by_target.get((doctype, fieldname), ()):
-				if not is_compatible_fieldtype_change(current_spec, _candidate_against(current_spec, candidate)):
-					conflicts.append(
-						{
-							"reason": "fieldtype_conflict",
-							"origin": "property_setter",
-							"doctype": doctype,
-							"fieldname": fieldname,
-							"current_fieldtype": current_spec["fieldtype"],
-							"incoming_fieldtype": candidate["fieldtype"],
-							"app": candidate.get("app", ""),
-							"source": candidate.get("source", ""),
-						}
-					)
+			current_spec = self._port.current_field(doctype, fieldname)
+			candidates = incoming_by_target.get((doctype, fieldname), [])
+			if current_spec is None:
+				missing.append({"reason": "field_missing", "doctype": doctype, "fieldname": fieldname})
+				continue
+			if doctype in shipped and not candidates and not cint(current_spec.get("is_custom_field")):
+				missing.append({"reason": "field_removed", "doctype": doctype, "fieldname": fieldname})
+			conflicts.extend(self._conflicts_for("property_setter", current_spec, doctype, fieldname, candidates))
 
 		return {
 			"site": site,
 			"compatible": not conflicts,
 			"conflicts": conflicts,
 			"adopted_fields": adopted_fields,
+			"missing_targets": missing,
 		}
 
 	def before_migrate(self) -> dict:
-		"""Refuse incompatible field type changes and store the pre-upgrade customization snapshot."""
-		inspection = self.inspect()
+		"""Refuse incompatible changes and keep the snapshot until a migration finishes.
+
+		An unfinished snapshot of an interrupted migration is reused: the live rows may already
+		hold the values the interrupted run wrote.
+		"""
+		snapshot = self._port.load_snapshot()
+		if snapshot is None:
+			snapshot = {
+				"site": self._port.site_name(),
+				"fields": self._port.tenant_fields(),
+				"properties": self._port.tenant_properties(),
+			}
+		inspection = self.inspect(snapshot)
 		if not inspection["compatible"]:
 			first = inspection["conflicts"][0]
 			message = _(
@@ -714,23 +814,42 @@ class CustomizationUpgradeGuard:
 				first["incoming_fieldtype"],
 			)
 			raise CustomizationUpgradeConflictError(message, conflicts=inspection["conflicts"])
-		self._port.save_snapshot(
-			{
-				"site": inspection["site"],
-				"fields": self._port.tenant_fields(),
-				"properties": self._port.tenant_properties(),
-			}
-		)
+		self._port.save_snapshot(snapshot)
+		for entry in inspection["missing_targets"]:
+			_LOG.warning("Tenant customization target missing: %s", entry)
 		return inspection
 
+	@staticmethod
+	def _adopted_settings(field_row: dict, adopted: dict, desired: dict, preserved: list[dict]) -> None:
+		"""Keep the tenant's own settings of a field a standard DocField took over."""
+		doctype, fieldname = field_row["dt"], field_row["fieldname"]
+		label = str(field_row.get("label") or "").strip()
+		kept = {"label": label} if label and label != str(adopted.get("label") or "").strip() else {}
+		if cint(field_row.get("hidden")) == 1:
+			kept["hidden"] = "1"
+		for prop, property_type in ADOPTED_PROPERTIES.items():
+			tenant_value = field_row.get(prop)
+			if tenant_value in (None, "", 0) or _same_setting(tenant_value, adopted.get(prop)):
+				continue
+			kept[prop] = str(cint(tenant_value)) if property_type == "Check" else str(tenant_value)
+			preserved.append(
+				{"doctype": doctype, "fieldname": fieldname, "property": prop, "before": adopted.get(prop), "after": tenant_value}
+			)
+		for prop, kept_setting in kept.items():
+			desired.setdefault(
+				(doctype, fieldname, prop),
+				{"doctype": doctype, "fieldname": fieldname, "property": prop, "value": kept_setting},
+			)
+
 	def after_migrate(self) -> dict:
-		"""Reconcile adopted Custom Fields and restore tenant customizations after migration."""
-		snapshot = self._port.pop_snapshot()
+		"""Reconcile adopted Custom Fields, restore tenant customizations, then drop the snapshot."""
+		snapshot = self._port.load_snapshot()
 		if snapshot is None:
-			return {"promoted_fields": 0, "restored_fields": 0, "restored_properties": 0}
+			return {"promoted_fields": 0, "restored_fields": 0, "restored_properties": 0, "preserved_properties": []}
 		promoted_fields = 0
 		restored_fields = 0
 		restored_properties = 0
+		preserved: list[dict] = []
 		desired_properties: dict[tuple[str, str, str], dict] = {
 			(row["doctype"], row["fieldname"], row["property"]): dict(row)
 			for row in snapshot.get("properties", ())
@@ -741,31 +860,20 @@ class CustomizationUpgradeGuard:
 			if adopted is not None and is_compatible_fieldtype_change(field_row, adopted):
 				if self._port.delete_duplicate_custom_field(doctype, fieldname):
 					promoted_fields += 1
-				field_label = str(field_row.get("label") or "").strip()
-				adopted_label = str(adopted.get("label") or "").strip()
-				if (doctype, fieldname, "label") not in desired_properties and field_label and field_label != adopted_label:
-					desired_properties[(doctype, fieldname, "label")] = {
-						"doctype": doctype,
-						"fieldname": fieldname,
-						"property": "label",
-						"value": field_label,
-					}
-				if (doctype, fieldname, "hidden") not in desired_properties and cint(field_row.get("hidden")) == 1:
-					desired_properties[(doctype, fieldname, "hidden")] = {
-						"doctype": doctype,
-						"fieldname": fieldname,
-						"property": "hidden",
-						"value": "1",
-					}
+				self._adopted_settings(field_row, adopted, desired_properties, preserved)
 			elif self._port.ensure_tenant_custom_field(field_row):
 				restored_fields += 1
 		for key in sorted(desired_properties):
 			if self._port.ensure_tenant_property(desired_properties[key]):
 				restored_properties += 1
+		for entry in preserved:
+			_LOG.info("Tenant field setting kept: %s", entry)
+		self._port.clear_snapshot()
 		return {
 			"promoted_fields": promoted_fields,
 			"restored_fields": restored_fields,
 			"restored_properties": restored_properties,
+			"preserved_properties": preserved,
 		}
 
 
@@ -824,4 +932,5 @@ def upgrade_report() -> dict:
 		"properties": _tenant_properties(),
 		"compatible": inspection["compatible"],
 		"conflicts": inspection["conflicts"],
+		"missing_targets": inspection["missing_targets"],
 	}
