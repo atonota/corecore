@@ -40,6 +40,7 @@ from platform_core import hooks
 from platform_core.access import api as access_api
 from platform_core.access import customization, tenant_admin, tenant_customizations
 from platform_core.site_upgrade import GROUP_DONE, GROUP_FAILED, REASON_INCOMPATIBLE, StagedSiteUpgrade
+from platform_core.tests.cc_p719_fake_records import FakeUpgradeRecords
 
 TRIAL_APP = "custom01"
 TRIAL_MODULE = "Custom01"
@@ -75,7 +76,7 @@ def _docfield(fieldname: str, fieldtype: str = "Data", **attributes) -> dict:
 	return {**base, **attributes}
 
 
-class FakeCustomizationUpgradePort:
+class FakeCustomizationUpgradePort(FakeUpgradeRecords):
 	"""In-memory domain port double for unit testing `CustomizationUpgradeGuard`."""
 
 	def __init__(

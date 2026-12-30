@@ -153,7 +153,9 @@ class TestPersistentSnapshot(unittest.TestCase):
 	def test_cc_p719_interrupted_migration_reuses_snapshot(self) -> None:
 		"""A rerun keeps the first snapshot; a failed restore keeps it; a successful restore deletes it."""
 		field = {"dt": DOCTYPE, "fieldname": "custom_note", "fieldtype": "Data", "label": "Tenant Note"}
-		port = FakeCustomizationUpgradePort(SITE_A, fields=[field])
+		app_write = {"app": TRIAL_APP, "source": "custom", "dt": DOCTYPE, "fieldname": "custom_note",
+			"fieldtype": "Data", "label": "App Overwrite"}
+		port = FakeCustomizationUpgradePort(SITE_A, fields=[field], incoming=[app_write])
 		Guard(port).before_migrate()
 		port.stored_fields[0]["label"] = "App Overwrite"
 		Guard(port).before_migrate()
