@@ -239,6 +239,14 @@ class MethodCatalog:
 		setting = json.loads(path.read_text(encoding="utf-8"))
 		return cls(setting["markets"], setting.get("other_markets"))
 
+	def open_markets(self, ready=None) -> list[str]:
+		"""The named markets with at least one ready method. ``RU`` without YooKassa is not one."""
+		return sorted(
+			code
+			for code, rows in self.markets.items()
+			if any(ready is None or ready(provider) for _method, provider in rows)
+		)
+
 	def methods(self, market, ready=None) -> tuple[str, list[tuple[str, str]]]:
 		"""``ready`` tells whether a provider is set up. Only ready providers serve ``other_markets``."""
 		code = market_code(market)
@@ -248,7 +256,7 @@ class MethodCatalog:
 		if not rows:
 			refuse(
 				PaymentMarketClosedError,
-				{"market": code or None, "open_markets": sorted(self.markets)},
+				{"market": code or None, "open_markets": self.open_markets(ready)},
 				frappe._("Payments are not open in this market.", context="press_tr"),
 			)
 		return code, rows

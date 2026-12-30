@@ -800,9 +800,19 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 			continue
 		try:
 			transition = settle_payment(row["token"], row["name"])
-		except (IyzicoUnavailableError, PaymentMismatchError):
-			# iyzico did not answer or answered for another form. The record waits for the next run.
+		except frappe.ValidationError:
+			# iyzico did not answer, answered for another form or the plan right did not open
+			# (settle_payment logged it). The record waits for the next run.
 			report["pending"].append(row["name"])
+			continue
+		except Exception:
+			# One broken record must not stop the run. settle_payment rolled it back.
+			frappe.log_error(
+				title=frappe._("Payment reconciliation failed", context="press_tr"),
+				reference_doctype=PAYMENT_DOCTYPE,
+				reference_name=row["name"],
+			)
+			report["review"].append(row["name"])
 			continue
 		if transition in ("charged", "settled"):
 			report["settled"].append(row["name"])

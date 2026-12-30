@@ -74,6 +74,8 @@ class FakePaddle:
 		self.fee_cents = "2030"
 		# A request that does not answer in time.
 		self.timeout = False
+		# Refunds and chargebacks of the transaction (``include=adjustments``).
+		self.adjustments = []
 
 	def post(self, url, headers=None, **options):
 		path = url.removeprefix(PADDLE_URL)
@@ -95,13 +97,15 @@ class FakePaddle:
 	def get(self, url, headers=None, **_options):
 		path = url.removeprefix(PADDLE_URL)
 		self.calls.append(("GET", path, None, headers or {}))
-		transaction_id = path.removeprefix("/transactions/")
+		transaction_id, _mark, query = path.removeprefix("/transactions/").partition("?")
 		sent = self.transactions.get(transaction_id)
 		if sent is None:
 			return FakeResponse({"error": {"code": "not_found"}}, 404)
 		answer = copy.deepcopy(FIXTURE["get_transaction"])
 		subtotal = sent["items"][0]["price"]["unit_price"]["amount"]
 		answer["data"].update(id=transaction_id, status=self.status, custom_data=sent["custom_data"])
+		if query == "include=adjustments":
+			answer["data"]["adjustments"] = copy.deepcopy(self.adjustments)
 		paid = str(int(subtotal) - int(self.discount_cents) + int(self.tax_cents))
 		answer["data"]["details"]["totals"].update(
 			subtotal=subtotal,
@@ -180,7 +184,7 @@ class PaddleCase(PaymentMethodsCase):
 
 	def adjustment(self, conversation_id, action="refund"):
 		body = {
-			"event_id": "evt_01jzzzzzzzzzzzzzzzzzzzzzz2",
+			"event_id": f"evt_01j{action:z>23}",
 			"event_type": "adjustment.created",
 			"data": {
 				"id": "adj_01jzzzzzzzzzzzzzzzzzzzzzz1",
@@ -247,7 +251,10 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 
 		self.assertEqual(answer, {"processed": True, "replayed": False, "status": "SUCCESS"})
 		# Paddle's own answer is asked again before the right opens.
-		self.assertEqual([call[1] for call in self.paddle_calls("GET")], [f"/transactions/{form['token']}"])
+		self.assertEqual(
+			[call[1] for call in self.paddle_calls("GET")],
+			[f"/transactions/{form['token']}?include=adjustments"],
+		)
 		(period,) = self.periods().values()
 		self.assertEqual((period["team"], period["plan"], period["payment_record"]), ("team-a", PLAN, name))
 		self.assertEqual(period["payment_id"], form["token"])
@@ -499,6 +506,85 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		alerts = [mail for mail in self.fake.mails if mail["recipients"] == ["ops@example.test"]]
 		self.assertEqual(len(alerts), 2)
 
+	def test_same_refund_notice_twice_mails_the_operator_once(self):
+		self.fake.records["Has Role"] = {
+			"role-1": {"role": "System Manager", "parenttype": "User", "parent": "ops@example.test"}
+		}
+		self.fake.commit()
+		form = self.checkout()
+		self.post_webhook(self.notification(form["conversation_id"]))
+		raw = self.adjustment(form["conversation_id"])
+
+		self.post_webhook(raw)
+		second = self.post_webhook(raw)
+
+		self.assertEqual(second, {"processed": True, "replayed": True})
+		alerts = [mail for mail in self.fake.mails if mail["recipients"] == ["ops@example.test"]]
+		self.assertEqual(len(alerts), 1)
+
+	def test_refund_of_a_waiting_payment_puts_it_in_review(self):
+		form = self.checkout()
+		name = form["conversation_id"]
+		self.paddle_server.adjustments = [{"id": "adj_01j1", "action": "refund", "status": "approved"}]
+
+		self.post_webhook(self.adjustment(name))
+
+		self.assertEqual(self.payments()[name]["status"], "Review")
+		self.assertEqual(self.periods(), {})
+
+	def test_operator_run_does_not_open_a_refunded_payment(self):
+		form = self.checkout()
+		name = form["conversation_id"]
+		for rows in (self.fake.records, self.fake.committed):
+			rows["PTR Iyzico Payment Record"][name]["creation"] -= timedelta(days=1)
+		self.paddle_server.adjustments = [{"id": "adj_01j1", "action": "refund", "status": "approved"}]
+
+		report = self.iyzico.reconcile_payments()
+
+		self.assertEqual(report["review"], [name])
+		self.assertEqual(self.periods(), {})
+
+	def test_completed_notice_fills_the_fee_that_paid_lacked(self):
+		self.paddle_server.fee_cents = None
+		form = self.checkout()
+		name = form["conversation_id"]
+		self.post_webhook(self.notification(name, "transaction.paid"))
+		self.assertNotIn("transaction_fee", self.payments()[name])
+		self.paddle_server.fee_cents = "2030"
+
+		answer = self.post_webhook(self.notification(name))
+
+		self.assertEqual(answer, {"processed": True, "replayed": False, "status": "SUCCESS"})
+		record = self.payments()[name]
+		self.assertEqual(record["transaction_fee"], Decimal("20.30"))
+		self.assertEqual(record["transaction_net"], Decimal("379.70"))
+		self.assertEqual(self.post_webhook(self.notification(name)), {"processed": True, "replayed": True})
+		self.assertEqual(len(self.periods()), 1)
+		self.assertEqual(len(self.fake.mails), 1)
+
+	def test_one_paid_period_moves_only_one_trial_site(self):
+		trial_upgrade = importlib.import_module("press_tr.trial_upgrade")
+		self.fake.records["Site Plan"]["press-tr-trial"] = {"enabled": 1, "is_trial_plan": 1}
+		self.fake.records["Site"] = {
+			name: {"team": "team-a", "plan": "press-tr-trial", "status": "Active"}
+			for name in ("site-a", "site-b")
+		}
+		self.fake.commit()
+		self.fake_frappe.get_roles = lambda user=None: ["Press User"]
+		site_class = type("Site", (trial_upgrade.TrialUpgradeCardPolicy, PressTrialSite), {})
+		first, second = site_class(), site_class()
+		second.name = "site-b"
+		form = self.checkout()
+		self.post_webhook(self.notification(form["conversation_id"]))
+
+		first.change_plan(PLAN)
+		# Press saves the new plan of the site.
+		self.fake.records["Site"]["site-a"]["plan"] = PLAN
+
+		self.assertEqual(first.plan, PLAN)
+		self.assertTrue(second.change_plan(PLAN)["card_required"])
+		self.assertEqual(second.plan, "press-tr-trial")
+
 	def test_paid_period_lets_the_trial_site_move_to_the_plan(self):
 		# Paddle keeps no card for press_tr. The paid period of the plan is the proof.
 		trial_upgrade = importlib.import_module("press_tr.trial_upgrade")
@@ -552,6 +638,8 @@ class PaddleNotSetUp(PaddleCase):
 				form = self.start(key=key, plan=PLAN, details=DETAILS, **fields)
 				self.assertEqual(self.payments()[form["conversation_id"]]["currency"], "TRY")
 		self.assertEqual(len(self.initialize_calls()), 2)
+		with self.assertRaises(self.providers.PaymentMarketClosedError):
+			self.start(key=OTHER_REQUEST_ID, plan=PLAN, market="DE", method="card", details=DETAILS)
 		self.assertEqual(self.paddle_server.calls, [])
 
 
@@ -645,11 +733,37 @@ class TurkishCustomerStaysWithIyzico(PaddleCase):
 			[row["provider"] for row in self.list_methods(market="TR")["methods"]], ["iyzico", "iyzico"]
 		)
 
+	def test_broken_iyzico_record_does_not_stop_the_operator_run(self):
+		broken = self.start(plan=PLAN, market="TR", method="card", details=DETAILS)
+		good = self.start(key=OTHER_REQUEST_ID, plan=PLAN, market="TR", method="card", details=DETAILS)
+		for rows in (self.fake.records, self.fake.committed):
+			for form in (broken, good):
+				rows["PTR Iyzico Payment Record"][form["conversation_id"]]["creation"] -= timedelta(days=1)
+		insert = self.fake.insert
+
+		def failing_insert(document):
+			if document._values().get("payment_record") == broken["conversation_id"]:
+				raise RuntimeError("Lock wait timeout exceeded")
+			return insert(document)
+
+		self.fake.insert = failing_insert
+
+		report = self.iyzico.reconcile_payments()
+
+		self.assertEqual(report["settled"], [good["conversation_id"]])
+		self.assertEqual(report["pending"], [broken["conversation_id"]])
+		self.assertEqual(self.payments()[broken["conversation_id"]]["status"], "Pending")
+		self.assertEqual(
+			[period["payment_record"] for period in self.periods().values()], [good["conversation_id"]]
+		)
+
 	def test_russia_is_not_sent_to_paddle(self):
 		# YooKassa stays the provider of Russia. It is not ready yet, so the panel lists nothing.
 		self.set_country("Russian Federation")
 		with self.assertRaises(self.providers.PaymentMarketClosedError):
 			self.list_methods(market="RU")
+		# Russia has no ready method, so the answer does not list it as open.
+		self.assertNotIn("RU", self.fake_frappe.local.response["payment_error"]["open_markets"])
 		with self.assertRaises(self.providers.PaymentMarketClosedError):
 			self.start(key=REQUEST_ID, plan=PLAN, market="RU", method="card")
 		# A Russian team cannot reach Paddle by sending another market.

@@ -18,7 +18,8 @@ override it.
 An operator (``System Manager``) may move a site without a card, as with the Enterprise plan.
 
 CC-P357: Paddle keeps the card, press_tr stores none. A paid period of the same plan that covers
-today (CC-P174) counts like a stored card, so the team does not pay twice. Press's own
+today (CC-P174) counts like a stored card, so the team does not pay twice. One paid period moves
+one site: a site of the team that is already on the plan uses it up. Press's own
 ``can_change_plan`` cannot see that period, so the move then calls Press with
 ``ignore_card_setup=True``.
 """
@@ -60,9 +61,20 @@ def has_stored_card(team) -> bool:
 	return bool(frappe.get_all(iyzico.STORED_CARD_DOCTYPE, filters={"team": team}, pluck="name", limit=1))
 
 
-def has_paid_period(team, plan) -> bool:
-	right = entitlement.current(team)
-	return bool(right) and right["plan"] == plan
+def paid_periods(team, plan) -> int:
+	"""The paid periods of the plan that cover today."""
+	today = frappe.utils.getdate()
+	return frappe.db.count(
+		entitlement.PERIOD_DOCTYPE,
+		{"team": team, "plan": plan, "period_start": ["<=", today], "period_end": [">=", today]},
+	)
+
+
+def sites_on_plan(team, plan, site_name) -> int:
+	"""The other sites of the team that already use the plan. Each one used a paid period."""
+	# list-limit: the sites of one team.
+	rows = frappe.get_all("Site", filters={"team": team, "plan": plan}, fields=["name", "status"])
+	return sum(1 for row in rows if row["name"] != site_name and row.get("status") != "Archived")
 
 
 def needs_card(site, plan, has_card=has_stored_card) -> bool:
@@ -70,13 +82,14 @@ def needs_card(site, plan, has_card=has_stored_card) -> bool:
 		return False
 	if not is_trial_plan(site.plan) or is_trial_plan(plan):
 		return False
-	teams = billing_teams(site.team)
-	return not any(has_card(team) or has_paid_period(team, plan) for team in teams)
+	return not any(has_card(team) for team in billing_teams(site.team)) and not paid_for(site, plan)
 
 
 def paid_for(site, plan) -> bool:
-	"""Whether the site team or its parent has a paid period of the plan that covers today."""
-	return any(has_paid_period(team, plan) for team in billing_teams(site.team))
+	"""Whether the site team or its parent has a paid period of the plan that no other site used."""
+	teams = billing_teams(site.team)
+	periods = sum(paid_periods(team, plan) for team in teams)
+	return periods > sum(sites_on_plan(team, plan, site.name) for team in teams)
 
 
 class TrialUpgradeCardPolicy:

@@ -13,8 +13,11 @@
 - ``handle_notification`` checks the ``Paddle-Signature`` header before it reads or writes a
   record: HMAC-SHA256 with the notification secret over ``<ts>:<raw body>``. A wrong or old
   signature gets 401. A signed notification for another payment gets 422.
-- A refund or a chargeback (``adjustment.*``) is logged and mailed to the operators. The plan right
-  stays: an operator decides.
+- A refund or a chargeback (``adjustment.*``) is logged and mailed to the operators once per
+  ``event_id``. The plan right stays: an operator decides. A waiting payment is asked again and
+  goes to "Review", because the transaction query also reads its adjustments.
+- Paddle may send ``transaction.paid`` before it knows its fee. ``transaction.completed`` then
+  fills the missing fee and net amount of the paid record.
 - ``paddle_base_url`` has no default. Without it, or without a key, Paddle is not offered.
 - After a valid notification the server asks Paddle for the transaction again and applies only
   that answer (``PaymentService.confirm``). The payment record is locked there, so a repeated
@@ -266,7 +269,7 @@ class PaddleProvider(PaymentProvider):
 		transaction_id = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "token")
 		if not transaction_id:
 			return PaymentState(status=PENDING)
-		transaction = call_paddle(f"{TRANSACTIONS_PATH}/{transaction_id}")
+		transaction = call_paddle(f"{TRANSACTIONS_PATH}/{transaction_id}?include=adjustments")
 		custom = transaction.get("custom_data")
 		if (
 			transaction.get("id") != transaction_id
@@ -288,6 +291,11 @@ class PaddleProvider(PaymentProvider):
 			subtotal = from_cents(totals.get("subtotal")) - from_cents(totals.get("discount") or "0")
 			fee = from_cents(totals["fee"]) if totals.get("fee") is not None else None
 		plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "plan")
+		# A refund or a chargeback that Paddle did not reject: an operator decides, no right opens.
+		adjustments = transaction.get("adjustments")
+		adjusted = not isinstance(adjustments, list) or any(
+			not isinstance(row, dict) or row.get("status") != "rejected" for row in adjustments
+		)
 		# SA-11: the US dollar to lira rate of the day. Unknown stays empty, never 1.
 		rate = exchange_rates.current_rate()
 		return PaymentState(
@@ -297,7 +305,7 @@ class PaddleProvider(PaymentProvider):
 			fee=fee,
 			exchange_rate=rate["rate"] if rate else None,
 			# A plan from another payment gives no payment id, so the payment goes to "Review".
-			payment_id=transaction_id if custom.get("plan") == plan else None,
+			payment_id=transaction_id if custom.get("plan") == plan and not adjusted else None,
 		)
 
 
@@ -341,7 +349,7 @@ def handle_notification(raw, header) -> dict:
 	"""Process one Paddle notification. A payment that already ended is not processed again."""
 	body = read_notification(raw, header)
 	if body.get("event_type") in ADJUSTMENT_EVENTS:
-		return alert_adjustment(body["data"])
+		return alert_adjustment(body["data"], str(body.get("event_id")))
 	if body.get("event_type") not in NOTICE_EVENTS:
 		return {"processed": False, "replayed": False}
 	transaction = body["data"]
@@ -355,14 +363,42 @@ def handle_notification(raw, header) -> dict:
 		raise iyzico.PaymentMismatchError(
 			frappe._("The notification does not match a payment.", context="press_tr")
 		)
-	if frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "status") in FINAL_STATES:
+	status = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "status")
+	if status in FINAL_STATES:
+		if status == SUCCESS and body.get("event_type") == "transaction.completed" and complete_fee(name):
+			return {"processed": True, "replayed": False, "status": SUCCESS}
 		return {"processed": True, "replayed": True}
 	status = PaymentService.default().confirm(name)
 	return {"processed": True, "replayed": False, "status": status}
 
 
-def alert_adjustment(adjustment) -> dict:
-	"""A refund or a chargeback of a Paddle payment. The operators get an error log and an email."""
+def complete_fee(name) -> bool:
+	"""Write the fee and the net amount that the paid record lacks. Return whether it wrote them."""
+	if frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "transaction_fee"):
+		return False
+	state = PaddleProvider(PROVIDER).payment_status(name)
+	if state.status != SUCCESS or state.fee is None:
+		return False
+	try:
+		payment = frappe.get_doc(iyzico.PAYMENT_DOCTYPE, name, for_update=True)
+		if payment.status != SUCCESS or payment.get("transaction_fee"):
+			frappe.db.commit()
+			return False
+		fee = iyzico.money(state.fee)
+		net = iyzico.money(payment.transaction_amount) - fee
+		frappe.db.set_value(iyzico.PAYMENT_DOCTYPE, name, {"transaction_fee": fee, "transaction_net": net})
+		frappe.db.commit()
+		return True
+	except Exception:
+		frappe.db.rollback()
+		raise
+
+
+def alert_adjustment(adjustment, event_id=None) -> dict:
+	"""A refund or a chargeback of a Paddle payment. The operators get an error log and an email.
+
+	The error log keeps the ``event_id``, so a repeated notice mails nobody again.
+	"""
 	transaction_id = adjustment.get("transaction_id")
 	name = None
 	if isinstance(transaction_id, str):
@@ -371,6 +407,16 @@ def alert_adjustment(adjustment) -> dict:
 	message = frappe._(
 		"Paddle reported {0} for payment {1}. Check the plan right of the team.", context="press_tr"
 	).format(str(adjustment.get("action")), name or str(transaction_id))
+	message = f"{message} ({event_id})"
+	if frappe.db.get_value("Error Log", {"method": title, "error": message}, "name"):
+		return {"processed": True, "replayed": True}
+	if name and frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "status") == PENDING:
+		# The query reads the adjustment, so the waiting payment goes to "Review" without a right.
+		try:
+			PaymentService.default().confirm(name)
+		except frappe.ValidationError:
+			# Paddle did not answer. The reconciliation asks again; the alert still goes out.
+			pass
 	frappe.log_error(
 		title=title, message=message, reference_doctype=iyzico.PAYMENT_DOCTYPE, reference_name=name
 	)
