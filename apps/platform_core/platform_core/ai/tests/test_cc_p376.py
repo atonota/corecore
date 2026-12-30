@@ -186,7 +186,7 @@ class ReportAnswerTest(unittest.TestCase):
 	"""
 
 	def test_last_month_sales_equals_source_report(self):
-		model = FakeModel({"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month"})
+		model = FakeModel(LAST_MONTH_SALES)
 		source = FakeSource()
 
 		routed = router(model, source).route("Geçen ay ne kadar sattık?")
@@ -217,10 +217,7 @@ class ReportAnswerTest(unittest.TestCase):
 	def test_filters_chosen_by_the_model_reach_the_report_and_the_answer(self):
 		model = FakeModel(
 			{
-				"kind": "report", "unmet_conditions": [],
-				"language": "tr",
-				"report": SALES,
-				"period": "last_month",
+				**LAST_MONTH_SALES,
 				"filters": {"customer_group": "Retail"},
 			}
 		)
@@ -234,7 +231,7 @@ class ReportAnswerTest(unittest.TestCase):
 		self.assertEqual("Retail", source.runs[0][1]["customer_group"])
 
 	def test_model_sees_reports_and_a_schema_without_query_text(self):
-		model = FakeModel({"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month"})
+		model = FakeModel(LAST_MONTH_SALES)
 
 		router(model, FakeSource()).route("Geçen ay ne kadar sattık?")
 
@@ -283,9 +280,7 @@ class ReportAnswerTest(unittest.TestCase):
 	def test_empty_report_result_says_no_records_found_instead_of_zero(self):
 		model = FakeModel(
 			{
-				"kind": "report", "unmet_conditions": [],
-				"language": "tr",
-				"report": SALES,
+				**LAST_MONTH_SALES,
 				"period": "this_month",
 				"filters": {"customer_group": "Wholesale"},
 			}
@@ -307,9 +302,7 @@ class ReportAnswerTest(unittest.TestCase):
 	def test_a_number_or_query_text_from_the_model_is_refused(self):
 		for extra in ({"value": "999999"}, {"sql": "SELECT SUM(grand_total) FROM tabSales"}):
 			with self.subTest(extra=extra):
-				model = FakeModel(
-					{"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month", **extra}
-				)
+				model = FakeModel({**LAST_MONTH_SALES, **extra})
 				source = FakeSource()
 
 				routed = router(model, source).route("Geçen ay ne kadar sattık?")
@@ -321,10 +314,7 @@ class ReportAnswerTest(unittest.TestCase):
 	def test_an_undeclared_filter_is_refused(self):
 		model = FakeModel(
 			{
-				"kind": "report", "unmet_conditions": [],
-				"language": "tr",
-				"report": SALES,
-				"period": "last_month",
+				**LAST_MONTH_SALES,
 				"filters": {"company": "Other Company"},
 			}
 		)
@@ -366,9 +356,7 @@ class NoReportTest(unittest.TestCase):
 		self.assertEqual([], source.runs)
 
 	def test_unknown_report_name_from_the_model(self):
-		model = FakeModel(
-			{"kind": "report", "unmet_conditions": [], "language": "tr", "report": "Hiring Summary", "period": "last_month"}
-		)
+		model = FakeModel({**LAST_MONTH_SALES, "report": "Hiring Summary"})
 		source = FakeSource()
 
 		routed = router(model, source).route("Geçen ay kaç yeni çalışan aldık?")
@@ -385,7 +373,7 @@ class NoReportTest(unittest.TestCase):
 				"no_total_row": True,
 			}
 		)
-		model = FakeModel({"kind": "report", "unmet_conditions": [], "language": "tr", "report": STOCK, "period": "this_month"})
+		model = FakeModel({**LAST_MONTH_SALES, "report": STOCK, "period": "this_month"})
 		routed = rq.ReportQuestionRouter(model, [broken], FakeSource(), lambda: TODAY, translate).route(
 			"Bu ay stok değeri ne?"
 		)
@@ -398,7 +386,7 @@ class NoReportRightTest(unittest.TestCase):
 
 	def test_no_report_name_reaches_the_model_or_the_answer(self):
 		# A model that still names a report it was not offered.
-		model = FakeModel({"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month"})
+		model = FakeModel(LAST_MONTH_SALES)
 		source = FakeSource(allowed=())
 
 		routed = router(model, source).route("Geçen ay ne kadar sattık?")
@@ -414,7 +402,7 @@ class NoReportRightTest(unittest.TestCase):
 		self.assertNotIn(SALES, json.dumps(routed, ensure_ascii=False))
 
 	def test_right_lost_before_the_run_gives_no_number(self):
-		model = FakeModel({"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month"})
+		model = FakeModel(LAST_MONTH_SALES)
 
 		routed = router(model, FakeSource(refuse_run=True)).route("Geçen ay ne kadar sattık?")
 
@@ -454,7 +442,13 @@ class DeclarationAndPeriodTest(unittest.TestCase):
 			rq.column_total(COLUMNS[SALES], [{"grand_total": "many"}], "grand_total")
 
 
-LAST_MONTH_SALES = {"kind": "report", "unmet_conditions": [], "language": "tr", "report": SALES, "period": "last_month"}
+LAST_MONTH_SALES = {
+	"kind": "report",
+	"language": "tr",
+	"report": SALES,
+	"period": "last_month",
+	"unmet_conditions": [],
+}
 QUESTION = "Geçen ay ne kadar sattık?"
 CURRENCY = {"fieldname": "currency", "label": "Currency", "fieldtype": "Link", "options": "Currency"}
 AMOUNT = {"fieldname": "grand_total", "label": "Sales Amount", "fieldtype": "Currency", "options": "currency"}
@@ -910,8 +904,6 @@ class SiteReportSourceTest(unittest.TestCase):
 					FakeModel(LAST_MONTH_SALES), [entry], source, lambda: TODAY, translate
 				).route(QUESTION)
 				self.assertEqual(expected, routed["report"]["value"])
-
-
 
 
 class SiteEntryTest(unittest.TestCase):
