@@ -276,8 +276,9 @@ paths:
       summary: Remove the client secrets of expired payment starts
       description: |
         Only a `System Manager` may run it. It removes the encrypted client secret of every
-        "PLT Payment Start" record older than 24 hours. The record stays, so a repeated request with
-        its key gets the "expired" answer and opens no payment. No schedule runs this endpoint.
+        "PLT Payment Start" record older than 24 hours. It reads the records in pages of 500. The
+        record stays. Its key is older than 24 hours, so a repeated request with that key counts as a
+        new key and opens a new payment (contracts/idempotency.md). No schedule runs this endpoint.
       responses:
         "200":
           description: The number of expired records. None of them keeps a client secret after the call.

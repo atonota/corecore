@@ -253,11 +253,16 @@ class FakeIdempotencyLayer:
 
 	It keeps the contract rules this endpoint relies on: a lowercase UUID 4 key is required, the
 	scope is organization, account, endpoint and key, and a repeat with the same body replays.
+	A key finished more than 24 hours ago is an unknown key again (core.claim, core.is_expired).
 	"""
 
-	def __init__(self) -> None:
+	RETENTION = datetime.timedelta(hours=24)
+
+	def __init__(self, clock=lambda: NOW) -> None:
 		self.key = None
+		self.clock = clock
 		self.rows: dict = {}
+		self.finished: dict = {}
 		self.scopes: list = []
 
 	def request_key(self):
@@ -275,13 +280,14 @@ class FakeIdempotencyLayer:
 		scope = (organization, account, endpoint, key)
 		self.scopes.append(scope)
 		digest = json.dumps(payload, sort_keys=True, default=str)
-		if scope in self.rows:
+		if scope in self.rows and self.finished[scope] >= self.clock() - self.RETENTION:
 			first_digest, record = self.rows[scope]
 			if first_digest != digest:
 				raise _KeyReusedError("This request was already sent with other values.")
 			return render(record)
 		record = create_record()
 		self.rows[scope] = (digest, record)
+		self.finished[scope] = self.clock()
 		return render(record)
 
 
@@ -294,12 +300,24 @@ class BillingHarness(unittest.TestCase):
 		self.response: dict = {}
 		self.response_headers: dict = {}
 		self.messages: list = []
-		self.layer = FakeIdempotencyLayer()
-		self.billing_payments = self.billing.PaymentStarts
 		self.now = NOW
+		self.layer = FakeIdempotencyLayer(clock=lambda: self.now)
+		self.billing_payments = self.billing.PaymentStarts
+		self.list_calls: list = []
 
 	def _records(self) -> list:
-		return [record for _digest, record in self.layer.rows.values()]
+		records = [record for _digest, record in self.layer.rows.values()]
+		return records + [record for record in getattr(self, "replaced", []) if record not in records]
+
+	def _get_all(self, doctype, filters=None, pluck=None, limit_start=0, limit_page_length=None, **kwargs):
+		"""Frappe reads every row when no page length is given. The record keeps the call."""
+		self.list_calls.append({"limit_start": limit_start, "limit_page_length": limit_page_length, **kwargs})
+		names = [
+			record.name
+			for record in sorted(self._records(), key=lambda record: record.creation)
+			if doctype == "PLT Payment Start" and record.creation < filters["creation"][1]
+		]
+		return names[limit_start:][:limit_page_length] if limit_page_length else names
 
 	def _frappe(self, caller: str, conf: dict | None = None) -> SimpleNamespace:
 		members = {ADMIN: ["Tenant Admin"], MEMBER: ["Employee"], OPERATOR: ["System Manager"]}
@@ -317,11 +335,7 @@ class BillingHarness(unittest.TestCase):
 				site=OWN_SITE, response=self.response, response_headers=self.response_headers, request_ip=USER_IP
 			),
 			utils=SimpleNamespace(now_datetime=lambda: self.now, get_datetime=lambda moment: moment),
-			get_all=lambda doctype, filters=None, pluck=None, **_kw: [
-				record.name
-				for record in self._records()
-				if doctype == "PLT Payment Start" and record.creation < filters["creation"][1]
-			],
+			get_all=self._get_all,
 			only_for=lambda roles: None
 			if set(members.get(caller, [])) & ({roles} if isinstance(roles, str) else set(roles))
 			else _throw("Not permitted", _PermissionError),
@@ -346,7 +360,9 @@ class BillingHarness(unittest.TestCase):
 			_=lambda text, context=None: text,
 			throw=_throw,
 			msgprint=lambda text, **_kwargs: self.messages.append(text),
-			get_doc=lambda fields: FakeRecord({"name": f"payment-{len(self.layer.rows) + 1}", **fields}),
+			get_doc=lambda fields: FakeRecord(
+				{"name": f"payment-{len(self.layer.rows) + 1}", "creation": self.now, **fields}
+			),
 			PermissionError=_PermissionError,
 			ValidationError=_ValidationError,
 		)
@@ -620,15 +636,18 @@ class CCP359ReviewTest(BillingHarness):
 	def test_expired_client_secret_is_not_replayed_and_an_operator_purges_it(self) -> None:
 		"""LOW: a client secret lives one day. An operator removes the expired secrets."""
 		key = str(uuid.uuid4())
-		self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		first = self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		self.assertEqual(self._call(ADMIN, "start_payment", amount="250.00", key=key), first)
+		self.assertEqual(len(self.press.calls), 1)
+		self.replaced = self._records()
 		self.now = NOW + datetime.timedelta(hours=25)
-		with self.assertRaises(_ValidationError) as expired:
-			self._call(ADMIN, "start_payment", amount="250.00", key=key)
-		self.assertIn("expired", str(expired.exception))
+		# The shared layer counts a key older than 24 hours as a new key: a new payment opens.
+		self.assertEqual(self._call(ADMIN, "start_payment", amount="250.00", key=key), first)
+		self.assertEqual(len(self.press.calls), 2)
+		self.assertEqual([record.name for record in self._records()], ["payment-2", "payment-1"])
 		for caller in ("Guest", ADMIN, MEMBER):
 			with self.subTest(caller=caller), self.assertRaises(_PermissionError):
 				self._call(caller, "purge_expired_payment_secrets")
-		self.assertEqual(self._records()[0].client_secret, CLIENT_SECRET)
 		purged = []
 		password = types.ModuleType("frappe.utils.password")
 		password.delete_all_passwords_for = lambda doctype, name: purged.append((doctype, name))
@@ -636,6 +655,30 @@ class CCP359ReviewTest(BillingHarness):
 			self.assertEqual(self._call(OPERATOR, "purge_expired_payment_secrets"), {"purged": 1})
 		self.assertEqual(purged, [("PLT Payment Start", "payment-1")])
 
+	def test_texts_say_an_old_key_opens_a_new_payment(self) -> None:
+		"""Review finding 3: the purge texts follow core.is_expired, not an "expired" answer."""
+		source = Path(self.billing.__file__).read_text(encoding="utf-8")
+		contract = CONTRACT.read_text(encoding="utf-8")
+		for text in (" ".join(source.split()), " ".join(contract.split())):
+			self.assertFalse('gets the "expired" answer' in text, "the texts promise an expired answer")
+			self.assertTrue("counts as a new key" in text, "the texts do not name the new key")
+
+	def test_purge_reads_the_records_in_bounded_pages(self) -> None:
+		"""Review finding 1: the purge reads at most one page of records per query."""
+		for number in range(5):
+			self.layer.rows[("scope", number)] = ("digest", FakeRecord({"name": f"old-{number}"}))
+		self.now = NOW + datetime.timedelta(hours=25)
+		purged = []
+		password = types.ModuleType("frappe.utils.password")
+		password.delete_all_passwords_for = lambda doctype, name: purged.append(name)
+		with (
+			patch.dict(sys.modules, {"frappe.utils.password": password}),
+			patch.object(self.billing, "PURGE_PAGE_LENGTH", 2),
+		):
+			self.assertEqual(self._call(OPERATOR, "purge_expired_payment_secrets"), {"purged": 5})
+		self.assertEqual(purged, [f"old-{number}" for number in range(5)])
+		self.assertEqual([call["limit_page_length"] for call in self.list_calls], [2, 2, 2])
+		self.assertEqual([call["limit_start"] for call in self.list_calls], [0, 2, 4])
 
 if __name__ == "__main__":
 	unittest.main()

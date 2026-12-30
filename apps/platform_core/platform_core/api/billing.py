@@ -46,6 +46,8 @@ MAX_AMOUNT = Decimal("1000000")
 CURRENCY = re.compile(r"[A-Z]{3}")
 # A payment form older than this is not shown again. The purge endpoint removes its client secret.
 PAYMENT_SECRET_LIFETIME = datetime.timedelta(hours=24)
+# The purge reads the expired payment starts one page at a time.
+PURGE_PAGE_LENGTH = 500
 START_CREDIT_PAYMENT = "press_tr.api.site_billing.start_credit_payment"
 
 PLAN_FIELDS = (
@@ -522,7 +524,8 @@ def get_credit() -> dict:
 def purge_expired_payment_secrets() -> dict:
 	"""CC-P359: an operator removes the client secrets of expired payment starts. No schedule runs it.
 
-	The record stays, so a repeated request with its key gets the "expired" answer, not a new payment.
+	The record stays. Its key is older than 24 hours, so a repeated request with that key counts as a
+	new key and opens a new payment (contracts/idempotency.md, idempotency.core.is_expired).
 	"""
 	frappe.only_for("System Manager")
 	if not frappe.has_permission(PAYMENT_START_DOCTYPE, "read"):
@@ -530,10 +533,21 @@ def purge_expired_payment_secrets() -> dict:
 	from frappe.utils.password import delete_all_passwords_for
 
 	cutoff = frappe.utils.now_datetime() - PAYMENT_SECRET_LIFETIME
-	names = frappe.get_all(PAYMENT_START_DOCTYPE, filters={"creation": ["<", cutoff]}, pluck="name")
-	for name in names:
-		delete_all_passwords_for(PAYMENT_START_DOCTYPE, name)
-	return {"purged": len(names)}
+	purged = 0
+	while True:
+		names = frappe.get_all(
+			PAYMENT_START_DOCTYPE,
+			filters={"creation": ["<", cutoff]},
+			pluck="name",
+			order_by="creation asc, name asc",
+			limit_start=purged,
+			limit_page_length=PURGE_PAGE_LENGTH,
+		)
+		for name in names:
+			delete_all_passwords_for(PAYMENT_START_DOCTYPE, name)
+		purged += len(names)
+		if len(names) < PURGE_PAGE_LENGTH:
+			return {"purged": purged}
 
 
 def address_format_read_service(
