@@ -19,9 +19,10 @@ An operator (``System Manager``) may move a site without a card, as with the Ent
 
 CC-P357: Paddle keeps the card, press_tr stores none. A paid period of the same plan that covers
 today (CC-P174) counts like a stored card, so the team does not pay twice. One paid period moves
-one site: a site of the team that is already on the plan uses it up. Press's own
-``can_change_plan`` cannot see that period, so the move then calls Press with
-``ignore_card_setup=True``.
+one site: the move locks a period with no site and writes the site into it in the same
+transaction. A period of another site, or of the parent team that another site took, moves no
+site. When Press refuses the move, the period gets no site. Press's own ``can_change_plan``
+cannot see that period, so the move then calls Press with ``ignore_card_setup=True``.
 """
 
 import frappe
@@ -61,35 +62,42 @@ def has_stored_card(team) -> bool:
 	return bool(frappe.get_all(iyzico.STORED_CARD_DOCTYPE, filters={"team": team}, pluck="name", limit=1))
 
 
-def paid_periods(team, plan) -> int:
-	"""The paid periods of the plan that cover today."""
+def free_periods(site, plan) -> list[str]:
+	"""The paid periods of the plan that cover today and belong to no site or to this site."""
 	today = frappe.utils.getdate()
-	return frappe.db.count(
-		entitlement.PERIOD_DOCTYPE,
-		{"team": team, "plan": plan, "period_start": ["<=", today], "period_end": [">=", today]},
-	)
+	names = []
+	for team in billing_teams(site.team):
+		rows = frappe.get_all(
+			entitlement.PERIOD_DOCTYPE,
+			filters={"team": team, "plan": plan, "period_start": ["<=", today], "period_end": [">=", today]},
+			fields=["name", "site"],
+		)
+		names.extend(row["name"] for row in rows if row.get("site") in (None, "", site.name))
+	return names
 
 
-def sites_on_plan(team, plan, site_name) -> int:
-	"""The other sites of the team that already use the plan. Each one used a paid period."""
-	# list-limit: the sites of one team.
-	rows = frappe.get_all("Site", filters={"team": team, "plan": plan}, fields=["name", "status"])
-	return sum(1 for row in rows if row["name"] != site_name and row.get("status") != "Archived")
-
-
-def needs_card(site, plan, has_card=has_stored_card) -> bool:
+def needs_payment(site, plan, has_card=has_stored_card) -> bool:
+	"""Whether the move needs a stored card or a paid period of the plan."""
 	if plans.OPERATOR_ROLE in frappe.get_roles():
 		return False
 	if not is_trial_plan(site.plan) or is_trial_plan(plan):
 		return False
-	return not any(has_card(team) for team in billing_teams(site.team)) and not paid_for(site, plan)
+	return not any(has_card(team) for team in billing_teams(site.team))
 
 
-def paid_for(site, plan) -> bool:
-	"""Whether the site team or its parent has a paid period of the plan that no other site used."""
-	teams = billing_teams(site.team)
-	periods = sum(paid_periods(team, plan) for team in teams)
-	return periods > sum(sites_on_plan(team, plan, site.name) for team in teams)
+def needs_card(site, plan, has_card=has_stored_card) -> bool:
+	return needs_payment(site, plan, has_card) and not free_periods(site, plan)
+
+
+def claim_period(site, plan):
+	"""Lock a free paid period of the plan and write the site into it. Return its name or None."""
+	for name in free_periods(site, plan):
+		# A second request waits on this row lock and then reads the site of the first one.
+		owner = frappe.db.get_value(entitlement.PERIOD_DOCTYPE, name, "site", for_update=True)
+		if owner in (None, "", site.name):
+			frappe.db.set_value(entitlement.PERIOD_DOCTYPE, name, "site", site.name, update_modified=False)
+			return name
+	return None
 
 
 class TrialUpgradeCardPolicy:
@@ -101,7 +109,18 @@ class TrialUpgradeCardPolicy:
 			# every key of frappe.local.response to the JSON answer, so the panel still gets it.
 			frappe.local.response[RESPONSE_KEY] = answer
 			return answer
+		if not needs_payment(self, plan):
+			return super().change_plan(plan, ignore_card_setup=ignore_card_setup)
+		period = claim_period(self, plan)
+		if not period:
+			# Another request took the last free period first.
+			answer = card_required_answer(self.name, plan)
+			frappe.local.response[RESPONSE_KEY] = answer
+			return answer
 		# Press's can_change_plan wants a card or credit balance (Press 7a4384d5, site.py 3051-3082).
-		# A Paddle payment leaves neither, so its paid period of this plan skips that check.
-		ignore_card_setup = ignore_card_setup or paid_for(self, plan)
-		return super().change_plan(plan, ignore_card_setup=ignore_card_setup)
+		# A Paddle payment leaves neither, so the claimed paid period of this plan skips that check.
+		try:
+			return super().change_plan(plan, ignore_card_setup=True)
+		except Exception:
+			frappe.db.set_value(entitlement.PERIOD_DOCTYPE, period, "site", None, update_modified=False)
+			raise

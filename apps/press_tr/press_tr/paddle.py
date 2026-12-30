@@ -292,7 +292,13 @@ class PaddleProvider(PaymentProvider):
 			fee = from_cents(totals["fee"]) if totals.get("fee") is not None else None
 		plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, conversation_id, "plan")
 		# A refund or a chargeback that Paddle did not reject: an operator decides, no right opens.
+		# Paddle's get-transaction reference says of include=adjustments: "Include an array of
+		# adjustments related to this transaction. Only included where a transaction has
+		# adjustments." (https://developer.paddle.com/api-reference/transactions/get-transaction)
+		# So a missing or null field means no adjustment. Any other non-list value goes to "Review".
 		adjustments = transaction.get("adjustments")
+		if adjustments is None:
+			adjustments = []
 		adjusted = not isinstance(adjustments, list) or any(
 			not isinstance(row, dict) or row.get("status") != "rejected" for row in adjustments
 		)

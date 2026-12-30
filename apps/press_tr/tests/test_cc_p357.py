@@ -35,7 +35,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 
-from iyzico_stubs import FakeResponse, load_file
+from iyzico_stubs import NOW, FakeResponse, load_file
 from test_cc_p173 import DETAILS, OTHER_REQUEST_ID, PLAN, PLAN_PRICE, REQUEST_ID
 from test_cc_p290 import PaymentMethodsCase
 
@@ -51,6 +51,8 @@ PADDLE_CONF = {
 }
 # The US dollar price of the Site Plan record in test_cc_p173.
 PLAN_PRICE_USD = Decimal("400.00")
+PERIOD = "PTR Subscription Period"
+NOW_DAY = NOW.date()
 
 
 def sign(raw: bytes, secret=PADDLE_CONF["paddle_webhook_secret"], timestamp=None) -> str:
@@ -104,7 +106,8 @@ class FakePaddle:
 		answer = copy.deepcopy(FIXTURE["get_transaction"])
 		subtotal = sent["items"][0]["price"]["unit_price"]["amount"]
 		answer["data"].update(id=transaction_id, status=self.status, custom_data=sent["custom_data"])
-		if query == "include=adjustments":
+		# Paddle sends the adjustments only when the transaction has some. ``None`` leaves them out.
+		if query == "include=adjustments" and self.adjustments is not None:
 			answer["data"]["adjustments"] = copy.deepcopy(self.adjustments)
 		paid = str(int(subtotal) - int(self.discount_cents) + int(self.tax_cents))
 		answer["data"]["details"]["totals"].update(
@@ -619,6 +622,109 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		site.plan = "press-tr-trial"
 		self.assertTrue(site.change_plan("press-tr-growth")["card_required"])
 		self.assertEqual(site.plan, "press-tr-trial")
+
+	def test_payment_without_an_adjustments_field_opens_the_plan(self):
+		# Paddle: "Only included where a transaction has adjustments" (get-transaction, include).
+		self.paddle_server.adjustments = None
+		form = self.checkout()
+
+		answer = self.post_webhook(self.notification(form["conversation_id"]))
+
+		self.assertEqual(answer["status"], "SUCCESS")
+		self.assertEqual(len(self.periods()), 1)
+
+
+class TrialSiteUsesItsOwnPeriod(PaddleCase):
+	"""One paid period moves one trial site. The move writes the site into the period."""
+
+	def setUp(self):
+		super().setUp()
+		self.trial_upgrade = importlib.import_module("press_tr.trial_upgrade")
+		self.fake.records["Site Plan"]["press-tr-trial"] = {"enabled": 1, "is_trial_plan": 1}
+		self.fake.records["Site"] = {}
+		self.fake.commit()
+		self.fake_frappe.get_roles = lambda user=None: ["Press User"]
+
+	def site(self, name, team="team-a", plan="press-tr-trial", press=PressTrialSite):
+		self.fake.records["Site"][name] = {"team": team, "plan": plan, "status": "Active"}
+		site = type("Site", (self.trial_upgrade.TrialUpgradeCardPolicy, press), {})()
+		site.name, site.team = name, team
+		return site
+
+	def buy_period(self):
+		form = self.checkout()
+		self.post_webhook(self.notification(form["conversation_id"]))
+		return form["conversation_id"]
+
+	def period_sites(self):
+		return [row.get("site") for row in self.fake.records[PERIOD].values()]
+
+	def test_new_payment_moves_a_trial_site_beside_a_site_whose_period_ended(self):
+		self.site("site-a", plan=PLAN)
+		ended = NOW_DAY - timedelta(days=40)
+		self.fake.records[PERIOD] = {
+			"old": {"team": "team-a", "plan": PLAN, "period_start": ended, "period_end": ended}
+		}
+		second = self.site("site-b")
+		self.buy_period()
+
+		second.change_plan(PLAN)
+
+		self.assertEqual(second.plan, PLAN)
+		self.assertIn("site-b", self.period_sites())
+
+	def test_one_parent_payment_moves_one_child_team_site(self):
+		for child in ("child-1", "child-2"):
+			self.fake.records["Team"][child] = {"parent_team": "team-a", "country": "Germany"}
+		first, second = self.site("site-1", team="child-1"), self.site("site-2", team="child-2")
+		self.buy_period()
+
+		first.change_plan(PLAN)
+
+		self.assertEqual(first.plan, PLAN)
+		self.assertTrue(second.change_plan(PLAN)["card_required"])
+		self.assertEqual(second.plan, "press-tr-trial")
+
+	def test_two_requests_at_once_use_the_period_once(self):
+		first, second = self.site("site-a"), self.site("site-b")
+		self.buy_period()
+		locks = []
+		get_value = self.fake_frappe.db.get_value
+
+		def locking_get_value(doctype, filters, field, **options):
+			if options.get("for_update"):
+				locks.append(doctype)
+			return get_value(doctype, filters, field, **options)
+
+		self.fake_frappe.db.get_value = locking_get_value
+		# Press has not saved the plan of the first site when the second request reads it.
+		first.change_plan(PLAN)
+		get_all = self.fake_frappe.get_all
+		# The second request listed the period before the first one wrote its site.
+		self.fake_frappe.get_all = lambda doctype, **options: [
+			{**row, "site": None} for row in get_all(doctype, **options)
+		]
+
+		self.assertTrue(second.change_plan(PLAN)["card_required"])
+		self.assertEqual((first.plan, second.plan), (PLAN, "press-tr-trial"))
+		self.assertEqual(self.period_sites(), ["site-a"])
+		self.assertEqual(locks, [PERIOD, PERIOD])
+
+	def test_refused_move_leaves_the_period_free(self):
+		class RefusingPress(PressTrialSite):
+			def change_plan(self, plan, ignore_card_setup=False):
+				raise CannotChangePlanError("the server is busy")
+
+		refused = self.site("site-a", press=RefusingPress)
+		self.buy_period()
+
+		with self.assertRaises(CannotChangePlanError):
+			refused.change_plan(PLAN)
+
+		self.assertEqual(self.period_sites(), [None])
+		later = self.site("site-b")
+		later.change_plan(PLAN)
+		self.assertEqual(later.plan, PLAN)
 
 
 class PaddleNotSetUp(PaddleCase):
