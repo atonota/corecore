@@ -68,13 +68,19 @@ paths:
       description: |
         Only a team administrator (`Tenant Admin` or `System Manager`) may start a payment.
         A member without that role gets 403 and nothing is sent to Press.
-        The server asks `press.saas.api.billing.create_payment_intent_for_buying_credits` for a
-        payment intent and returns only its client secret and publishable key. The card form of the
-        payment provider asks for the card. This site never receives or stores card data.
+        The request must carry `terms_accepted: true`, the ticked box of the distance sales
+        contract, the preliminary information form and the privacy notice. Without it the answer is
+        417 and nothing is sent to Press. The server then asks
+        `press_tr.api.site_billing.start_credit_payment`. press_tr checks the acceptance again and
+        keeps its version, moment and the user's IP address on the team record before Press opens
+        the payment intent. The answer carries only the client secret, the publishable key and the
+        team currency. The card form of the payment provider asks for the card. This site never
+        receives or stores card data.
         The request needs an `Idempotency-Key` header (contracts/idempotency.md). The same key with
         the same body returns the first answer with `Idempotent-Replayed: true` and opens no new
         intent. The "PLT Payment Start" record keeps that answer. Its client secret sits in an
-        encrypted password field, and only the user who opened it may read it.
+        encrypted password field, and only the user who opened it may read it. A form older than
+        24 hours is not replayed: the answer is 417 and the panel starts a new payment.
         Limited to 10 requests per 3600 seconds per signed-in user.
       parameters:
         - name: Idempotency-Key
@@ -91,9 +97,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [amount]
+              required: [amount, terms_accepted]
               additionalProperties: false
               properties:
+                terms_accepted:
+                  type: boolean
+                  const: true
+                  description: The user ticked the box of the three contract texts. Only `true` passes.
+                marketing_consent:
+                  type: [boolean, "null"]
+                  description: The separate, optional marketing box. A missing box is kept as no.
                 amount:
                   type: [string, number]
                   description: |
@@ -111,16 +124,19 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [client_secret, publishable_key]
+                    required: [client_secret, publishable_key, currency]
                     properties:
                       client_secret:
                         type: string
                       publishable_key:
                         type: string
+                      currency:
+                        $ref: "#/components/schemas/Currency"
         "417":
           description: |
-            The amount is not valid, or Press did not accept the payment, for example because the
-            amount is below the unpaid total (`ValidationError`). The message says which.
+            The contract texts are not accepted, the amount is not valid, the payment form has
+            expired, or Press did not accept the payment, for example because the amount is below the
+            unpaid total (`ValidationError`). The message says which.
         "400":
           description: The `Idempotency-Key` header is missing or not a lowercase UUID 4 (`IdempotencyKeyMissingError`).
         "403":
@@ -138,7 +154,9 @@ paths:
       description: |
         Only a team administrator may read the invoices. The server reads them from
         `press.saas.api.billing.get_invoices`. Press returns only the invoices of the team that owns
-        this site. The server keeps only the listed invoice fields.
+        this site. The server keeps only the listed invoice fields. Press keeps invoices in the team
+        currency but leaves it out of the rows, so the server adds the currency of
+        `press.saas.api.team.info` to each row. A team without a currency gets 503.
         Limited to 60 requests per 60 seconds per signed-in user.
       responses:
         "200":
@@ -252,6 +270,30 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/PressUnavailable"
+  /platform_core.api.billing.purge_expired_payment_secrets:
+    post:
+      operationId: purgeExpiredPaymentSecrets
+      summary: Remove the client secrets of expired payment starts
+      description: |
+        Only a `System Manager` may run it. It removes the encrypted client secret of every
+        "PLT Payment Start" record older than 24 hours. The record stays, so a repeated request with
+        its key gets the "expired" answer and opens no payment. No schedule runs this endpoint.
+      responses:
+        "200":
+          description: The number of expired records. None of them keeps a client secret after the call.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [purged]
+                    properties:
+                      purged: {type: integer, minimum: 0}
+        "403":
+          description: The caller is not a `System Manager` (`PermissionError`).
 components:
   securitySchemes:
     session:
@@ -267,9 +309,15 @@ components:
         (`PermissionError`).
     PressUnavailable:
       description: |
-        Press is not set up, did not answer or answered with an error (`BillingServiceUnavailableError`).
+        Press is not set up, did not answer, answered with an error or sent no currency
+        (`BillingServiceUnavailableError`).
         The message tells the user to try again later. No billing data is returned.
   schemas:
+    Currency:
+      type: string
+      pattern: "^[A-Z]{3}$"
+      description: ISO 4217 code of the team currency.
+      example: TRY
     Plan:
       type: object
       required: [name]
@@ -284,9 +332,10 @@ components:
         support_included: {type: [boolean, integer, "null"]}
     Invoice:
       type: object
-      required: [name]
+      required: [name, currency]
       properties:
         name: {type: string}
+        currency: {$ref: "#/components/schemas/Currency"}
         type: {type: [string, "null"]}
         status: {type: [string, "null"]}
         due_date: {type: [string, "null"]}

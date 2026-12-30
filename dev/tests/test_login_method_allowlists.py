@@ -199,6 +199,8 @@ EXPECTED = {
     "press_tr.api.billing.get_checkout_status": PANEL,
     # CC-P212: the operations site writes the signed e-invoice result over the private network.
     "press_tr.api.billing.record_e_invoice_result": TENANT,
+    # CC-P359: a tenant site starts a credit payment with its SaaS site token after the acceptance.
+    "press_tr.api.site_billing.start_credit_payment": TENANT,
     # CC-P212: a team owner or admin downloads the approved e-invoice PDF.
     "press_tr.api.billing.download_e_invoice_pdf": PANEL,
     # CC-P206: a team owner or admin lists and removes the team's stored cards.
@@ -406,6 +408,8 @@ EXPECTED = {
     "platform_core.api.billing.download_invoice_pdf": PANEL,
     "platform_core.api.billing.list_payment_methods": PANEL,
     "platform_core.api.billing.get_credit": PANEL,
+    # CC-P359: a System Manager removes the client secrets of expired payment starts. Desk only.
+    "platform_core.api.billing.purge_expired_payment_secrets": ADMIN,
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.get_ticket": PANEL,

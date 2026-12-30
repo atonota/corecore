@@ -2,7 +2,8 @@
 """Endpoint permission tests for `platform_core.api.billing`.
 
 - CC-P265: `get_address_format`.
-- CC-P359, G-143: guest and foreign data denial of each panel billing endpoint. The harness of
+- CC-P359, G-143: guest and foreign data denial of each panel billing endpoint and of the operator
+  purge of expired payment secrets. The harness of
   tests/test_cc_p359.py stands in Frappe, Press and the key layer. A guest and a member of another
   company are refused before Press is called, so no billing data leaves.
 """
@@ -191,6 +192,7 @@ ARGUMENTS = {
 	"download_invoice_pdf": {"invoice": "INV-OWN-1"},
 	"list_payment_methods": {},
 	"get_credit": {},
+	"purge_expired_payment_secrets": {},
 }
 
 
@@ -243,6 +245,15 @@ class BillingEndpointAccessTests(BillingHarness):
 
 	def test_get_credit_foreign_data_denied(self) -> None:
 		self._refused(OUTSIDER, "get_credit")
+
+	def test_purge_expired_payment_secrets_guest_denied(self) -> None:
+		self._refused("Guest", "purge_expired_payment_secrets")
+
+	def test_purge_expired_payment_secrets_foreign_data_denied(self) -> None:
+		# Only an operator removes secrets. A team administrator or an outsider is refused.
+		self._refused(OUTSIDER, "purge_expired_payment_secrets")
+		self._refused(ADMIN, "purge_expired_payment_secrets")
+		self.assertEqual(self.layer.rows, {})
 
 
 if __name__ == "__main__":

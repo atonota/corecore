@@ -19,7 +19,8 @@ MACHINE_METHODS = (
 	"press.saas.api.billing.get_publishable_key_and_setup_intent",
 	"press.saas.api.billing.setup_intent_success",
 	"press.saas.api.billing.create_payment_intent_for_micro_debit",
-	"press.saas.api.billing.create_payment_intent_for_buying_credits",
+	# CC-P359: no direct credit payment intent. A site buys credit through
+	# press_tr.api.site_billing.start_credit_payment, which checks the contract acceptance first.
 	"press.saas.api.billing.create_razorpay_order",
 	"press.saas.api.billing.handle_razorpay_payment_failed",
 	"press.saas.api.billing.get_invoices",

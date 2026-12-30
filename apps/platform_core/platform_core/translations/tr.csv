@@ -1889,6 +1889,11 @@ Payment start records are internal.,Ödeme başlatma kayıtları iç kayıttır.
 Amount,Tutar,PLT Payment Start
 Client Secret,İstemci Gizli Anahtarı,PLT Payment Start
 Publishable Key,Açık Anahtar,PLT Payment Start
+Currency,Para Birimi,PLT Payment Start
+Accept the contract texts to continue.,Devam etmek için sözleşme metinlerini onaylayın.,platform_core.billing
+The acceptance needs a web request.,Onay yalnız bir web isteğiyle verilebilir.,platform_core.billing
+The payment form has expired. Start a new payment.,Ödeme formunun süresi doldu. Yeni bir ödeme başlatın.,platform_core.billing
+Not permitted,İzin verilmedi,platform_core.billing
 PLT Payment Start,Ödeme Başlatma,
 Locale,Dil Etiketi,PLT AI Prompt Template
 "BCP 47 locale tag of this prompt template, such as en-GB, tr, or tr-TR.","Bu istem şablonunun en-GB, tr veya tr-TR gibi BCP 47 dil etiketi.",PLT AI Prompt Template

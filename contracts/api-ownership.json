@@ -2150,6 +2150,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.billing.purge_expired_payment_secrets",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.billing.start_payment",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/billing.py",
@@ -3467,6 +3479,18 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.site_billing.start_credit_payment",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
     },
     {
       "endpoint": "press_tr.api.site_setup.request_company_site",

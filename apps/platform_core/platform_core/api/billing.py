@@ -8,10 +8,13 @@
   never calls Press itself. These endpoints call the Press SaaS API with the `X-Site` and
   `X-Site-Token` headers of this site. Press then answers with the data of the team that owns the
   site. The caller's session stays on this site. Contract: contracts/platform_core-billing.openapi.yaml.
+  A payment needs the ticked contract box. press_tr checks and keeps the acceptance on the team
+  record before Press opens the payment intent (press_tr.api.site_billing).
 """
 
 from __future__ import annotations
 
+import datetime
 import re
 from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal, InvalidOperation
@@ -40,6 +43,10 @@ PDF_SIGNATURE = b"%PDF-"
 INVOICE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,139}")
 AMOUNT = re.compile(r"[0-9]{1,7}(?:\.[0-9]{1,2})?")
 MAX_AMOUNT = Decimal("1000000")
+CURRENCY = re.compile(r"[A-Z]{3}")
+# A payment form older than this is not shown again. The purge endpoint removes its client secret.
+PAYMENT_SECRET_LIFETIME = datetime.timedelta(hours=24)
+START_CREDIT_PAYMENT = "press_tr.api.site_billing.start_credit_payment"
 
 PLAN_FIELDS = (
 	"name",
@@ -73,6 +80,7 @@ ENDPOINTS = (
 	"download_invoice_pdf",
 	"list_payment_methods",
 	"get_credit",
+	"purge_expired_payment_secrets",
 )
 
 
@@ -250,6 +258,23 @@ def _rows(message: Any, fields: tuple[str, ...]) -> list[dict]:
 	return rows
 
 
+def _currency(raw: Any) -> str:
+	"""The ISO 4217 code of the team or the payment. Without it no money value is shown."""
+	if not isinstance(raw, str) or not CURRENCY.fullmatch(raw):
+		raise PressUnreachableError("Press sent no currency.")
+	return raw
+
+
+def _acceptance(terms_accepted: Any, marketing_consent: Any) -> str:
+	"""Refuse a payment without the ticked contract box. Return the address the acceptance came from."""
+	if terms_accepted is not True or marketing_consent not in (True, False, None):
+		_invalid(frappe._("Accept the contract texts to continue.", context=TRANSLATION_CONTEXT))
+	address = _text(getattr(frappe.local, "request_ip", ""))
+	if not address:
+		_invalid(frappe._("The acceptance needs a web request.", context=TRANSLATION_CONTEXT))
+	return address
+
+
 def _amount(raw: Any) -> Decimal:
 	if isinstance(raw, bool):
 		raw = None
@@ -300,10 +325,11 @@ class PaymentStarts:
 
 	@staticmethod
 	def render(record) -> dict:
-		return {
-			"client_secret": record.get_password("client_secret"),
-			"publishable_key": record.publishable_key,
-		}
+		created = frappe.utils.get_datetime(record.creation)
+		secret = record.get_password("client_secret", raise_exception=False)
+		if not secret or created < frappe.utils.now_datetime() - PAYMENT_SECRET_LIFETIME:
+			_invalid(frappe._("The payment form has expired. Start a new payment.", context=TRANSLATION_CONTEXT))
+		return {"client_secret": secret, "publishable_key": record.publishable_key, "currency": record.currency}
 
 
 class BillingService:
@@ -320,18 +346,23 @@ class BillingService:
 		self._access.require_member()
 		return {"plans": _rows(self._press.call("press.saas.api.site.get_plans"), PLAN_FIELDS)}
 
-	def start_payment(self, amount: Any) -> dict:
-		"""Check the caller and the amount, then open the intent once per `Idempotency-Key`."""
+	def start_payment(self, amount: Any, terms_accepted: Any = None, marketing_consent: Any = None) -> dict:
+		"""Check the caller, the amount and the acceptance, then open the intent once per key."""
 		self._access.require_admin()
 		checked = _amount(amount)
-		return self._payments.once(amount, lambda: self._payment_intent(checked))
+		address = _acceptance(terms_accepted, marketing_consent)
+		return self._payments.once(amount, lambda: self._payment_intent(checked, marketing_consent, address))
 
-	def _payment_intent(self, checked: Decimal) -> dict:
+	def _payment_intent(self, checked: Decimal, marketing_consent: Any, address: str) -> dict:
 		rejected = False
 		try:
-			# Press compares and multiplies the amount as a number, so it goes as a JSON number.
+			# press_tr keeps the acceptance, then asks Press for the intent. The amount goes as a number.
 			intent = self._press.call(
-				"press.saas.api.billing.create_payment_intent_for_buying_credits", amount=float(checked)
+				START_CREDIT_PAYMENT,
+				amount=float(checked),
+				terms_accepted=True,
+				marketing_consent=marketing_consent,
+				client_ip=address,
 			)
 		except PressRejectedError:
 			rejected = True
@@ -347,11 +378,16 @@ class BillingService:
 		secret, key = _text(intent.get("client_secret")), _text(intent.get("publishable_key"))
 		if not secret or not key:
 			raise PressUnreachableError("Press sent a payment without its keys.")
-		return {"amount": float(checked), "client_secret": secret, "publishable_key": key}
+		currency = _currency(intent.get("currency"))
+		return {"amount": float(checked), "client_secret": secret, "publishable_key": key, "currency": currency}
 
 	def list_invoices(self) -> dict:
+		"""Press keeps invoices in the team currency and leaves it out of the rows, so the team names it."""
 		self._access.require_admin()
-		return {"invoices": _rows(self._press.call("press.saas.api.billing.get_invoices"), INVOICE_FIELDS)}
+		rows = _rows(self._press.call("press.saas.api.billing.get_invoices"), INVOICE_FIELDS)
+		team = self._press.call("press.saas.api.team.info")
+		currency = _currency(team.get("currency") if isinstance(team, Mapping) else None)
+		return {"invoices": [{**row, "currency": currency} for row in rows]}
 
 	def invoice_pdf(self, invoice: Any) -> tuple[str, bytes]:
 		self._access.require_admin()
@@ -413,7 +449,7 @@ def list_plans() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=3600, user_based=True, ip_based=False, methods=["POST"])
-def start_payment(amount=None) -> dict:
+def start_payment(amount=None, terms_accepted=None, marketing_consent=None) -> dict:
 	"""CC-P359: start a credit payment of the team. Only a team administrator may do it."""
 	caller = _signed_in_user()
 	if not frappe.has_permission("User", "read", doc=caller, user=caller):
@@ -421,7 +457,7 @@ def start_payment(amount=None) -> dict:
 			frappe._("You do not have permission to see this billing data.", context=TRANSLATION_CONTEXT),
 			frappe.PermissionError,
 		)
-	return _run(lambda service: service.start_payment(amount))
+	return _run(lambda service: service.start_payment(amount, terms_accepted, marketing_consent))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -480,6 +516,24 @@ def get_credit() -> dict:
 			frappe.PermissionError,
 		)
 	return _run(lambda service: service.credit())
+
+
+@frappe.whitelist(methods=["POST"])
+def purge_expired_payment_secrets() -> dict:
+	"""CC-P359: an operator removes the client secrets of expired payment starts. No schedule runs it.
+
+	The record stays, so a repeated request with its key gets the "expired" answer, not a new payment.
+	"""
+	frappe.only_for("System Manager")
+	if not frappe.has_permission(PAYMENT_START_DOCTYPE, "read"):
+		frappe.throw(frappe._("Not permitted", context=TRANSLATION_CONTEXT), frappe.PermissionError)
+	from frappe.utils.password import delete_all_passwords_for
+
+	cutoff = frappe.utils.now_datetime() - PAYMENT_SECRET_LIFETIME
+	names = frappe.get_all(PAYMENT_START_DOCTYPE, filters={"creation": ["<", cutoff]}, pluck="name")
+	for name in names:
+		delete_all_passwords_for(PAYMENT_START_DOCTYPE, name)
+	return {"purged": len(names)}
 
 
 def address_format_read_service(

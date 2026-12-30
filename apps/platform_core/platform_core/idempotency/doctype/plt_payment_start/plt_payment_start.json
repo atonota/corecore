@@ -7,7 +7,8 @@
  "field_order": [
   "amount",
   "client_secret",
-  "publishable_key"
+  "publishable_key",
+  "currency"
  ],
  "fields": [
   {
@@ -30,6 +31,14 @@
    "fieldname": "publishable_key",
    "fieldtype": "Data",
    "label": "Publishable Key",
+   "read_only": 1
+  },
+  {
+   "description": "ISO 4217 code of the team currency the payment intent was opened in.",
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "length": 3,
    "read_only": 1
   }
  ],

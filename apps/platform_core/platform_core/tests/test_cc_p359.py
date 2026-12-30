@@ -15,6 +15,7 @@ amounts and secrets are made up.
 
 from __future__ import annotations
 
+import datetime
 import importlib
 import importlib.util
 import json
@@ -43,7 +44,11 @@ NO_SECRET = str()
 PRESS = "https://press.example.test"
 OWN_ORG = "org-cc-p359"
 
+USER_IP = "203.0.113.7"
+NOW = datetime.datetime(2026, 12, 30, 12, 0)
+
 ADMIN = "admin@cc-p359.example.test"
+OPERATOR = "operator@cc-p359.example.test"
 MEMBER = "member@cc-p359.example.test"
 OUTSIDER = "outsider@cc-p359.example.test"
 
@@ -144,6 +149,7 @@ class FakePress:
 	TEAMS = {
 		OWN_SITE: {
 			"secret": OWN_SECRET,
+			"team": {"name": "team-own", "currency": "TRY"},
 			"invoices": [
 				{"name": "INV-OWN-1", "status": "Paid", "total": 120.0, "stripe_invoice_id": "in_own_1", "invoice_pdf": "/files/own-1.pdf"},
 				{"name": "INV-OWN-2", "status": "Unpaid", "total": 80.0, "stripe_invoice_id": "in_own_2", "invoice_pdf": "/files/own-2.pdf"},
@@ -151,12 +157,16 @@ class FakePress:
 		},
 		FOREIGN_SITE: {
 			"secret": FOREIGN_SECRET,
+			"team": {"name": "team-foreign", "currency": "USD"},
 			"invoices": [{"name": "INV-FOREIGN-1", "status": "Paid", "total": 999.0}],
 		},
 	}
 
 	def __init__(self) -> None:
 		self.calls: list[dict] = []
+		self.currency = "TRY"
+		# Team name to the acceptance press_tr keeps on the team record before the payment intent.
+		self.acceptances: dict = {}
 
 	def __call__(self, url, json=None, headers=None, timeout=None, allow_redirects=True, **extra):
 		self.calls.append({"url": url, "json": json, "headers": dict(headers or {}), "timeout": timeout, "allow_redirects": allow_redirects, "extra": extra})
@@ -172,15 +182,25 @@ class FakePress:
 			if (json or {}).get("name") not in names:
 				return _Answer(403, {"exc_type": "PermissionError"})
 			return _Answer(200, None, content=b"%PDF-1.7 own invoice", content_type="application/pdf")
-		if method == "press.saas.api.billing.create_payment_intent_for_buying_credits":
-			amount = (json or {}).get("amount")
+		if method == "press.saas.api.team.info":
+			return _Answer(200, {"message": {**team["team"], "stripe_customer_id": "cus_hidden"}})
+		if method == "press_tr.api.site_billing.start_credit_payment":
+			body = json or {}
+			if body.get("terms_accepted") is not True or not body.get("client_ip"):
+				# press_tr refuses the payment without the acceptance and opens no intent.
+				return _Answer(417, {"exc_type": "TermsNotAcceptedError"})
+			self.acceptances[team["team"]["name"]] = (body["client_ip"], body.get("marketing_consent"))
+			amount = body.get("amount")
 			if type(amount) not in (int, float):
 				# Press compares and multiplies the amount, so a text fails there with a server error.
 				return _Answer(500, {"exc_type": "TypeError"})
 			if amount < 5:
 				# Press refuses an amount below the unpaid total with a ValidationError.
 				return _Answer(417, {"exc_type": "ValidationError"})
-			return _Answer(200, {"message": {"client_secret": CLIENT_SECRET, "publishable_key": "pk_test", "extra": "x"}})
+			intent = {"client_secret": CLIENT_SECRET, "publishable_key": "pk_test", "extra": "x"}
+			if self.currency:
+				intent["currency"] = self.currency
+			return _Answer(200, {"message": intent})
 		if method == "press.saas.api.site.get_plans":
 			return _Answer(200, {"message": [{"name": "plan-basic", "plan_title": "Basic", "price_usd": 10, "internal": "x"}]})
 		if method == "press.saas.api.billing.get_payment_methods":
@@ -209,6 +229,7 @@ class FakeRecord:
 		self.data = dict(fields)
 		self.flags = SimpleNamespace(from_billing_endpoint=False)
 		self.inserted = False
+		self.data.setdefault("creation", NOW)
 
 	def insert(self, ignore_permissions=False):
 		# The real record refuses an insert without the endpoint flag and with ignore_permissions.
@@ -217,8 +238,8 @@ class FakeRecord:
 		self.inserted = True
 		return self
 
-	def get_password(self, fieldname):
-		return self.data[fieldname]
+	def get_password(self, fieldname, raise_exception=True):
+		return self.data.get(fieldname)
 
 	def __getattr__(self, name):
 		try:
@@ -275,9 +296,13 @@ class BillingHarness(unittest.TestCase):
 		self.messages: list = []
 		self.layer = FakeIdempotencyLayer()
 		self.billing_payments = self.billing.PaymentStarts
+		self.now = NOW
+
+	def _records(self) -> list:
+		return [record for _digest, record in self.layer.rows.values()]
 
 	def _frappe(self, caller: str, conf: dict | None = None) -> SimpleNamespace:
-		members = {ADMIN: ["Tenant Admin"], MEMBER: ["Employee"]}
+		members = {ADMIN: ["Tenant Admin"], MEMBER: ["Employee"], OPERATOR: ["System Manager"]}
 		configuration = {
 			"keycloak_organization_id": OWN_ORG,
 			"press_subscription_url": PRESS,
@@ -288,7 +313,18 @@ class BillingHarness(unittest.TestCase):
 			conf=configuration,
 			session=SimpleNamespace(user=caller, sid="user-session-id"),
 			request=SimpleNamespace(cookies={"sid": "user-session-id"}, headers={"Cookie": "sid=user-session-id"}),
-			local=SimpleNamespace(site=OWN_SITE, response=self.response, response_headers=self.response_headers),
+			local=SimpleNamespace(
+				site=OWN_SITE, response=self.response, response_headers=self.response_headers, request_ip=USER_IP
+			),
+			utils=SimpleNamespace(now_datetime=lambda: self.now, get_datetime=lambda moment: moment),
+			get_all=lambda doctype, filters=None, pluck=None, **_kw: [
+				record.name
+				for record in self._records()
+				if doctype == "PLT Payment Start" and record.creation < filters["creation"][1]
+			],
+			only_for=lambda roles: None
+			if set(members.get(caller, [])) & ({roles} if isinstance(roles, str) else set(roles))
+			else _throw("Not permitted", _PermissionError),
 			db=SimpleNamespace(
 				exists=lambda doctype, filters=None: (
 					"membership"
@@ -304,11 +340,13 @@ class BillingHarness(unittest.TestCase):
 			# Frappe lets every signed-in user read the own User record.
 			has_permission=lambda doctype, ptype="read", doc=None, user=None, **_kw: (
 				doctype == "User" and ptype == "read" and doc == user and user not in {"", "Guest"}
-			),
+			)
+			# The payment start record grants read to the administrator roles only.
+			or (doctype == "PLT Payment Start" and ptype == "read" and caller in {ADMIN, OPERATOR}),
 			_=lambda text, context=None: text,
 			throw=_throw,
 			msgprint=lambda text, **_kwargs: self.messages.append(text),
-			get_doc=lambda fields: FakeRecord(fields),
+			get_doc=lambda fields: FakeRecord({"name": f"payment-{len(self.layer.rows) + 1}", **fields}),
 			PermissionError=_PermissionError,
 			ValidationError=_ValidationError,
 		)
@@ -317,6 +355,9 @@ class BillingHarness(unittest.TestCase):
 		self, caller: str, endpoint: str, *, conf: dict | None = None, http_post=None, key=NEW_KEY, **kwargs
 	):
 		fake = self._frappe(caller, conf)
+		if endpoint == "start_payment":
+			# The panel sends the ticked contract box. The acceptance tests pass their own value.
+			kwargs.setdefault("terms_accepted", True)
 		# A new click sends a new key. A retry passes the same key again.
 		self.layer.key = str(uuid.uuid4()) if key is NEW_KEY else key
 		requests_module = SimpleNamespace(
@@ -333,7 +374,10 @@ class BillingHarness(unittest.TestCase):
 	def _assert_service_identity(self) -> None:
 		self.assertTrue(self.press.calls)
 		for call in self.press.calls:
-			self.assertTrue(call["url"].startswith(PRESS + "/api/method/press.saas.api."))
+			self.assertTrue(
+				call["url"].startswith(PRESS + "/api/method/press.saas.api.")
+				or call["url"] == PRESS + "/api/method/press_tr.api.site_billing.start_credit_payment"
+			)
 			self.assertEqual(call["headers"], {"X-Site": OWN_SITE, "X-Site-Token": OWN_SECRET})
 			self.assertFalse(call["allow_redirects"])
 			self.assertNotIn("cookies", call["extra"])
@@ -391,8 +435,11 @@ class CCP359Test(BillingHarness):
 	def test_admin_starts_a_payment_and_member_reads_plans(self) -> None:
 		"""CC-P359-B: the administrator is allowed. A member may still read the plans."""
 		answer = self._call(ADMIN, "start_payment", amount="250.00")
-		self.assertEqual(answer, {"client_secret": CLIENT_SECRET, "publishable_key": "pk_test"})
-		self.assertEqual(self.press.calls[-1]["json"], {"amount": 250.0})
+		self.assertEqual(answer, {"client_secret": CLIENT_SECRET, "publishable_key": "pk_test", "currency": "TRY"})
+		self.assertEqual(
+			self.press.calls[-1]["json"],
+			{"amount": 250.0, "terms_accepted": True, "marketing_consent": None, "client_ip": USER_IP},
+		)
 		self.assertEqual(self._call(ADMIN, "start_payment", amount=99.5)["client_secret"], CLIENT_SECRET)
 		for amount in ("0", "-5", "1.234", "abc", "10000000", None):
 			with self.subTest(amount=amount), self.assertRaises(_ValidationError):
@@ -534,6 +581,60 @@ class CCP359Test(BillingHarness):
 		with self.assertRaises(self.billing.BillingServiceUnavailableError):
 			self._call(ADMIN, "download_invoice_pdf", invoice="INV-OWN-1", http_post=html)
 		self.assertNotIn("filecontent", self.response)
+
+
+class CCP359ReviewTest(BillingHarness):
+	"""The findings of the independent review of PR 847."""
+
+	def test_payment_without_the_contract_acceptance_calls_no_payment(self) -> None:
+		"""BLOCKER: no acceptance, no payment call. The payment goes only through the press_tr check."""
+		for accepted in (None, False, "true", 1, "1"):
+			with self.subTest(terms_accepted=accepted):
+				with self.assertRaises(_ValidationError) as refused:
+					self._call(ADMIN, "start_payment", amount="250.00", terms_accepted=accepted)
+				self.assertIn("Accept the contract texts", str(refused.exception))
+		with self.assertRaises(_ValidationError):
+			self._call(ADMIN, "start_payment", amount="250.00", marketing_consent="yes")
+		self.assertEqual(self.press.calls, [])
+		self.assertEqual(self.layer.scopes, [])
+
+		self._call(ADMIN, "start_payment", amount="250.00", marketing_consent=False)
+		methods = [call["url"].removeprefix(PRESS + "/api/method/") for call in self.press.calls]
+		self.assertEqual(methods, ["press_tr.api.site_billing.start_credit_payment"])
+		self.assertEqual(self.press.acceptances, {"team-own": (USER_IP, False)})
+		self._assert_service_identity()
+
+	def test_invoices_and_payments_carry_the_currency(self) -> None:
+		"""MEDIUM: every invoice and payment answer names its currency. A missing currency fails."""
+		invoices = self._call(ADMIN, "list_invoices")["invoices"]
+		self.assertEqual({invoice["currency"] for invoice in invoices}, {"TRY"})
+		self.assertNotIn("cus_hidden", json.dumps(invoices))
+		self.assertEqual(self._call(ADMIN, "start_payment", amount="250.00")["currency"], "TRY")
+		self.press.TEAMS = {**FakePress.TEAMS, OWN_SITE: {**FakePress.TEAMS[OWN_SITE], "team": {"name": "team-own"}}}
+		self.press.currency = None
+		for endpoint, kwargs in (("list_invoices", {}), ("start_payment", {"amount": "250.00"})):
+			with self.subTest(endpoint=endpoint), self.assertRaises(self.billing.BillingServiceUnavailableError):
+				self._call(ADMIN, endpoint, **kwargs)
+		self.assertEqual(len(self._records()), 1)
+
+	def test_expired_client_secret_is_not_replayed_and_an_operator_purges_it(self) -> None:
+		"""LOW: a client secret lives one day. An operator removes the expired secrets."""
+		key = str(uuid.uuid4())
+		self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		self.now = NOW + datetime.timedelta(hours=25)
+		with self.assertRaises(_ValidationError) as expired:
+			self._call(ADMIN, "start_payment", amount="250.00", key=key)
+		self.assertIn("expired", str(expired.exception))
+		for caller in ("Guest", ADMIN, MEMBER):
+			with self.subTest(caller=caller), self.assertRaises(_PermissionError):
+				self._call(caller, "purge_expired_payment_secrets")
+		self.assertEqual(self._records()[0].client_secret, CLIENT_SECRET)
+		purged = []
+		password = types.ModuleType("frappe.utils.password")
+		password.delete_all_passwords_for = lambda doctype, name: purged.append((doctype, name))
+		with patch.dict(sys.modules, {"frappe.utils.password": password}):
+			self.assertEqual(self._call(OPERATOR, "purge_expired_payment_secrets"), {"purged": 1})
+		self.assertEqual(purged, [("PLT Payment Start", "payment-1")])
 
 
 if __name__ == "__main__":
