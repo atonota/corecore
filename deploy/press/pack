@@ -13,8 +13,12 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-APPS = ("tr_localization", "platform_core", "hrms_tr")
-CONTRACTS = ("ai", "identity", "access", "model-gateway")
+APPS = ("tr_localization", "platform_core")
+CONTRACTS = (
+    *(f"platform_core-{name}.openapi.yaml" for name in ("ai", "identity", "access", "model-gateway")),
+    # Term overrides and the translation review report read this list (CC-P429).
+    "critical_messages.json",
+)
 APT = ["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-eng"]
 REPO = "git+https://github.com/atonota/corecore"
 GIT = shutil.which("git")
@@ -120,8 +124,7 @@ def pack(args):
         platform = tree / "platform_core"
         contracts = platform / "contracts"
         contracts.mkdir(exist_ok=True)
-        for contract in CONTRACTS:
-            name = f"platform_core-{contract}.openapi.yaml"
+        for name in CONTRACTS:
             (contracts / name).write_bytes(git("show", f"{args.core_commit}:contracts/{name}"))
         edit_metadata(platform / "pyproject.toml", args.core_commit)
         copy_panel(args.panel_dist, platform / "platform_core/public/panel")

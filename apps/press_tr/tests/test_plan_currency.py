@@ -82,21 +82,54 @@ class InvoiceSchemaTest(unittest.TestCase):
 		}
 		(self.schema,) = load(self, FakeFrappe(self), "press_tr.invoice_schema", extra_modules=extra)
 
+	def test_fields_live_on_the_documents_press_serializes(self):
+		self.schema.sync_billing_fields()
+		installed = self.fields.call_args.args[0]
+		for doctype, fields in (
+			("Team", {"is_efatura_taxpayer": "Check", "kep_address": "Data"}),
+			("Address", {"tax_id": "Data", "tax_office": "Data"}),
+		):
+			self.assertEqual({f["fieldname"]: f["fieldtype"] for f in installed[doctype]}, fields)
+
 	def test_invoice_keeps_its_rate_in_read_only_fields(self):
 		self.schema.sync_invoice_fields()
 		fields = self.fields.call_args.args[0]
 		# CC-P208 adds the VAT fields of the invoice and the VAT rate of Press Settings.
-		self.assertEqual(list(fields), ["Invoice", "Press Settings"])
+		# CC-P217 adds the Turkish lira team limit fields of Press Settings and Team.
+		# CC-P335 adds the VAT number fields of the team.
+		self.assertEqual(list(fields), ["Invoice", "Team", "Press Settings"])
 		names = [field["fieldname"] for field in fields["Invoice"]]
 		self.assertEqual(
 			names,
 			[
+				"gib_state",
+				"gib_number",
+				"gib_ettn",
+				"gib_response",
+				"gib_xml",
 				"try_exchange_rate",
 				"try_exchange_rate_date",
 				"try_exchange_rate_source",
 				"try_total",
+				"ecb_rate",
+				"ecb_rate_date",
+				"ecb_rate_source",
+				"ecb_first_invoice",
+				# CC-P212: the e-invoice result of the invoice.
+				"e_invoice_type",
+				"ettn",
+				"gib_status",
+				"e_invoice_pdf",
+				"e_invoice_xml",
 				"vat_rate",
 				"vat_amount",
+				"vat_country",
+				"vat_reverse_charge",
+				"vat_note",
+				# CC-P336: the sales tax lines and their source.
+				"sales_tax_amount",
+				"sales_tax_lines",
+				"sales_tax_source",
 			],
 		)
 		for field in fields["Invoice"]:
@@ -121,7 +154,16 @@ class LiraPricingHooksTest(unittest.TestCase):
 		self.assertIn(
 			"press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"]
 		)
-		self.assertEqual(self.hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
+		# The currency is set first. CC-P217 then sets the lira spending limit.
+		self.assertEqual(
+			self.hooks.doc_events["Team"]["before_insert"],
+			["press_tr.pricing.set_team_currency", "press_tr.team_limits.set_new_team_limits"],
+		)
+
+	def test_billing_fields_are_created_on_install_and_migrate(self):
+		entry = "press_tr.invoice_schema.sync_billing_fields"
+		self.assertEqual(self.hooks.after_install.count(entry), 1)
+		self.assertEqual(self.hooks.after_migrate.count(entry), 1)
 
 	def test_invoice_fields_are_created_on_install_and_migrate(self):
 		entry = "press_tr.invoice_schema.sync_invoice_fields"

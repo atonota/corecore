@@ -3,6 +3,9 @@
 
 A tool that changes billing or a site takes `confirm`. Without `confirm=True` it changes nothing
 and returns only a preview. Every call goes through `history.recorded`.
+
+A billing tool reads one team. It first checks that the service account may see the team
+(`access.check_team`, CC-P251). Its result goes through `history.mask`, the mask of the history.
 """
 
 import contextlib
@@ -11,12 +14,18 @@ import json
 import frappe
 from frappe import _
 
-from press_tr.mcp import mcp
-from press_tr.mcp.history import recorded
+from press_tr.mcp import access, mcp
+from press_tr.mcp.history import mask, recorded
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
 MAX_NAME_LENGTH = 140
+MAX_FEEDBACK_LENGTH = 2000
+# Press marks a running site "Active". Uninstalling on any other status would queue work on a
+# site that is being created, updated, suspended or archived.
+ACTIVE_SITE_STATUS = "Active"
+# Removing the framework app would break the site; Press itself never offers it.
+PROTECTED_APPS = frozenset({"frappe"})
 
 
 def _limit(requested) -> int:
@@ -47,6 +56,13 @@ def _require(doctype: str, name: str) -> str:
 	return cleaned_name
 
 
+def _visible_team(team: str) -> str:
+	"""Return the team name when the service account may see the team and the team exists."""
+	cleaned_team = _clean_name(team)
+	access.check_team(cleaned_team)
+	return _require("Team", cleaned_team)
+
+
 def _is_on(flag) -> bool:
 	return flag in {1, "1"}
 
@@ -68,21 +84,26 @@ def _json_safe(payload):
 
 @contextlib.contextmanager
 def _acting_team(team: str):
-	"""Make `frappe.local.team()` return the team that owns the site.
+	"""Make Press read the team that owns the site as the acting team.
 
-	Press checks whether the team may install a paid app with `frappe.local.team()`. The service
-	account has no team of its own, so without this the check fails or reads the wrong team.
+	Press checks whether the team may install a paid app with `frappe.local.team()`. Press files
+	uninstall feedback under `get_current_team()`, which reads `frappe.local.team_name` in a
+	request. The service account has no team of its own, so without this the check fails or the
+	feedback lands on the wrong team.
 	"""
 	missing = object()
-	previous = getattr(frappe.local, "team", missing)
-	frappe.local.team = lambda: frappe.get_doc("Team", team)
+	values = {"team": lambda: frappe.get_doc("Team", team), "team_name": team}
+	previous = {key: getattr(frappe.local, key, missing) for key in values}
+	for key, local_value in values.items():
+		setattr(frappe.local, key, local_value)
 	try:
 		yield
 	finally:
-		if previous is missing:
-			del frappe.local.team
-		else:
-			frappe.local.team = previous
+		for key, previous_value in previous.items():
+			if previous_value is missing:
+				delattr(frappe.local, key)
+			else:
+				setattr(frappe.local, key, previous_value)
 
 
 def _preview(action: str, **details) -> dict:
@@ -155,6 +176,61 @@ def install_app(site: str, app: str, plan: str | None = None, confirm: bool = Fa
 	}
 
 
+def _clean_feedback(feedback) -> str:
+	if feedback is None:
+		return ""
+	if not isinstance(feedback, str) or len(feedback) > MAX_FEEDBACK_LENGTH:
+		frappe.throw(
+			_("Feedback must be text of at most {0} characters.", context="press_tr").format(
+				MAX_FEEDBACK_LENGTH
+			),
+			frappe.ValidationError,
+		)
+	return feedback.strip()
+
+
+@mcp.tool()
+@recorded
+def uninstall_app(
+	site: str,
+	app: str,
+	backup_offsite_first: bool = False,
+	feedback: str = "",
+	confirm: bool = False,
+) -> dict:
+	"""Uninstall an app from an active site, with an optional offsite backup and feedback.
+
+	Without confirm=true this returns a preview and changes nothing.
+	"""
+	cleaned_site = _require("Site", site)
+	cleaned_app = _clean_name(app)
+	if not isinstance(backup_offsite_first, bool):
+		frappe.throw(
+			_("backup_offsite_first must be true or false.", context="press_tr"), frappe.ValidationError
+		)
+	cleaned_feedback = _clean_feedback(feedback)
+	site_doc = frappe.get_doc("Site", cleaned_site)
+	if site_doc.status != ACTIVE_SITE_STATUS:
+		frappe.throw(_("The site is not active.", context="press_tr"))
+	if cleaned_app in PROTECTED_APPS:
+		frappe.throw(_("This app cannot be uninstalled.", context="press_tr"))
+	if not any(row.app == cleaned_app for row in site_doc.apps or []):
+		frappe.throw(_("The app is not installed on this site.", context="press_tr"))
+	details = {
+		"site": cleaned_site,
+		"app": cleaned_app,
+		"backup_offsite_first": backup_offsite_first,
+		"feedback": cleaned_feedback,
+	}
+	if confirm is not True:
+		return _preview("uninstall_app", **details)
+	with _acting_team(site_doc.team):
+		# Press records the feedback, queues the Agent Job and returns its name.
+		# Positional, in the order of Press `Site.uninstall_app(app, create_offsite_backup, feedback)`.
+		job = site_doc.uninstall_app(cleaned_app, backup_offsite_first, cleaned_feedback)
+	return {"action": "uninstall_app", **details, "status": "triggered", "job": job}
+
+
 @mcp.tool()
 @recorded
 def change_app_plan(subscription: str, new_plan: str, confirm: bool = False) -> dict:
@@ -199,15 +275,23 @@ def change_site_plan(site: str, plan: str, confirm: bool = False) -> dict:
 	doc = frappe.get_doc("Site", cleaned_site)
 	if confirm is not True:
 		return _preview("change_site_plan", site=cleaned_site, current_plan=doc.plan, new_plan=cleaned_plan)
-	doc.change_plan(cleaned_plan)
+	answer = doc.change_plan(cleaned_plan)
+	if isinstance(answer, dict) and answer.get("card_required"):
+		# CC-P220: a trial site without a stored card keeps its plan. The team pays first.
+		return {
+			"action": "change_site_plan",
+			"site": cleaned_site,
+			"plan": cleaned_plan,
+			"status": "card_required",
+		}
 	return {"action": "change_site_plan", "site": cleaned_site, "plan": cleaned_plan, "status": "done"}
 
 
 @mcp.tool()
 @recorded
 def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
-	"""List the latest invoices of a team. Read only."""
-	cleaned_team = _clean_name(team)
+	"""List the latest invoices of a team the service account may see. Read only."""
+	cleaned_team = _visible_team(team)
 	rows = frappe.get_all(
 		"Invoice",
 		filters={"team": cleaned_team},
@@ -225,24 +309,68 @@ def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
 		order_by="creation desc, name desc",
 		limit_page_length=_limit(limit),
 	)
-	return _json_safe(rows)
+	return mask(_json_safe(rows))
 
 
 @mcp.tool()
 @recorded
 def get_upcoming_invoice(team: str) -> dict | None:
-	"""Show the open invoice of a team for the current period. Read only."""
-	cleaned_team = _require("Team", team)
+	"""Show the open invoice of a team the service account may see, for the current period. Read only."""
+	cleaned_team = _visible_team(team)
 	invoice = frappe.get_doc("Team", cleaned_team).get_upcoming_invoice()
 	if not invoice:
 		return None
-	return {
-		"name": invoice.name,
-		"currency": invoice.currency,
-		"total": invoice.total,
-		"period_start": str(invoice.period_start) if invoice.period_start is not None else None,
-		"period_end": str(invoice.period_end) if invoice.period_end is not None else None,
-	}
+	return mask(
+		{
+			"name": invoice.name,
+			"currency": invoice.currency,
+			"total": invoice.total,
+			"period_start": str(invoice.period_start) if invoice.period_start is not None else None,
+			"period_end": str(invoice.period_end) if invoice.period_end is not None else None,
+		}
+	)
+
+
+@mcp.tool()
+@recorded
+def get_team(team: str) -> dict:
+	"""Show the billing summary of a team the service account may see. E-mail and phone are masked. Read only."""
+	cleaned_team = _visible_team(team)
+	row = frappe.db.get_value(
+		"Team",
+		cleaned_team,
+		["name", "team_title", "enabled", "user", "billing_email", "currency", "country", "payment_mode"],
+		as_dict=True,
+	)
+	return mask(_json_safe(row or {}))
+
+
+@mcp.tool()
+@recorded
+def get_balance_transactions(team: str, limit: int = DEFAULT_LIMIT) -> list:
+	"""List the latest submitted balance transactions of a team the service account may see.
+
+	E-mail addresses and phone numbers in the result are masked. Read only.
+	"""
+	cleaned_team = _visible_team(team)
+	rows = frappe.get_all(
+		"Balance Transaction",
+		filters={"team": cleaned_team, "docstatus": 1},
+		fields=[
+			"name",
+			"type",
+			"source",
+			"amount",
+			"currency",
+			"ending_balance",
+			"description",
+			"invoice",
+			"creation",
+		],
+		order_by="creation desc, name desc",
+		limit_page_length=_limit(limit),
+	)
+	return mask(_json_safe(rows))
 
 
 @mcp.tool()

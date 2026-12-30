@@ -81,7 +81,7 @@ class MobilePwaTest(IntegrationTestCase):
 				"revoke",
 				"revoke_installation",
 			)
-		}
+		} | {"platform_core.api.mobile.v1_language_pack"}
 		configured = set(frappe.get_hooks("website_user_allowed_methods"))
 		self.assertEqual({method for method in configured if ".api.mobile" in method}, methods)
 		client, sid, headers = self.login()

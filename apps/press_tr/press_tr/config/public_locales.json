@@ -1,0 +1,5 @@
+{
+  "$comment": "Copy of open_languages and default_locale in contracts/locales.json (CC-P313). The app is installed without that folder. tests/test_cc_p313.py fails when the two files differ.",
+  "open_languages": ["en", "tr"],
+  "default_locale": "en-GB"
+}

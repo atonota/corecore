@@ -52,6 +52,7 @@ RESTRICTED_DOCTYPES = frozenset(
 		"User Role Profile",
 		"DocPerm",
 		"Custom DocPerm",
+		"Custom Role",
 		"User Permission",
 		"Property Setter",
 		"DocShare",
@@ -65,6 +66,7 @@ RESTRICTED_DOCTYPES = frozenset(
 		"Token Cache",
 		"PLT Identity Link",
 		"PLT Identity Deletion",
+		"PLT Support Session",
 		"PLT Access Rule",
 		"PLT Tenant Settings",
 		"PLT Tenant Branding",
@@ -378,6 +380,8 @@ class ApprovalStore(Protocol):
 
 	def get(self, approval_id: str) -> SupportApproval | None: ...
 
+	def read_back(self, approval_id: str) -> SupportApproval | None: ...
+
 	def list_for_operator(self, organization: str, operator: str) -> Sequence[SupportApproval]: ...
 
 
@@ -416,6 +420,9 @@ class InMemoryApprovalStore:
 
 	def get(self, approval_id: str) -> SupportApproval | None:
 		return self._by_id.get(approval_id)
+
+	def read_back(self, approval_id: str) -> SupportApproval | None:
+		return self.get(approval_id)
 
 	def list_for_operator(self, organization: str, operator: str) -> tuple[SupportApproval, ...]:
 		ids = self._by_operator.get((organization, operator), ())
@@ -465,6 +472,11 @@ class FrappeApprovalStore:
 		if not callable(get_entry):
 			return None
 		return SupportApproval.from_dict(get_entry(self._record_key(approval_id.strip())))
+
+	def read_back(self, approval_id: str) -> SupportApproval | None:
+		"""Read the stored approval from the server. The cache client hides a failed write."""
+		get_entry = self._cache.get_value  # type: ignore[attr-defined]
+		return SupportApproval.from_dict(get_entry(self._record_key(approval_id), use_local_cache=False))
 
 	def list_for_operator(self, organization: str, operator: str) -> tuple[SupportApproval, ...]:
 		get_entry = getattr(self._cache, "get_value", None)
@@ -727,6 +739,32 @@ class SupportAccessService:
 		self._store.save(approved, now=now)
 		return approved
 
+	def require_approver(self) -> str:
+		"""The signed-in user when they may approve for this institution. Otherwise `SupportAccessDeniedError`."""
+		approver = self._require_actor()
+		if not self._context.can_approve(approver, self._require_organization()):
+			raise SupportAccessDeniedError("approver_not_authorized")
+		return approver
+
+	def require_stored(self, approval: SupportApproval) -> SupportApproval:
+		"""Return `approval` when the store really holds it. Otherwise `SupportAccessDeniedError`."""
+		if self._store.read_back(approval.approval_id) != approval:
+			raise SupportAccessDeniedError("not_stored")
+		return approval
+
+	def active_approvals(self, *, operator: str, target: object) -> tuple[SupportApproval, ...]:
+		"""The active approvals of this institution and site that open `target` for `operator`."""
+		self.require_approver()
+		organization, site, now = self._require_organization(), self._require_site(), self._now()
+		scope = RecordScope.coerce(target)
+		return tuple(
+			approval
+			for approval in self._store.list_for_operator(organization, operator)
+			if approval.site == site
+			and approval.is_active_at(now)
+			and approval.covers(scope.doctype, scope.record_name)
+		)
+
 	def revoke_request(self, approval_id: str) -> SupportApproval:
 		"""Revoke an approved request immediately."""
 		actor = self._require_actor()
@@ -821,6 +859,31 @@ class SupportAccessService:
 				last_reason = refusal.reason
 		raise SupportAccessDeniedError(last_reason)
 
+	def require_approval(
+		self,
+		*,
+		doctype: str,
+		record_name: str,
+		approval_id: str | None = None,
+	) -> SupportApproval:
+		"""The active approval of the signed-in operator that covers `(doctype, record_name)`.
+
+		The approval must be for this institution and this site. Otherwise `SupportAccessDeniedError`.
+		"""
+		actor = self._require_actor()
+		self._require_valid_operator(actor)
+		organization = self._require_organization()
+		site = self._require_site()
+		now = self._now()
+		return self._find_matching_approval(
+			actor=actor,
+			organization=organization,
+			site=site,
+			target=RecordScope(doctype=doctype, record_name=record_name),
+			now=now,
+			approval_id=approval_id,
+		)
+
 	def open_record(
 		self,
 		*,
@@ -829,21 +892,8 @@ class SupportAccessService:
 		approval_id: str | None = None,
 	) -> dict[str, object]:
 		"""Open one record in read-only mode when covered by an active institution approval."""
-		actor = self._require_actor()
-		self._require_valid_operator(actor)
-		organization = self._require_organization()
-		site = self._require_site()
-		now = self._now()
+		approval = self.require_approval(doctype=doctype, record_name=record_name, approval_id=approval_id)
 		target = RecordScope(doctype=doctype, record_name=record_name)
-
-		approval = self._find_matching_approval(
-			actor=actor,
-			organization=organization,
-			site=site,
-			target=target,
-			now=now,
-			approval_id=approval_id,
-		)
 		snapshot = self._records.read_record(target.doctype, target.record_name)
 		return {
 			"approval_id": approval.approval_id,

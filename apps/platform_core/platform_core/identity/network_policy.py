@@ -133,5 +133,5 @@ def enforce(request, user: str | None) -> None:
 		_networks(config.get(ALLOWED_NETWORKS_KEY))
 		_networks(config.get(TRUSTED_PROXIES_KEY) or [])
 	except PolicyConfigError:
-		frappe.log_error(title="Enterprise network setting is invalid")
+		frappe.log_error(title=frappe._("Enterprise network setting is invalid", context=TRANSLATION_CONTEXT))
 	raise frappe.PermissionError(frappe._(DENIAL_MESSAGE, context=TRANSLATION_CONTEXT))

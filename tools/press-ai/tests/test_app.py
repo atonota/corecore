@@ -255,6 +255,11 @@ class AppChangeFlow(unittest.TestCase):
         proposal = self.propose("kids_club", dict(base, license="MIT"))
         paths = {f["path"] for f in proposal["preview"]["files"]}
         self.assertIn("kids_club/kids_club/hooks.py", paths)
+        self.assertIn("kids_club/kids_club/install.py", paths)
+        self.assertIn("kids_club/kids_club/translations/tr.csv", paths)
+        self.assertIn("kids_club/CHANGELOG.md", paths)
+        self.assertFalse([path for path in paths if "/." in path.replace("/.gitkeep", "")])
+        self.assertTrue(any("scaffold-app" in note for note in proposal["preview"]["notes"]))
         record = self.ctx.store.load(proposal["proposal_id"])
         pyproject = [f for f in record["request"]["files"] if f["path"] == "kids_club/pyproject.toml"][0]["content"]
         self.assertIn('requires-python = ">=3.14"', pyproject)

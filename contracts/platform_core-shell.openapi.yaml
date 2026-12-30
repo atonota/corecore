@@ -3,7 +3,7 @@
   "info": {
     "title": "Platform Core shell API",
     "version": "0.1.0",
-    "description": "Read-only shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
+    "description": "Shell contract for Frappe 16. Effective permissions are checked for every request. Observed image frappe/erpnext:v16.55.0 contains Frappe 16.56.0 and the new Sidebar model."
   },
   "security": [
     {
@@ -11,6 +11,244 @@
     }
   ],
   "paths": {
+    "/api/method/platform_core.api.meta.read_translation": {
+      "get": {
+        "operationId": "readTranslation",
+        "summary": "Read a field in the current user language",
+        "description": "Try the regional tag, then its base language. Return the source if neither exists. A stale translation is returned with stale set to true.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doctype",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "in": "query",
+            "name": "fieldname",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Translated or original value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stale": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "stale"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.write_translation": {
+      "post": {
+        "operationId": "writeTranslation",
+        "summary": "Save a translation for a writable source field",
+        "description": "Requires read and write access to the source record and field. Saves the translated text and a digest of the current source text for the selected language.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "fieldname": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "translated_value": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "doctype",
+                  "name",
+                  "fieldname",
+                  "language",
+                  "translated_value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Translation saved."
+          },
+          "403": {
+            "description": "Source access denied."
+          },
+          "417": {
+            "description": "Invalid parameters."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.wall_clock.recalculate_wall_clock_events": {
+      "post": {
+        "operationId": "recalculateWallClockEvents",
+        "summary": "Recalculate future wall-time events under the server TZDB",
+        "description": "CC-P260. A PLT Wall Clock Event keeps the wall time the user chose, its IANA time zone and the UTC instant calculated from them. After a TZDB release changes the rules of a time zone, this endpoint calculates the UTC instant of every event at or after now again from its wall time. The wall time and the time zone never change. In preview mode, the default, the response lists only the events whose UTC instant would change and nothing is written. With apply set to 1 the endpoint writes the new UTC instant of those events only. A wall time that the new rules skip takes the offset before the change. A wall time that the new rules repeat takes the stored fold, or the first instant. A row that cannot be read, such as an unknown time zone, is listed in skipped and left alone. Only the System Manager may call it. The same work runs by hand with bench --site <site> recalculate-wall-clock-events [--apply]. No scheduled job runs it. Each signed-in account is limited to 10 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "apply": {
+                    "type": [
+                      "boolean",
+                      "integer",
+                      "string"
+                    ],
+                    "enum": [
+                      false,
+                      true,
+                      0,
+                      1,
+                      "0",
+                      "1",
+                      "false",
+                      "true"
+                    ],
+                    "default": 0,
+                    "description": "0 or false lists the changes and writes nothing. 1 or true writes the new UTC instants. Any other value is refused."
+                  }
+                }
+              },
+              "example": {
+                "apply": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed events of the current site under the server TZDB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/WallClockRecalculation"
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "mode": "preview",
+                    "tzdb_version": "2026f",
+                    "changes": [
+                      {
+                        "event": "a1b2c3d4e5",
+                        "time_zone": "Europe/Istanbul",
+                        "wall_time": "2027-09-06T10:00:00",
+                        "previous_at": "2027-09-06T07:00:00+00:00",
+                        "at": "2027-09-06T06:00:00+00:00"
+                      }
+                    ],
+                    "skipped": [],
+                    "written": 0
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session or the user is not a System Manager."
+          },
+          "417": {
+            "description": "The apply value is not 0, 1, true or false."
+          },
+          "429": {
+            "description": "Too many requests from this account."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.shell.record_preview_image": {
       "get": {
         "operationId": "recordPreviewImage",
@@ -32,6 +270,481 @@
           },
           "429": {
             "description": "The caller exceeded the preview request limit."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.create_page_preview_link": {
+      "post": {
+        "operationId": "createPagePreviewLink",
+        "summary": "Create a signed time-limited preview address for a draft page or snapshot",
+        "description": "CC-P623 (PUBLIC-06). Issues a stateless HMAC-signed preview address for a page record (such as Builder Page or Web Page) or a saved snapshot that the signed-in company member may read. Requires an active IDPass company membership on configured sites and read permission on the page record. Writes no record, publishes nothing, emits no secret field and never touches the public page cache. Responses carry Cache-Control: private, no-store.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Page document type, such as Builder Page or Web Page."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Identifier of the page record on the active company site."
+                  },
+                  "snapshot": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Optional snapshot record identifier (such as a Builder Snapshot) belonging to the page."
+                  },
+                  "expires_in": {
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 3600,
+                    "default": 300,
+                    "description": "Preview address lifetime in seconds (30 to 3600, default 300)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed time-limited preview address.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Preview addresses are never stored in shared caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreviewLink"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest, cross-company or unauthorized caller. A missing and an unreadable page record get this same response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid page identifier, snapshot parameter or lifetime, or a page name too long for a preview address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview link requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.open_page_preview": {
+      "get": {
+        "operationId": "openPagePreview",
+        "summary": "Open a signed draft or snapshot page preview",
+        "description": "CC-P623 (PUBLIC-06). Verifies the site-scoped HMAC signature, expiry instant, active company site, IDPass company membership and read permission on the page record, then returns the draft or snapshot preview isolated from live publication. Expired or tampered addresses are refused. Responses carry Cache-Control: private, no-store, omit secret fields and never write to the public page cache.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "description": "HMAC-signed preview token issued by create_page_preview_link.",
+            "schema": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Isolated draft or snapshot preview.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store. Draft previews never enter shared or browser caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "description": "Prevents leaking the signed preview query string in Referer headers.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "X-Robots-Tag": {
+                "description": "Blocks search indexing of draft previews.",
+                "schema": {
+                  "type": "string",
+                  "const": "noindex, nofollow"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PagePreview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Expired, tampered, guest, cross-company or unauthorized preview request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many preview requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.get_public_page": {
+      "get": {
+        "operationId": "getPublicPage",
+        "summary": "Read one published public page projection for the active company site",
+        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or an installed public_page_providers hook). Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code in their blocks, title or meta fields, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "route",
+            "required": true,
+            "description": "Public route slug of the published page on the active company site, such as about, solutions/cloud or /.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "description": "Optional open BCP 47 language tag such as tr or en. Defaults to the company site's default open language.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 35
+            }
+          },
+          {
+            "in": "query",
+            "name": "_lang",
+            "required": false,
+            "description": "Optional Frappe display language for localized messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published, sanitized public page projection for the active company site and open language.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Public revalidating cache policy for guests. A signed-in caller gets private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "enum": ["public, max-age=60, must-revalidate", "private, no-store"]
+                }
+              },
+              "Vary": {
+                "description": "Accept-Language for guests, Cookie and Authorization for signed-in callers.",
+                "schema": {
+                  "type": "string",
+                  "enum": ["Accept-Language", "Cookie, Authorization"]
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Disables MIME sniffing.",
+                "schema": {
+                  "type": "string",
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No published public page matches this company site, route, single selected source and open language. Draft and private records return this exact response.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store so negative or draft probes never enter shared caches.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPageNotFound"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "Invalid route, malformed language tag or unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the public page request limit."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.shell.get_public_page_source": {
+      "get": {
+        "operationId": "getPublicPageSource",
+        "summary": "Read the active public page publication source configuration of the company site",
+        "description": "CC-P618 (PUBLIC-01). Returns the active company site's single selected public page source, installed page sources and open languages. Closed to Guest: requires an authenticated browser session bound to the company site, active IDPass organization membership when configured, an authorized website or tenant management role and read permission on the selected source document type.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "_lang",
+            "required": false,
+            "description": "Optional Frappe display language for localized messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authenticated public page publication source summary of the active company site.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              },
+              "Vary": {
+                "description": "Cookie and Authorization separate authenticated representations.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/PublicPageSourceConfig"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Guest, cross-company, ended IDPass membership or unauthorized role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account."
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.locale.suggest_locale": {
+      "get": {
+        "operationId": "suggestLocale",
+        "summary": "Suggest a language and region to a guest",
+        "description": "CC-P272. Builds an optional language and region suggestion from the Accept-Language header and the visitor region of a GeoRegionProvider. The endpoint never redirects, never sets a language and never changes a language path prefix. The page shows the suggestion and the visitor decides. A search engine bot, or a request without a User-Agent, always gets the same empty reply. The language is the first open language in quality order, then the closest open relative of a requested language, then the language of the default locale. The region is the provider region, then the region of the chosen Accept-Language tag, then the region of the default locale. The product provider reads the country header named in the site setting geo_region_header, only from the addresses in geo_region_peers. A module can replace it with the geo_region_provider hook. A site may list its open languages in the open_languages setting; otherwise contracts/locales.json applies. This endpoint accepts guest requests and returns no site record and no session data.",
+        "security": [],
+        "parameters": [
+          {"name": "Accept-Language", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Languages of the visitor in quality order (RFC 9110, section 12.5.4)."},
+          {"name": "User-Agent", "in": "header", "required": false, "schema": {"type": "string"}, "description": "A search engine bot gets an empty suggestion."}
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggestion and its reason, or an empty suggestion for a bot. Never a redirect.",
+            "headers": {
+              "Cache-Control": {"schema": {"type": "string", "const": "private, no-store"}},
+              "Vary": {"schema": {"type": "string", "const": "Accept-Language, User-Agent, Cookie"}}
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {"message": {"$ref": "#/components/schemas/LocaleSuggestionReply"}}
+                },
+                "examples": {
+                  "visitorInAustria": {"summary": "CC-P272-A: Accept-Language de-DE and region AT", "value": {"message": {"suggestion": {"locale": "de-AT", "language": "de", "region": "AT"}, "reason": {"language": "accept_language", "region": "geo_region"}}}},
+                  "searchBot": {"summary": "CC-P272-B: a search engine bot", "value": {"message": {"suggestion": null, "reason": null}}},
+                  "closedLanguage": {"summary": "CC-P272-C: Azerbaijani is not open, Turkish is closest", "value": {"message": {"suggestion": {"locale": "tr-AZ", "language": "tr", "region": "AZ"}, "reason": {"language": "closest_open_language", "region": "geo_region"}}}}
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the suggestion request limit."
           }
         }
       }
@@ -81,6 +794,147 @@
           },
           "417": {
             "description": "The request supplied an unsupported query parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "ValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.count_unnormalized_text": {
+      "get": {
+        "operationId": "countUnnormalizedText",
+        "summary": "Count legacy plain-text fields and records outside Unicode NFC as a System Manager",
+        "description": "Scans stored Data, Small Text, Text and Long Text columns without changing any record or returning any field content. Code, Password and JSON columns are excluded. Returns only the count of affected fields, the count of affected records and per-field record counts. The hand-started command bench --site <site> count-unnormalized-text produces the same report.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": false,
+            "description": "Optional DocType name to scan. When omitted, every readable non-virtual DocType on the site is scanned.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "required": false,
+            "description": "Optional Frappe display language for error messages.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only count report of unnormalized plain-text fields and records.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["field_count", "record_count", "fields"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "field_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of plain-text fields holding at least one non-NFC value."
+                        },
+                        "record_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Number of distinct records holding at least one non-NFC plain-text value."
+                        },
+                        "fields": {
+                          "type": "array",
+                          "description": "Per-field counts without any record identifier or stored text.",
+                          "items": {
+                            "type": "object",
+                            "required": ["doctype", "fieldname", "fieldtype", "record_count"],
+                            "additionalProperties": false,
+                            "properties": {
+                              "doctype": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "DocType holding the plain-text field."
+                              },
+                              "fieldname": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Field name in the DocType schema."
+                              },
+                              "fieldtype": {
+                                "type": "string",
+                                "enum": ["Data", "Small Text", "Text", "Long Text"],
+                                "description": "Plain-text Frappe field type."
+                              },
+                              "record_count": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "description": "Number of records where this field is not in Unicode NFC form."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Frappe rejected an expired or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "session_expired": 1
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System Manager permission required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exc_type": "PermissionError"
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported query parameter or an unknown DocType.",
             "content": {
               "application/json": {
                 "schema": {
@@ -174,6 +1028,7 @@
                     ],
                     "workspaces": [],
                     "sidebars": [],
+                    "environment": "live",
                     "formatting": {
                       "time_zone": "Europe/Istanbul",
                       "currency": "TRY",
@@ -181,7 +1036,8 @@
                       "rounding_method": "Commercial Rounding",
                       "date_format": "dd.mm.yyyy",
                       "time_format": "HH:mm",
-                      "first_day_of_the_week": "Monday"
+                      "first_day_of_the_week": "Monday",
+                      "tzdb_version": "2026f"
                     },
                     "languages": [
                       {
@@ -196,6 +1052,17 @@
                     "branding": {
                       "logo_url": "/files/tenant-logo.png",
                       "primary_color": "#0a7d5a"
+                    },
+                    "terms": {
+                      "language": "tr",
+                      "version": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                      "overrides": [
+                        {
+                          "source_text": "Customer",
+                          "context": null,
+                          "translated_text": "Hasta"
+                        }
+                      ]
                     },
                     "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -1391,7 +2258,8 @@
           "perm_version",
           "formatting",
           "languages",
-          "branding"
+          "branding",
+          "terms"
         ],
         "properties": {
           "user": {
@@ -1427,6 +2295,25 @@
             "type": "string",
             "description": "Opaque permission generation. Changes on permission/cache invalidation."
           },
+          "doctype_names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Display names, in the profile language, of the record types that `sidebars` does not name. The key is the DocType name. A user gets the types they can read. A user who manages permissions gets every type. Child tables are left out. Older servers and the short response do not send it."
+          },
+          "role_names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Display names of the roles, in the profile language. The key is the Role name. A user who manages permissions gets every role. Other users get only their own roles. Older servers and the short response do not send it."
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["live", "test"],
+            "description": "Whether this site is live or a trial site, from the site config `site_environment`. Older servers do not send it."
+          },
           "formatting": {
             "$ref": "#/components/schemas/Formatting"
           },
@@ -1442,6 +2329,9 @@
           },
           "branding": {
             "$ref": "#/components/schemas/Branding"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/Terms"
           },
           "truncated": {
             "type": "boolean",
@@ -2101,7 +2991,8 @@
           "rounding_method",
           "date_format",
           "time_format",
-          "first_day_of_the_week"
+          "first_day_of_the_week",
+          "tzdb_version"
         ],
         "properties": {
           "time_zone": {
@@ -2117,7 +3008,7 @@
           },
           "number_format": {
             "type": "string",
-            "description": "Site number formatting pattern."
+            "description": "Number formatting pattern of the user language: the Language record first, then the site setting (CC-P334)."
           },
           "rounding_method": {
             "type": "string",
@@ -2143,6 +3034,9 @@
               "Saturday"
             ],
             "description": "First day of the week for the response language. The Language record overrides System Settings."
+          },
+          "tzdb_version": {
+            "$ref": "#/components/schemas/TzdbVersion"
           }
         }
       },
@@ -2175,6 +3069,62 @@
           }
         }
       },
+      "Terms": {
+        "type": "object",
+        "description": "The tenant's own terms of the user's language (CC-P304). Each term is a Frappe Translation record of this site, written by a Tenant Admin through platform_core.api.customization.set_term_override. Records of the parent language come first, records of the language itself replace them, as in Frappe. A site returns only its own terms. The endpoint and the Translation record guard refuse a critical message of contracts/critical_messages.json. A record written before the guard existed is still returned, because Frappe still uses it. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "version",
+          "overrides"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Language code of the terms. It matches user.language of the same response."
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque SHA-256 digest of the records read. A new, a changed and a deleted term each give a new value. The panel replaces its terms when the value changes. No build runs."
+          },
+          "overrides": {
+            "type": "array",
+            "maxItems": 400,
+            "description": "The terms ordered by source text and context. At most 200 records of each language are read, the parent language and the language itself.",
+            "items": {
+              "$ref": "#/components/schemas/TermOverride"
+            }
+          }
+        }
+      },
+      "TermOverride": {
+        "type": "object",
+        "description": "One tenant text that replaces the product text of one source text.",
+        "additionalProperties": false,
+        "required": [
+          "source_text",
+          "context",
+          "translated_text"
+        ],
+        "properties": {
+          "source_text": {
+            "type": "string",
+            "description": "The English source text of the product, such as Customer. Frappe uses it as the key."
+          },
+          "context": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Frappe translation context. Null means the term replaces the text in every context."
+          },
+          "translated_text": {
+            "type": "string",
+            "description": "The tenant's text, such as Hasta."
+          }
+        }
+      },
       "Language": {
         "type": "object",
         "description": "An enabled Frappe Language record.",
@@ -2194,6 +3144,33 @@
           }
         }
       },
+      "LocaleSuggestionReply": {
+        "type": "object",
+        "description": "CC-P272 suggestion. Both fields are null for a search engine bot. The reply has no redirect target.",
+        "additionalProperties": false,
+        "required": ["suggestion", "reason"],
+        "properties": {
+          "suggestion": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["locale", "language", "region"],
+            "properties": {
+              "locale": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$", "description": "BCP 47 tag of the suggested language and region, for example de-AT."},
+              "language": {"type": "string", "pattern": "^[a-z]{2,3}$", "description": "An open language of the site."},
+              "region": {"type": ["string", "null"], "pattern": "^[A-Z]{2}$", "description": "A country listed in contracts/locales.json."}
+            }
+          },
+          "reason": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["language", "region"],
+            "properties": {
+              "language": {"type": "string", "enum": ["accept_language", "closest_open_language", "default_language"], "description": "Why this language was chosen."},
+              "region": {"type": ["string", "null"], "enum": ["geo_region", "accept_language", "default_locale", null], "description": "Why this region was chosen."}
+            }
+          }
+        }
+      },
       "Locale": {
         "type": "object",
         "description": "Language, region, time zone, currency, billing country, measurement system, text direction, trend colours, display density and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
@@ -2204,20 +3181,28 @@
           "region",
           "time_zone",
           "transaction_currency",
+          "display_currency",
+          "settlement_currency",
+          "reporting_currency",
           "billing_country",
           "measurement_system",
           "text_direction",
           "trend_colors",
           "density_hint",
           "selected_market",
-          "open_markets"
+          "open_markets",
+          "formatting_preferences",
+          "content_language",
+          "jurisdiction",
+          "fallback_chain",
+          "formats"
         ],
         "properties": {
           "language_tag": {
             "type": "string",
-            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-u(-[a-z0-9][a-z](-[a-z0-9]{3,8})+)+)?$",
             "default": "en-GB",
-            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. Built from language and region. The default is en-GB when the user and the tenant have no setting."
+            "description": "Full BCP 47 language tag of the interface, such as en-GB or de-DE. The first layer with a language wins, in this order: the session (`_lang` of the request), the user (User.language), the department (apps add it with the locale_layer_resolvers hook, the core leaves it empty), the tenant (System Settings.language), the system (default_language in the site configuration) and en-GB. A language counts only when it is in open_languages of contracts/locales.json. A closed language is skipped in every layer and the next layer is used. Accept-Language is never read for a signed-in user."
           },
           "language": {
             "type": "string",
@@ -2247,6 +3232,33 @@
             "pattern": "^[A-Z]{3}$",
             "default": null,
             "description": "ISO 4217 currency for prices and payments, such as EUR. The tenant setting comes first, then the currency of the selected market. Null when neither is set. With null the client shows no price and offers no priced action."
+          },
+          "display_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency shown on reference price surfaces, such as TRY. Reads the tenant display_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "settlement_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency in which payments are collected and settled, such as EUR. Reads the tenant settlement_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
+          },
+          "reporting_currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "default": null,
+            "description": "ISO 4217 currency used for financial reporting amounts on issued invoices, such as TRY. Reads the tenant reporting_currency setting first; when empty, falls back to transaction_currency. Null when transaction_currency is also null."
           },
           "billing_country": {
             "type": [
@@ -2327,8 +3339,322 @@
               "type": "string",
               "pattern": "^[A-Z]{2}$"
             }
+          },
+          "formatting_preferences": {
+            "type": "object",
+            "description": "Unicode display preferences. User formatting_preferences JSON overrides individual tag keys. ca only changes display. Calendar days remain Gregorian YYYY-MM-DD.",
+            "additionalProperties": false,
+            "properties": {
+              "hc": {
+                "type": "string",
+                "enum": [
+                  "h11",
+                  "h12",
+                  "h23",
+                  "h24"
+                ]
+              },
+              "fw": {
+                "type": "string",
+                "enum": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat",
+                  "sun"
+                ]
+              },
+              "nu": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}$"
+              },
+              "ca": {
+                "type": "string",
+                "pattern": "^[a-z0-9]{3,8}(-[a-z0-9]{3,8})*$"
+              },
+              "ms": {
+                "type": "string",
+                "enum": [
+                  "metric",
+                  "ussystem",
+                  "uksystem"
+                ]
+              }
+            }
+          },
+          "content_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "User content language. Defaults to the interface language."
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z]{2}$",
+            "description": "Legal jurisdiction selected by the user, independent of billing country."
+          },
+          "fallback_chain": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "en-GB",
+              "en-001",
+              "en"
+            ],
+            "description": "Language tags to try for a translation, in order. The first item is language_tag. Then come its CLDR parent locales, then en-GB. For example de-AT gives [\"de-AT\", \"de\", \"en-GB\"]. Labels and notification emails use the same chain.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
+            }
+          },
+          "formats": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "locale",
+              "date_format",
+              "time_format",
+              "hour_cycle",
+              "number_format",
+              "currency",
+              "first_day_of_the_week",
+              "paper_size"
+            ],
+            "default": {
+              "locale": "en-GB",
+              "date_format": "dd/mm/yyyy",
+              "time_format": "HH:mm",
+              "hour_cycle": "h23",
+              "number_format": "#,###.##",
+              "currency": "GBP",
+              "first_day_of_the_week": "Monday",
+              "paper_size": "A4"
+            },
+            "description": "Default regional formats of the user (CC-P334, D-20). The user's country decides, from country_formats in contracts/locales.json. A country with a locale_formats row for the interface language uses that row, such as fr-CA. When the country is unknown, language_tag decides from locale_formats. A tag without a row uses the default locale of its language, such as de-DE for de-AT, then en-GB. A user or a company with a closed stored language keeps the formats of that language, such as de-DE for de. For example de-CH gives dd.mm.yyyy and #'###.##, and en-US gives a week from Sunday on Letter paper. The currency is a display default. It never changes transaction_currency. These are the table defaults. A client shows dates and numbers with these values. Formatting carries the values of the Frappe Language record, which Frappe's own screens use; an administrator may change that record.",
+            "properties": {
+              "locale": {
+                "type": "string",
+                "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$",
+                "description": "Locale of the table row that gave these formats."
+              },
+              "date_format": {
+                "type": "string",
+                "enum": [
+                  "dd.mm.yyyy",
+                  "dd/mm/yyyy",
+                  "mm/dd/yyyy",
+                  "yyyy-mm-dd"
+                ],
+                "description": "Frappe date format of the locale."
+              },
+              "time_format": {
+                "type": "string",
+                "enum": [
+                  "HH:mm"
+                ],
+                "description": "Frappe time format. Frappe offers 24-hour formats only. hour_cycle tells how the locale shows the clock."
+              },
+              "hour_cycle": {
+                "type": "string",
+                "enum": [
+                  "h12",
+                  "h23"
+                ],
+                "description": "BCP 47 hour cycle: h12 for a 12-hour clock, h23 for a 24-hour clock."
+              },
+              "number_format": {
+                "type": "string",
+                "enum": [
+                  "#,###.##",
+                  "#.###,##",
+                  "# ###,##",
+                  "#'###.##"
+                ],
+                "description": "Frappe number format: the group mark and the decimal mark."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "ISO 4217 code of the region's usual currency."
+              },
+              "first_day_of_the_week": {
+                "type": "string",
+                "enum": [
+                  "Monday",
+                  "Sunday"
+                ],
+                "description": "First day of the week, as Frappe names it."
+              },
+              "paper_size": {
+                "type": "string",
+                "enum": [
+                  "A4",
+                  "Letter"
+                ],
+                "description": "Default paper size. Letter in the United States and Canada, A4 elsewhere."
+              }
+            }
           }
         }
+      },
+      "WallClockEvent": {
+        "type": "object",
+        "description": "One future event kept as wall time and IANA time zone (CC-P260). at is calculated from them. Each occurrence of a repeating event is calculated again from its own wall time, so a weekly 09:00 Europe/London meeting stays at 09:00 and its UTC instant moves by one hour when summer time ends.",
+        "required": [
+          "wall_time",
+          "time_zone",
+          "at",
+          "fold",
+          "repeat"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "wall_time": {
+            "$ref": "#/components/schemas/WallTime"
+          },
+          "time_zone": {
+            "type": "string",
+            "pattern": "^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$",
+            "description": "IANA time zone of the wall time, such as Europe/London."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "UTC instant calculated from wall_time and time_zone under the server TZDB."
+          },
+          "fold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              0,
+              1,
+              null
+            ],
+            "description": "When the clocks go back and the wall time happens twice: 0 is the first instant, 1 is the second. Null when the wall time happens once."
+          },
+          "repeat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "weekly",
+              null
+            ],
+            "description": "Repeat rule. Null for a one-off event. weekly repeats on the same weekday at the same wall time."
+          }
+        }
+      },
+      "WallTime": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$",
+        "description": "Local date and time without a time zone offset, such as 2027-10-25T09:00:00. It is read in the time zone named next to it."
+      },
+      "WallClockChange": {
+        "type": "object",
+        "description": "One event whose UTC instant changes under the server TZDB.",
+        "required": [
+          "event",
+          "time_zone",
+          "wall_time",
+          "previous_at",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "type": "string",
+            "description": "Name of the PLT Wall Clock Event record."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "IANA time zone of the event. It does not change."
+          },
+          "wall_time": {
+            "$ref": "#/components/schemas/WallTime"
+          },
+          "previous_at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "Stored UTC instant before the recalculation."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "UTC instant under the server TZDB."
+          }
+        }
+      },
+      "WallClockRecalculation": {
+        "type": "object",
+        "description": "Result of one recalculation of future wall-time events (CC-P260).",
+        "required": [
+          "mode",
+          "tzdb_version",
+          "changes",
+          "skipped",
+          "written"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "apply"
+            ],
+            "description": "preview wrote nothing. apply wrote the changed events."
+          },
+          "tzdb_version": {
+            "$ref": "#/components/schemas/TzdbVersion"
+          },
+          "changes": {
+            "type": "array",
+            "description": "Events at or after now whose UTC instant changes, ordered by the stored UTC instant. Events whose instant stays are not listed.",
+            "items": {
+              "$ref": "#/components/schemas/WallClockChange"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "Rows that could not be read and were left alone, such as a row with an unknown time zone.",
+            "items": {
+              "type": "object",
+              "required": [
+                "event",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "event": {
+                  "type": "string",
+                  "description": "Name of the PLT Wall Clock Event record."
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the row was skipped."
+                }
+              }
+            }
+          },
+          "written": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of events written. Always 0 in preview mode."
+          }
+        }
+      },
+      "TzdbVersion": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "pattern": "^[0-9]{4}[a-z]+$",
+        "description": "Release of the IANA time zone database (TZDB) that the server uses, such as 2026f. Null when the server cannot read the release name."
       },
       "CalendarDate": {
         "type": "string",
@@ -2339,6 +3665,335 @@
         "type": "string",
         "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])$",
         "description": "Moment in time as an ISO 8601 date-time with a time zone offset, such as 2026-11-27T09:30:00+03:00 or 2026-11-27T06:30:00Z. A value without an offset is invalid."
+      },
+      "PagePreviewLink": {
+        "type": "object",
+        "description": "Signed time-limited preview address for one draft page or snapshot (CC-P623).",
+        "required": [
+          "path",
+          "token",
+          "doctype",
+          "name",
+          "snapshot",
+          "expires_at",
+          "expires_in"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/api/method/platform_core\\.api\\.shell\\.open_page_preview\\?token=[A-Za-z0-9_.%-]+$",
+            "description": "Same-origin preview path carrying the URL-encoded signed token."
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+            "description": "Site-scoped HMAC-SHA256 signed preview token."
+          },
+          "doctype": {
+            "type": "string",
+            "description": "Page document type bound into the signed token."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier bound into the signed token."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bound snapshot identifier, or null when previewing the working draft."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which the preview address closes."
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 30,
+            "description": "Issued lifetime of the preview address in seconds."
+          }
+        }
+      },
+      "PagePreview": {
+        "type": "object",
+        "description": "Rendered draft or snapshot preview isolated from live publication and public caches (CC-P623).",
+        "required": [
+          "doctype",
+          "name",
+          "route",
+          "title",
+          "html",
+          "snapshot",
+          "source_state",
+          "published",
+          "is_preview",
+          "expires_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "doctype": {
+            "type": "string",
+            "description": "Page document type."
+          },
+          "name": {
+            "type": "string",
+            "description": "Page record identifier."
+          },
+          "route": {
+            "type": "string",
+            "description": "Public route configured on the page record, as plain text."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title of the previewed draft or snapshot, as plain text. A title that holds template code is replaced by the record name."
+          },
+          "html": {
+            "type": "string",
+            "description": "Sanitized draft or snapshot HTML output with secret fields excluded. When the body holds template code, this is a translated notice and never the source code."
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Snapshot identifier when previewing a snapshot, otherwise null."
+          },
+          "source_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "snapshot"
+            ],
+            "description": "Whether the preview rendered the working draft or a saved snapshot."
+          },
+          "published": {
+            "type": "boolean",
+            "description": "Whether the page record currently has a separate live published state."
+          },
+          "is_preview": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true on preview responses."
+          },
+          "expires_at": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Unix epoch second at which this signed preview token expires."
+          }
+        }
+      },
+      "PublicPageBlock": {
+        "type": "object",
+        "description": "One published, sanitized content block projected for headless rendering (CC-P618).",
+        "required": [
+          "block_id",
+          "kind",
+          "values"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+            "description": "Stable identifier of the published content block."
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,140}$",
+            "description": "Template or element kind of the published block."
+          },
+          "values": {
+            "type": "object",
+            "description": "Sanitized public scalar block properties with secret fields and private file paths excluded.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "PublicPageSeo": {
+        "type": "object",
+        "description": "Allowlisted public SEO metadata of one published page (CC-P618).",
+        "required": [
+          "meta_title",
+          "meta_description",
+          "meta_image",
+          "canonical_path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "meta_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional public SEO title of the published page, as plain text."
+          },
+          "meta_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional public SEO summary of the published page, as plain text."
+          },
+          "meta_image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional safe public image address (/files/... or https://...), never a private file path."
+          },
+          "canonical_path": {
+            "type": "string",
+            "pattern": "^/(?:[A-Za-z0-9._~/-]*)$",
+            "description": "Canonical site-relative URL path of the published page. It always comes from the requested route."
+          }
+        }
+      },
+      "PublicPage": {
+        "type": "object",
+        "description": "Published, company-scoped and language-matched public page projection (CC-P618).",
+        "required": [
+          "source",
+          "route",
+          "language",
+          "title",
+          "html",
+          "blocks",
+          "seo",
+          "published"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "description": "Single selected publication source that served this page, such as web_page or builder_page."
+          },
+          "route": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~/-]{1,255}$",
+            "description": "Normalized public route slug of the published page."
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "Open base language code of the returned page representation."
+          },
+          "title": {
+            "type": "string",
+            "description": "Public display title of the published page, as plain text without markup or private file paths."
+          },
+          "html": {
+            "type": "string",
+            "description": "Sanitized published HTML body with scripts, secret fields and private paths excluded."
+          },
+          "blocks": {
+            "type": "array",
+            "description": "Ordered published content blocks projected from the selected source.",
+            "items": {
+              "$ref": "#/components/schemas/PublicPageBlock"
+            }
+          },
+          "seo": {
+            "$ref": "#/components/schemas/PublicPageSeo"
+          },
+          "published": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always true on published public page projections."
+          }
+        }
+      },
+      "PublicPageNotFound": {
+        "type": "object",
+        "description": "Uniform 404 body returned identically for missing, draft, private and non-matching pages (CC-P618).",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "not_found",
+                "description": "Fixed machine code for missing, draft, private or non-matching public pages."
+              },
+              "message": {
+                "type": "string",
+                "description": "Localized generic not-found message containing no record identifier."
+              }
+            }
+          }
+        }
+      },
+      "PublicPageSourceConfig": {
+        "type": "object",
+        "description": "Authenticated inspection summary of the company site's single selected public page source (CC-P618).",
+        "required": [
+          "selected_source",
+          "selected_doctype",
+          "source_installed",
+          "available_sources",
+          "open_languages",
+          "default_language"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "selected_source": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "description": "Active single public page publication source configured for this company site."
+          },
+          "selected_doctype": {
+            "type": "string",
+            "description": "Backing document type of the active public page source."
+          },
+          "source_installed": {
+            "type": "boolean",
+            "description": "Whether the active public page source is installed on this company site."
+          },
+          "available_sources": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "Public page sources currently installed on this company site.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            }
+          },
+          "open_languages": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Open base language codes enabled for public pages on this company site.",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}$"
+            }
+          },
+          "default_language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}$",
+            "description": "Default open base language resolved for this company site."
+          }
+        }
       }
     }
   }

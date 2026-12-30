@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: Press finance receiver on the operations site
+  version: 0.1.0
+  description: >-
+    CC-P210. Press posts a paid invoice to the operations ERPNext site. The press_tr_finance app
+    binds the Press method name create-fc-invoice through override_whitelisted_methods.
+    The event and document table is contracts/press_tr_finance-events.md.
+security:
+  - apiToken: []
+paths:
+  /api/method/press_tr_finance.api.invoice.create_fc_invoice:
+    post:
+      x-frappe-original: [create-fc-invoice]
+      operationId: createPressFinanceDocument
+      summary: Turns one paid Press invoice into at most one ERPNext document.
+      description: >-
+        Press sends /api/method/create-fc-invoice with three JSON text fields. A Subscription,
+        Service, Summary or Partnership Fees invoice opens a draft Sales Invoice. A Prepaid
+        Credits invoice opens the document type chosen in PTF Settings. While that choice is
+        empty the call fails and writes nothing. The Press invoice name is the idempotency key:
+        a second delivery writes nothing and returns the first document name. The caller needs
+        create permission on PTF Press Invoice, Customer, Address and the target document type.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [team, invoice]
+              properties:
+                team:
+                  type: string
+                  description: JSON text of the Press Team document.
+                address:
+                  type: string
+                  description: JSON text of the Press billing Address document, or an empty JSON string.
+                invoice:
+                  type: string
+                  description: JSON text of the paid Press Invoice document.
+      responses:
+        "200":
+          description: Name of the ERPNext document made for the Press invoice.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Sales Invoice or Payment Entry name.
+              examples:
+                salesInvoice:
+                  value: {message: ACC-SINV-2026-00001}
+        "403":
+          description: The caller may not create one of the documents. Nothing is written.
+        "417":
+          description: >-
+            Validation failed and nothing is written. For example the credit top-up document
+            type is not chosen, the invoice is not Paid or a JSON field is not an object.
+components:
+  securitySchemes:
+    apiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Frappe token of the operations site integration user.

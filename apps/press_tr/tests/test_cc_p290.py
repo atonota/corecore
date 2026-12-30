@@ -23,10 +23,11 @@ import json
 import sys
 import unittest
 from datetime import date
+from decimal import Decimal
 from typing import ClassVar
 from unittest.mock import patch
 
-from iyzico_stubs import load_file
+from iyzico_stubs import NOW, Rejected, load_file
 from test_cc_p173 import DETAILS, OTHER_REQUEST_ID, PLAN, PLAN_PRICE, REQUEST_ID, PlanCheckoutCase
 
 PaymentMethodsAccessTests = load_file("press_tr/api/test_billing.py").PaymentMethodsAccessTests
@@ -66,6 +67,7 @@ class PaymentMethodsCase(PlanCheckoutCase):
 		self.fake_frappe.conf = type(self.fake_frappe.conf)(**self.fake.conf)
 		self.fake_frappe.cache = FakeCache()
 		self.providers = sys.modules["press_tr.payment_providers"]
+		self.terms = sys.modules["press_tr.terms"]
 		self.fake_provider = importlib.import_module("press_tr.fake_payment_provider")
 
 	def list_methods(self, **fields):
@@ -244,6 +246,98 @@ class ProviderSetting(PaymentMethodsCase):
 		registry = self.providers.ProviderRegistry({"iyzico": "press_tr.iyzico.PaymentMismatchError"})
 		with self.assertRaises(self.providers.PaymentProviderUnavailableError):
 			registry.get("iyzico")
+
+
+class ContractAcceptance(PaymentMethodsCase):
+	"""Every payment provider requires the main-branch contract acceptance before starting payment."""
+
+	def start_without_default_consent(self, **fields):
+		payload = {"plan": PLAN, "market": "TR", "method": "card", **fields}
+		self.customer.form = dict(payload)
+		self.fake.request.headers = {"Idempotency-Key": REQUEST_ID}
+		return self.billing.start_plan_checkout(**payload)
+
+	def team_row(self):
+		return self.fake.committed["Team"]["team-a"]
+
+	def test_fake_provider_refuses_checkout_without_contract_acceptance(self):
+		for consent in ({}, {"terms_accepted": False}, {"terms_accepted": "true"}):
+			with self.subTest(consent=consent):
+				with self.assertRaises(self.terms.TermsNotAcceptedError) as caught:
+					self.start_without_default_consent(**consent)
+				self.assertEqual(caught.exception.http_status_code, 417)
+				self.assertEqual(self.payments(), {})
+				self.assertNotIn("custom_ptr_distance_sales_contract_version", self.team_row())
+
+	def test_fake_provider_direct_call_also_requires_contract_acceptance(self):
+		provider = self.fake_provider.FakePaymentProvider("iyzico")
+		for accepted_flag in (False, None, "true"):
+			request = self.providers.PaymentRequest(
+				team="team-a",
+				idempotency_key=REQUEST_ID,
+				amount=Decimal(PLAN_PRICE),
+				plan=PLAN,
+				method="card",
+				terms_accepted=accepted_flag,
+			)
+			with self.subTest(accepted_flag=accepted_flag):
+				with self.assertRaises(self.terms.TermsNotAcceptedError):
+					provider.start_payment(request)
+				self.assertEqual(self.payments(), {})
+
+	def test_fake_provider_saves_contract_acceptance_on_team(self):
+		form = self.start_without_default_consent(terms_accepted=True)
+
+		self.assertEqual(form["status"], "Pending")
+		team = self.team_row()
+		self.assertEqual(team["custom_ptr_distance_sales_contract_version"], "2026-12-01")
+		self.assertEqual(team["custom_ptr_preliminary_information_version"], "2026-12-02")
+		self.assertEqual(team["custom_ptr_privacy_notice_version"], "2026-12-03")
+		self.assertEqual(team["custom_ptr_distance_sales_contract_accepted_at"], NOW)
+		self.assertEqual(team["custom_ptr_distance_sales_contract_accepted_ip"], "192.0.2.10")
+		self.assertEqual(team["custom_ptr_marketing_consent"], 0)
+
+	def test_fake_provider_checks_billing_address_and_store_card_reuse(self):
+		self.fake.records["Team"]["team-a"]["billing_address"] = None
+		with self.assertRaises(Rejected):
+			self.start(plan=PLAN, market="TR", method="card")
+		self.assertEqual(self.payments(), {})
+
+		self.fake.records["Team"]["team-a"]["billing_address"] = "address-a"
+		self.fake.commit()
+		self.start(plan=PLAN, market="TR", method="card", store_card=True)
+		with self.assertRaises(self.iyzico.IdempotencyKeyReusedError):
+			self.start(plan=PLAN, market="TR", method="card", store_card=False)
+
+	def test_every_registered_provider_requires_contract_acceptance(self):
+		started_calls = []
+
+		class StubProvider(self.providers.PaymentProvider):
+			methods = frozenset({"card"})
+
+			def start_payment(self, request):
+				started_calls.append(request.idempotency_key)
+				return {"conversation_id": "conv-stub"}
+
+			def payment_status(self, conversation_id):
+				return self.providers.PaymentState(status="Pending")
+
+		class StubRegistry:
+			def get(self, name):
+				return StubProvider(name)
+
+		service = self.providers.PaymentService(self.providers.MethodCatalog.from_file(), StubRegistry())
+		request = self.providers.PaymentRequest(
+			team="team-a",
+			idempotency_key=REQUEST_ID,
+			amount=Decimal(PLAN_PRICE),
+			plan=PLAN,
+			method="card",
+			terms_accepted=False,
+		)
+		with self.assertRaises(self.terms.TermsNotAcceptedError):
+			service.start("TR", request)
+		self.assertEqual(started_calls, [])
 
 
 if __name__ == "__main__":

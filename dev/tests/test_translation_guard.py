@@ -55,6 +55,46 @@ class TestTranslationGuard(unittest.TestCase):
         }
         self.assertEqual(found, {})
 
+    def joined_lines(self, source):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example.py"
+            path.write_text(source, encoding="utf-8")
+            return CHECKER.joined_translations(path)
+
+    def test_two_translated_parts_joined_with_plus_are_reported(self):
+        self.assertEqual(
+            self.joined_lines(
+                "import frappe\n"
+                "from frappe import _\n"
+                'title = _("Saved") + " " + _("record")\n'
+                'note = frappe._("Due") + frappe._("today")\n'
+                'message = _("Hello")\n'
+                'message += " " + _("world")\n'
+            ),
+            [3, 4, 6],
+        )
+
+    def test_single_translation_and_full_message_are_accepted(self):
+        self.assertEqual(
+            self.joined_lines(
+                "from frappe import _\n"
+                'line = _("Saved {0}").format(name) + "\\n"\n'
+                "total = count + 1\n"
+                'path = "a" + "b"\n'
+                "parts = []\n"
+                'parts += [_("One")]\n'
+            ),
+            [],
+        )
+
+    def test_backend_apps_join_no_translated_parts(self):
+        found = {
+            str(path.relative_to(CHECKER.ROOT)): lines
+            for path in CHECKER.source_files()
+            if (lines := CHECKER.joined_translations(path))
+        }
+        self.assertEqual(found, {})
+
     def test_pending_entries_are_still_present(self):
         self.assertEqual(CHECKER.stale_pending(), [])
 

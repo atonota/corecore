@@ -3,9 +3,12 @@
     "platform_core.identity": [
       "atonota_login",
       "oidc_verify",
-      "platform_core.shell"
+      "platform_core.shell",
+      "platform_core.privacy"
     ],
-    "platform_core.shell": [],
+    "platform_core.shell": [
+      "platform_core.idempotency"
+    ],
     "platform_core.ai": [
       "platform_core.identity",
       "platform_core.shell",
@@ -22,10 +25,12 @@
     ],
     "platform_core.access": [
       "platform_core.identity",
-      "platform_core.idempotency"
+      "platform_core.idempotency",
+      "platform_core.privacy"
     ],
     "platform_core.mobile": [
-      "platform_core.identity"
+      "platform_core.identity",
+      "platform_core.observability"
     ],
     "press_tr.press_identity": [
       "oidc_verify",
@@ -46,8 +51,16 @@
     "platform_core.conversation": [],
     "tr_localization": [],
     "press_tr.localization": [],
-    "platform_core.observability": [],
-    "platform_core.privacy": []
+    "platform_core.observability": [
+      "platform_core.identity",
+      "platform_core.shell"
+    ],
+    "erpnext_bridge.erpnext_bridge.doctype": [],
+    "platform_core.privacy": [],
+    "platform_core.sdk.doctype": [],
+    "press_tr.press_billing.doctype": [],
+    "press_tr.press_tr_mcp.doctype": [],
+    "press_tr_finance.press_finance.doctype": []
   },
   "public_paths": {
     "press_tr.support": [
@@ -75,7 +88,9 @@
       "platform_core.api.discovery",
       "platform_core.api.list_view",
       "platform_core.shell.http",
-      "platform_core.api.table_import"
+      "platform_core.api.table_import",
+      "platform_core.api.bulk",
+      "platform_core.shell.request_header"
     ],
     "platform_core.model_gateway": [
       "platform_core.model_gateway.api",
@@ -89,6 +104,9 @@
     "platform_core.mobile": [
       "platform_core.mobile.api",
       "platform_core.api.mobile"
+    ],
+    "platform_core.observability": [
+      "platform_core.observability.request_id"
     ],
     "oidc_verify": [
       "oidc_verify",
@@ -114,7 +132,8 @@
       "platform_core.conversation"
     ],
     "platform_core.privacy": [
-      "platform_core.privacy.masking"
+      "platform_core.privacy.masking",
+      "platform_core.privacy.legal_hold"
     ]
   },
   "path_owners": {
@@ -130,6 +149,7 @@
     "platform_core.api.discovery": "platform_core.shell",
     "platform_core.api.list_view": "platform_core.shell",
     "platform_core.api.table_import": "platform_core.shell",
+    "platform_core.api.bulk": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.file_upload": "platform_core.access",
@@ -149,6 +169,16 @@
     "cohere",
     "ollama"
   ],
+  "separated_imports": {
+    "platform_core.api.auth": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.identity_provider": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.keycloak_session": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.oidc_endpoints": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.session_policy": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.sign_in": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.sign_out": ["platform_core.identity.console", "platform_core.api.identity_console"],
+    "platform_core.identity.site_settings": ["platform_core.identity.console", "platform_core.api.identity_console"]
+  },
   "scoped_imports": {
     "platform_core.api.app_modules": [
       "platform_core.ai.registry.app_tool_references",
@@ -172,12 +202,455 @@
       "platform_core.shell.app_modules.UpgradeLedger",
       "platform_core.shell.app_modules.SiteModuleRecords",
       "platform_core.shell.app_modules.closed_modules",
+      "platform_core.shell.app_modules.preview_market_closures",
       "platform_core.shell.app_modules.set_state",
       "platform_core.shell.approved_extensions.ApprovedExtensions",
       "platform_core.shell.approved_extensions.approved_extensions",
       "platform_core.shell.core_compatibility.CoreCompatibility",
       "platform_core.shell.core_compatibility.core_compatibility",
-      "platform_core.shell.http.require_session"
+      "platform_core.shell.http.require_session",
+      "platform_core.shell.manifest_version.required_manifest_version"
     ]
+  },
+  "upstream_writers": [
+    "frappe",
+    "erpnext"
+  ],
+  "domains": {
+    "identity": {
+      "term": "Identity: the idpass-verified sign-in account of a user, its link to the site User and its membership in a Company of the tenant.",
+      "writer": "platform_core.identity",
+      "doctypes": [
+        "PLT Identity Link",
+        "PLT Identity Deletion",
+        "PLT Organization Membership"
+      ],
+      "commands": [
+        "platform_core.api.identity.provision",
+        "platform_core.api.identity.set_enabled",
+        "platform_core.api.identity.change_email",
+        "platform_core.api.identity.anonymize_user",
+        "platform_core.api.identity.invite_user",
+        "platform_core.api.identity.switch_company"
+      ],
+      "events": [
+        "PLT Identity Link.after_insert",
+        "PLT Identity Link.on_update",
+        "PLT Organization Membership.on_update",
+        "PLT Identity Deletion.after_insert"
+      ]
+    },
+    "tenant": {
+      "term": "Tenant: the customer that owns one site. A tenant may hold several Company records. A Company is never a tenant.",
+      "writer": "platform_core.shell",
+      "doctypes": [
+        "PLT Tenant Settings",
+        "PLT Tenant Branding"
+      ],
+      "commands": [
+        "PUT /api/resource/PLT Tenant Settings/PLT Tenant Settings",
+        "PUT /api/resource/PLT Tenant Branding/PLT Tenant Branding"
+      ],
+      "events": [
+        "PLT Tenant Settings.on_update",
+        "PLT Tenant Branding.on_update"
+      ]
+    },
+    "person": {
+      "term": "Person: a natural person known to the tenant, recorded as a Contact. A person may have no sign-in identity.",
+      "writer": "frappe",
+      "erasure_adapters": [
+        "platform_core.identity",
+        "press_tr.press_identity"
+      ],
+      "doctypes": [
+        "Contact"
+      ],
+      "commands": [
+        "POST /api/resource/Contact",
+        "PUT /api/resource/Contact/{name}"
+      ],
+      "events": [
+        "Contact.after_insert",
+        "Contact.on_update",
+        "Contact.on_trash"
+      ]
+    },
+    "crm": {
+      "term": "Customer relationship: a Lead, an Opportunity and the Customer a Company sells to. Other domains link to the Customer and keep their own fields.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Customer",
+        "Lead",
+        "Opportunity"
+      ],
+      "commands": [
+        "POST /api/resource/Customer",
+        "PUT /api/resource/Customer/{name}",
+        "POST /api/resource/Lead",
+        "erpnext.crm.doctype.lead.lead.make_customer"
+      ],
+      "events": [
+        "Customer.after_insert",
+        "Customer.on_update",
+        "Lead.on_update",
+        "Opportunity.on_update"
+      ]
+    },
+    "collection": {
+      "term": "Collection: money a Company receives from a Customer against an invoice. A collection record links to the Customer and never adds fields to it.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Payment Entry",
+        "Payment Request",
+        "Dunning"
+      ],
+      "commands": [
+        "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+        "POST /api/resource/Payment Entry",
+        "POST /api/resource/Payment Request"
+      ],
+      "events": [
+        "Payment Entry.on_submit",
+        "Payment Entry.on_cancel",
+        "Payment Request.on_update"
+      ]
+    },
+    "accounting": {
+      "term": "Accounting: the books of one Company, the legal entity inside a tenant site. Each Company keeps its own accounts and ledger.",
+      "writer": "erpnext",
+      "doctypes": [
+        "Company",
+        "Account",
+        "Journal Entry",
+        "GL Entry",
+        "Sales Invoice"
+      ],
+      "commands": [
+        "POST /api/resource/Journal Entry",
+        "POST /api/resource/Sales Invoice",
+        "POST /api/resource/Account"
+      ],
+      "events": [
+        "Company.on_update",
+        "Journal Entry.on_submit",
+        "Journal Entry.on_cancel",
+        "Sales Invoice.on_submit",
+        "Sales Invoice.on_cancel"
+      ]
+    }
+  },
+  "ddd": {
+    "$comment": "CC-P697. The eleven DDD criteria of every first-party app. A row names running tests (path::Class::test), a reasoned not_applicable or old debt. dev/check_boundaries.py checks every row; debt is counted apart and is no evidence.",
+    "shared": {
+      "bounded_context": {
+        "evidence": [
+          "dev/tests/test_boundaries.py::BoundaryTests::test_rejects_import_and_relative_alias",
+          "dev/tests/test_boundaries.py::BoundaryTests::test_conflicting_writers_are_rejected"
+        ]
+      },
+      "ubiquitous_language": {
+        "evidence": [
+          "dev/tests/test_boundaries.py::BoundaryTests::test_domain_contract_needs_term_open_commands_and_events",
+          "dev/tests/test_boundaries.py::BoundaryTests::test_business_domains_keep_company_apart_from_tenant"
+        ]
+      },
+      "context_map": {
+        "evidence": [
+          "dev/tests/test_boundaries.py::BoundaryTests::test_cycles_are_reported",
+          "dev/tests/test_boundaries.py::BoundaryTests::test_other_modules_cannot_call_ai_or_gateway"
+        ]
+      }
+    },
+    "apps": {
+      "platform_core": {
+        "entity": {
+          "evidence": [
+            "apps/platform_core/platform_core/identity/tests/test_cc_p347.py::TestActiveMembership::test_concurrent_active_inserts_allow_only_one"
+          ]
+        },
+        "value_object": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p263.py::QuantityTest::test_cc_p263_a_one_mile_is_stored_with_its_base_value",
+            "apps/platform_core/platform_core/tests/test_cc_p263.py::QuantityTest::test_cc_p697_same_value_and_unit_are_equal_and_other_units_differ",
+            "apps/platform_core/platform_core/tests/test_cc_p263.py::QuantityTest::test_cc_p697_entered_precision_is_kept_and_the_value_is_immutable",
+            "apps/platform_core/platform_core/tests/test_cc_p263.py::QuantityTest::test_cc_p697_invalid_input_and_incompatible_addition_are_refused",
+            "apps/platform_core/platform_core/tests/test_cc_p263.py::QuantityTest::test_cc_p697_serialized_form_returns_the_same_value"
+          ]
+        },
+        "aggregate": {
+          "evidence": [
+            "apps/platform_core/platform_core/model_gateway/tests/test_route_target_unique.py::TestRouteTargetUnique::test_database_rejects_only_the_repeated_pair_in_the_same_route"
+          ]
+        },
+        "aggregate_root": {
+          "evidence": [
+            "apps/platform_core/platform_core/access/tests/test_record_rule.py::TestRuleValidation::test_rule_on_child_table_is_rejected"
+          ]
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/access/tests/test_record_rule.py::TestRecordRule::test_employee_lists_only_own_record"
+          ]
+        },
+        "repository": {
+          "evidence": [
+            "dev/tests/test_boundaries.py::BoundaryTests::test_foreign_writes_are_rejected",
+            "dev/tests/test_boundaries.py::BoundaryTests::test_owned_writes_and_foreign_reads_are_allowed"
+          ]
+        },
+        "domain_event": {
+          "evidence": [
+            "dev/tests/test_platform_core_hooks.py::DocumentEventSignatureTests::test_every_handler_accepts_the_arguments_of_its_event",
+            "dev/tests/test_boundaries.py::BoundaryTests::test_domain_contract_needs_term_open_commands_and_events"
+          ]
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "dev/tests/test_boundaries.py::BoundaryTests::test_provider_imports_are_rejected_everywhere",
+            "apps/platform_core/platform_core/model_gateway/tests/test_model_selection.py::ModelSelectionTests::test_exact_provider_and_allowed_model_are_required"
+          ]
+        }
+      },
+      "press_tr": {
+        "entity": {
+          "debt": "The Press TR record types have no test of their own identity rule yet."
+        },
+        "value_object": {
+          "debt": "Prices, rates and periods are plain fields without a tested value type yet."
+        },
+        "aggregate": {
+          "debt": "The Press TR record types have no test of an aggregate consistency rule yet."
+        },
+        "aggregate_root": {
+          "debt": "No test yet proves that child rows change only through their parent record."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/press_tr/tests/test_iyzico_webhook.py::RepeatedNotification::test_same_notification_twice_makes_one_charge"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The Frappe Document API is the repository; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "debt": "The document event handlers of press_tr have no signature test like platform_core yet."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/press_tr/tests/test_iyzico_webhook.py::WebhookEndpoint::test_signed_notification_through_the_endpoint_charges_once",
+            "apps/press_tr/tests/test_ansible_bridge.py::AnsibleBridgeTest::test_activate_points_ansible_at_the_bridge_before_ansible_loads"
+          ]
+        }
+      },
+      "press_tr_finance": {
+        "entity": {
+          "evidence": [
+            "apps/press_tr_finance/tests/test_cc_p210.py::PressInvoiceReceiverTest::test_cc_p210_b_same_invoice_again_returns_the_first_name"
+          ]
+        },
+        "value_object": {
+          "not_applicable": "Amounts are ERPNext Sales Invoice fields; the app defines no value type of its own."
+        },
+        "aggregate": {
+          "not_applicable": "The Sales Invoice aggregate belongs to ERPNext; the app creates it through the ERPNext API."
+        },
+        "aggregate_root": {
+          "not_applicable": "The Sales Invoice aggregate belongs to ERPNext; the app creates it through the ERPNext API."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/press_tr_finance/tests/test_cc_p210.py::PressInvoiceReceiverTest::test_cc_p210_a_paid_invoice_opens_one_sales_invoice"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The Frappe Document API is the repository; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "not_applicable": "Press calls the app through a whitelisted method override; the app publishes no document event."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/press_tr_finance/tests/test_cc_p210.py::PressInvoiceReceiverTest::test_hook_is_the_only_binding_of_the_press_method_name"
+          ]
+        }
+      },
+      "erpnext_bridge": {
+        "entity": {
+          "not_applicable": "Purchasing documents are ERPNext entities; the bridge keeps only an operation log record."
+        },
+        "value_object": {
+          "not_applicable": "The bridge passes ERPNext field values as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "Purchasing aggregates belong to ERPNext; the bridge calls their own API."
+        },
+        "aggregate_root": {
+          "not_applicable": "Purchasing aggregates belong to ERPNext; the bridge calls their own API."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/erpnext_bridge/erpnext_bridge/api/test_purchasing.py::TestPurchasingEndpointAccess::test_only_a_human_session_submits"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The Frappe Document API is the repository; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "not_applicable": "The bridge registers no document event; ERPNext publishes the purchasing events."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "dev/tests/test_boundaries.py::BoundaryTests::test_upstream_domain_record_rejects_foreign_writes",
+            "apps/erpnext_bridge/erpnext_bridge/api/test_purchasing.py::TestPurchasingEndpointAccess::test_create_request_for_quotation_foreign_data_denied"
+          ]
+        }
+      },
+      "tr_localization": {
+        "entity": {
+          "evidence": [
+            "apps/tr_localization/tests/test_exchange_import.py::ExchangeImportTest::test_same_bulletin_imported_twice_at_once_succeeds_once"
+          ]
+        },
+        "value_object": {
+          "not_applicable": "Rates are stored in the Frappe Currency Exchange record; the app defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "The app writes single Frappe records without child rows of its own."
+        },
+        "aggregate_root": {
+          "not_applicable": "The app writes single Frappe records without child rows of its own."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/tr_localization/tests/test_exchange_import.py::ExchangeImportTest::test_import_preserves_existing_rate_and_rejects_conflict"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The Frappe Document API is the repository; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "debt": "The document event handler of tr_localization has no signature test like platform_core yet."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/tr_localization/tests/test_exchange_import.py::ExchangeImportTest::test_import_uses_native_currency_exchange_records"
+          ]
+        }
+      },
+      "identity_sync": {
+        "entity": {
+          "not_applicable": "The service keeps no business record; Keycloak owns the identities it reads."
+        },
+        "value_object": {
+          "not_applicable": "The service passes protocol fields as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "aggregate_root": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "repository": {
+          "not_applicable": "The service has no store of its own; it reads Keycloak through its adapter."
+        },
+        "domain_event": {
+          "not_applicable": "The service carries Keycloak changes to Press; it publishes no domain event of its own."
+        },
+        "domain_service": {
+          "debt": "The synchronization rules have no test named as a domain service yet."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "identity/identity_sync/tests/test_keycloak_admin.py::ReadTest::test_snapshot_joins_user_and_organizations"
+          ]
+        }
+      },
+      "account_api": {
+        "entity": {
+          "not_applicable": "The service keeps no business record; Keycloak owns the identities it reads."
+        },
+        "value_object": {
+          "not_applicable": "The service passes protocol fields as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "aggregate_root": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "repository": {
+          "not_applicable": "The service has no store of its own; it reads Keycloak through its adapter."
+        },
+        "domain_event": {
+          "not_applicable": "The service reads and ends sessions on request; it publishes no domain event."
+        },
+        "domain_service": {
+          "not_applicable": "The service only forwards a person's own session request to Keycloak."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "identity/account_api/tests/test_keycloak.py::KeycloakTests::test_lists_sessions_with_a_client_credentials_token"
+          ]
+        }
+      },
+      "atonota_login": {
+        "entity": {
+          "not_applicable": "The service keeps no business record; Keycloak owns the identities it reads."
+        },
+        "value_object": {
+          "not_applicable": "The service passes protocol fields as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "aggregate_root": {
+          "not_applicable": "The service writes no aggregate; Keycloak keeps the consistency rules."
+        },
+        "repository": {
+          "not_applicable": "The service has no store of its own; it reads Keycloak through its adapter."
+        },
+        "domain_event": {
+          "not_applicable": "The sign-in product configures Keycloak flows; it publishes no domain event."
+        },
+        "domain_service": {
+          "evidence": [
+            "identity/atonota_login/tests/test_linking_rule.py::LinkingRuleTest::test_no_step_links_by_e_mail"
+          ]
+        },
+        "anti_corruption_layer": {
+          "not_applicable": "The product writes Keycloak configuration directly; it is itself the Keycloak extension."
+        }
+      },
+      "oidc_verify": {
+        "entity": {
+          "not_applicable": "The service keeps no business record; the token issuer owns the identities it reads."
+        },
+        "value_object": {
+          "not_applicable": "The service passes protocol fields as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "The service writes no aggregate; the token issuer keeps the consistency rules."
+        },
+        "aggregate_root": {
+          "not_applicable": "The service writes no aggregate; the token issuer keeps the consistency rules."
+        },
+        "repository": {
+          "not_applicable": "The service has no store of its own; it reads the token issuer through its adapter."
+        },
+        "domain_event": {
+          "not_applicable": "The library verifies tokens and publishes no domain event."
+        },
+        "domain_service": {
+          "not_applicable": "The library verifies tokens; it holds no business rule of a domain."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "libs/oidc_verify/tests/test_oidc_verify.py::AccessTokenTest::test_wrong_signature",
+            "libs/oidc_verify/tests/test_oidc_verify.py::FrappeIndependenceTest::test_source_has_no_frappe"
+          ]
+        }
+      }
+    }
   }
 }

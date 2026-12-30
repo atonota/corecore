@@ -1,0 +1,44 @@
+ERPNext is not installed on this site. The {0} record was not created.,Bu sitede ERPNext kurulu değil. {0} kaydı oluşturulmadı.,
+This operation key was used with other values. Make a new key and try again.,Bu işlem anahtarı başka değerlerle kullanıldı. Yeni bir anahtar oluşturup tekrar deneyin.,
+ERB Operation,ERPNext İşlemi,
+Operation Key,İşlem anahtarı,ERB Operation
+Record Kind,Kayıt türü,ERB Operation
+Module,Modül,ERB Operation
+Request Digest,İstek özeti,ERB Operation
+Document Type,Belge türü,ERB Operation
+Document Name,Belge adı,ERB Operation
+"One row per operation key. The name is the key, so one key opens at most one ERPNext record.","Her işlem anahtarı için tek satır. Satırın adı anahtardır, böylece bir anahtar en çok bir ERPNext kaydı açar.",
+Operation key the module sent. A lowercase UUID 4 that is unique on the site.,Modülün gönderdiği işlem anahtarı. Sitede tekil olan küçük harfli UUID 4 değeri.,ERB Operation
+"Record kind from the SDK contract, for example sales_invoice.","SDK sözleşmesindeki kayıt türü, örneğin sales_invoice.",ERB Operation
+Technical name of the module that sent the request.,İsteği gönderen modülün teknik adı.,ERB Operation
+SHA-256 of the checked request. The same key with other values is refused.,Denetlenmiş isteğin SHA-256 özeti. Başka değerlerle gelen aynı anahtar reddedilir.,ERB Operation
+ERPNext document type opened for the key.,Anahtar için açılan ERPNext belge türü.,ERB Operation
+ERPNext document opened for the key.,Anahtar için açılan ERPNext belgesi.,ERB Operation
+Only a signed-in human may approve sending a request for quotation.,Teklif isteğinin gönderilmesini yalnız oturum açmış bir insan onaylayabilir.,
+Only a signed-in human may submit a purchasing document.,Satınalma belgesini yalnız oturum açmış bir insan onaylayabilir.,
+A submitted request for quotation cannot be marked unapproved.,Onaylanmış bir teklif isteği onaysız duruma alınamaz.,
+Cancelled requests for quotation cannot be sent.,İptal edilmiş teklif istekleri gönderilemez.,
+The request for quotation must be approved before opening a supplier quotation.,Tedarikçi teklifi açılmadan önce teklif isteği onaylanmalıdır.,
+The supplier quotation must be submitted before converting to a purchase order.,Tedarikçi teklifi alış siparişine çevrilmeden önce onaylanmalıdır.,
+The purchase order must be submitted before opening a purchase invoice.,Alış faturası açılmadan önce alış siparişi onaylanmalıdır.,
+"Only Supplier Quotation, Purchase Order and Purchase Invoice can be submitted here.","Burada yalnız Supplier Quotation, Purchase Order ve Purchase Invoice onaylanabilir.",
+Purchase invoices that change stock are outside the purchasing bridge scope.,Stok değiştiren alış faturaları satınalma köprüsünün kapsamı dışındadır.,
+You do not have permission to create a request for quotation.,Teklif isteği oluşturma izniniz yok.,
+You do not have permission to update a request for quotation.,Teklif isteğini güncelleme izniniz yok.,
+You do not have permission to create a supplier quotation.,Tedarikçi teklifi oluşturma izniniz yok.,
+You do not have permission to create a purchase order.,Alış siparişi oluşturma izniniz yok.,
+You do not have permission to create a purchase invoice.,Alış faturası oluşturma izniniz yok.,
+You do not have permission to submit this purchasing document.,Bu satınalma belgesini onaylama izniniz yok.,
+Propose a draft Request for Quotation without sending supplier messages.,Tedarikçiye ileti göndermeden teklif isteği taslağı önerin.,
+Propose submitting a Request for Quotation so a human approves supplier delivery.,Tedarikçiye gönderimi bir insanın onaylaması için teklif isteği gönderimi önerin.,
+Propose converting a submitted Supplier Quotation into one Purchase Order draft.,Onaylı bir tedarikçi teklifini tek alış siparişi taslağına çevirmeyi önerin.,
+Propose opening a Purchase Invoice draft from a Purchase Order without changing stock.,Alış siparişinden stok değiştirmeden alış faturası taslağı açmayı önerin.,
+You do not have permission to read company accounting summaries.,Şirket muhasebe özetlerini okuma izniniz yok.,
+You do not have permission to read accounting records of this company.,Bu şirketin muhasebe kayıtlarını okuma izniniz yok.,
+You do not have permission to read this party account.,Bu cari hesabı okuma izniniz yok.,
+You do not have permission to read this party account summary.,Bu cari hesap özetini okuma izniniz yok.,
+You do not have permission to read company invoices.,Şirket faturalarını okuma izniniz yok.,
+You do not have permission to read company payments.,Şirket ödemelerini okuma izniniz yok.,
+Read a customer or supplier current account summary from ERPNext built-in reports.,ERPNext yerleşik raporlarından müşteri veya tedarikçi cari hesap özetini okuyun.,
+Read submitted Sales Invoice or Purchase Invoice summaries of an authorized company.,Yetkili şirketin onaylı satış veya alış faturası özetlerini okuyun.,
+Read submitted Payment Entry summaries of an authorized company.,Yetkili şirketin onaylı ödeme kaydı özetlerini okuyun.,

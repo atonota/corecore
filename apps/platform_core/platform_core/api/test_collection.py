@@ -28,7 +28,10 @@ EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
 LIST_PATH = "/api/method/platform_core.api.collection.list_records"
+VIEWS_PATH = "/api/method/platform_core.api.collection.list_views"
 SAVE_PATH = "/api/method/platform_core.api.collection.save_record"
+SUBMIT_PATH = "/api/method/platform_core.api.collection.submit_record"
+CANCEL_PATH = "/api/method/platform_core.api.collection.cancel_record"
 REORDER_PATH = "/api/method/platform_core.api.collection.reorder_rows"
 PACKAGE_PATH = "/api/method/platform_core.api.collection.organization_package"
 FOREIGN_PACKAGE_ORGANIZATION = "cc29-foreign-org"
@@ -513,6 +516,30 @@ class TestListExport(ShellHTTPFixture):
 		self.assertEqual(status, 403, response)
 		self.assertNotIn("Own first", json.dumps(response))
 
+	def list_views(self, sid, doctype=EXPORT_DOCTYPE):
+		query = urlencode({"doctype": doctype})
+		status, _unused_headers, body = self.request(f"{VIEWS_PATH}?{query}", sid)
+		return status, json.loads(body)
+
+	def test_list_views_foreign_data_denied(self):
+		# CC-P411: a DocType the reader cannot read gives no view definition.
+		status, response = self.list_views(self.reader_sid, PROTECTED_DOCTYPE)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("closed_views", json.dumps(response))
+
+		# No module declares a view for the test DocType, so only the table view returns.
+		status, response = self.list_views(self.reader_sid)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(
+			response["message"],
+			{"doctype": EXPORT_DOCTYPE, "views": [{"view": "table", "fields": {}}], "closed_views": []},
+		)
+
+	def test_list_views_guest_denied(self):
+		status, response = self.list_views(None)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("closed_views", json.dumps(response))
+
 	def save_record(self, sid, title, values):
 		"""Send the versioned save of CC-34 for the row with this title."""
 		name, version = frappe.db.get_value(EXPORT_DOCTYPE, {"title": title}, ["name", "modified"])
@@ -560,6 +587,57 @@ class TestListExport(ShellHTTPFixture):
 				self.assertNotIn(OTHER_ORGANIZATION.encode(), body)
 				frappe.db.rollback()
 				self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
+
+	def change_status(self, path, sid, title):
+		"""Send the CC-P380 submit or cancel request for the row with this title at its version."""
+		name, version = frappe.db.get_value(EXPORT_DOCTYPE, {"title": title}, ["name", "modified"])
+		headers = {}
+		session = frappe.cache.hget("session", sid) if sid else None
+		token = ((session or {}).get("data") or {}).get("csrf_token")
+		if token:
+			headers["X-Frappe-CSRF-Token"] = token
+		status, _unused_headers, body = self.request(
+			path,
+			sid,
+			method="POST",
+			data={"doctype": EXPORT_DOCTYPE, "name": name, "version": str(version)},
+			headers=headers,
+		)
+		return status, body, name
+
+	def assert_status_change_guest_denied(self, path):
+		status, body, name = self.change_status(path, None, "Own first")
+		self.assertEqual(status, 403, body)
+		self.assertNotIn(b"Own first", body)
+		self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "docstatus"), 0)
+
+	def assert_status_change_foreign_data_denied(self, path):
+		# The reader has no submit or cancel right. The other organization's row is outside the
+		# record rule too. Every refusal answers 403 and leaves the record unchanged.
+		for sid, title in (
+			(self.reader_sid, "Own first"),
+			(self.reader_sid, "Other organization row"),
+			(self.privileged_sid, "Other organization row"),
+		):
+			with self.subTest(title=title, writer=sid == self.privileged_sid):
+				status, body, name = self.change_status(path, sid, title)
+				self.assertEqual(status, 403, body)
+				self.assertNotIn(b"current_version", body)
+				self.assertNotIn(OTHER_ORGANIZATION.encode(), body)
+				frappe.db.rollback()
+				self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "docstatus"), 0)
+
+	def test_submit_record_guest_denied(self):
+		self.assert_status_change_guest_denied(SUBMIT_PATH)
+
+	def test_submit_record_foreign_data_denied(self):
+		self.assert_status_change_foreign_data_denied(SUBMIT_PATH)
+
+	def test_cancel_record_guest_denied(self):
+		self.assert_status_change_guest_denied(CANCEL_PATH)
+
+	def test_cancel_record_foreign_data_denied(self):
+		self.assert_status_change_foreign_data_denied(CANCEL_PATH)
 
 	def ordered_record(self):
 		"""A protected record with two child rows. Only the privileged member may write it (CC-82)."""

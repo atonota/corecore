@@ -1,5 +1,6 @@
 """Opt-in HTTP checks against an isolated Frappe test site."""
 
+import gzip
 import json
 import os
 import unittest
@@ -69,9 +70,14 @@ class MobileHTTPTest(unittest.TestCase):
 		)
 		try:
 			with open_loopback(request, timeout=15) as response:
-				return response.status, json.load(response), response.headers
+				raw = response.read()
+				if response.headers.get("Content-Encoding") == "gzip":
+					raw = gzip.decompress(raw)
+				return response.status, json.loads(raw.decode("utf-8")), response.headers
 		except HTTPError as error:
 			with error:
+				if error.code == 304:
+					return 304, None, error.headers
 				result = {"code": "redirect_rejected"} if 300 <= error.code < 400 else json.load(error)
 				return error.code, result, error.headers
 
@@ -169,6 +175,39 @@ class MobileHTTPTest(unittest.TestCase):
 	def test_v1_cleanup_foreign_data_denied(self):
 		status, payload, _unused = self.post("v1_cleanup", {}, token=OTHER_TOKEN)
 		self.assertEqual(status, 403, http_diagnostic(status, payload))
+
+	def test_v1_language_pack_guest_denied(self):
+		self.guest_denied("v1_language_pack", {"language": "tr"})
+
+	def test_v1_language_pack_foreign_data_denied(self):
+		foreign_body = dict(self.register(token=OTHER_TOKEN), language="tr")
+		status, payload, _unused = self.post("v1_language_pack", foreign_body, token=TOKEN)
+		self.assertEqual(status, 403, http_diagnostic(status, payload))
+
+	def test_v1_language_pack_serves_gzip_json_and_conditional_not_modified(self):
+		registered = self.register(token=OTHER_TOKEN)
+		request_body = dict(registered, language="tr")
+		status, payload, headers = self.post("v1_language_pack", request_body, token=OTHER_TOKEN)
+		self.assertEqual(status, 200, http_diagnostic(status, payload))
+		self.assertEqual(headers.get("Content-Encoding"), "gzip")
+		pack = payload["message"]
+		self.assertEqual((pack["language"], pack["root_language"]), ("tr", "tr"))
+		self.assertEqual(headers.get("ETag"), f'"{pack["version"]}"')
+		self.assertTrue(pack["collation_version"])
+		cached_status, cached_payload, cached_headers = self.post(
+			"v1_language_pack",
+			request_body,
+			token=OTHER_TOKEN,
+			extra_headers={"If-None-Match": headers["ETag"]},
+		)
+		self.assertEqual((cached_status, cached_payload), (304, None))
+		self.assertEqual(cached_headers.get("ETag"), headers["ETag"])
+		closed_status, closed_payload, _unused = self.post(
+			"v1_language_pack",
+			dict(registered, language="de"),
+			token=OTHER_TOKEN,
+		)
+		self.assertEqual((closed_status, safe_http_error_code(closed_payload)), (400, "language_not_open"))
 
 	def test_revoke_prevents_reads_and_reactivation(self):
 		token = "fixture-revoke-one" if FIXTURE else TOKEN

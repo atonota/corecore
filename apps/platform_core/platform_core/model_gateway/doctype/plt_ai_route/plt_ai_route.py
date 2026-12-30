@@ -1,12 +1,16 @@
 import frappe
 from frappe import _
-from frappe.model.document import Document
 
+from platform_core.model_gateway import routing
+from platform_core.model_gateway.doctype.naming import UUIDNamedDocument
 from platform_core.model_gateway.doctype.validation import encode_identifiers
 
 
-class PLTAIRoute(Document):
+class PLTAIRoute(UUIDNamedDocument):
 	def validate(self):
+		self.task = (self.task or routing.COMPLETION_TASK).strip()
+		if self.task not in routing.SUPPORTED_TASKS:
+			frappe.throw(_("Select a valid gateway task.", context="PLT AI Route"))
 		if self.data_policy == "masked" and self.has_value_changed("data_policy"):
 			frappe.only_for("PLT AI Manager", message=True)
 		self.required_capabilities = encode_identifiers(

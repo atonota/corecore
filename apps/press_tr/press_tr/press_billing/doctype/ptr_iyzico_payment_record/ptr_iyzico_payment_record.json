@@ -14,6 +14,8 @@
   "amount",
   "currency",
   "plan",
+  "invoice",
+  "store_card",
   "provider",
   "status",
   "token",
@@ -21,6 +23,7 @@
   "form_claim",
   "form_claim_until",
   "payment_id",
+  "duplicate_of",
   "transaction_amount",
   "transaction_fee",
   "transaction_net",
@@ -76,6 +79,23 @@
    "read_only": 1
   },
   {
+   "fieldname": "invoice",
+   "fieldtype": "Link",
+   "label": "Invoice",
+   "options": "Invoice",
+   "description": "Press invoice this charge collects from the stored card. Empty for a checkout payment.",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "store_card",
+   "label": "Store Card",
+   "fieldtype": "Check",
+   "default": "1",
+   "description": "Whether the checkout form offers card storage at iyzico.",
+   "read_only": 1
+  },
+  {
    "fieldname": "provider",
    "label": "Provider",
    "fieldtype": "Data",
@@ -88,7 +108,7 @@
    "fieldname": "status",
    "label": "Status",
    "fieldtype": "Select",
-   "description": "Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.",
+   "description": "Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match, or this is a second successful payment.",
    "read_only": 1,
    "options": "Pending\nSUCCESS\nFailed\nReview",
    "reqd": 1,
@@ -136,6 +156,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "duplicate_of",
+   "label": "Duplicate Of",
+   "fieldtype": "Link",
+   "options": "PTR Iyzico Payment Record",
+   "description": "CC-P205: the payment record that already holds this conversationId. Set only on a second successful payment, which gives nothing.",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "fieldname": "transaction_amount",
    "label": "Transaction Amount",
    "fieldtype": "Currency",
@@ -179,5 +208,6 @@
    "report": 1,
    "export": 1
   }
- ]
+ ],
+ "modified": "2026-12-26 12:00:00.000000"
 }

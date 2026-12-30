@@ -5,6 +5,7 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.shell import number_bounds
 from platform_core.shell.calculation import calculate as run_calculations
+from platform_core.shell.content_translation import content_translations
 from platform_core.shell.http import conditional_response, require_session
 from platform_core.shell.metadata import check_required, compact_metadata, shared_schema
 from platform_core.shell.metadata import get_doctype as read_doctype
@@ -17,6 +18,10 @@ from platform_core.shell.request_policy import (
 	NumberQuery,
 	RequiredCheckQuery,
 	validate_query,
+)
+from platform_core.shell.text_normalization import (
+	count_unnormalized_text_report,
+	validate_unnormalized_text_query,
 )
 
 
@@ -91,3 +96,51 @@ def validate_mobile_policy() -> dict:
 	validate_query(BootstrapQuery)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return check_mobile_policy()
+
+
+@frappe.whitelist(methods=["GET"])
+def count_unnormalized_text(doctype: str | None = None) -> dict:
+	"""Count stored plain-text fields and records outside Unicode NFC for a System Manager (CC-P254)."""
+	frappe.only_for("System Manager", message=True)
+	if not frappe.has_permission("DocType", "read"):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	query_doctype = validate_unnormalized_text_query()
+	selected_doctype = doctype if doctype is not None else query_doctype
+	frappe.local.response_headers["Cache-Control"] = "private, no-store"
+	return count_unnormalized_text_report(doctype=selected_doctype)
+
+
+class TranslationQuery(BootstrapQuery):
+	doctype: str
+	name: str
+	fieldname: str
+
+
+class TranslationBody(TranslationQuery):
+	language: str
+	translated_value: str
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=240, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def read_translation(doctype: str, name: str, fieldname: str) -> dict:
+	"""Read one field after checking source record and field permissions."""
+	require_session()
+	validate_query(TranslationQuery)
+	translations = content_translations()
+	source = translations.source(doctype, name, fieldname)
+	source.check_permission("read")
+	return translations.read(source, fieldname)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def write_translation(doctype: str, name: str, fieldname: str, language: str, translated_value: str) -> None:
+	"""Save a translation only when the source field is writable."""
+	require_session()
+	validate_query(TranslationBody)
+	translations = content_translations()
+	source = translations.source(doctype, name, fieldname, writing=True)
+	source.check_permission("read")
+	source.check_permission("write")
+	translations.write(source, fieldname, language, translated_value)

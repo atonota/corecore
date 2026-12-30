@@ -1,0 +1,527 @@
+openapi: 3.1.0
+info:
+  title: ERPNext bridge purchasing and accounting endpoints
+  version: 0.1.0
+  summary: Endpoints for purchasing conversion and authorized invoice, payment and party account reads on ERPNext sites.
+  description: >-
+    CC-P383 and CC-P384. These endpoints run inside the separate erpnext_bridge application on
+    company sites where ERPNext 16 is installed. Purchasing endpoints use ERPNext built-in document
+    mapping and submission APIs, require explicit human approval before sending a request for
+    quotation to a supplier, and keep stock untouched by pinning update_stock to zero. Accounting
+    read endpoints enforce session, company, party, document and report permissions on the server,
+    read party current account balances directly from ERPNext built-in receivable and payable
+    summary reports without separate calculation, include currency and period in every reply, and
+    never modify ledger entries.
+security:
+  - frappeSession: []
+paths:
+  /api/method/erpnext_bridge.api.purchasing.create_request_for_quotation:
+    post:
+      tags: [purchasing]
+      operationId: createRequestForQuotation
+      summary: Opens at most one draft Request for Quotation per operation key without contacting the supplier.
+      description: >-
+        Requires an authenticated session with create permission on Request for Quotation and read
+        permission on both the Company and the Supplier. Opens one draft Request for Quotation
+        with send_email set to 0 on supplier rows. No message is sent until a signed-in human
+        approves the request through decide_request_for_quotation. Accepts a lowercase UUID 4 in
+        operation_key or the Idempotency-Key header.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company, supplier, supplier_email, schedule_date, items]
+              properties:
+                company:
+                  type: string
+                  description: Company name on the current tenant site.
+                supplier:
+                  type: string
+                  description: Supplier record name.
+                supplier_email:
+                  type: string
+                  description: Supplier contact e-mail address.
+                schedule_date:
+                  type: string
+                  format: date
+                  description: Required ISO date for requested items.
+                items:
+                  type: array
+                  description: Requested item lines with item_code and decimal text qty.
+                message_for_supplier:
+                  type: string
+                  description: Optional plain message stored on the draft Request for Quotation.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Request for Quotation awaiting human approval.
+        "403":
+          description: Caller lacks session, company or document permission.
+        "417":
+          description: Input values violate the purchasing contract.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.decide_request_for_quotation:
+    post:
+      tags: [purchasing]
+      operationId: decideRequestForQuotation
+      summary: Records a human approval or rejection for sending a Request for Quotation to the supplier.
+      description: >-
+        Requires a signed-in human browser session with matching CSRF token when present; AI agent
+        tokens, OAuth tokens and bearer headers are refused with 403. Checks read and write
+        permission on Request for Quotation and read permission on its Company. When approved is
+        false, keeps the document unsubmitted with send_email set to 0 and sends no message to the
+        supplier. When approved is true, checks submit permission, enables send_email and submits
+        the Request for Quotation so ERPNext dispatches the supplier message once.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_for_quotation, approved]
+              properties:
+                request_for_quotation:
+                  type: string
+                  description: Name of the draft Request for Quotation.
+                approved:
+                  type: boolean
+                  description: True to submit and notify the supplier; false to withhold sending.
+      responses:
+        "200":
+          description: Updated approval state of the Request for Quotation.
+        "403":
+          description: Caller is not a human session or lacks company or document permission.
+        "417":
+          description: Document state or decision flag is invalid.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_supplier_quotation_from_rfq:
+    post:
+      tags: [purchasing]
+      operationId: createSupplierQuotationFromRfq
+      summary: Maps an approved Request for Quotation into one draft Supplier Quotation using ERPNext.
+      description: >-
+        Calls ERPNext built-in make_supplier_quotation_from_rfq on a submitted Request for Quotation
+        after checking read permission on the Request for Quotation, Company and Supplier and create
+        permission on Supplier Quotation. Applies optional decimal text rates per item_code and
+        stores at most one draft Supplier Quotation per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_for_quotation, supplier]
+              properties:
+                request_for_quotation:
+                  type: string
+                  description: Name of the submitted Request for Quotation.
+                supplier:
+                  type: string
+                  description: Supplier name listed on the Request for Quotation.
+                rates:
+                  type: object
+                  description: Optional map of item_code to decimal text unit rate.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Supplier Quotation opened or replayed for the operation key.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Request for Quotation is not submitted or rates are invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_purchase_order_from_quotation:
+    post:
+      tags: [purchasing]
+      operationId: createPurchaseOrderFromQuotation
+      summary: Converts a submitted Supplier Quotation into at most one draft Purchase Order using ERPNext.
+      description: >-
+        CC-P383-A. Calls ERPNext built-in supplier_quotation.make_purchase_order after checking read
+        permission on Supplier Quotation and its Company and create permission on Purchase Order.
+        Preserves all quotation items, quantities and rates, applies an optional ISO schedule_date
+        where missing, and opens a single draft Purchase Order per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [supplier_quotation]
+              properties:
+                supplier_quotation:
+                  type: string
+                  description: Name of the submitted Supplier Quotation.
+                schedule_date:
+                  type: string
+                  format: date
+                  description: Optional ISO delivery schedule date applied when missing on mapped rows.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Single draft Purchase Order opened or replayed for the operation key.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Supplier Quotation is not submitted or schedule_date is invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.create_purchase_invoice_from_order:
+    post:
+      tags: [purchasing]
+      operationId: createPurchaseInvoiceFromOrder
+      summary: Converts a submitted Purchase Order into one draft Purchase Invoice without changing stock.
+      description: >-
+        CC-P383-B. Calls ERPNext built-in purchase_order.make_purchase_invoice after checking read
+        permission on Purchase Order and its Company and create permission on Purchase Invoice.
+        Forces update_stock to 0 so no Stock Ledger Entry, Bin change or Purchase Receipt occurs,
+        and preserves the order items and totals on a single draft Purchase Invoice per operation key.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purchase_order]
+              properties:
+                purchase_order:
+                  type: string
+                  description: Name of the submitted Purchase Order.
+                bill_no:
+                  type: string
+                  description: Optional supplier invoice number.
+                bill_date:
+                  type: string
+                  format: date
+                  description: Optional ISO supplier invoice date.
+                posting_date:
+                  type: string
+                  format: date
+                  description: Optional ISO posting date.
+                due_date:
+                  type: string
+                  format: date
+                  description: Optional ISO payment due date.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Draft Purchase Invoice with matching order totals and update_stock pinned to 0.
+        "403":
+          description: Caller lacks company or document permission.
+        "417":
+          description: Source Purchase Order is not submitted or dates are invalid.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.purchasing.submit_purchasing_document:
+    post:
+      tags: [purchasing]
+      operationId: submitPurchasingDocument
+      summary: Submits a draft Supplier Quotation, Purchase Order or Purchase Invoice with ERPNext validation.
+      description: >-
+        Allows submitting only Supplier Quotation, Purchase Order and Purchase Invoice after checking
+        read and submit permissions on the document and read permission on its Company. Only a
+        signed-in human may submit; a token, an AI agent or a missing CSRF token gets 403. Request for
+        Quotation is refused here so supplier communication always passes through human approval in
+        decide_request_for_quotation. Purchase Invoice submission verifies update_stock is 0 so
+        stock quantities never change.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [doctype, name]
+              properties:
+                doctype:
+                  type: string
+                  enum: [Supplier Quotation, Purchase Order, Purchase Invoice]
+                  description: Allowed ERPNext purchasing document type.
+                name:
+                  type: string
+                  description: Name of the draft document to submit.
+      responses:
+        "200":
+          description: Submitted purchasing document summary.
+        "403":
+          description: Caller lacks company or submit permission.
+        "417":
+          description: Document type is not allowed, document is cancelled or update_stock is enabled.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.get_party_account_summary:
+    get:
+      tags: [accounting]
+      operationId: getPartyAccountSummary
+      summary: Reads a customer or supplier current account summary directly from ERPNext built-in reports.
+      description: >-
+        CC-P384. Requires an authenticated session with read permission on Company, the Customer or
+        Supplier party record, and Sales Invoice or Purchase Invoice, plus report permission on the
+        invoice document type and Report.is_permitted() on ERPNext built-in Accounts Receivable
+        Summary or Accounts Payable Summary. A shared record does not count: the read permission on
+        the invoice type must come from a role (CC-P387). Reads invoiced, paid, return, advance and remaining
+        outstanding amounts verbatim from ERPNext query_report.run without separate calculation,
+        includes currency and period in the reply, and never modifies ledger entries. The amounts are
+        balances on the `as_of` day, which is to_date. from_date does not limit them. Refusals
+        return HTTP 403 without exposing any amounts.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: party_kind
+          in: query
+          required: true
+          description: Party kind on the current account, either customer or supplier.
+          schema:
+            type: string
+            enum: [customer, supplier]
+        - name: party
+          in: query
+          required: true
+          description: Customer or Supplier record name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: false
+          description: Optional ISO start date of the statement period. Defaults to January 1 of to_date year.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: false
+          description: Optional ISO end and report cutoff date of the statement period. Defaults to today.
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          required: false
+          description: Optional 3-letter ISO 4217 currency code when a party holds multiple currencies.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
+      responses:
+        "200":
+          description: Party current account summary with currency, period and ERPNext report balances.
+        "403":
+          description: Caller is a guest or lacks company, party, invoice or report permission. No amount is returned.
+        "417":
+          description: Query parameters violate the accounting read contract.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.list_invoices:
+    get:
+      tags: [accounting]
+      operationId: listCompanyInvoices
+      summary: Reads submitted Sales Invoice or Purchase Invoice summaries of an authorized company.
+      description: >-
+        CC-P384. Unlike platform_core.api.invoices (which downloads Corecore's own subscription
+        invoices), this endpoint reads the tenant company's own ERPNext Sales Invoice or Purchase
+        Invoice records after checking session, Company read permission, Sales Invoice or Purchase
+        Invoice read permission, and optional Customer or Supplier read permission. The invoice
+        read permission must come from a role; a shared invoice or customer does not count, so a
+        support agent without invoice permission gets 403 (CC-P387). Includes
+        currency, period, grand_total, outstanding_amount and payment status directly from ERPNext
+        without separate calculation. grand_total is in `currency`. outstanding_amount is in
+        `outstanding_currency`, the currency of the party account.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: party_kind
+          in: query
+          required: false
+          description: Party kind selecting Sales Invoice (customer) or Purchase Invoice (supplier).
+          schema:
+            type: string
+            enum: [customer, supplier]
+            default: customer
+        - name: party
+          in: query
+          required: false
+          description: Optional Customer or Supplier record name filter.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: false
+          description: Optional ISO start date of the posting period.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: false
+          description: Optional ISO end date of the posting period.
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          required: false
+          description: Optional 3-letter ISO 4217 currency code filter.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of invoices returned (1 to 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Authorized invoice summaries with currency and period.
+        "403":
+          description: Caller is a guest or lacks company, party or invoice read permission. No amount is returned.
+        "417":
+          description: Query parameters violate the accounting read contract.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.list_payments:
+    get:
+      tags: [accounting]
+      operationId: listCompanyPayments
+      summary: Reads submitted Payment Entry summaries of an authorized company.
+      description: >-
+        CC-P384. Reads the tenant company's own ERPNext Payment Entry records after checking
+        session, Company read permission, Payment Entry read permission from a role (a shared
+        payment does not count, CC-P387), and optional Customer or
+        Supplier read permission. Includes currency, period, paid_amount, received_amount,
+        unallocated_amount and allocated invoice references directly from ERPNext without separate
+        calculation. paid_amount is in `paid_currency` and received_amount is in `received_currency`.
+        unallocated_amount and allocated amounts are in `currency`, the currency of the party account.
+        The currency filter keeps a payment when either side is in that currency. The top-level
+        `currency` then repeats the filter, so read the currency of each amount from its row.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: party_kind
+          in: query
+          required: false
+          description: Optional party kind filter, either customer or supplier.
+          schema:
+            type: string
+            enum: [customer, supplier]
+        - name: party
+          in: query
+          required: false
+          description: Optional Customer or Supplier record name filter (requires party_kind).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: false
+          description: Optional ISO start date of the posting period.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: false
+          description: Optional ISO end date of the posting period.
+          schema:
+            type: string
+            format: date
+        - name: currency
+          in: query
+          required: false
+          description: Optional 3-letter ISO 4217 currency code filter.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of payments returned (1 to 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Authorized payment summaries with currency and period.
+        "403":
+          description: Caller is a guest or lacks company, party or payment read permission. No amount is returned.
+        "417":
+          description: Query parameters violate the accounting read contract.
+        "503":
+          description: ERPNext is not installed on this site.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Authenticated Frappe session cookie on the company site.

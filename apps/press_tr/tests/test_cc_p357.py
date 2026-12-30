@@ -111,7 +111,7 @@ class PaddleCase(PaymentMethodsCase):
 		# Frappe's "Country" records keep the ISO code in lower case.
 		self.fake.records["Country"] = {
 			"Germany": {"code": "de"},
-			"Turkey": {"code": "tr"},
+			"Türkiye": {"code": "tr"},
 			"Russian Federation": {"code": "ru"},
 		}
 		self.set_country("Germany")
@@ -130,6 +130,8 @@ class PaddleCase(PaymentMethodsCase):
 
 	def set_country(self, country):
 		self.fake.records["Team"]["team-a"]["country"] = country
+		# The billing address of the team is in the same country (CC-P290 billing address check).
+		self.fake.records["Address"]["address-a"]["country"] = country
 		self.fake.commit()
 
 	def notification(self, conversation_id, event_type="transaction.completed"):
@@ -207,6 +209,21 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		self.assertEqual(len(self.fake.mails), 1)
 		self.assertEqual(self.status(name)["status"], "SUCCESS")
 		self.assertEqual(self.status(name)["currency"], "USD")
+
+	def test_paddle_payment_needs_the_contract_acceptance(self):
+		# The decision of the task: Paddle also asks for the main branch contract acceptance.
+		for consent in (False, None, "true"):
+			with self.subTest(consent=consent), self.assertRaises(self.terms.TermsNotAcceptedError):
+				self.start(plan=PLAN, market="DE", method="card", details=DETAILS, terms_accepted=consent)
+		self.assertEqual(self.payments(), {})
+		self.assertEqual(self.paddle_server.calls, [])
+
+		self.checkout()
+
+		team = self.fake.committed["Team"]["team-a"]
+		self.assertEqual(team["custom_ptr_distance_sales_contract_version"], "2026-12-01")
+		self.assertEqual(team["custom_ptr_privacy_notice_accepted_ip"], "192.0.2.10")
+		self.assertEqual(len(self.paddle_calls("POST")), 1)
 
 	def test_same_notification_twice_opens_one_right(self):
 		form = self.checkout()
@@ -332,7 +349,7 @@ class TurkishCustomerStaysWithIyzico(PaddleCase):
 
 	def setUp(self):
 		super().setUp()
-		self.set_country("Turkey")
+		self.set_country("Türkiye")
 
 	def test_turkish_team_cannot_choose_paddle(self):
 		# The market comes from the team's country. A Turkish team that sends DE is refused.

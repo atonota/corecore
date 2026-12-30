@@ -14,8 +14,12 @@ from time import time
 import frappe
 from frappe.model.document import Document
 from frappe.utils import add_days, now_datetime
+from frappe.utils.password import get_encryption_key
+
+from platform_core.ai.employee_monitoring import EmployeeMonitoring
 
 LOG = "PLT AI Action Log"
+ACTION_COUNT = "PLT AI Action Count"
 PROPOSAL = "PLT AI Action Proposal"
 MCP_BUDGET = "PLT MCP Call Budget"
 MCP_ADMISSION_PREFIX = "mcp_oauth_admitted:"
@@ -50,7 +54,64 @@ def _insert_traced(doctype: str, values: dict) -> Document:
 
 
 def insert_log(values: dict) -> str:
-	return _insert_traced(LOG, values).name
+	doc = _insert_traced(LOG, values)
+	if values.get("principal") == "human_session" and values.get("stage") == "call":
+		_count_employee_call(values.get("user"))
+	return doc.name
+
+
+def _count_employee_call(user: str | None) -> None:
+	if not user or not frappe.conf.get("employee_monitoring"):
+		return
+	try:
+		counter = _monitoring().counter(user)
+		if not counter:
+			return
+		frappe.db.savepoint("employee_call")
+		try:
+			_increment_calls(counter[0])
+		except Exception:
+			frappe.db.rollback(save_point="employee_call")
+			raise
+		else:
+			frappe.db.release_savepoint("employee_call")
+	except Exception:
+		# Optional reporting must not interrupt the security log or include employee data in errors.
+		frappe.logger("platform_core").error("Could not count an AI call")
+
+
+def _monitoring() -> EmployeeMonitoring:
+	return EmployeeMonitoring(frappe.conf.get("employee_monitoring"), frappe.local.site, get_encryption_key)
+
+
+def _increment_calls(name: str) -> None:
+	# An atomic increment avoids lost updates and never stores the document creator or IP.
+	table = frappe.qb.DocType(ACTION_COUNT)
+	insert = frappe.qb.into(table).columns(table.name, table.calls).insert(name, 1)
+	if frappe.db.db_type == "postgres":
+		insert.on_conflict(table.name).do_update(table.calls, table.calls + 1).run()
+	else:
+		insert.on_duplicate_key_update(table.calls, table.calls + 1).run()
+
+
+def employee_action_report() -> list[dict]:
+	"""Return only currently permitted counters, never reconstruct activity from security logs."""
+	frappe.only_for("System Manager")
+	policy = _monitoring()
+	labels = {}
+	for user in policy.locations:
+		if counter := policy.counter(user):
+			labels[counter[0]] = counter[1]
+	if not labels:
+		return []
+	rows = frappe.get_list(
+		ACTION_COUNT,
+		fields=["name", "calls"],
+		filters={"name": ["in", list(labels)]},
+		order_by="name asc",
+		limit_page_length=len(labels),
+	)
+	return [{"user": labels[row.name], "calls": row.calls} for row in rows]
 
 
 def insert_proposal(values: dict) -> Document:
@@ -386,3 +447,8 @@ def charge_mcp_call(name: str, expires_at: int, max_calls: int) -> str | None:
 	if expired:
 		frappe.db.delete(MCP_BUDGET, {"name": ("in", expired)})
 	return None
+
+
+def count_usage_logs(user: str) -> int:
+	"""How many model gateway calls of this user are recorded."""
+	return frappe.db.count("PLT AI Usage Log", {"user": user})

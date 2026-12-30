@@ -11,9 +11,31 @@ from collections.abc import Sequence
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_membership, site_settings, support_access
+from platform_core.identity import (
+	helpers,
+	jwks,
+	oidc_endpoints,
+	parental_consent,
+	site_membership,
+	site_settings,
+	support_access,
+)
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
-from platform_core.identity.mcp_tokens import mcp_oauth_config, verify_mcp_token
+
+
+def mcp_oauth_config() -> dict | None:
+	"""Return active MCP OAuth settings for this tenant site, or None when closed."""
+	from platform_core.identity import mcp_tokens
+
+	return mcp_tokens.mcp_oauth_config()
+
+
+def verify_mcp_token(token: str) -> dict:
+	"""Verify an external MCP bearer token against this site's identity settings."""
+	from platform_core.identity import mcp_tokens
+
+	return mcp_tokens.verify_mcp_token(token)
+
 
 LEEWAY = 30
 MOBILE_SCOPE = "mobile"
@@ -39,6 +61,17 @@ def mobile_azp() -> frozenset[str]:
 	return frozenset(value)
 
 
+def require_service_token(*azp: str) -> dict:
+	"""Called inside a service endpoint of another module. 403 unless a verified service token of `azp` came.
+
+	The endpoint path must be listed in `service_token.OTHER_SERVICE_ENDPOINTS`, otherwise the
+	auth hook never reads the token. A browser session never carries service claims (CC-P193).
+	"""
+	from platform_core.identity import service_token
+
+	return service_token.require_service(*azp)
+
+
 def is_mobile_path(path: str) -> bool:
 	return path.startswith(helpers.MOBILE_PATH_PREFIX)
 
@@ -52,10 +85,13 @@ def verify_mobile_token(token: str) -> dict:
 	from oidc_verify import TokenError, verify_access_token
 
 	settings = site_settings.get()
+	if settings.other_provider:
+		_refuse(_("Mobile token rejected: {0}", context="platform_core.identity").format("no_service"))
+	jwks_url = oidc_endpoints.jwks_url(settings)
 	try:
 		claims = verify_access_token(
 			token,
-			cache=jwks.jwks_cache(settings.jwks_url),
+			cache=jwks.jwks_cache(jwks_url),
 			issuer=settings.issuer,
 			audience=settings.client_id,
 			allowed_azp=mobile_azp(),
@@ -66,7 +102,7 @@ def verify_mobile_token(token: str) -> dict:
 	except Exception as error:
 		if not jwks.is_keys_unavailable(error):
 			raise
-		jwks.report_keys_unavailable(settings.jwks_url)
+		jwks.report_keys_unavailable(jwks_url)
 		frappe.throw(
 			_("Identity provider keys are not available.", context="platform_core.identity"),
 			KeycloakKeysUnavailable,
@@ -223,6 +259,18 @@ def open_support_record(
 		_deny_support_access()
 
 
+def support_approval_id(*, doctype: str, record_name: str) -> str | None:
+	"""The ID of the signed-in operator's active approval that covers `(doctype, record_name)`.
+
+	None when the caller is not an eligible support operator of this site, or when no active approval
+	of this institution and this site names the record. Used by reports opened to the operator (CC-P361).
+	"""
+	try:
+		return support_access_service().require_approval(doctype=doctype, record_name=record_name).approval_id
+	except support_access.SupportAccessDeniedError:
+		return None
+
+
 def support_record_allowed(doc: object, ptype: str | None = None, user: str | None = None) -> bool:
 	"""True only when support operator `user` holds an active institution approval to read `doc`."""
 	if ptype not in SUPPORT_READ_PTYPES:
@@ -242,3 +290,23 @@ def support_record_allowed(doc: object, ptype: str | None = None, user: str | No
 def support_allowed_record_names(doctype: str, user: str | None = None) -> tuple[str, ...]:
 	"""Record names of `doctype` covered by active institution approvals for support operator `user`."""
 	return support_access_service().allowed_record_names(doctype=doctype, user=user)
+
+
+def digital_consent_age_policy() -> parental_consent.DigitalConsentAgePolicy:
+	"""Construct `DigitalConsentAgePolicy` wired to the current site's country and rule configuration."""
+	return parental_consent.default_age_policy()
+
+
+def parental_consent_service() -> parental_consent.ParentalConsentService:
+	"""Construct `ParentalConsentService` wired to the current Frappe site's store and mailer."""
+	return parental_consent.default_parental_consent_service()
+
+
+def may_process_personal_data(user: str | None) -> bool:
+	"""True when `user` is permitted to use features that process personal data (CC-P325)."""
+	return parental_consent.may_process_personal_data(user)
+
+
+def require_personal_data_consent(user: str | None = None) -> None:
+	"""Raise `ParentalConsentRequired` (403) when `user` awaits verified parental consent (CC-P325)."""
+	parental_consent.require_personal_data_consent(user)

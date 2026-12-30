@@ -1042,6 +1042,15 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Disabled")
 		self.assertEqual(self.call().status_code, 200)
 
+	def test_stored_session_ids_close_without_a_second_hash(self):
+		client = h.new_client()
+		h.login_with_keycloak(client, h.userinfo(SUBJECT, DELETED))
+		h.refresh()
+		self.assertGreater(h.session_count(DELETED), 0)
+		anonymization.close_sessions(DELETED)
+		self.assertEqual(h.session_count(DELETED), 0)
+		self.assertEqual(h.logged_user(client), "Guest")
+
 	def test_many_sessions_are_closed_page_by_page(self):
 		# Frappe returns at most 100 sessions per query (frappe/sessions.py:76).
 		clients = [h.new_client() for _number in range(105)]

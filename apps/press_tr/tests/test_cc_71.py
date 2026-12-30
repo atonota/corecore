@@ -216,10 +216,13 @@ class InterruptedSetupTest(unittest.TestCase):
 		response = self.call()
 
 		self.assertEqual(self.provider.steps, ["settings"])
-		self.assertEqual(response, {"request_id": REQUEST_NUMBER, "site": SITE, "replayed": False})
+		self.assertEqual(
+			response, {"request_id": REQUEST_NUMBER, "site": SITE, "status": "Processing", "replayed": False}
+		)
 		row = self.table.committed[name]
-		self.assertEqual((row.status, row.site), ("Done", SITE))
-		# The finished setup is not run again.
+		# CC-P189: the settings job is queued. The Press hooks end the request later.
+		self.assertEqual((row.status, row.site, row.last_step), ("Processing", SITE, "Settings Queued"))
+		# The queued setup is not run again.
 		self.assertEqual(self.call()["replayed"], True)
 		self.assertEqual(self.provider.steps, ["settings"])
 
@@ -252,7 +255,7 @@ class InterruptedSetupTest(unittest.TestCase):
 		self.assertEqual(self.call()["site"], SITE)
 		self.assertEqual(self.provider.steps, ["site", "settings", "settings"])
 		[row] = self.table.committed.values()
-		self.assertEqual(row.status, "Done")
+		self.assertEqual((row.status, row.last_step), ("Processing", "Settings Queued"))
 
 	def test_failed_site_step_frees_the_number_for_a_full_retry(self):
 		self.provider.fail_once = "site"

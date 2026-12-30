@@ -31,7 +31,7 @@ from decimal import Decimal, InvalidOperation
 import frappe
 import requests
 
-from press_tr import iyzico
+from press_tr import iyzico, terms
 from press_tr.payment_providers import (
 	FAILED,
 	FINAL_STATES,
@@ -183,14 +183,21 @@ class PaddleProvider(PaymentProvider):
 
 	def start_payment(self, request: PaymentRequest) -> dict:
 		settings()
+		# CC-P214: without the contract acceptance no record is written and Paddle is not called.
+		accepted = self.accept_terms(request)
 		filters = {"team": request.team, "idempotency_key": request.idempotency_key}
 		name = iyzico.find_payment(filters)
-		if name is None:
-			name = self.insert_record(request)
+		inserted = name is None
+		if inserted:
+			name = self.insert_record(request, accepted)
 		stored = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "amount")
 		stored_plan = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "plan") or None
 		if iyzico.money(stored) != iyzico.money(request.amount) or stored_plan != request.plan:
 			raise key_reused()
+		if not inserted:
+			# A retry with the same key keeps the acceptance of this request too.
+			terms.save(request.team, accepted)
+			frappe.db.commit()
 		if frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, name, "token"):
 			return iyzico.checkout_form(name)
 		# No transaction yet, or its answer was lost. Only the claim holder asks Paddle.
@@ -210,8 +217,9 @@ class PaddleProvider(PaymentProvider):
 		frappe.db.commit()
 		return iyzico.checkout_form(name)
 
-	def insert_record(self, request: PaymentRequest) -> str:
+	def insert_record(self, request: PaymentRequest, accepted: dict) -> str:
 		try:
+			terms.save(request.team, accepted)
 			# ignore-permissions: the caller takes the team from the session and the amount from the plan.
 			record = frappe.get_doc(
 				{
@@ -226,12 +234,15 @@ class PaddleProvider(PaymentProvider):
 					"form_claim_until": iyzico.NO_CLAIM,
 				}
 			).insert(ignore_permissions=True)
-			# The record is kept before Paddle is called. No transaction stays open over the call.
+			# The record and the acceptance are kept before Paddle is called. No transaction stays open over the call.
 			frappe.db.commit()
 			return record.name
 		except frappe.DuplicateEntryError:
 			# Another tab inserted the same key first. Use its record.
+			# The rollback removed the acceptance too, so it is written again.
 			frappe.db.rollback()
+			terms.save(request.team, accepted)
+			frappe.db.commit()
 			return iyzico.find_payment({"team": request.team, "idempotency_key": request.idempotency_key})
 
 	def payment_status(self, conversation_id: str) -> PaymentState:
