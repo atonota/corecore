@@ -8,7 +8,9 @@ The rules live in `assistant_core_gate`. This module gives them the site:
    "AI Action Log" row are then the same as for every other core tool.
 2. `guard_request` runs in `auth_hooks`. FAC's own HTTP entries (its MCP endpoint, its OAuth client
    registration and its chat) answer 404 for every user, because their sign-in and log rules differ
-   from the core's. The denial of a known user is written to the "AI Action Log".
+   from the core's. A FAC function named by any request value or by a method override, and every
+   record or method of a FAC DocType, is closed too. Only Frappe's token method passes. The denial
+   of a known user is written to the "AI Action Log".
 3. `apply_settings` runs after FAC's install and after every migration. It switches off every FAC
    tool outside `READ_TOOLS`, so the Python, SQL and write tools are closed before the gate opens.
 
@@ -18,6 +20,7 @@ the site setting `assistant_core_read_gate`, the gate stays closed and nothing c
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import frappe
@@ -35,11 +38,15 @@ TOOL_SETTING_DOCTYPE = "FAC Tool Configuration"
 REGISTRY_PATH = "frappe_assistant_core.core.tool_registry.get_tool_registry"
 PLUGIN_MANAGER_PATH = "frappe_assistant_core.utils.plugin_manager.get_plugin_manager"
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
-# FAC pages and discovery documents. The discovery documents name FAC's own MCP endpoint.
-CLOSED_PATHS = (
-	"/copilot",
-	"/.well-known/oauth-protected-resource",
-	"/.well-known/oauth-authorization-server",
+RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/")
+DOCTYPE_KEYS = ("doctype", "dt")
+OAUTH_EXCHANGE_METHOD = "frappe.integrations.oauth2.get_token"
+# FAC pages and discovery documents, without the leading slash. The discovery documents name FAC's
+# own MCP endpoint.
+CLOSED_PAGES = (
+	"copilot",
+	".well-known/oauth-protected-resource",
+	".well-known/oauth-authorization-server",
 )
 
 
@@ -47,7 +54,7 @@ class SiteAssistantCore:
 	"""The FAC app installed on this site. Every call goes through FAC's public tool registry."""
 
 	def version(self) -> str | None:
-		if gate_rules.FAC_APP not in (frappe.get_installed_apps() or []):
+		if not _installed():
 			return None
 		return getattr(frappe.get_module(gate_rules.FAC_APP), "__version__", None)
 
@@ -74,7 +81,9 @@ class SiteAssistantCore:
 
 
 def _enabled() -> bool:
-	return bool(frappe.conf.get(SETTING))
+	"""Only 1, "1" and True open the gate. Any other text, such as "0", keeps it closed."""
+	gate_setting = frappe.conf.get(SETTING)
+	return gate_setting == "1" or (type(gate_setting) in (int, bool) and gate_setting == 1)
 
 
 def _clean_record(doctype: str, record: dict) -> dict:
@@ -137,18 +146,77 @@ def _denial_text(code: str) -> str:
 	return _("The Assistant Core gate is closed.", context=CONTEXT)
 
 
-def is_assistant_core_request(path: str, form: dict) -> bool:
-	if any(path == closed or path.startswith(closed + "/") for closed in CLOSED_PATHS):
+def _installed() -> bool:
+	return gate_rules.FAC_APP in (frappe.get_installed_apps() or [])
+
+
+def _texts(held: Any) -> list[str]:
+	"""Every text among the values of a request. A JSON body can nest them."""
+	texts, pending = [], [held]
+	while pending:
+		part = pending.pop()
+		if isinstance(part, str):
+			texts.append(part)
+		elif isinstance(part, dict):
+			pending.extend(part.values())
+		elif isinstance(part, (list, tuple)):
+			pending.extend(part)
+	return texts
+
+
+def _doctype_app(doctype: Any) -> str | None:
+	if not isinstance(doctype, str) or not doctype:
+		return None
+	module = frappe.db.get_value("DocType", doctype, "module")
+	return (frappe.local.module_app or {}).get(frappe.scrub(module)) if module else None
+
+
+def _named_doctypes(path: str, form: dict) -> list[Any]:
+	"""DocTypes a request reads, writes or runs a method of: the route, `doctype`, `dt` and `docs`."""
+	names = []
+	for prefix in RECORD_PREFIXES:
+		if path.startswith(prefix):
+			names.append(path[len(prefix) :].partition("/")[0])
+	route = path.removeprefix(METHOD_PREFIXES[2])
+	if route != path and "/" in route.strip("/"):
+		names.append(route.partition("/")[0])
+	names.extend(form.get(key) for key in DOCTYPE_KEYS)
+	for key in ("doc", "docs"):
+		held = form.get(key)
+		if isinstance(held, str):
+			try:
+				held = json.loads(held)
+			except ValueError:
+				continue
+		if isinstance(held, dict):
+			names.append(held.get("doctype"))
+	return names
+
+
+def _runs_assistant_core(text: str) -> bool:
+	if text.startswith(gate_rules.FAC_APP + "."):
 		return True
+	# FAC redirects Frappe's token method to its own code. Raven's phone app needs that method.
+	return text != OAUTH_EXCHANGE_METHOD and frappe.override_whitelisted_method(text).startswith(gate_rules.FAC_APP + ".")
+
+
+def is_assistant_core_request(path: str, form: dict) -> bool:
+	page = path.strip("/ ").removesuffix(".html")
+	if any(page == closed or page.startswith(closed + "/") for closed in CLOSED_PAGES):
+		return True
+	# Some Frappe methods run the method that one of their values names, so every value counts.
 	methods = [path[len(prefix) :] for prefix in METHOD_PREFIXES if path.startswith(prefix)]
-	methods.append(form.get("cmd"))
-	return any(isinstance(method, str) and method.startswith(gate_rules.FAC_APP + ".") for method in methods)
+	if any(_runs_assistant_core(text) for text in [*methods, *_texts(form)]):
+		return True
+	return any(_doctype_app(doctype) == gate_rules.FAC_APP for doctype in _named_doctypes(path, form))
 
 
 def guard_request() -> None:
 	"""`auth_hooks` entry: FAC's own HTTP entries are closed. External apps use the core's MCP endpoint."""
 	request = getattr(frappe.local, "request", None)
-	if request is None or not is_assistant_core_request(getattr(request, "path", "") or "", frappe.form_dict):
+	if request is None or not _installed():
+		return
+	if not is_assistant_core_request(getattr(request, "path", "") or "", frappe.form_dict):
 		return
 	if access.principal() != access.GUEST:
 		access.record_denial("auth", "assistant_core_endpoint_closed")
@@ -157,7 +225,7 @@ def guard_request() -> None:
 
 def apply_settings(app_name: str | None = None) -> None:
 	"""After FAC's install and every migration: every FAC tool outside `READ_TOOLS` is switched off."""
-	if app_name not in (None, gate_rules.FAC_APP) or gate_rules.FAC_APP not in frappe.get_installed_apps():
+	if app_name not in (None, gate_rules.FAC_APP) or not _installed():
 		return
 	if not frappe.db.table_exists(TOOL_SETTING_DOCTYPE):
 		return

@@ -47,6 +47,8 @@ class AssistantCoreGateTests(AiTestCase):
 		for patcher in (
 			patch.object(adapter, "SiteAssistantCore", FakeSiteAssistantCore),
 			patch.object(adapter, "_enabled", lambda: True),
+			# The bench does not install FAC. Without it the guard changes nothing.
+			patch.object(adapter, "_installed", lambda: True),
 		):
 			patcher.start()
 			self.addCleanup(patcher.stop)

@@ -43,10 +43,14 @@ Kurallar şunlardır:
 3. FAC'ın yanıtı Corecore'un alan kurallarından yeniden geçer. Kullanıcının okuyamadığı alan ve gizli alan dönmez.
 4. Python, SQL ve yazma araçları hiçbir yoldan çağrılamaz. Böyle bir çağrı reddedilir ve kayda geçer.
 5. Kapı şu koşulların hepsi sağlanınca açılır:
-   - Site ayarında `assistant_core_read_gate` açıktır.
+   - Site ayarında `assistant_core_read_gate` değeri `1`, `"1"` ya da `true` olur. `"0"` gibi başka bir metin kapıyı açmaz.
    - FAC 3.4.1 sürümüdür.
    - FAC'ın okuma aracı dışındaki her aracı kendi ayarında kapalıdır.
-6. FAC'ın kendi HTTP girişleri her kullanıcıya 404 döner. Bunlar MCP ucu, istemci kaydı, sohbet sayfası ve keşif belgeleridir.
+6. FAC'ın kendi HTTP girişleri her kullanıcıya 404 döner. Bunlar MCP ucu, istemci kaydı, sohbet sayfası (`/copilot` ve `/copilot.html`) ve keşif belgeleridir.
+   - Koruma bütün istek değerlerine bakar. `upload_file` ya da `make_mapped_doc` başka bir yöntemin adını taşıyabilir. Bir değer `frappe_assistant_core.` ile başlarsa istek kapanır.
+   - Koruma `override_whitelisted_methods` hedefini de çözer. Yalnız belirteç yöntemi geçer.
+   - FAC DocType'larının kaydı, `/api/v2/method/<DocType>/<yöntem>` çağrısı ve `run_doc_method` çağrısı kapanır.
+   - Canlı sitede ayar sabittir ve kapalıdır. Dağıtım denetimi açık değeri bildirir.
 7. FAC kurulunca ve her güncellemeden sonra `apply_settings` okuma aracı dışındaki FAC araçlarını kapatır.
 
 Biri FAC ayarından bir Python, SQL ya da yazma aracını yeniden açarsa kapı kendiliğinden kapanır.
@@ -66,7 +70,7 @@ Davranış bu kaydın kaynağıyla doğrulandı:
 ## Sınır
 
 - FAC kodu değiştirilmez ve kendi uygulamalarımıza kopyalanmaz.
-- `platform_core` FAC'ı zorunlu istemez. FAC kurulu değilse kapı kapalı kalır ve hiçbir şey değişmez.
+- `platform_core` FAC'ı zorunlu istemez. FAC kurulu değilse kapı kapalı kalır. Koruma ve kurulum adımı da hiçbir şey değiştirmez.
 - FAC'ı yalnız deneme ortamı kurar. Canlı kiracı imajı FAC'ı taşımaz.
 - Müşteriye açmadan önce bir avukat AGPL-3.0 lisansına bakmalıdır.
 - FAC'ın kendi zamanlanmış işleri vardır. Bu bağlantı yeni zamanlanmış iş eklemez.
