@@ -10,8 +10,8 @@ Verified against Suite commit 66a0209221d1eaee26042cdaadda8d26ff3a6f1a, the comm
 deploy/images/suite-trial.Dockerfile (frappe/suite):
 
 - suite/writer/doctype/writer_document/writer_document.json has no title and no record link. The
-  title is on the Drive Node (`node` field). The record link fields are custom fields that
-  `ensure_record_fields` adds.
+  title is on the Drive Node (`node` field), read through `node_title`. The record link fields are
+  custom fields that `platform_core.setup.writer_fields` adds.
 - `content` is the Yjs state, not text. A collaborative document has a log; its readable HTML comes
   from `suite.content.html` (suite/content/logged.py:124) and its version is the log's `head_rev`.
   The editor saves through the log, so the row's `modified` does not move (writer_document.py:26).
@@ -30,30 +30,12 @@ from frappe import _
 from platform_core.ai import access
 from platform_core.ai import writer_assistant as assistant
 from platform_core.ai.errors import CONTEXT
+from platform_core.setup import writer_fields
 
 WRITER_DOCTYPE = "Writer Document"
-DRIVE_NODE_DOCTYPE = "Drive Node"
 # Custom fields on the Writer document that name the linked Corecore record.
-RECORD_DOCTYPE_FIELD = "custom_reference_doctype"
-RECORD_NAME_FIELD = "custom_reference_name"
-RECORD_FIELDS = (
-	{
-		"fieldname": RECORD_DOCTYPE_FIELD,
-		"label": "Record Type",
-		"fieldtype": "Link",
-		"options": "DocType",
-		"insert_after": "node",
-		"description": "Type of the Corecore record this document belongs to. Its read right guards the document.",
-	},
-	{
-		"fieldname": RECORD_NAME_FIELD,
-		"label": "Record",
-		"fieldtype": "Dynamic Link",
-		"options": RECORD_DOCTYPE_FIELD,
-		"insert_after": RECORD_DOCTYPE_FIELD,
-		"description": "Name of the Corecore record this document belongs to.",
-	},
-)
+RECORD_DOCTYPE_FIELD = writer_fields.RECORD_DOCTYPE_FIELD
+RECORD_NAME_FIELD = writer_fields.RECORD_NAME_FIELD
 # Site setting that names the PLT AI Route of the Writer assistant. Without it only the AI step waits.
 ROUTE_SETTING = "writer_assistant_route"
 DRAFT_CACHE_KEY = "platform_core:writer_draft:{user}:{draft}"
@@ -69,15 +51,6 @@ def _without_messages():
 		yield
 	finally:
 		frappe.flags.mute_messages = previous
-
-
-def ensure_record_fields(app_name=None):
-	"""Add the record link fields to the Writer document when Suite is on the site. Runs again safely."""
-	if not frappe.db.exists("DocType", WRITER_DOCTYPE):
-		return
-	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-
-	create_custom_fields({WRITER_DOCTYPE: [dict(field) for field in RECORD_FIELDS]}, update=True)
 
 
 def _suite():
@@ -121,7 +94,8 @@ class SiteDocuments:
 			version = _log_version(log)
 		return assistant.WriterDocument(
 			name=document.name,
-			title=frappe.db.get_value(DRIVE_NODE_DOCTYPE, document.node, "title") or "",
+			# Suite's DriveContent reads the title from the Drive Node (suite/drive/_core/content.py:600).
+			title=document.node_title or "",
 			content=text,
 			record_doctype=document.get(RECORD_DOCTYPE_FIELD),
 			record_name=document.get(RECORD_NAME_FIELD),

@@ -72,6 +72,10 @@ class FakeDoc(dict):
 		else:
 			self[key] = new_value
 
+	@property
+	def node_title(self):
+		return self.site.records[("Drive Node", self["node"])]["title"]
+
 	def has_permission(self, ptype, user=None):
 		return (self.doctype, self.name, ptype) in self.site.rights.get(user, set())
 
@@ -229,14 +233,11 @@ def stand_in_site():
 	def throw(message, exc=Invalid):
 		raise exc(message)
 
-	def get_value(doctype, name, fieldname):
-		return (site.records.get((doctype, name)) or {}).get(fieldname)
-
 	def exists(doctype, name):
 		return (doctype, name) in site.records or (doctype == "DocType" and name in site.doctypes)
 
 	site.doctypes = {WRITER}
-	site.db = SimpleNamespace(get_value=get_value, exists=exists)
+	site.db = SimpleNamespace(exists=exists)
 	custom_field = ModuleType("frappe.custom.doctype.custom_field.custom_field")
 	custom_field.create_custom_fields = lambda fields, update=False: site.custom_fields.append((fields, update))
 	site.custom_field_module = custom_field
@@ -498,15 +499,23 @@ class WriterEndpointTests(WriterSiteCase):
 		self.assertIn("model gateway refused", str(refused.exception))
 		self.assertEqual(self.site.cache.values, {})
 
+	def ensure_record_fields(self, *args):
+		with patch.dict(sys.modules, self.modules):
+			from platform_core.setup import writer_fields
+
+			writer_fields.ensure_record_fields(*args)
+
 	def test_record_fields_are_added_only_with_suite(self):
-		self.call("ensure_record_fields")
+		self.ensure_record_fields("helpdesk")
+		self.assertEqual(self.site.custom_fields, [])
+		self.ensure_record_fields("suite")
 		(fields, update), = self.site.custom_fields
 		names = [field["fieldname"] for field in fields[WRITER]]
 		self.assertEqual(names, ["custom_reference_doctype", "custom_reference_name"])
 		self.assertTrue(update)
 		self.assertTrue(all(field["description"] for field in fields[WRITER]))
 		self.site.doctypes.clear()
-		self.call("ensure_record_fields")
+		self.ensure_record_fields()
 		self.assertEqual(len(self.site.custom_fields), 1)
 
 
