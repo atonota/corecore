@@ -2,12 +2,17 @@
  "actions": [],
  "autoname": "hash",
  "creation": "2026-11-27 16:00:00.000000",
- "description": "One published version of a binding text, such as the terms of use (AJA-1781). A terms acceptance may only name a version listed here. A published version is never changed or deleted.",
+ "description": "One published version of a binding text, such as the terms of use, for one country and one language (AJA-1781, CC-P294). The shape is $defs.terms_version in contracts/terms_acceptance.schema.json. A terms acceptance may only name a version listed here. A published version is never changed or deleted.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "terms_id",
-  "terms_version"
+  "terms_version",
+  "jurisdiction",
+  "locale",
+  "document_type",
+  "text",
+  "text_sha256"
  ],
  "fields": [
   {
@@ -31,12 +36,62 @@
    "reqd": 1,
    "in_list_view": 1,
    "length": 140
+  },
+  {
+   "description": "Two-letter ISO 3166-1 country code of the law that the text follows. Example: TR.",
+   "fieldname": "jurisdiction",
+   "fieldtype": "Data",
+   "label": "Jurisdiction",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "length": 2
+  },
+  {
+   "description": "Language of the text. It must be open in contracts/locales.json. Example: tr or en-GB.",
+   "fieldname": "locale",
+   "fieldtype": "Data",
+   "label": "Locale",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "length": 16
+  },
+  {
+   "description": "Kind of binding text: terms of use, data processing agreement, imprint or accessibility statement.",
+   "fieldname": "document_type",
+   "fieldtype": "Select",
+   "label": "Document Type",
+   "read_only": 1,
+   "reqd": 1,
+   "options": "terms_of_use\ndata_processing_agreement\nimprint\naccessibility_statement",
+   "in_standard_filter": 1
+  },
+  {
+   "description": "The published text exactly as it is shown to the user. Legal counsel writes it. It is stored byte for byte, without the HTML filter, so that its SHA-256 digest stays true. Show it as plain text, never as HTML. It never changes after publishing.",
+   "fieldname": "text",
+   "fieldtype": "Long Text",
+   "label": "Text",
+   "read_only": 1,
+   "reqd": 1,
+   "ignore_xss_filter": 1
+  },
+  {
+   "description": "SHA-256 digest of the UTF-8 bytes of the text, in lowercase hex. The server computes it on publishing.",
+   "fieldname": "text_sha256",
+   "fieldtype": "Data",
+   "label": "Text SHA-256",
+   "read_only": 1,
+   "reqd": 1,
+   "length": 64
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-27 16:00:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Terms Version",
