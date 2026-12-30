@@ -10,8 +10,10 @@ tier an operator requested for each tenant. A blank field is tier 1.
 3. Own server, own network and own secrets. The DevOps owner builds the server. This script only
    plans it and checks two tier 3 tenants against each other.
 
-``provision`` sends the same commands to a ``Host`` and a ``Database``. It refuses a tenant whose
-bench folder or site_config.json already exists, so an old encryption key is never overwritten.
+``provision`` sends the same commands to a ``Host`` and a ``Database``. ``preflight`` runs first
+and refuses a tenant whose bench folder, site_config.json, database user or database already
+exists, so an old encryption key or password is never overwritten. The command line checks both
+tenants and the admin credential before the first write.
 ``ShellHost`` and ``MariaDBClient`` reach only a disposable trial container through
 ``docker --context colima exec -i <container>``. The container name must match ``CONTAINER``.
 The MariaDB client reads SQL on stdin and the password from a 0600 option file, so no secret
@@ -66,6 +68,10 @@ NOT_CHECKED = ("process", "container")
 # The environment variable that holds the MariaDB admin credential. The value is never printed.
 ADMIN_CREDENTIAL_ENV = "TENANT_DB_ROOT_PASSWORD"
 REPORT_FORMAT = 1
+TAKEN_QUERY = (
+	"SELECT (SELECT COUNT(*) FROM mysql.user WHERE User = @tenant_user) + "
+	"(SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = @tenant_db);"
+)
 
 
 @dataclass(frozen=True)
@@ -160,7 +166,8 @@ class Secrets:
 
 
 class Host(Protocol):
-	def exists(self, path: str) -> bool: ...
+	def exists(self, path: str) -> bool:
+		"""True or False only for a clear answer. Any other result raises RuntimeError."""
 	def ensure_user(self, name: str) -> None: ...
 	def make_private_dir(self, path: str, owner: str) -> None: ...
 	def write_private_file(self, path: str, owner: str, content: bytes) -> None: ...
@@ -169,6 +176,7 @@ class Host(Protocol):
 
 class Database(Protocol):
 	def execute(self, sql: str) -> None: ...
+	def taken(self, user: str, database: str) -> bool: ...
 	def connect(self, user: str, password: str, database: str) -> None: ...
 
 
@@ -186,27 +194,42 @@ def new_secrets() -> Secrets:
 
 
 def database_sql(tenant_plan: Plan, password: str) -> str:
-	"""The tenant's database and its own user. The user gets grants on that database only."""
+	"""The tenant's database and its own user. The user gets grants on that database only.
+
+	There is no IF NOT EXISTS and no ALTER USER: MariaDB refuses an existing user or database
+	instead of changing its password.
+	"""
 	if not re.fullmatch(r"[\w-]+", password):
 		raise ValueError("Unsafe database password")
 	db, user = tenant_plan.db_name, tenant_plan.db_user
 	return ";\n".join((
-		f"CREATE DATABASE IF NOT EXISTS `{db}`",
-		f"CREATE USER IF NOT EXISTS '{user}'@'%' IDENTIFIED BY '{password}'",
-		f"ALTER USER '{user}'@'%' IDENTIFIED BY '{password}'",
+		f"CREATE DATABASE `{db}`",
+		f"CREATE USER '{user}'@'%' IDENTIFIED BY '{password}'",
 		f"GRANT ALL PRIVILEGES ON `{db}`.* TO '{user}'@'%'",
 		"FLUSH PRIVILEGES",
 	)) + ";\n"
 
 
+def preflight(plans: list[Plan], host: Host, db: Database) -> None:
+	"""Refuse before the first write if any tenant's files, database user or database exist.
+
+	The database lookup runs as the admin user, so a wrong admin credential stops here too.
+	"""
+	for tenant_plan in plans:
+		existing = [tenant_plan.site_dir, tenant_plan.site_config]
+		if tenant_plan.tier != 1:
+			existing.insert(0, tenant_plan.bench_dir)
+		for path in existing:
+			if host.exists(path):
+				raise FileExistsError(f"{path} already exists; it is not overwritten")
+	for tenant_plan in plans:
+		if db.taken(tenant_plan.db_user, tenant_plan.db_name):
+			raise FileExistsError(f"Database user or database of {tenant_plan.site} already exists")
+
+
 def provision(tenant_plan: Plan, host: Host, db: Database, tenant_secrets: Secrets | None = None) -> Tenant:
 	"""Create the tenant's system user, private bench folders, secret file and database user."""
-	existing = [tenant_plan.site_dir, tenant_plan.site_config]
-	if tenant_plan.tier != 1:
-		existing.insert(0, tenant_plan.bench_dir)
-	for path in existing:
-		if host.exists(path):
-			raise FileExistsError(f"{path} already exists; it is not overwritten")
+	preflight([tenant_plan], host, db)
 	tenant_secrets = tenant_secrets or new_secrets()
 	user = tenant_plan.unix_user
 	host.ensure_user(user)
@@ -335,7 +358,13 @@ class ShellHost:
 			raise RuntimeError(failure(completed, "command failed"))
 
 	def exists(self, path):
-		return run(self.prefix, ["test", "-e", path]).returncode == 0
+		completed = run(self.prefix, ["test", "-e", path])
+		if completed.returncode == 0:
+			return True
+		# "test -e" prints nothing for a missing path. docker exec errors also exit nonzero.
+		if completed.returncode == 1 and not completed.stderr.strip():
+			return False
+		raise RuntimeError(failure(completed, f"cannot check {path} (exit {completed.returncode})"))
 
 	def ensure_user(self, name):
 		if run(self.prefix, ["id", "-u", name]).returncode:
@@ -391,13 +420,27 @@ class MariaDBClient:
 		finally:
 			run(self.prefix, ["rm", "-f", "--", path])
 
-	def execute(self, sql):
+	def _admin(self, sql, args=()):
 		password = os.environ.get(self.admin_credential_env, "")
 		if not password:
 			raise RuntimeError(f"{self.admin_credential_env} is not set")
-		completed = self._client(self.admin_user, password, sql)
+		completed = self._client(self.admin_user, password, sql, args)
 		if completed.returncode:
 			raise RuntimeError(failure(completed, "SQL failed"))
+		return completed.stdout
+
+	def execute(self, sql):
+		self._admin(sql)
+
+	def taken(self, user, database):
+		if not IDENTIFIER.fullmatch(user) or not IDENTIFIER.fullmatch(database):
+			raise ValueError("Unsafe database name")
+		# The query text is fixed. The checked names go in as session variables.
+		variables = f"SET @tenant_user = '{user}', @tenant_db = '{database}';"
+		answer = self._admin("\n".join((variables, TAKEN_QUERY, "")), ["-N", "-B"]).decode(errors="replace").strip()
+		if not answer.isdigit():
+			raise RuntimeError("Unexpected answer to the existing user check")
+		return int(answer) > 0
 
 	def connect(self, user, password, database):
 		completed = self._client(user, password, "SELECT 1", ["-D", database])
@@ -430,8 +473,10 @@ def main(argv=None) -> int:
 		return 2
 	try:
 		host, db = ShellHost(args.bench_container), MariaDBClient(args.db_container)
-		first, second = (provision(plan(site, args.tier), host, db) for site in sites)
-	except (ValueError, FileExistsError) as error:
+		plans = [plan(site, args.tier) for site in sites]
+		preflight(plans, host, db)
+		first, second = (provision(tenant_plan, host, db) for tenant_plan in plans)
+	except (ValueError, FileExistsError, RuntimeError) as error:
 		print(error, file=sys.stderr)
 		return 2
 	report = verify(first, second)

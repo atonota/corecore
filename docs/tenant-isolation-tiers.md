@@ -10,7 +10,7 @@ Yalıtım kademesi, kiracının öteki kiracılardan ne kadar ayrı çalıştı�
 Her kiracının bir “Site” kaydı vardır.
 press_tr bu kayda “Requested Isolation Tier” alanını ekler. Alanın kod adı `ptr_requested_isolation_tier` olur.
 Alan, operatörün bu kiracı için istediği kademeyi tutar.
-Alan, kademenin kurulduğunu kanıtlamaz. Kanıt aşağıdaki denemenin sonucudur.
+Alan, kademenin kurulduğunu kanıtlamaz. Kanıt, “Deneme sonucu” bölümündeki gerçek denemedir.
 Alan 1, 2 ya da 3 değerini alır.
 Alan boş kalırsa sistem 1. kademeyi yazar.
 Başka bir değer girilirse sistem kaydı reddeder.
@@ -59,13 +59,18 @@ Betik kapsayıcıya yalnız `docker --context colima exec -i <kapsayıcı>` ile 
 Kapsayıcının adı `fs-cc-p358-<hizmet>-<sıra>` kalıbına uymalıdır. Örnek: `fs-cc-p358-bench-1`.
 ssh, uzak sunucu ve boş ad reddedilir.
 
-Bench klasörü ya da `site_config.json` zaten varsa betik durur. Böylece eski şifreleme anahtarı silinmez.
+Betik ilk yazmadan önce iki kiracıyı birlikte denetler.
+Bench klasörü, `site_config.json`, veritabanı kullanıcısı ya da veritabanı zaten varsa betik hiçbir şey yazmadan durur.
+Böylece eski şifreleme anahtarı ve eski veritabanı parolası değişmez.
+Veritabanı denetimi yönetici kullanıcısıyla çalışır. Yönetici parolası yanlış ya da boşsa betik yine yazmadan durur.
+Dosya denetiminde yalnız 0 kodu “var”, boş hata çıktılı 1 kodu “yok” sayılır.
+`docker exec` başka bir sonuç verirse betik hata verir ve hiçbir şey yazmaz.
 Betik şu adımları uygular:
 
 1. Kiracı için ayrı sistem kullanıcısı açar.
 2. Bench klasörünü yalnız bu kullanıcıya açar.
 3. Site ayar dosyasını 0600 izniyle yazar.
-4. Ayrı veritabanını ve ayrı veritabanı kullanıcısını açar.
+4. Ayrı veritabanını ve ayrı veritabanı kullanıcısını açar. Var olan kullanıcının parolasını değiştirmez.
 5. Bu kullanıcıya yalnız kendi veritabanında yetki verir.
 6. Kiracıya yeni bir şifreleme anahtarı üretir.
 
@@ -87,6 +92,26 @@ Süreç ve konteyner ayrımını betik denemez. Raporda bu iki alan `not_checked
 Betik yalnız yerel `*.localhost` sitelerini kabul eder.
 Betik müşteri sunucusuna bağlanmaz.
 3. kademe sunucusunu DevOps sorumlusu kurar. Betik bu sunucuyu açmaz.
+
+## Deneme sonucu
+
+Durum: `not_run`.
+
+Neden: Bu PR'ın hazırlandığı ortamda Docker ve Colima kurulu değildir.
+`docker --context colima` komutu burada çalışmaz. Tek kullanımlık kapsayıcı açılamadı.
+Bu yüzden gerçek deneme yapılmadı. Burada tarih, sürüm ve JSON çıktısı yoktur.
+Sonuç uydurulmadı.
+
+Denemeyi Colima kurulu bir makinede şu komutla çalıştırın:
+
+```bash
+TENANT_DB_ROOT_PASSWORD=... python3 deploy/tenant_isolation.py \
+  --first-site a.localhost --second-site b.localhost \
+  --bench-container fs-cc-p358-bench-1 --db-container fs-cc-p358-db-1 --result result.json
+```
+
+Sonra bu bölüme şunları yazın: “Tarih:” satırı, “Sürümler:” satırında Colima, Docker ve MariaDB sürümleri ve `result.json` içeriği.
+JSON içeriğini `json` dilli kod bloğuna koyun. Test bu bloğu okur ve biçimini denetler.
 
 ## Testler
 

@@ -95,8 +95,8 @@ class FakeHost:
 class FakeMariaDB:
 	"""One MariaDB server. It runs the provisioning SQL and checks grants on connect."""
 
-	CREATE_DATABASE = re.compile(r"CREATE DATABASE IF NOT EXISTS `(\w+)`")
-	CREATE_USER = re.compile(r"CREATE USER IF NOT EXISTS '(\w+)'@'%' IDENTIFIED BY '([\w-]+)'")
+	CREATE_DATABASE = re.compile(r"CREATE DATABASE (IF NOT EXISTS )?`(\w+)`")
+	CREATE_USER = re.compile(r"CREATE USER (IF NOT EXISTS )?'(\w+)'@'%' IDENTIFIED BY '([\w-]+)'")
 	ALTER_USER = re.compile(r"ALTER USER '(\w+)'@'%' IDENTIFIED BY '([\w-]+)'")
 	GRANT = re.compile(r"GRANT ALL PRIVILEGES ON `(\w+)`\.\* TO '(\w+)'@'%'")
 
@@ -110,15 +110,22 @@ class FakeMariaDB:
 		self.statements.append(sql)
 		for statement in filter(None, (part.strip() for part in sql.split(";"))):
 			if match := self.CREATE_DATABASE.fullmatch(statement):
-				self.databases.add(match[1])
+				if match[2] in self.databases and not match[1]:
+					raise RuntimeError(f"ERROR 1007 (HY000): Can't create database '{match[2]}'")
+				self.databases.add(match[2])
 			elif match := self.CREATE_USER.fullmatch(statement):
-				self.users.setdefault(match[1], match[2])
+				if match[2] in self.users and not match[1]:
+					raise RuntimeError(f"ERROR 1396 (HY000): Operation CREATE USER failed for '{match[2]}'")
+				self.users.setdefault(match[2], match[3])
 			elif match := self.ALTER_USER.fullmatch(statement):
 				self.users[match[1]] = match[2]
 			elif match := self.GRANT.fullmatch(statement):
 				self.grants.add((match[2], match[1]))
 			elif statement != "FLUSH PRIVILEGES":
 				raise AssertionError(f"unexpected SQL: {statement}")
+
+	def taken(self, user, database):
+		return user in self.users or database in self.databases
 
 	def connect(self, user, password, database):
 		if self.users.get(user) != password:
@@ -232,6 +239,25 @@ class TierTwoIsolation(unittest.TestCase):
 			isolation.provision(tenant_plan, host, db)
 		self.assertEqual(host.entries[tenant_plan.bench_dir][0], "root")
 
+	def test_existing_database_user_keeps_its_password(self):
+		"""Provisioning never changes the password of a database user that already exists."""
+		host, db = FakeHost(), FakeMariaDB()
+		tenant_plan = isolation.plan(FIRST, 2)
+		db.users[tenant_plan.db_user] = "old-password"
+		with self.assertRaises(FileExistsError):
+			isolation.provision(tenant_plan, host, db)
+		self.assertEqual(db.users[tenant_plan.db_user], "old-password")
+		self.assertEqual((db.statements, host.users), ([], {"root"}))
+		self.assertNotIn(tenant_plan.bench_dir, host.entries)
+
+	def test_existing_database_is_refused_before_any_write(self):
+		host, db = FakeHost(), FakeMariaDB()
+		tenant_plan = isolation.plan(FIRST, 2)
+		db.databases.add(tenant_plan.db_name)
+		with self.assertRaises(FileExistsError):
+			isolation.provision(tenant_plan, host, db)
+		self.assertEqual((db.statements, db.users, host.users), ([], {}, {"root"}))
+
 	def test_tier_one_shared_bench_fails_the_check(self):
 		"""A shared bench runs both sites as one user, so the same check reports the leak."""
 		first, second, host, db = provision_pair(1)
@@ -297,6 +323,8 @@ class CommandServer:
 			return finished(1, b"", f"No such file or directory: {error}".encode())
 		except LookupError as error:
 			return finished(1, b"", f"ERROR 1049 (42000): {error}".encode())
+		except RuntimeError as error:
+			return finished(1, b"", str(error).encode())
 		# "test -e" answers a missing path with exit code 1 and no output.
 		return finished(1, b"", b"") if stdout is None else finished(0, stdout, b"")
 
@@ -329,21 +357,31 @@ class CommandServer:
 					self.option_files[option.removeprefix("--defaults-extra-file=")].decode()
 				).groups()
 				try:
-					self._sql(user, password, rest, content.decode())
+					return self._sql(user, password, rest, content.decode())
 				except PermissionError as error:
 					raise PermissionError(f"ERROR 1045 (28000): Access denied: {error}") from None
 			case _:
 				raise AssertionError(f"unexpected command: {args}")
 		return b""
 
+	TAKEN = re.compile(
+		r"SET @tenant_user = '(\w+)', @tenant_db = '(\w+)';\n"
+		r"SELECT \(SELECT COUNT\(\*\) FROM mysql\.user WHERE User = @tenant_user\) \+ "
+		r"\(SELECT COUNT\(\*\) FROM information_schema\.SCHEMATA WHERE SCHEMA_NAME = @tenant_db\);"
+	)
+
 	def _sql(self, user, password, rest, sql):
+		admin = user == "root" and password == ADMIN_CREDENTIAL
 		match rest:
-			case [] if user == "root" and password == ADMIN_CREDENTIAL:
+			case [] if admin:
 				self.db.execute(sql)
+			case ["-N", "-B"] if admin and (match := self.TAKEN.fullmatch(sql.strip())):
+				return b"1\n" if self.db.taken(*match.groups()) else b"0\n"
 			case ["-D", database] if sql == "SELECT 1":
 				self.db.connect(user, password, database)
 			case _:
 				raise PermissionError(user)
+		return b""
 
 
 def finished(returncode, stdout, stderr):
@@ -354,11 +392,11 @@ def finished(returncode, stdout, stderr):
 class CommandLineTrial(unittest.TestCase):
 	"""The operator runs the script. ShellHost and MariaDBClient send real argument lists."""
 
-	def trial(self, *extra, server=None, bench=BENCH, database=DATABASE):
+	def trial(self, *extra, server=None, bench=BENCH, database=DATABASE, admin=ADMIN_CREDENTIAL):
 		server = server or CommandServer()
 		with tempfile.TemporaryDirectory() as folder, \
 				patch.object(isolation, "run", server), \
-				patch.dict(os.environ, {isolation.ADMIN_CREDENTIAL_ENV: ADMIN_CREDENTIAL}), \
+				patch.dict(os.environ, {isolation.ADMIN_CREDENTIAL_ENV: admin}), \
 				redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
 			report_path = Path(folder) / "result.json"
 			code = isolation.main([
@@ -405,6 +443,67 @@ class CommandLineTrial(unittest.TestCase):
 		self.assertIsNone(report)
 		self.assertEqual(server.host.entries[path][2], b'{"encryption_key": "old"}')
 		self.assertFalse([args for _prefix, args in server.calls if args[0] in ("install", "useradd", "mariadb")])
+
+	def assert_nothing_written(self, server):
+		# Only the temporary 0600 option file may be written; it has no owner and is removed again.
+		writes = [args for _prefix, args in server.calls if args[0] == "useradd" or "-o" in args]
+		self.assertEqual((writes, server.db.statements, server.option_files), ([], [], {}))
+
+	def test_failed_exists_check_keeps_site_config(self):
+		"""Only exit 0 means "exists" and only exit 1 with empty stderr means "missing"."""
+		for returncode, stderr in ((125, b"Error response from daemon: container is restarting"),
+		                           (1, b"docker: error during connect"), (126, b"")):
+			with self.subTest(returncode=returncode):
+				server = CommandServer()
+				path = isolation.plan(FIRST, 2).site_config
+				server.host.make_private_dir(str(PurePosixPath(path).parent), "root")
+				server.host.write_private_file(path, "root", b'{"encryption_key": "old"}')
+				answer = server.__call__
+
+				def flaky(prefix, args, content=None, answer=answer):
+					if list(args[:2]) == ["test", "-e"]:
+						server.calls.append((list(prefix), list(args)))
+						return finished(returncode, b"", stderr)
+					return answer(prefix, args, content)
+
+				code, report, _server = self.trial(server=flaky)
+				self.assertEqual((code, report), (2, None))
+				self.assertEqual(server.host.entries[path][2], b'{"encryption_key": "old"}')
+				self.assert_nothing_written(server)
+
+	def test_shell_host_exists_accepts_only_zero_and_clean_one(self):
+		host = isolation.ShellHost(BENCH)
+		for (code, stderr), expected in (((0, b""), True), ((1, b""), False)):
+			with patch.object(isolation, "run", lambda *_args, code=code, stderr=stderr: finished(code, b"", stderr)):
+				self.assertIs(host.exists("/srv/tenants/x"), expected)
+		for code, stderr in ((1, b"test: missing operand"), (125, b""), (2, b"")):
+			with patch.object(isolation, "run", lambda *_args, code=code, stderr=stderr: finished(code, b"", stderr)), \
+					self.subTest(code=code, stderr=stderr), self.assertRaises(RuntimeError):
+				host.exists("/srv/tenants/x")
+
+	def test_wrong_or_missing_admin_credential_writes_nothing(self):
+		for admin in ("wrong-admin", ""):
+			with self.subTest(admin=admin):
+				code, report, server = self.trial(admin=admin)
+				self.assertEqual((code, report), (2, None))
+				self.assert_nothing_written(server)
+
+	def test_second_tenant_conflict_stops_before_the_first_write(self):
+		second = isolation.plan(SECOND, 2)
+		for conflict in ("db_user", "database", "site_config"):
+			with self.subTest(conflict=conflict):
+				server = CommandServer()
+				if conflict == "db_user":
+					server.db.users[second.db_user] = "old-password"
+				elif conflict == "database":
+					server.db.databases.add(second.db_name)
+				else:
+					server.host.make_private_dir(second.site_dir, "root")
+					server.host.write_private_file(second.site_config, "root", b"{}")
+				code, report, server = self.trial(server=server)
+				self.assertEqual((code, report), (2, None))
+				self.assert_nothing_written(server)
+				self.assertEqual(server.db.users.get(second.db_user, "old-password"), "old-password")
 
 	def test_trial_accepts_only_tier_two(self):
 		for tier in ("1", "3"):
@@ -477,6 +576,23 @@ class TierRecord(unittest.TestCase):
 		hooks = (ROOT / "apps/press_tr/press_tr/hooks.py").read_text()
 		self.assertEqual(hooks.count("press_tr.isolation_tier.sync_site_fields"), 2)
 		self.assertIn('"press_tr.isolation_tier.validate_site_tier"', hooks)
+
+	def test_documented_trial_result_is_recorded_or_marked_not_run(self):
+		"""The document shows the real trial output, or says not_run and why. It never invents one."""
+		text = (ROOT / "docs" / "tenant-isolation-tiers.md").read_text(encoding="utf-8")
+		self.assertIn("## Deneme sonucu", text)
+		section = text.split("## Deneme sonucu", 1)[1].split("\n## ", 1)[0]
+		blocks = re.findall(r"```json\n(.*?)```", section, re.S)
+		if blocks:
+			report = json.loads(blocks[0])
+			self.assertEqual(report["format"], isolation.REPORT_FORMAT)
+			self.assertIn(report["status"], ("pass", "fail"))
+			for line in ("Tarih:", "Sürümler:", "Colima", "MariaDB", "Docker"):
+				self.assertIn(line, section)
+		else:
+			self.assertIn("`not_run`", section)
+			self.assertRegex(section, r"Neden: \S")
+			self.assertNotRegex(section, r'"status": "(pass|fail)"')
 
 	def test_documented_table_matches_the_tiers(self):
 		doc = (ROOT / "docs/tenant-isolation-tiers.md").read_text()
