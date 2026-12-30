@@ -1,7 +1,7 @@
 # The trial environment only: the tenant image plus Helpdesk and Telephony (CC-P385,
 # docs/decisions/0048-helpdesk-telephony-trial.md), Raven (CC-P439, docs/decisions/0049-raven-trial.md),
 # Frappe Wiki (CC-P444, docs/decisions/0050-frappe-wiki.md) and Insights (CC-P434,
-# docs/decisions/0051-insights-trial.md). deploy/parity/parity.py builds it on top of the tenant image.
+# docs/decisions/0052-insights-trial.md). deploy/parity/parity.py builds it on top of the tenant image.
 # deploy/bin/build-release never builds it, so no release image carries these apps.
 #   docker build -f deploy/images/tenant-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
 ARG TENANT_IMAGE
@@ -17,7 +17,7 @@ ARG RAVEN_COMMIT=a3ff80b9421f537352d93373dc04c3056ef73871
 # Wiki v3.7.0 requires Frappe >=15.0.0,<=17.0.0-dev. MIT, https://github.com/frappe/wiki.
 ARG WIKI_TAG=v3.7.0
 ARG WIKI_COMMIT=4ddc7dc06fcc4585eb293f5d3a5932abe43ab35c
-# Insights v3.52.2 (CC-P434, docs/decisions/0051-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
+# Insights v3.52.2 (CC-P434, docs/decisions/0052-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
 # AGPL-3.0, https://github.com/frappe/insights. Its code is not changed or copied into our apps.
 ARG INSIGHTS_TAG=v3.52.2
 ARG INSIGHTS_COMMIT=92b117a039cf0fbb075f3c39661140f4d83474dc
@@ -50,6 +50,7 @@ COPY deploy/images/tenant-trial-requirements.lock.txt /tmp/tenant-trial-requirem
 RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/wiki -e apps/telephony -e apps/helpdesk -e apps/raven -e apps/insights \
     && uv pip check --python env/bin/python \
+    && env/bin/python -I apps/platform_core/platform_core/access/insights_guard_names.py apps \
     && printf '\nwiki\ntelephony\nhelpdesk\nraven\ninsights\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
     && bench build --apps wiki,insights,telephony,helpdesk,raven

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Insights follows the record and field permissions of Corecore (CC-P434, docs/decisions/0051-insights-trial.md).
+"""Insights follows the record and field permissions of Corecore (CC-P434, docs/decisions/0052-insights-trial.md).
 
 Insights v3.52.2 is a separate app of the trial site. Its code is not copied here and the core does
 not require it. The source of v3.52.2 shows where it already obeys the core:
@@ -20,11 +20,15 @@ Four Insights paths do not obey them. This thin adapter closes them:
 3. Other data sources. An outside database or an uploaded file has no Corecore permission and may
    cross the tenant boundary. Only the site database ("Site DB"), with no connection field, is a source.
 4. Alerts. An alert runs as its author and mails the rows to any address. Alerts are refused.
+5. Written Python. A table's "before import script" and an import job's script run as written Python,
+   and a team's table restriction runs as an expression. A script is refused, and a restriction obeys
+   the expression rule.
 
 Where it runs. `extend_doctype_class` puts the same checks in the run methods of Insights: the build of
-every query, the query of a chart, a connection and an alert. The document in memory and its saved
-copy are checked right before each run, whatever the request looked like. The request guard stays the
-first gate.
+every query, the query of a chart, a connection, an alert, a table import and an import job. The
+document in memory and its saved copy are checked right before each run, whatever the request looked
+like. Each `validate` runs the same check before the Insights `validate`, which may run a script itself.
+The request guard stays the first gate.
 
 Same session. Members are Website Users (G-16). `method_allowed`, a `website_user_method_checks`
 entry, lets an active member with an Insights role call Insights methods and the generic record
@@ -85,6 +89,7 @@ OPERATIONS = frozenset(
 )
 CHART, DASHBOARD, QUERY = "Insights Chart v3", "Insights Dashboard v3", "Insights Query v3"
 SOURCE, ALERT = "Insights Data Source v3", "Insights Alert"
+TABLE, IMPORT_JOB, TEAM = "Insights Table v3", "Insights Table Import Job", "Insights Team"
 # Request fields that name a saved Insights record, and its document type.
 REFERENCE_FIELDS = {
 	"query": QUERY, "query_name": QUERY, "chart": CHART, "chart_name": CHART,
@@ -281,6 +286,10 @@ def _truthy(flag) -> bool:
 	return flag not in (None, "", 0, "0", False, "false")
 
 
+def refuse_script() -> None:
+	frappe.throw(_("Insights cannot run written code on this site.", context=CONTEXT), SqlRefusedError)
+
+
 def refuse_sql() -> None:
 	frappe.throw(_("Insights cannot run written SQL on this site.", context=CONTEXT), SqlRefusedError)
 
@@ -456,7 +465,7 @@ def _saved(doctype: str, name: str) -> dict:
 		return {}
 	doc = frappe.get_doc(doctype, name)
 	return {key: doc.get(key) for key in ("name", "query", "operations", "run_as_owner", "visibility", "config",
-		"is_site_db", *SQL_FLAGS, *CONNECTION_FIELDS)}
+		"is_site_db", "before_import_script", "team_permissions", *SQL_FLAGS, *CONNECTION_FIELDS)}
 
 
 def _set_value_changes(form: dict) -> dict:
@@ -529,8 +538,9 @@ def check_saved_references(path: str, form: dict, written: dict[tuple[str, str],
 	seen = set()
 	while pending:
 		doctype, name = pending.pop()
-		if is_insights_doctype(doctype) and name not in (None, "") and not isinstance(name, str):
-			# Frappe reads a number as a name too, so a name that is not text is refused, not skipped.
+		if doctype in VALIDATORS and name not in (None, "") and not isinstance(name, str):
+			# Frappe reads a number as a name too, so a checked type's name that is not text is refused.
+			# Autoincrement types, such as an invitation, have number names and are not checked.
 			_refuse_unreadable()
 		if not (is_insights_doctype(doctype) and isinstance(name, str) and name) or (doctype, name) in seen:
 			continue
@@ -633,9 +643,33 @@ def validate_alert(doc, method=None) -> None:
 	frappe.throw(_("Insights alerts are not available on this site.", context=CONTEXT), frappe.PermissionError)
 
 
+def validate_table(doc, method=None) -> None:
+	"""`Insights Table v3`: its before import script runs as written Python on save and on import."""
+	_refuse_closed_member()
+	if _truthy(doc.get("before_import_script")):
+		refuse_script()
+
+
+def validate_import_job(doc, method=None) -> None:
+	"""`Insights Table Import Job`: every job runs its written Python script, so none is saved or run."""
+	refuse_script()
+
+
+def validate_team(doc, method=None) -> None:
+	"""`Insights Team`: a table restriction runs as an expression, so it obeys the expression rule."""
+	_refuse_closed_member()
+	for row in doc.get("team_permissions") or []:
+		restriction = row.get("table_restrictions") if hasattr(row, "get") else row
+		if restriction in (None, ""):
+			continue
+		if not isinstance(restriction, str) or not expression_allowed(restriction):
+			refuse_script()
+
+
 VALIDATORS = {
 	QUERY: validate_query, CHART: validate_chart, DASHBOARD: validate_dashboard,
-	SOURCE: validate_data_source, ALERT: validate_alert,
+	SOURCE: validate_data_source, ALERT: validate_alert, TABLE: validate_table,
+	IMPORT_JOB: validate_import_job, TEAM: validate_team,
 }
 
 
@@ -685,7 +719,16 @@ def check_run(doc) -> None:
 		_validate(doc.doctype, saved)
 
 
-class GuardedInsightsQuery:
+class GuardedValidate:
+	"""The check runs before the Insights `validate`, which may run written code (v3.52.2
+	`insights_table_v3.py:65-72`). A `doc_events` handler would run after it (`frappe/model/document.py`)."""
+
+	def validate(self, *args, **kwargs):
+		_validate(self.doctype, self)
+		return super().validate(*args, **kwargs)
+
+
+class GuardedInsightsQuery(GuardedValidate):
 	"""`Insights Query v3`: every run, count, export and nested query builds here (v3.52.2 `get_builder`)."""
 
 	def get_builder(self, *args, **kwargs):
@@ -693,7 +736,7 @@ class GuardedInsightsQuery:
 		return super().get_builder(*args, **kwargs)
 
 
-class GuardedInsightsChart:
+class GuardedInsightsChart(GuardedValidate):
 	"""`Insights Chart v3`: a chart's fetch and drill run the query `get_query` makes."""
 
 	def get_query(self, *args, **kwargs):
@@ -701,19 +744,50 @@ class GuardedInsightsChart:
 		return super().get_query(*args, **kwargs)
 
 
-class GuardedInsightsDataSource:
-	"""`Insights Data Source v3`: every connection of a source opens here."""
+class GuardedInsightsDataSource(GuardedValidate):
+	"""`Insights Data Source v3`: every connection of a source opens here. An import job, run by hand or
+	by `execute_table_import_job`, asks for the API client before its script runs."""
 
 	def _get_ibis_backend(self, *args, **kwargs):
 		check_run(self)
 		return super()._get_ibis_backend(*args, **kwargs)
+
+	def get_api_client(self, *args, **kwargs):
+		check_run(self)
+		return super().get_api_client(*args, **kwargs)
+
+
+class GuardedInsightsDashboard(GuardedValidate):
+	"""`Insights Dashboard v3`: the visibility check runs before the Insights `validate`."""
+
+
+class GuardedInsightsTable(GuardedValidate):
+	"""`Insights Table v3`: a table import runs the before import script (`data_warehouse.py:935-941`)."""
+
+	def import_to_warehouse(self, *args, **kwargs):
+		check_run(self)
+		return super().import_to_warehouse(*args, **kwargs)
+
+
+def _refuse_import_job(doc, *args, **kwargs):
+	validate_import_job(doc)
+
+
+class GuardedInsightsImportJob(GuardedValidate):
+	"""`Insights Table Import Job`: no job is queued by hand. The scheduler queues only enabled jobs."""
+
+	enqueue = bulk_enqueue = _refuse_import_job
+
+
+class GuardedInsightsTeam(GuardedValidate):
+	"""`Insights Team`: its `validate` runs each new table restriction (`insights_team.py:62-74`)."""
 
 
 def _refuse_alert_run(doc, *args, **kwargs):
 	validate_alert(doc)
 
 
-class GuardedInsightsAlert:
+class GuardedInsightsAlert(GuardedValidate):
 	"""`Insights Alert`: no alert sends or runs its queries, by hand or by the scheduler."""
 
 	send_alert = test_alert = run_query = run_message_queries = _refuse_alert_run
@@ -729,6 +803,10 @@ def close_saved_content() -> None:
 		DASHBOARD: lambda doc: {"visibility": "Private"} if doc.get("visibility") == "Public" else None,
 		ALERT: lambda doc: None if _truthy(doc.get("disabled")) else {"disabled": 1},
 		SOURCE: lambda doc: None if _source_allowed(doc) else {"status": "Inactive"},
+		# The table import reads the script from the database, so the saved script is removed.
+		TABLE: lambda doc: {"before_import_script": None} if _truthy(doc.get("before_import_script")) else None,
+		IMPORT_JOB: lambda doc: None if not _truthy(doc.get("enabled")) and not doc.get("script")
+		else {"enabled": 0, "script": ""},
 	}
 	for doctype, change in closing.items():
 		# list-limit: migration must close every saved record; a limit would leave some open.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """CC-P434 acceptance tests of the Insights adapter, at the places Frappe calls it.
 
-Insights v3.52.2 is a separate app of the trial site (docs/decisions/0051-insights-trial.md). These
+Insights v3.52.2 is a separate app of the trial site (docs/decisions/0052-insights-trial.md). These
 tests read the `auth_hooks`, `doc_events` and `website_user_method_checks` entries from `hooks.py` and
 call them as Frappe does, with the Frappe request routing (`native_metadata.resolve_request_target`).
 Frappe itself is a stand-in here. The rows and columns a member reads through the real Insights are
@@ -63,6 +63,8 @@ SET_VALUE = _named("frappe.client", "set_value")
 DELETE = _named("frappe.client", "delete")
 V1_RPC, V2_RPC = _named("frappe.api.v1", "handle_rpc_call"), _named("frappe.api.v2", "handle_rpc_call")
 QUERY, CHART, SOURCE, ALERT = "Insights Query v3", "Insights Chart v3", "Insights Data Source v3", "Insights Alert"
+DASHBOARD, TABLE, TEAM = "Insights Dashboard v3", "Insights Table v3", "Insights Team"
+IMPORT_JOB = "Insights Table Import Job"
 BUILDER = json.dumps([{"type": "source", "table": {"type": "table", "data_source": "Site DB", "table_name": "tabSales Order"}}])
 NATIVE = {"doctype": "Insights Query v3", "name": "q1", "is_native_query": 1,
 	"operations": [{"type": "sql", "raw_sql": "select margin from `tabSales Order`"}]}
@@ -681,6 +683,66 @@ class InsightsTrialTest(unittest.TestCase):
 		# Where it runs, the saved query is refused whatever the request carried.
 		with self.refused():
 			self.harness.run(QUERY, "get_builder", NORTH, {**cover, "name": "old-sql"})
+
+	def test_c_written_python_is_refused_before_insights_runs_it(self) -> None:
+		# Insights v3.52.2 runs written Python in a table's validate (`insights_table_v3.py:65-72`), its import
+		# (`data_warehouse.py:935-941`), an import job (`insights_table_import_job.py:183-209`) and a team's
+		# validate (`insights_team.py:62-74`). The check runs before the Insights method, in every user's call.
+		records = self.harness.site.records
+		records[(TABLE, "t-old")] = {"name": "t-old", "before_import_script": "table.limit(1)"}
+		script = {"before_import_script": "__import__('os')"}
+		for doctype, method, user, fields in (
+			(TABLE, "validate", NORTH, {"name": "t-new", **script}),
+			(TABLE, "import_to_warehouse", "Administrator", {"name": "t-old"}),
+			(IMPORT_JOB, "validate", "Administrator", {"name": "job", "script": "table.insert({})"}),
+			(IMPORT_JOB, "enqueue", "Administrator", {"name": "job"}),
+			(IMPORT_JOB, "bulk_enqueue", "Administrator", {"name": "job"}),
+			(TEAM, "validate", "Administrator", {"name": "Ops", "team_permissions": [{"table_restrictions": "__import__('os')"}]}),
+			(TEAM, "validate", "Administrator", {"name": "Ops", "team_permissions": [{"table_restrictions": "t1.op()"}]}),
+			# The same order in the other types: the check runs before the Insights validate.
+			(QUERY, "validate", NORTH, {**NATIVE, "name": "q-new"}),
+			(CHART, "validate", NORTH, {"name": "c-new", "run_as_owner": 1}),
+			(DASHBOARD, "validate", NORTH, {"name": "d-new", "visibility": "Public"}),
+			(SOURCE, "validate", NORTH, {"name": "warehouse", "host": "db.example.test"}),
+			(ALERT, "validate", "Administrator", {"name": "daily"}),
+		):
+			with self.subTest(doctype=doctype, method=method, fields=fields), self.refused():
+				self.harness.run(doctype, method, user, fields)
+		self.assertEqual(self.harness.ran, [])
+		for form in ({"doctype": TABLE, "name": "t-old", "fieldname": "before_import_script", "value": "table"},
+			{"doc": {"doctype": IMPORT_JOB, "name": "job", "script": "x = 1"}}):
+			with self.subTest(form=form), self.refused():
+				self.harness.request(NORTH, "/api/method/frappe.client.save" if "doc" in form
+					else "/api/method/frappe.client.set_value", form)
+		self.harness.run(TABLE, "validate", NORTH, {"name": "t-clean"})
+		self.harness.run(TEAM, "validate", "Administrator", {"name": "Ops", "team_permissions": [
+			{"table_restrictions": 'status == "Open"'}, {"table_restrictions": None}]})
+		self.assertEqual(self.harness.ran, [(TABLE, "validate"), (TEAM, "validate")])
+
+	def test_c_a_scheduled_import_job_cannot_run_its_script(self) -> None:
+		# `run_scheduled_imports` queues only enabled jobs, and `execute_table_import_job` asks the job's data
+		# source for its API client before `safe_exec` (`insights_table_import_job.py:161,197`).
+		records = self.harness.site.records
+		records[(IMPORT_JOB, "nightly")] = {"name": "nightly", "enabled": 1, "script": "table.insert({})"}
+		records[(TABLE, "t-old")] = {"name": "t-old", "before_import_script": "table.limit(1)"}
+		self.adapter.close_saved_content()
+		self.assertEqual(records[(IMPORT_JOB, "nightly")], {"name": "nightly", "enabled": 0, "script": ""})
+		self.assertIsNone(records[(TABLE, "t-old")]["before_import_script"])
+		with self.refused():
+			self.harness.run(SOURCE, "get_api_client", "Administrator",
+				{"name": "rest", "type": "REST API", "api_base_url": "https://api.example.test"})
+		self.assertEqual(self.harness.ran, [])
+		self.harness.run(SOURCE, "get_api_client", "Administrator", {"name": "Site DB", "is_site_db": 1})
+		self.assertEqual(self.harness.ran, [(SOURCE, "get_api_client")])
+
+	def test_b_a_number_named_invitation_passes(self) -> None:
+		# Insights User Invitation, Table Link v3 and Resource Permission are autoincrement: their names are numbers.
+		for doctype in ("Insights User Invitation", "Insights Table Link v3", "Insights Resource Permission"):
+			with self.subTest(doctype=doctype):
+				self.harness.request(NORTH, "/api/method/frappe.client.get", {"doctype": doctype, "name": 7}, "GET")
+		self.harness.site.records[(QUERY, "7")] = dict(NATIVE, name="7")
+		with self.refused():
+			self.harness.request(NORTH, "/api/method/frappe.client.get", {"doctype": QUERY, "name": 7}, "GET")
 
 	def access_hooks(self):
 		"""`access.hooks` with its other rules left open, so only the Insights decision counts."""

@@ -1,4 +1,4 @@
-# Karar notu 0051: Insights deneme kurulumunda
+# Karar notu 0052: Insights deneme kurulumunda
 
 Karar tarihi 29 Aralık 2026 Salı günüdür. Bu not CC-P434 işi içindir.
 Proje sahibi uygulamanın eklenmesini 28 Aralık 2026 Pazartesi günü onayladı.
@@ -53,7 +53,7 @@ Kaynakta ayrıca şunlar doğrulandı:
 | Pano ön izlemesi satır verir mi? | Hayır. Ön izleme yalnız her okurun aynı satırı gördüğü panoda gösterilir. | `insights_dashboard_v3.py` satır 1023-1037, `insights/api/view.py` satır 193-203 |
 | Bağlantı deneme ucu `doctype` taşımayan `data_source` sözlüğünü kabul eder mi? | Evet. `test_connection` ve `create_data_source` uçları `make_data_source` ile bellek içi belge kurar. Kayıt denetimi çalışmadan dış bağlantı denenir. Uçlar ve `Site DB` dışındaki her `data_source` değeri kapatıldı. | `insights/api/data_sources.py` satır 161-189 |
 
-Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yolları kapatır:
+Beş yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yolları kapatır:
 
 1. Yazılmış SQL. Doğal sorgu, SQL adımı, SQL sütunu ve betik tabloyu doğrudan okur.
    İfade yalnız listelenen işlevleri ve sütunları kullanabilir. `get_backend`, `raw_sql` ve ayrıştırılamayan ifade reddedilir.
@@ -63,6 +63,8 @@ Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yo
 3. Başka veri kaynağı. Dış veritabanı ve yüklenen dosya Corecore iznini taşımaz. Tenant sınırını da aşabilir.
    Yalnız adı "Site DB" olan ve bağlantı alanları boş olan sitenin veritabanı veri kaynağı olur.
 4. Uyarı. Hiçbir uyarı kaydedilmez.
+5. Yazılmış Python. Tablonun içe aktarma öncesi betiği ve içe aktarma işinin betiği yazılmış kodu çalıştırır.
+   Betik taşıyan tablo ve her içe aktarma işi reddedilir. Takım tablo kısıtı ifade kuralına uyar.
 
 Bu denetimler kayıtta ve her istekte çalışır. İstekteki `doc`, `docs`, `document` alanları ve iç içe yüklerdeki her Insights belgesi kayıt denetiminden geçer.
 Yazma isteğinde kayıtlı belge ile istekteki değişiklik birleştirilerek denetlenir. Eski hatalı kayıt silinebilir ve geçerli duruma düzeltilebilir.
@@ -81,6 +83,27 @@ Etkin üyeliği olmayan kişi ve konuk `/insights` sayfasına ve Insights'a hiç
 Yukarıdaki izin incelemesi Insights v3.52.2 kaynak koduna ve yalıtılmış `test_cc_p434.py` testlerine dayanır (`pass`).
 Gerçek Insights ve MariaDB üzerinde yazılan `test_cc_p434_site.py` testi ile iki kullanıcılı `cc-p434` deneme sitesi denemesi bu ortamda `not_run` durumundadır.
 Neden: derleme ve test ortamında `bench`, MariaDB ve Docker kurulu değildir. Canlı site çıktısı deneme sitesinde çalıştırılana kadar kanıtlanmış sayılmaz.
+
+## Yazılmış kodu çalıştıran yerler
+
+Insights v3.52.2 kaynağında `exec_with_return` ve `safe_exec` çağıran her yer aşağıdadır. Test dosyaları listede yoktur.
+
+| Yer | Çalışan kod | Nasıl kapandı |
+| --- | --- | --- |
+| `insights_table_v3.py` satır 65-72, `validate` | Tablonun `before_import_script` alanı | `GuardedInsightsTable.validate`, Insights `validate` yönteminden önce reddeder. |
+| `data_warehouse.py` satır 935-941, arka plan aktarımı | Aynı alan, veritabanından okunur | `import_to_warehouse` reddeder. `close_saved_content` kayıtlı betiği boşaltır. |
+| `insights_table_import_job.py` satır 183-209, `_run_script` | İşin `script` alanı | Kayıt, `enqueue` ve `bulk_enqueue` reddedilir. Eski işler kapanır ve betikleri boşalır. `execute_table_import_job`, betikten önce `get_api_client` çağırır. Bu yöntem `Site DB` dışındaki kaynağı reddeder. |
+| `insights_team.py` satır 62-74 ve 388-394 | Takımın tablo kısıtı | `GuardedInsightsTeam.validate`, kısıtı ifade kuralıyla önce denetler. Kısıt yalnız `Site DB` dışındaki kaynakta çalışır. O kaynaklar kapalıdır. |
+| `ibis_utils.py` satır 1734, `evaluate_expression` | Sorgu ifadesi | İfade kuralı her istekte ve kayıtta çalışır. |
+| `ibis_utils.py` satır 2258, `get_code_results` | `code` adımı | `code` adımı reddedilir. |
+| `ibis/utils.py` satır 557, `validate_types` | `validate_expression` ucuna gelen ifade | İstek koruması `expression` alanını ifade kuralıyla denetler. |
+
+Frappe `doc_events` işleyicisini belgenin kendi `validate` yönteminden sonra çağırır (`frappe/model/document.py`).
+Bu yüzden sekiz Insights türünün `validate` yöntemi `extend_doctype_class` ile genişletilir. Denetim `super()` çağrısından önce çalışır.
+Sayı adı yalnız denetlenen türlerde reddedilir. Davet ve tablo bağlantısı gibi otomatik sayı adlı türler etkilenmez.
+
+Deneme imajı Insights kurulunca `insights_guard_names.py` betiğini çalıştırır.
+Betik ezilen her yöntem adını sabitlenen sürümün gerçek sınıfında arar. Ad yoksa derleme durur.
 
 ## Aynı oturum
 

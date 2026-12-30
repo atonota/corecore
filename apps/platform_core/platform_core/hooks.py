@@ -902,6 +902,10 @@ extend_doctype_class = {
 	"Insights Chart v3": ["platform_core.access.insights_access.GuardedInsightsChart"],
 	"Insights Data Source v3": ["platform_core.access.insights_access.GuardedInsightsDataSource"],
 	"Insights Alert": ["platform_core.access.insights_access.GuardedInsightsAlert"],
+	"Insights Dashboard v3": ["platform_core.access.insights_access.GuardedInsightsDashboard"],
+	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
+	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
+	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
