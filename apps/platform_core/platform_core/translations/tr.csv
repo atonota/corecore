@@ -1691,6 +1691,7 @@ Identity endpoint failed: {0},Kimlik ucu hata verdi: {0},platform_core.identity
 Session activity key cleanup failed,Oturum etkinlik anahtarı silinemedi,platform_core.identity
 Session token cleanup failed,Oturumun giriş anahtarları silinemedi,platform_core.identity
 Support session key cleanup failed,Destek oturumu anahtarı silinemedi,platform_core.identity
+Support link of a background job is missing,Arka plan işinin destek bağlantısı bulunamadı,platform_core.identity
 Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,platform_core.identity
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
 Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
