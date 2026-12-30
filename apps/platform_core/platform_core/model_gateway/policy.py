@@ -14,6 +14,8 @@ MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
 MANAGERS = {"PLT AI Manager", "System Manager"}
 ROLES = {"user", "assistant", "system"}
+# Tools per request. The Responses endpoint raises it for Flow's assistant (CC-P372).
+MAX_TOOLS = 12
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 # Message content is text, or a list of text and image parts (CC-145).
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
@@ -24,6 +26,8 @@ SPEECH_LOCALE = re.compile(r"([A-Za-z]{2,3})-([A-Za-z]{2}|[0-9]{3})\Z")
 MAX_PARTS = 16
 BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}\Z")
 TASKS = frozenset({"completion", "translation"})
+# Set by the Responses key hook after Frappe checked a bearer key pair (CC-P372).
+BEARER_KEY_FLAG = "model_responses_bearer"
 
 
 def _mask_metadata(value):
@@ -160,7 +164,17 @@ class Request:
 		)
 
 
-def parse(messages, tools, schema, limit, *, task="completion", speech_locale=None, audio_output=False):
+def parse(
+	messages,
+	tools,
+	schema,
+	limit,
+	*,
+	task="completion",
+	speech_locale=None,
+	audio_output=False,
+	max_tools=MAX_TOOLS,
+):
 	tools = [] if tools is None else tools
 	locale = None if speech_locale is None else canonical_locale(speech_locale)
 	if not (
@@ -173,7 +187,7 @@ def parse(messages, tools, schema, limit, *, task="completion", speech_locale=No
 		and isinstance(messages, list)
 		and 1 <= len(messages) <= 128
 		and isinstance(tools, list)
-		and len(tools) <= 12
+		and len(tools) <= max_tools
 		and (schema is None or isinstance(schema, dict))
 	):
 		raise Denied(400, "invalid_request")
@@ -216,18 +230,24 @@ def require_user(*, managers_only=False):
 		raise frappe.PermissionError
 
 
-def require_session(*, allow_api_key=False):
-	"""Require a real cookie session at the HTTP boundary."""
+def require_session(*, allow_api_key=False, allow_bearer_key=False):
+	"""Require a real cookie session at the HTTP boundary.
+
+	allow_bearer_key also accepts a Frappe user key that the Responses hook checked (CC-P372).
+	"""
 	require_user()
 	request = getattr(frappe.local, "request", None)
 	sid = request.cookies.get("sid") if request is not None else None
 	auth = frappe.get_request_header("Authorization") or ""
 	if sid and sid != "Guest" and sid == frappe.session.sid and not auth:
 		return
+	schemes = {"token", "basic"}
+	if allow_bearer_key and (getattr(frappe.local, "flags", None) or {}).get(BEARER_KEY_FLAG):
+		schemes = schemes | {"bearer"}
 	if (
-		allow_api_key
+		(allow_api_key or allow_bearer_key)
 		and sid in (None, "", "Guest")
-		and auth.partition(" ")[0].lower() in {"token", "basic"}
+		and auth.partition(" ")[0].lower() in schemes
 		and frappe.session.sid == frappe.session.user
 		and not frappe.get_request_header("Frappe-Authorization-Source")
 	):

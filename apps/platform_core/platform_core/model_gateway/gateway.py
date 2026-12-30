@@ -716,6 +716,7 @@ def complete(
 	task=routing.COMPLETION_TASK,
 	speech_locale=None,
 	audio_output=False,
+	max_tools=policy.MAX_TOOLS,
 ):
 	"""Complete a request on a route.
 
@@ -724,13 +725,13 @@ def complete(
 	speech_locale names the language and region of the speech, such as de-CH.
 	audio_output asks for a spoken answer as well (CC-P321).
 	"""
-	speech = {"speech_locale": speech_locale, "audio_output": audio_output}
+	parse_options = {"speech_locale": speech_locale, "audio_output": audio_output, "max_tools": max_tools}
 	started = monotonic()
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
 	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
-	request = policy.parse(messages, tools, schema, limit, task=task, **speech)
+	request = policy.parse(messages, tools, schema, limit, task=task, **parse_options)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
 	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
@@ -754,7 +755,9 @@ def complete(
 			variables=template_variables,
 			locale=explicit_locale,
 		)
-		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit, task=task, **speech)
+		request = policy.parse(
+			pinned.compose_messages(messages), tools, schema, limit, task=task, **parse_options
+		)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	# The answer is reused only after the route check, for the same company and access (CC-152).

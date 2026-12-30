@@ -59,6 +59,7 @@ Orkestratör, D-10, 22 Kasım 2026 Pazar
 | HTTP | `platform_core.api.model.usage_summary` | Yöneticinin okuyabildiği kayıtların aylık tüketimini gösterir. |
 | HTTP | `platform_core.api.model.plan_quota_status` | Yöneticiye planın aylık yapay zekâ kotasını, bu ayın kullanımını ve kalan kotayı gösterir (G-92). |
 | HTTP | `platform_core.api.model.complete` | Oturum veya kullanıcı anahtarıyla model çağrısı yapar. |
+| HTTP | `platform_core.api.model.responses` | Responses biçimindeki isteği geçidin yoluna çevirir (CC-P372). |
 | HTTP | `platform_core.api.model.test_api` | Yöneticiye bağlantı denemesi sunar. |
 | HTTP | `platform_core.api.model.resolve_usage` | Yöneticinin doğruladığı tutarı kullanım kaydına işler. |
 | HTTP | `platform_core.api.model.reconcile_stale_pending` | Yönetici oturumuyla takılı kayıt grubunu kapatır. |
@@ -89,6 +90,67 @@ Yanıt metni, araç çağrılarını, token sayılarını, model adını ve API 
 Sağlayıcı token sayısını vermezse geçit boş değer döner.
 Geçit araç çağrısını yalnız çevirir. Uygulama aracı kendi yetki denetiminden geçirir.
 Bu turda sağlayıcı yanıtı bütünüyle gelir. Parça parça yanıt sonraki tura kalır.
+
+## Responses çevirici ucu (CC-P372)
+
+Flow, Frappe'nin içinden gelen ajan aracıdır.
+Flow'da modelin adresi değiştirilebilir. Flow dört istek biçimi bilir.
+Geçit bu biçimlerden yalnız Responses biçimini karşılar.
+Diğer üç biçim bu işin kapsamı dışındadır.
+
+Flow'da temel adres `https://SITE/api/method/platform_core.api.model.responses` olur.
+Frappe bölü işaretinden önceki işlevi çağırır. Bu yüzden adresin sonuna eklenen `/responses` aynı uca gider.
+Kanıt sabit sürümdür: Frappe 16.68.0 ile gelen `frappe-flow` 0.1.31.
+Bu sürümde `ResponsesModel` adresin sonuna `/responses` ekler (`flow/harness/src/flow_harness/model/provider_apis/provider_api.py`, satır 69-72).
+Deneme Flow'un kendi sınıfıyla yapıldı. Flow isteği `.../platform_core.api.model.responses/responses` adresine gönderdi.
+Başka Flow sürümü sınanmadı.
+Flow'daki `model` alanı geçidin yol adıdır.
+Flow'a sağlayıcı anahtarı verilmez.
+Flow, Frappe kullanıcı anahtarını `Bearer api_key:api_secret` biçiminde gönderir.
+Kanca bu biçimi yalnız bu uçta kabul eder. Frappe anahtarı kendi kuralıyla denetler.
+Taşıyıcı anahtar yalnız site ayarındaki `model_gateway_responses_users` listesinde olan kullanıcı için geçerlidir.
+Bu liste Flow'a ayrılan kullanıcıları taşır. Listedeki kullanıcı başka hiçbir yola giremez.
+Frappe aynı anahtarı `token api_key:api_secret` biçiminde `/api/resource` üzerinde de kabul ederdi.
+Kanca bu kullanıcının bütün öteki isteklerini 401 ile reddeder. Oturum çerezi de buna dahildir.
+Oturum çerezi ve `token api_key:api_secret` biçimi de geçerlidir.
+Çerez ve taşıyıcı anahtar birlikte gelirse istek reddedilir.
+Uç ayrıca çağıranın kendi kullanıcı kaydını okuma iznini `frappe.has_permission` ile açıkça denetler.
+İzin yoksa uç 403 ve `permission_denied` döndürür. Bu uç için tarama istisnası yoktur.
+
+Uç, isteği `platform_core.model_gateway.api.complete` işlevine verir.
+Bu yüzden yol rolü, plan kotası, hız sınırı, şirket harcama sınırı, maske ve kullanım kaydı aynı kalır.
+Yalnız işlev araçları çevrilir. Araç çağrıları `function_call` öğesi olarak döner.
+Bu uçta bir istek en çok 64 araç taşır. Flow'un hazır yardımcısı 25 araç gönderir (`frappe/flow/tools/builtins.py`, `BUILTIN_TOOLS`).
+Geçidin öteki yolları en çok 12 araç kabul eder.
+Konuşmadaki araç çağrısı ve araç sonucu düz metin olarak gönderilir.
+Geçit yanıt saklamaz. Bu yüzden `previous_response_id` alanı reddedilir.
+`stream` açıksa biten yanıt olay akışı olarak gönderilir. Metin tek parça gelir.
+Sağlayıcı yanıtı çıktı sınırında keserse yanıt bitmiş sayılmaz.
+OpenAI `finish_reason=length`, Anthropic `max_tokens` ve Gemini `MAX_TOKENS` bilgisi geçitte `truncated` olarak taşınır.
+Bu durumda uç `status: incomplete` ve `incomplete_details.reason: max_output_tokens` döndürür. Akış `response.incomplete` ile biter.
+Hata yanıtı Responses hata nesnesidir. `code` alanı geçidin sabit kodunu taşır.
+Kota dolarsa uç 429 durumunu ve `insufficient_quota` türünü döndürür.
+Flow ve Studio canlı ortamda kapalı kalır. Bu uç yalnız deneme sitesinde sınanmıştır.
+
+Uç varsayılan olarak kapalıdır. Yalnız site ayarında `model_gateway_responses_enabled` değeri JSON `true` olan site ucu açar.
+`1`, `"1"` ve `"true"` ucu açmaz. Bu değeri yalnız deneme sitesine yazın.
+Taşıyıcı anahtarı `platform_core.ai.oauth.authenticate_request` kancası okur. Bu kanca MCP jetonundan sonra geçidin denetimini çağırır. Böylece `hooks.py` ve onun güvenlik inceleme özeti değişmez.
+Kapalı sitede kanca taşıyıcı anahtarı okumaz. Bu yüzden Frappe Flow'a 401 döndürür.
+Oturum ya da `token` ile gelen çağırana uç 403 ve `responses_disabled` döndürür.
+Taşıyıcı anahtarla gelen istek sorguda, JSON gövdede ya da form gövdesinde `cmd` taşırsa kanca isteği 401 ile reddeder.
+Bu değer Frappe'ye anahtarın kullanıcısıyla başka bir işlev çalıştırtabilir.
+
+Flow 16.68.0 sağlayıcı anahtarını kullanıcı başına saklamaz.
+Anahtar `Flow Provider` ya da `Flow Model` kaydında tek değer olarak durur. Bu kayıtları yalnız sistem yöneticisi değiştirir.
+Bu yüzden bir Flow modelinin bütün kullanıcıları geçitte aynı Frappe kullanıcısı olarak görünür.
+Rol, kota ve kullanım kaydı o anahtarın kullanıcısına yazılır.
+Anahtar için yalnız Flow'a ayrılmış, gereken yol rolünü taşıyan bir kullanıcı açın.
+Bu kullanıcıyı `model_gateway_responses_users` listesine yazın.
+
+Bu uç model listesi vermez. Flow'un bağlantı penceresi önce `GET <temel adres>/models` ister.
+Bu istek 401 alır. Flow bunu yanlış anahtar sayar ve sağlayıcıyı kaydetmez (`frappe/flow/api/setup.py`, satır 65-86).
+Bu yüzden sağlayıcıyı bağlantı penceresinden eklemeyin. Sistem yöneticisi sağlayıcıyı ayarlardan `Flow Provider` kaydı olarak ekler.
+Kayıtta `api` değeri `responses`, `base_url` değeri yukarıdaki temel adres olur. Modeli `Flow Model` kaydıyla yol adına bağlayın.
 
 ## Sağlayıcı biçimleri
 
