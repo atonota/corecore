@@ -31,7 +31,7 @@ Hazır işlev önceliği Frappe Report, Insights Query ve Dashboard sırasıdır
 - Insights `pandas~=2.3.3` ister. Raven her pandas sürümünü kabul eder. Bu yüzden kilitte `pandas==2.3.3` vardır.
 - Raven ve Insights bağımlılıkları taban imaja karşı birlikte çözüldü. Öteki sürümler değişmedi.
 
-## İzin kanıtı
+## Kaynak kodu izin incelemesi
 
 Insights v3.52.2 kaynağı şu noktalarda Corecore iznine uyar:
 
@@ -51,6 +51,7 @@ Kaynakta ayrıca şunlar doğrulandı:
 | Herkese açık pano satır verir mi? | Evet. Herkese açık içerik sahibinin izniyle çalışır. Kapatıldı. | `insights/permission_user.py` satır 8-12, `insights/permissions.py` satır 1057-1058 |
 | Dışa aktarma satır verir mi? | Hayır. Dışa aktarma okurun izniyle aynı sorguyu çalıştırır. Konuk yalnız herkese açık içeriği alır, o da kapalıdır. | `insights/api/view.py` satır 314-323 |
 | Pano ön izlemesi satır verir mi? | Hayır. Ön izleme yalnız her okurun aynı satırı gördüğü panoda gösterilir. | `insights_dashboard_v3.py` satır 1023-1037, `insights/api/view.py` satır 193-203 |
+| Bağlantı deneme ucu `doctype` taşımayan `data_source` sözlüğünü kabul eder mi? | Evet. `test_connection` ve `create_data_source` uçları `make_data_source` ile bellek içi belge kurar. Kayıt denetimi çalışmadan dış bağlantı denenir. Uçlar ve `Site DB` dışındaki her `data_source` değeri kapatıldı. | `insights/api/data_sources.py` satır 161-189 |
 
 Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yolları kapatır:
 
@@ -63,16 +64,23 @@ Dört yol Corecore iznine uymaz. `platform_core/access/insights_access.py` bu yo
    Yalnız adı "Site DB" olan ve bağlantı alanları boş olan sitenin veritabanı veri kaynağı olur.
 4. Uyarı. Hiçbir uyarı kaydedilmez.
 
-Bu denetimler kayıtta ve her istekte çalışır. İstekteki kaydedilmemiş ve iç içe her Insights belgesi kayıt denetiminden geçer.
+Bu denetimler kayıtta ve her istekte çalışır. İstekteki `doc`, `docs`, `document` alanları ve iç içe yüklerdeki her Insights belgesi kayıt denetiminden geçer.
+Yazma isteğinde kayıtlı belge ile istekteki değişiklik birleştirilerek denetlenir. Eski hatalı kayıt silinebilir ve geçerli duruma düzeltilebilir.
 İstek kayıtlı bir sorguyu, grafiği ya da panoyu adıyla çalıştırırsa kayıtlı belge yeniden denetlenir.
 Grafiğin sorgusu ve sorgunun okuduğu öteki sorgular da denetlenir.
 İşlem türü yalnız v3.52.2 listesinden olabilir. Başka tür reddedilir.
-Kurulu Insights sürümü 3.52.2 değilse Insights istekleri reddedilir.
-Her taşımadan sonra eski içerik kapatılır. Grafik sahibi adına çalışmaz, herkese açık pano özel olur.
-Uyarı kapanır, başka veri kaynağı pasif olur. SQL taşıyan eski sorgu silinmez, çalıştırılınca reddedilir.
+Kurulu Insights sürümü 3.52.2 değilse `/insights` sayfası ve Insights istekleri reddedilir.
+Her taşımadan sonra eski içerik kapatılır. SQL taşıyan eski sorgunun adımları temizlenir (`operations: "[]"`, bayraklar `0`).
+Grafik sahibi adına çalışmaz, herkese açık pano özel olur, uyarı kapanır ve başka veri kaynağı pasif olur.
 
-Etkin üyeliği olmayan kişi ve konuk Insights'a hiçbir yoldan ulaşamaz.
+Etkin üyeliği olmayan kişi ve konuk `/insights` sayfasına ve Insights'a hiçbir yoldan ulaşamaz.
 İstek kancası, kayıt kancaları (`has_permission`, liste koşulu) ve kayıt denetimi bu kişiyi reddeder.
+
+## Doğrulama durumu
+
+Yukarıdaki izin incelemesi Insights v3.52.2 kaynak koduna ve yalıtılmış `test_cc_p434.py` testlerine dayanır (`pass`).
+Gerçek Insights ve MariaDB üzerinde yazılan `test_cc_p434_site.py` testi ile iki kullanıcılı `cc-p434` deneme sitesi denemesi bu ortamda `not_run` durumundadır.
+Neden: derleme ve test ortamında `bench`, MariaDB ve Docker kurulu değildir. Canlı site çıktısı deneme sitesinde çalıştırılana kadar kanıtlanmış sayılmaz.
 
 ## Aynı oturum
 
@@ -91,7 +99,7 @@ Genel kayıt yöntemi yalnız yöntemin okuduğu alan ve formdaki bütün türle
 
 ## Bakım
 
-Yeni Insights sürümü gelince izin kanıtındaki iki işlevi yeniden okuyun.
+Yeni Insights sürümü gelince kaynak kodu izin incelemesindeki iki işlevi yeniden okuyun.
 Sonra üç dosyadaki sürümü, `insights_access.INSIGHTS_VERSION` değerini ve paket kilidini birlikte değiştirin.
 
 ## Geri dönüş

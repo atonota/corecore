@@ -76,6 +76,15 @@ class InsightsTrialTest(unittest.TestCase):
         adapter = (core / "access/insights_access.py").read_text()
         self.assertNotRegex(adapter, r"(?m)^\s*(from|import) insights\b")
 
+    def test_live_site_run_is_marked_not_run_until_executed(self):
+        tests = ROOT / "apps/platform_core/platform_core/tests"
+        unit_text = (tests / "test_cc_p434.py").read_text()
+        site_text = (tests / "test_cc_p434_site.py").read_text()
+        note_text = DECISION.read_text()
+        self.assertNotIn("proven in `test_cc_p434_site.py`", unit_text)
+        for text in (unit_text, site_text, note_text):
+            self.assertIn("not_run", text)
+
 
 if __name__ == "__main__":
     unittest.main()

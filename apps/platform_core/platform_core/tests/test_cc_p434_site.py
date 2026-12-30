@@ -10,6 +10,7 @@ A Corecore record rule ("PLT Access Rule", own scope) decides the rows, and a pe
 no member holds hides one field. No stand-in filter takes part. The same two members open one
 shared dashboard, its cache and its export, and a guest reaches no Insights entry. A site without
 Insights skips them, so a run on a site without Insights proves nothing.
+Status without bench, MariaDB and Docker: `not_run` (not proven until run on the cc-p434 trial site).
 """
 
 from __future__ import annotations

@@ -5,7 +5,8 @@ Insights v3.52.2 is a separate app of the trial site (docs/decisions/0051-insigh
 tests read the `auth_hooks`, `doc_events` and `website_user_method_checks` entries from `hooks.py` and
 call them as Frappe does, with the Frappe request routing (`native_metadata.resolve_request_target`).
 Frappe itself is a stand-in here. The rows and columns a member reads through the real Insights are
-proven in `test_cc_p434_site.py`, on a site with Insights and the Corecore record rules installed.
+checked by `test_cc_p434_site.py` on a bench site (`not_run` here because bench, MariaDB and Docker
+are absent, so live site output is not proven yet).
 
 - CC-P434-A: no chart, dashboard, data source or alert shows one user's rows to another.
 - CC-P434-B: a member reaches Insights with the panel session, and only Insights types.
@@ -49,10 +50,14 @@ def _named(module: str, name: str):
 
 
 GET_COLUMNS = _named("insights.api.data_sources", "get_table_columns")
+GET = _named("frappe.client", "get")
 GET_LIST = _named("frappe.client", "get_list")
+GET_COUNT = _named("frappe.client", "get_count")
+GET_VALUE = _named("frappe.client", "get_value")
 RUN_DOC_METHOD = _named("frappe.handler", "run_doc_method")
 V2_RUN_DOC_METHOD = _named("frappe.api.v2", "run_doc_method")
 SAVE = _named("frappe.client", "save")
+SET_VALUE = _named("frappe.client", "set_value")
 DELETE = _named("frappe.client", "delete")
 V1_RPC, V2_RPC = _named("frappe.api.v1", "handle_rpc_call"), _named("frappe.api.v2", "handle_rpc_call")
 NATIVE = {"doctype": "Insights Query v3", "name": "q1", "is_native_query": 1,
@@ -178,12 +183,13 @@ class Harness:
 		}
 
 	# The Frappe call sites.
-	def request(self, user: str, path: str, form: dict, method: str = "POST") -> None:
+	def request(self, user: str, path: str, form: dict, method: str = "POST", raw_form: bool = False) -> None:
 		"""One HTTP request after sign-in: every `auth_hooks` entry of this task, in order."""
 		self.frappe.session.user = user
 		self.frappe.local.request = SimpleNamespace(path=path, method=method, environ={"PATH_INFO": path})
-		self.frappe.form_dict = {key: json.dumps(field) if isinstance(field, (dict, list)) else field
-			for key, field in form.items()}
+		self.frappe.form_dict = dict(form) if raw_form else {
+			key: json.dumps(field) if isinstance(field, (dict, list)) else field for key, field in form.items()
+		}
 		for entry in self.frappe.get_hooks("auth_hooks"):
 			if entry.startswith("platform_core.access.insights_access."):
 				self.frappe.get_attr(entry)()
@@ -394,6 +400,9 @@ class InsightsTrialTest(unittest.TestCase):
 	def test_b_a_member_who_left_reaches_no_insights_entry(self) -> None:
 		self.harness.site.members.pop(SOUTH)
 		entries = [
+			("/insights", {}),
+			("/insights/workbooks/wb-1", {}),
+			("/_insights", {}),
 			("/api/resource/Insights Chart v3", {}),
 			("/api/v2/document/Insights Chart v3/orders-by-branch", {}),
 			("/api/method/insights.api.view.get_chart_data", {"chart": "orders-by-branch"}),
@@ -404,6 +413,8 @@ class InsightsTrialTest(unittest.TestCase):
 					self.harness.request(user, path, form, "GET")
 		for path, form in entries:
 			self.harness.request(NORTH, path, form, "GET")
+		# An unrelated page starting with "insights" is not an Insights page.
+		self.harness.request("Guest", "/insights-note", {}, "GET")
 		self.assertFalse(self.harness.method_allowed(SOUTH, GET_COLUMNS, {"data_source": "Site DB"}))
 		with self.refused():
 			self.harness.save("Insights Chart v3", {"name": "c2", "visibility": "Everyone"}, SOUTH)
@@ -416,9 +427,102 @@ class InsightsTrialTest(unittest.TestCase):
 		self.assertTrue(access_hooks.has_permission(chart, "read", NORTH))
 		self.assertIsNone(access_hooks.query_conditions(NORTH, "Insights Chart v3"))
 
-	def test_c_saved_sql_is_checked_again_when_it_runs(self) -> None:
+	def test_b_read_calls_on_insights_records_pass(self) -> None:
+		records = self.harness.site.records
+		records[("Insights Data Source v3", "Site DB")] = {"name": "Site DB", "is_site_db": 1}
+		records[("Insights Chart v3", "orders-by-branch")] = {"name": "orders-by-branch", "visibility": "Everyone"}
+		reads = [
+			("/api/method/frappe.client.get", {"doctype": "Insights Data Source v3", "name": "Site DB"}),
+			("/api/method/frappe.client.get", {"doctype": "Insights Chart v3", "name": "orders-by-branch"}),
+			("/api/method/insights.api.get_doc", {"doctype": "Insights Data Source v3", "name": "Site DB"}),
+			("/api/method/frappe.client.get_list", {"doctype": "Insights Data Source v3"}),
+			("/api/method/frappe.client.get_list", {"doctype": "Insights Alert"}),
+			("/api/method/frappe.client.get_value", {"doctype": "Insights Data Source v3", "fieldname": "status"}),
+			("/api/method/frappe.client.get_count", {"doctype": "Insights Alert"}),
+			("/api/resource/Insights Data Source v3/Site DB", {}),
+		]
+		for path, form in reads:
+			with self.subTest(path=path, form=form):
+				self.harness.request(NORTH, path, form, "GET")
+		self.assertTrue(self.harness.method_allowed(NORTH, GET, {"doctype": "Insights Data Source v3", "name": "Site DB"}))
+		self.assertTrue(self.harness.method_allowed(NORTH, GET_VALUE, {"doctype": "Insights Chart v3"}))
+		self.assertTrue(self.harness.method_allowed(NORTH, GET_COUNT, {"doctype": "Insights Query v3"}))
+		self.assertFalse(self.harness.method_allowed(NORTH, GET, {"doctype": "User", "name": NORTH}))
+		self.assertFalse(self.harness.method_allowed(NORTH, GET, {"doctype": "Insights Chart v3", "parent": "User"}))
+
+	def test_a_connection_test_with_untyped_data_source_dict_is_refused(self) -> None:
+		payloads = (
+			{"database_type": "PostgreSQL", "host": "db.other-tenant.example.test", "port": 5432},
+			{"name": "Site DB", "is_site_db": 1, "database_type": "SQLite", "database_name": "other"},
+			{"name": "Site DB", "is_site_db": 1},
+		)
+		endpoints = (
+			"/api/method/insights.api.data_sources.test_connection",
+			"/api/v2/method/insights.api.data_sources.test_connection",
+			"/api/method/insights.api.data_sources.create_data_source",
+		)
+		for path in endpoints:
+			for source in payloads:
+				for raw_form in (True, False):
+					with self.subTest(path=path, source=source, raw_form=raw_form), self.refused():
+						self.harness.request(NORTH, path, {"data_source": source}, "POST", raw_form=raw_form)
+
+	def test_c_saved_invalid_records_can_be_deleted_or_fixed_by_a_member(self) -> None:
+		builder_op = {"type": "source", "table": {"type": "table", "data_source": "Site DB", "table_name": "tabSales Order"}}
 		records = self.harness.site.records
 		records[("Insights Query v3", "old-sql")] = dict(NATIVE, name="old-sql")
+		records[("Insights Query v3", "clean-q")] = {"name": "clean-q", "operations": json.dumps([builder_op])}
+		records[("Insights Chart v3", "old-chart")] = {"name": "old-chart", "query": "old-sql", "run_as_owner": 1}
+		records[("Insights Dashboard v3", "old-board")] = {"name": "old-board", "visibility": "Public"}
+		records[("Insights Alert", "old-alert")] = {"name": "old-alert", "disabled": 0}
+		records[("Insights Data Source v3", "warehouse")] = {"name": "warehouse", "host": "db.example.test"}
+		# Membership is still checked on delete and write.
+		for user in (OUTSIDER, "Guest"):
+			with self.subTest(user=user), self.refused():
+				self.harness.request(user, "/api/resource/Insights Query v3/old-sql", {}, "DELETE")
+			with self.subTest(user=user), self.refused():
+				self.harness.request(user, "/api/method/frappe.client.delete", {"doctype": "Insights Alert", "name": "old-alert"})
+		# DELETE on a document method URL, or a spoofed `cmd=frappe.client.delete`, is not a deletion.
+		with self.refused():
+			self.harness.request(NORTH, "/api/v2/document/Insights Query v3/old-sql/method/execute", {}, "DELETE")
+		with self.refused():
+			self.harness.request(NORTH, "/api/v2/document/Insights Query v3/old-sql/method/execute",
+				{"cmd": "frappe.client.delete", "doctype": "Insights Query v3"})
+		# Partial writes that leave invalid fields or references on the merged document are refused.
+		for path, form, method in (
+			("/api/resource/Insights Query v3/old-sql", {"title": "Renamed"}, "PUT"),
+			("/api/method/frappe.client.save", {"doc": {"doctype": "Insights Query v3", "name": "old-sql", "title": "Renamed"}}, "POST"),
+			("/api/method/frappe.client.set_value", {"doctype": "Insights Query v3", "name": "old-sql", "fieldname": "title", "value": "Renamed"}, "POST"),
+			("/api/resource/Insights Chart v3/old-chart", {"run_as_owner": 0}, "PUT"),
+			("/api/method/frappe.client.set_value", {"doctype": "Insights Chart v3", "name": "old-chart", "fieldname": "run_as_owner", "value": 1}, "POST"),
+		):
+			with self.subTest(path=path, form=form), self.refused():
+				self.harness.request(NORTH, path, form, method)
+		# Writes whose merged document passes the rules fix the saved record.
+		fixed_query = {"is_native_query": 0, "operations": [builder_op]}
+		self.harness.request(NORTH, "/api/resource/Insights Query v3/old-sql", fixed_query, "PUT")
+		self.harness.request(NORTH, "/api/method/frappe.client.save",
+			{"doc": {"doctype": "Insights Query v3", "name": "old-sql", **fixed_query}}, "POST")
+		self.harness.request(NORTH, "/api/method/frappe.client.save",
+			{"doc": {"doctype": "Insights Chart v3", "name": "old-chart", "run_as_owner": 0, "query": "clean-q"}}, "POST")
+		self.harness.request(NORTH, "/api/v2/document/Insights Dashboard v3/old-board", {"visibility": "Private"}, "PATCH")
+		# Deletions of old SQL queries, alerts and external sources pass for an active member.
+		for path, form, method in (
+			("/api/resource/Insights Query v3/old-sql", {}, "DELETE"),
+			("/api/v2/document/Insights Alert/old-alert", {}, "DELETE"),
+			("/api/resource/Insights Data Source v3/warehouse", {}, "DELETE"),
+			("/api/method/frappe.client.delete", {"doctype": "Insights Query v3", "name": "old-sql"}, "POST"),
+			("/api/method/frappe.client.delete", {"doctype": "Insights Alert", "name": "old-alert"}, "POST"),
+			("/api/method/frappe.client.delete", {"doctype": "Insights Data Source v3", "name": "warehouse"}, "POST"),
+		):
+			with self.subTest(path=path, form=form, method=method):
+				self.harness.request(NORTH, path, form, method)
+
+	def test_c_saved_sql_is_checked_again_when_it_runs(self) -> None:
+		builder_ops = json.dumps([{"type": "source", "table": {"type": "table", "data_source": "Site DB", "table_name": "tabSales Order"}}])
+		records = self.harness.site.records
+		records[("Insights Query v3", "old-sql")] = dict(NATIVE, name="old-sql")
+		records[("Insights Query v3", "clean-q")] = {"name": "clean-q", "is_native_query": 0, "operations": builder_ops}
 		records[("Insights Query v3", "on-old")] = {"name": "on-old", "operations": json.dumps([
 			{"type": "source", "table": {"type": "query", "query_name": "old-sql"}}])}
 		records[("Insights Chart v3", "old-chart")] = {"name": "old-chart", "query": "old-sql", "run_as_owner": 1}
@@ -430,15 +534,21 @@ class InsightsTrialTest(unittest.TestCase):
 			("/api/v2/document/Insights Query v3/old-sql/method/execute", {}),
 			("/api/method/run_doc_method", {"docs": {"doctype": "Insights Query v3", "name": "on-old"}}),
 			("/api/method/insights.api.view.get_chart_data", {"chart": "old-chart"}),
+			("/api/method/insights.api.view.get_chart_data", {"chart": "old-chart", "cmd": "frappe.ping"}),
 		):
 			with self.subTest(path=path, form=form), self.refused():
 				self.harness.request(NORTH, path, form)
-		# After every migration the old content is closed: no owner rights, no public board, no alert.
+		# After every migration the old content is closed: SQL query, owner rights, public board, alert and source.
 		self.adapter.apply_settings()
-		self.assertEqual((records[("Insights Chart v3", "old-chart")]["run_as_owner"],
+		self.assertEqual((
+			records[("Insights Query v3", "old-sql")]["is_native_query"],
+			records[("Insights Query v3", "old-sql")]["operations"],
+			records[("Insights Query v3", "clean-q")]["operations"],
+			records[("Insights Chart v3", "old-chart")]["run_as_owner"],
 			records[("Insights Dashboard v3", "old-board")]["visibility"],
 			records[("Insights Alert", "old-alert")]["disabled"],
-			records[("Insights Data Source v3", "warehouse")]["status"]), (0, "Private", 1, "Inactive"))
+			records[("Insights Data Source v3", "warehouse")]["status"]),
+			(0, "[]", builder_ops, 0, "Private", 1, "Inactive"))
 
 	def test_c_only_listed_operation_types_run_on_the_pinned_version(self) -> None:
 		for kind in ("sql", "sql_column", "code", "python", "raw", "Source", None):
@@ -447,10 +557,11 @@ class InsightsTrialTest(unittest.TestCase):
 				self.harness.save("Insights Query v3", query)
 		for kind in ("source", "filter", "summarize", "order_by", "limit", "pivot_wider"):
 			self.harness.save("Insights Query v3", {"operations": [{"type": kind}]})
-		# Another Insights version is closed: its operations and paths are not reviewed.
+		# Another Insights version is closed: its operations, page and paths are not reviewed.
 		sys.modules["insights"].__version__ = "3.53.0"
-		with self.refused():
-			self.harness.request(NORTH, "/api/method/insights.api.view.get_chart_data", {"chart": "x"}, "GET")
+		for path, form in (("/insights", {}), ("/api/method/insights.api.view.get_chart_data", {"chart": "x"})):
+			with self.subTest(path=path), self.refused():
+				self.harness.request(NORTH, path, form, "GET")
 		self.assertFalse(self.harness.method_allowed(NORTH, GET_COLUMNS, {"data_source": "Site DB"}))
 
 	def access_hooks(self):

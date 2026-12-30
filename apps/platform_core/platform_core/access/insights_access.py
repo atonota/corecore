@@ -63,7 +63,13 @@ CONNECTION_FIELDS = (
 	"enable_stored_procedure_execution",
 )
 EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
+PAGE_ROOTS = ("insights", "_insights")
 RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/", "/api/v2/method/")
+DELETE_METHODS = frozenset({"frappe.client.delete", "frappe.desk.reportview.delete_items"})
+SAVE_METHODS = frozenset({"frappe.client.save", "frappe.desk.form.save.savedocs"})
+CLOSED_SOURCE_METHODS = frozenset(
+	{"insights.api.data_sources.test_connection", "insights.api.data_sources.create_data_source"}
+)
 # Operation types of Insights v3.52.2 that run written SQL or Python on the connection.
 SQL_OPERATIONS = frozenset({"sql", "sql_column", "code"})
 # The operation types of v3.52.2 (`ibis_utils.IbisQueryBuilder.perform_operation`) that run no written
@@ -75,7 +81,10 @@ OPERATIONS = frozenset(
 CHART, DASHBOARD, QUERY = "Insights Chart v3", "Insights Dashboard v3", "Insights Query v3"
 SOURCE, ALERT = "Insights Data Source v3", "Insights Alert"
 # Request fields that name a saved Insights record, and its document type.
-REFERENCE_FIELDS = {"query": QUERY, "query_name": QUERY, "chart": CHART, "chart_name": CHART, "dashboard": DASHBOARD}
+REFERENCE_FIELDS = {
+	"query": QUERY, "query_name": QUERY, "chart": CHART, "chart_name": CHART,
+	"dashboard": DASHBOARD, "dashboard_name": DASHBOARD,
+}
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH"})
 # At most this many saved records are checked for one request; more is refused, not skipped.
 MAX_REFERENCES = 50
@@ -308,13 +317,23 @@ def _target_name(request, command) -> str:
 
 
 def is_insights_request(path: str, form: dict) -> bool:
-	"""True for an Insights method or record, or a call that names any Insights type."""
+	"""True for the Insights page, an Insights method or record, or a call that names any Insights type."""
 	path = path or ""
+	page = path.strip("/")
+	if any(page == root or page.startswith(root + "/") for root in PAGE_ROOTS):
+		return True
 	for prefix in RECORD_PREFIXES:
 		if path.startswith(prefix) and is_insights_doctype(path[len(prefix) :].partition("/")[0]):
 			return True
-	target = _target_name(frappe.local.request, form.get("cmd"))
-	names = [name for name in (target, form.get("cmd")) if isinstance(name, str)]
+	names = [
+		name
+		for name in (
+			_target_name(frappe.local.request, None),
+			_target_name(frappe.local.request, form.get("cmd")),
+			form.get("cmd"),
+		)
+		if isinstance(name, str) and name
+	]
 	if any(name.startswith(INSIGHTS_APP + ".") for name in names):
 		return True
 	doctypes = form_doctypes(form)
@@ -358,8 +377,42 @@ def _record_path(path: str) -> tuple[str, str]:
 	return "", ""
 
 
+def _record_entry_path(path: str) -> tuple[str, str]:
+	"""The document type and record name of a record CRUD path, excluding `/method/` subpaths."""
+	for prefix in RECORD_PREFIXES[:3]:
+		if path.startswith(prefix):
+			doctype, _slash, rest = path[len(prefix) :].partition("/")
+			trimmed = rest.strip("/")
+			if "/" not in trimmed:
+				return doctype, trimmed
+	return "", ""
+
+
+def _effective_target(request, path: str, form: dict) -> str:
+	"""The method Frappe actually dispatches: `/api/` routes ignore `cmd`; root requests use `cmd`."""
+	command = form.get("cmd")
+	if path.startswith("/api/"):
+		route = _target_name(request, None)
+		if isinstance(command, str) and command and _target_name(request, command) != route:
+			return ""
+		return route
+	return _target_name(request, command)
+
+
+def _is_delete_request(path: str, method: str, target: str, form: dict) -> bool:
+	if (REFERENCE_FIELDS.keys() | set(DOCUMENT_FIELDS)) & form.keys() or carries_sql(form):
+		return False
+	doctype, name = _record_entry_path(path)
+	if method == "DELETE" and is_insights_doctype(doctype) and bool(name) and not form.get("cmd"):
+		return True
+	if target not in DELETE_METHODS or not is_insights_doctype(form.get("doctype")):
+		return False
+	doctypes = form_doctypes(form)
+	return bool(doctypes) and all(is_insights_doctype(kind) for kind in doctypes)
+
+
 def _documents(node, depth: int = 0):
-	"""Every dict of a request form, the nested ones too."""
+	"""Every dict inside `node`, the nested ones too."""
 	node = _parsed(node)
 	if depth > 40:
 		return
@@ -372,6 +425,12 @@ def _documents(node, depth: int = 0):
 			yield from _documents(child, depth + 1)
 
 
+def _form_documents(form: dict):
+	"""Every dict in `doc`, `docs`, `document` and nested payloads of `form`, not `form` itself."""
+	for field in form.values():
+		yield from _documents(field)
+
+
 def _saved(doctype: str, name: str) -> dict:
 	if not name or not frappe.db.exists(doctype, name):
 		return {}
@@ -380,23 +439,68 @@ def _saved(doctype: str, name: str) -> dict:
 		"is_site_db", *SQL_FLAGS, *CONNECTION_FIELDS)}
 
 
-def check_request_documents(path: str, method: str, form: dict) -> None:
+def _set_value_changes(form: dict) -> dict:
+	fieldname = _parsed(form.get("fieldname"))
+	if isinstance(fieldname, dict):
+		return fieldname
+	if isinstance(fieldname, str) and fieldname:
+		return {fieldname: _parsed(form.get("value"))}
+	return {}
+
+
+def _merged_record(doctype: str, name: object, changes: dict, merge_saved: bool = True) -> tuple[str, dict]:
+	record_name = name if isinstance(name, str) else ""
+	stored = _saved(doctype, record_name) if merge_saved and record_name else {}
+	return record_name, {**stored, **changes, "doctype": doctype, "name": record_name or changes.get("name")}
+
+
+def check_request_documents(path: str, method: str, target: str, form: dict) -> dict[tuple[str, str], dict]:
 	"""Every Insights document a request carries passes the same check as its save, saved or not."""
-	doctype, name = _record_path(path)
-	if is_insights_doctype(doctype) and method in WRITE_METHODS:
-		# A record write: the stored record with the request's changes.
-		_validate(doctype, {**_saved(doctype, name), **form, "name": name or form.get("name")})
-	for document in _documents(form):
+	if target in CLOSED_SOURCE_METHODS or (target == "frappe.client.rename_doc" and form.get("doctype") == SOURCE):
+		validate_data_source({})
+	written: dict[tuple[str, str], dict] = {}
+	entry_doctype, entry_name = _record_entry_path(path)
+	if is_insights_doctype(entry_doctype) and method in WRITE_METHODS:
+		# A record write: the stored record merged with the request's changes.
+		record_name, merged = _merged_record(entry_doctype, entry_name, form, merge_saved=bool(entry_name))
+		_validate(entry_doctype, merged)
+		if record_name:
+			written[(entry_doctype, record_name)] = merged
+	if target == "frappe.client.set_value" and is_insights_doctype(form.get("doctype")):
+		record_name, merged = _merged_record(form["doctype"], form.get("name"), _set_value_changes(form))
+		_validate(form["doctype"], merged)
+		if record_name:
+			written[(form["doctype"], record_name)] = merged
+	if target in SAVE_METHODS:
+		doc = _parsed(form.get("doc"))
+		if isinstance(doc, dict) and is_insights_doctype(doc.get("doctype")):
+			record_name, merged = _merged_record(doc["doctype"], doc.get("name"), doc)
+			_validate(doc["doctype"], merged)
+			if record_name:
+				written[(doc["doctype"], record_name)] = merged
+	for node in (form, *_form_documents(form)):
+		if node.get("data_source") not in (None, SITE_DB):
+			validate_data_source({})
+	for document in _form_documents(form):
 		if _truthy(document.get("run_as_owner")) or document.get("visibility") == "Public":
 			validate_chart(document)
-		if is_insights_doctype(document.get("doctype")):
-			_validate(document["doctype"], document)
+		if any(_truthy(document.get(field)) for field in CONNECTION_FIELDS):
+			validate_data_source(document)
+		doctype = document.get("doctype")
+		if is_insights_doctype(doctype) and (doctype, document.get("name")) not in written:
+			_validate(doctype, document)
+	return written
 
 
-def check_saved_references(path: str, form: dict) -> None:
+def check_saved_references(path: str, form: dict, written: dict[tuple[str, str], dict]) -> None:
 	"""The saved records a request runs are checked again: content saved before this check, too."""
-	pending = [_record_path(path), (form.get("dt"), form.get("dn")), (form.get("doctype"), form.get("name"))]
-	for document in _documents(form):
+	pending = [
+		_record_path(path),
+		(form.get("dt"), form.get("dn")),
+		(form.get("doctype"), form.get("name")),
+		*((kind, form.get(key)) for key, kind in REFERENCE_FIELDS.items()),
+	]
+	for document in _form_documents(form):
 		pending.append((document.get("doctype"), document.get("name")))
 		pending += [(kind, document.get(key)) for key, kind in REFERENCE_FIELDS.items()]
 	seen = set()
@@ -407,12 +511,15 @@ def check_saved_references(path: str, form: dict) -> None:
 		seen.add((doctype, name))
 		if len(seen) > MAX_REFERENCES:
 			refuse_sql()
-		saved = _saved(doctype, name)
-		if not saved:
-			continue
-		_validate(doctype, saved)
+		if (doctype, name) in written:
+			current = written[(doctype, name)]
+		else:
+			current = _saved(doctype, name)
+			if not current:
+				continue
+			_validate(doctype, current)
 		# A chart runs its query, and a query runs the queries its operations read.
-		pending += [(kind, nested.get(key)) for nested in _documents(saved) for key, kind in REFERENCE_FIELDS.items()]
+		pending += [(kind, nested.get(key)) for nested in _documents(current) for key, kind in REFERENCE_FIELDS.items()]
 
 
 def guard_request() -> None:
@@ -431,16 +538,32 @@ def guard_request() -> None:
 	_refuse_closed_member()
 	if not version_supported():
 		frappe.throw(_("This Insights version is not available on this site.", context=CONTEXT), frappe.PermissionError)
+	method = getattr(request, "method", "GET")
+	targets = {_target_name(request, None), _target_name(request, form.get("cmd"))}
+	if targets & CLOSED_SOURCE_METHODS:
+		validate_data_source({})
+	target = _effective_target(request, path, form)
+	if _is_delete_request(path, method, target, form):
+		return
 	if carries_sql(form):
 		refuse_sql()
-	check_request_documents(path, getattr(request, "method", "GET"), form)
-	check_saved_references(path, form)
+	written = check_request_documents(path, method, target, form)
+	check_saved_references(path, form, written)
+
+
+def _query_carries_sql(doc) -> bool:
+	return carries_sql({"operations": doc.get("operations"), **{flag: doc.get(flag) for flag in SQL_FLAGS}})
+
+
+def _source_allowed(doc) -> bool:
+	connected = any(_truthy(doc.get(field)) for field in CONNECTION_FIELDS)
+	return doc.get("name") == SITE_DB and _truthy(doc.get("is_site_db")) and not connected
 
 
 def validate_query(doc, method=None) -> None:
 	"""`Insights Query v3` validate: a saved query never holds written SQL or a script."""
 	_refuse_closed_member()
-	if carries_sql({"operations": doc.get("operations"), **{flag: doc.get(flag) for flag in SQL_FLAGS}}):
+	if _query_carries_sql(doc):
 		refuse_sql()
 
 
@@ -466,8 +589,7 @@ def validate_dashboard(doc, method=None) -> None:
 def validate_data_source(doc, method=None) -> None:
 	"""`Insights Data Source v3` validate: only the site database, where Corecore permissions apply."""
 	_refuse_closed_member()
-	connected = any(_truthy(doc.get(field)) for field in CONNECTION_FIELDS)
-	if doc.get("name") != SITE_DB or not _truthy(doc.get("is_site_db")) or connected:
+	if not _source_allowed(doc):
 		frappe.throw(
 			_("Only the site database can be an Insights data source.", context=CONTEXT), frappe.PermissionError
 		)
@@ -522,27 +644,22 @@ def method_allowed(target) -> bool:
 
 
 def close_saved_content() -> None:
-	"""Content saved before these checks is closed. A query with SQL is refused when it runs."""
+	"""Content saved before these checks is closed after install and every migration."""
 	closing = {
+		QUERY: lambda doc: {"is_native_query": 0, "is_script_query": 0, "operations": "[]"}
+		if _query_carries_sql(doc) else None,
 		CHART: lambda doc: {"run_as_owner": 0, "visibility": "Private"}
 		if _truthy(doc.get("run_as_owner")) or doc.get("visibility") == "Public" else None,
 		DASHBOARD: lambda doc: {"visibility": "Private"} if doc.get("visibility") == "Public" else None,
 		ALERT: lambda doc: None if _truthy(doc.get("disabled")) else {"disabled": 1},
-		SOURCE: lambda doc: None if _allowed(validate_data_source, doc) else {"status": "Inactive"},
+		SOURCE: lambda doc: None if _source_allowed(doc) else {"status": "Inactive"},
 	}
 	for doctype, change in closing.items():
+		# list-limit: migration must close every saved record; a limit would leave some open.
 		for name in frappe.get_all(doctype, pluck="name"):
-			values = change(frappe.get_doc(doctype, name))
-			if values:
-				frappe.db.set_value(doctype, name, values, update_modified=False)
-
-
-def _allowed(validator, doc) -> bool:
-	try:
-		validator(doc)
-	except frappe.PermissionError:
-		return False
-	return True
+			changes = change(frappe.get_doc(doctype, name))
+			if changes:
+				frappe.db.set_value(doctype, name, changes, update_modified=False)
 
 
 def apply_settings(app_name: str | None = None) -> None:
