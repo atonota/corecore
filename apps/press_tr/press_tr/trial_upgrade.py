@@ -26,12 +26,7 @@ period of an archived site is free again. When Press refuses the move, the perio
 Press's own ``can_change_plan`` cannot see the period, so a paid move calls Press with
 ``ignore_card_setup=True``.
 
-Sites that moved before the ``site`` field existed left their period empty. Such a site of the
-team on the same plan, with no current period, used the free period that Press's last "Site Plan
-Change" to this plan could see: the newest free period created before that move. A period created
-after the move is not counted, because the site cannot have used it. When the move time is
-unknown, the period stays free. Both rules favour the customer: a team that paid after the move
-is never asked to pay again.
+A period without a site name is free, and in case of doubt the decision favours the paying customer.
 """
 
 import frappe
@@ -41,8 +36,6 @@ from press_tr import entitlement, iyzico, plans
 CHECKOUT_METHOD = "billing.start_plan_checkout"
 RESPONSE_KEY = "card_required"
 ARCHIVED = "Archived"
-# Press writes one record of this DocType in each Site.change_plan.
-PLAN_CHANGE_DOCTYPE = "Site Plan Change"
 
 
 def is_trial_plan(plan) -> bool:
@@ -87,34 +80,8 @@ def holds_period(owner, site_name) -> bool:
 	return owner not in (None, "", site_name) and not is_archived(owner)
 
 
-def moved_at(site_name, plan):
-	"""The time of Press's last "Site Plan Change" of the site to the plan, or None."""
-	rows = frappe.get_all(
-		PLAN_CHANGE_DOCTYPE,
-		filters={"site": site_name, "to_plan": plan},
-		fields=["creation"],
-		order_by="creation desc",
-		limit=1,
-	)
-	return rows[0].get("creation") if rows else None
-
-
-def legacy_sites(site, plan, recorded) -> list[str]:
-	"""Not archived sites of the teams on the plan that no current period records."""
-	names = []
-	for team in billing_teams(site.team):
-		# list-limit: the sites of one team on one plan are few, Press caps them per team.
-		rows = frappe.get_all("Site", filters={"team": team, "plan": plan}, fields=["name", "status"])
-		names.extend(
-			row["name"]
-			for row in rows
-			if row.get("status") != ARCHIVED and row["name"] not in recorded and row["name"] != site.name
-		)
-	return names
-
-
 def free_periods(site, plan) -> list[str]:
-	"""The paid periods of the plan that cover today and that no other site holds."""
+	"""The paid periods of the plan that cover today and that no other active site holds."""
 	today = frappe.utils.getdate()
 	rows = []
 	for team in billing_teams(site.team):
@@ -130,12 +97,6 @@ def free_periods(site, plan) -> list[str]:
 	free = sorted(
 		(row for row in rows if not holds_period(row.get("site"), site.name)), key=lambda row: row["creation"]
 	)
-	recorded = {row.get("site") for row in rows if row.get("site")}
-	for other in legacy_sites(site, plan, recorded):
-		moved = moved_at(other, plan)
-		used = [row for row in free if moved is not None and row["creation"] <= moved]
-		if used:
-			free.remove(used[-1])
 	return [row["name"] for row in free]
 
 

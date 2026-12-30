@@ -740,70 +740,88 @@ class TrialSiteUsesItsOwnPeriod(PaddleCase):
 		self.assertEqual(later.plan, PLAN)
 
 	def test_every_trial_move_records_its_period(self):
-		"""Card, operator and period moves; a deleted card, an archived site and an old site."""
+		"""Card, operator and period moves; a deleted card, an archived site and an ended period."""
 		cards = importlib.import_module("press_tr.iyzico").STORED_CARD_DOCTYPE
+		records = self.fake.records
+
+		def save_move(site, plan):
+			records["Site"][site.name]["plan"] = plan
+			records["Site Plan Change"][f"spc-{site.name}"] = {
+				"site": site.name,
+				"to_plan": plan,
+				"creation": NOW + timedelta(days=1),
+			}
+
+		class RecordingPress(PressTrialSite):
+			def change_plan(self, plan, ignore_card_setup=False):
+				super().change_plan(plan, ignore_card_setup=ignore_card_setup)
+				save_move(self, plan)
 
 		class CardPress(PressTrialSite):
 			# Press skips its card check for a system user and for a team with a card.
 			def change_plan(self, plan, ignore_card_setup=False):
 				self.plan = plan
+				save_move(self, plan)
 
-		before, after = NOW - timedelta(days=1), NOW + timedelta(days=1)
-		# path of site-a, paid period, then, old site-c moved at, site-a moves, site-b moves, period
+		before, end, ended = NOW - timedelta(days=1), NOW_DAY + timedelta(days=30), NOW_DAY - timedelta(days=1)
+		# path of site-a, periods, then, site-b moves without card, period holders
 		table = [
-			("card", True, "delete card", None, True, False, "site-a"),
-			("operator", True, None, None, True, False, "site-a"),
-			("period", True, None, None, True, False, "site-a"),
-			("card", False, None, None, True, False, None),
-			("operator", False, None, None, True, False, None),
-			("card", True, "archive", None, True, True, "site-b"),
-			("period", True, "archive", None, True, True, "site-b"),
-			# site-c moved before this PR after the payment, so it used the period.
-			(None, True, None, after, None, False, None),
-			# The team paid after site-c moved. It is not asked to pay again.
-			(None, True, None, before, None, True, "site-b"),
-			# Press's move record is missing: the period stays free for the customer.
-			(None, True, None, "unknown", None, True, "site-b"),
+			("card", ("p-1",), "delete card", False, ["site-a"]),
+			("operator", ("p-1",), None, False, ["site-a"]),
+			("period", ("p-1",), None, False, ["site-a"]),
+			("card", (), None, False, []),
+			("operator", (), None, False, []),
+			("card", ("p-1",), "archive", True, ["site-b"]),
+			("period", ("p-1",), "archive", True, ["site-b"]),
+			# (a) site-a took p-1 and p-1 ended, p-2 is valid and empty: site-b moves and takes p-2.
+			("period", ("p-2", "p-1"), "end p-1", True, ["site-b", "site-a"]),
+			# (b) site-a took p-1, operator moved site-c with no period, site-a was archived: site-b moves.
+			("period", ("p-1",), "operator site-c then archive", True, ["site-b"]),
+			# (c) p-1 is written to active site-a: site-b cannot move without a card.
+			(None, ("p-1",), "held by active site-a", False, ["site-a"]),
 		]
-		for path, paid, then, old_move, a_moves, b_moves, holder in table:
-			with self.subTest(path=path, paid=paid, then=then, old_move=old_move):
-				self.fake.records.update({"Site": {}, PERIOD: {}, cards: {}, "Site Plan Change": {}})
-				if paid:
-					end = NOW_DAY + timedelta(days=30)
-					self.fake.records[PERIOD]["p-1"] = {
+		for path, period_names, then, b_moves, holders in table:
+			with self.subTest(path=path, periods=period_names, then=then):
+				records.update({"Site": {}, PERIOD: {}, cards: {}, "Site Plan Change": {}})
+				for name in period_names:
+					records[PERIOD][name] = {
 						"team": "team-a",
 						"plan": PLAN,
 						"period_start": NOW_DAY,
 						"period_end": end,
-						"creation": NOW,
+						"creation": before if name == "p-1" else NOW,
 					}
-				first = self.site("site-a", press=PressTrialSite if path == "period" else CardPress)
+				first = self.site("site-a", press=RecordingPress if path == "period" else CardPress)
 				second = self.site("site-b")
-				if old_move:
-					self.site("site-c", plan=PLAN)
-					if old_move != "unknown":
-						self.fake.records["Site Plan Change"]["spc-1"] = {
-							"site": "site-c",
-							"to_plan": PLAN,
-							"creation": old_move,
-						}
 				if path:
 					if path == "card":
-						self.fake.records[cards]["card-1"] = {"team": "team-a"}
+						records[cards]["card-1"] = {"team": "team-a"}
 					roles = ["System Manager"] if path == "operator" else ["Press User"]
 					self.fake_frappe.get_roles = lambda user=None, roles=roles: roles
 					first.change_plan(PLAN)
-					self.assertEqual(first.plan == PLAN, a_moves)
-				self.fake.records[cards] = {}
+					self.assertEqual(first.plan, PLAN)
+				if then == "end p-1":
+					records[PERIOD]["p-1"].update(period_start=ended, period_end=ended)
+				elif then == "operator site-c then archive":
+					self.fake_frappe.get_roles = lambda user=None: ["System Manager"]
+					third = self.site("site-c", press=CardPress)
+					third.change_plan(PLAN)
+					records["Site"]["site-a"]["status"] = "Archived"
+				elif then == "archive":
+					records["Site"]["site-a"]["status"] = "Archived"
+				elif then == "held by active site-a":
+					records["Site"]["site-a"]["plan"] = PLAN
+					records[PERIOD]["p-1"]["site"] = "site-a"
+				records[cards] = {}
 				self.fake_frappe.get_roles = lambda user=None: ["Press User"]
-				if then == "archive":
-					self.fake.records["Site"]["site-a"]["status"] = "Archived"
 
 				answer = second.change_plan(PLAN)
 
 				self.assertEqual(second.plan == PLAN, b_moves)
 				self.assertEqual(bool(answer and answer.get("card_required")), not b_moves)
-				self.assertEqual(self.period_sites(), [holder] if paid else [])
+				self.assertEqual(self.period_sites(), holders)
+		for removed in ("PLAN_CHANGE_DOCTYPE", "moved_at", "legacy_sites"):
+			self.assertFalse(hasattr(self.trial_upgrade, removed), removed)
 
 
 class PaddleNotSetUp(PaddleCase):
