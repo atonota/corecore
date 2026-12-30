@@ -6,13 +6,18 @@ The rules live in `assistant_core_gate`. This module gives them the site:
 1. `declare` is an `ai_tools` entry. While the gate is open, it lends FAC's read tool to the core's
    MCP endpoint as `plt_fac_get_document`. Sign-in, the call allowance, the permission check and the
    "AI Action Log" row are then the same as for every other core tool.
-2. `guard_request` runs in `auth_hooks`. FAC's own HTTP entries (its MCP endpoint, its OAuth client
-   registration and its chat) answer 404 for every user, because their sign-in and log rules differ
-   from the core's. A FAC function named by any request value or by a method override, and every
-   record or method of a FAC DocType, is closed too. A document field whose DocType cannot be read
-   closes the request as well. Only Frappe's token method passes. The denial
-   of a known user is written to the "AI Action Log".
-3. `apply_settings` runs after FAC's install and after every migration. It switches off every FAC
+2. `record_closed` runs in the record hooks of `access.hooks` and `guard_document` in `doc_events`.
+   Reading, writing, creating and deleting a record of a FAC DocType is refused, whatever shape the
+   request has. Frappe skips `has_permission` for Administrator (frappe/permissions.py:108), so
+   `guard_document` closes the writes of Administrator in a web request too. Install, migration,
+   patches, Administrator's work outside a web request and the gate's own read call keep running.
+3. `guard_request` runs in `auth_hooks` as the first door. FAC's own HTTP entries (its MCP endpoint,
+   its OAuth client registration and its chat) answer 404 for every user, because their sign-in and
+   log rules differ from the core's. A FAC function named by any request value or by a method
+   override, and a request whose route or any value names a FAC DocType, is closed too. A method that
+   turns a document field into a record is closed when that field names no DocType. Only Frappe's
+   token method passes. The denial of a known user is written to the "AI Action Log".
+4. `apply_settings` runs after FAC's install and after every migration. It switches off every FAC
    tool outside `READ_TOOLS`, so the Python, SQL and write tools are closed before the gate opens.
 
 FAC's code is reached only by dotted path. The core does not require FAC. Without it, or without
@@ -27,6 +32,7 @@ from typing import Any
 import frappe
 from frappe import _
 
+from platform_core.access.assistant_core_records import GATE_RUN_FLAG, assistant_core_doctypes, record_closed
 from platform_core.ai import access
 from platform_core.ai import assistant_core_gate as gate_rules
 from platform_core.ai import fields as field_rules
@@ -40,9 +46,22 @@ REGISTRY_PATH = "frappe_assistant_core.core.tool_registry.get_tool_registry"
 PLUGIN_MANAGER_PATH = "frappe_assistant_core.utils.plugin_manager.get_plugin_manager"
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/", "/api/v2/doctype/")
-DOCTYPE_KEYS = ("doctype", "dt")
 DOCUMENT_KEYS = ("doc", "docs", "document")
 OAUTH_EXCHANGE_METHOD = "frappe.integrations.oauth2.get_token"
+# Frappe methods that turn a document field into a record. Each object must name its DocType there.
+RECORD_METHODS = frozenset(
+	{
+		"run_doc_method",
+		"runserverobj",
+		"frappe.handler.run_doc_method",
+		"frappe.client.insert",
+		"frappe.client.insert_many",
+		"frappe.client.save",
+		"frappe.client.submit",
+		"frappe.client.bulk_update",
+		"frappe.desk.form.save.savedocs",
+	}
+)
 # FAC pages and discovery documents, without the leading slash. The discovery documents name FAC's
 # own MCP endpoint.
 CLOSED_PAGES = (
@@ -75,11 +94,15 @@ class SiteAssistantCore:
 		return switches
 
 	def run(self, tool: str, arguments: dict[str, Any]) -> Any:
+		# The gate lends only `READ_TOOLS`, and the core checked the record before this call.
+		frappe.flags[GATE_RUN_FLAG] = True
 		try:
 			return frappe.get_attr(REGISTRY_PATH)().execute_tool(tool, arguments)
 		except (PermissionError, ValueError):
 			# FAC raises the built-in errors when its own tool settings or checks refuse the call.
 			raise gate_rules.GateDenied("upstream_refused") from None
+		finally:
+			frappe.flags[GATE_RUN_FLAG] = False
 
 
 def _enabled() -> bool:
@@ -161,28 +184,26 @@ def _json(text: str) -> Any:
 		return None
 
 
-def _values(form: dict) -> tuple[list[str], list[Any]]:
-	"""Every text of a request and every DocType its objects name. JSON text counts as its objects."""
-	texts, doctypes, pending = [], [], [form]
+def _texts(form: dict) -> list[str]:
+	"""Every text of a request, keys and values. JSON text counts as its objects too."""
+	texts, pending = [], [form]
 	while pending:
 		part = pending.pop()
 		if isinstance(part, str):
 			texts.append(part)
 			part = _json(part)
 		if isinstance(part, dict):
-			if "doctype" in part:
-				doctypes.append(part["doctype"])
+			pending.extend(part.keys())
 			pending.extend(part.values())
 		elif isinstance(part, (list, tuple)):
 			pending.extend(part)
-	return texts, doctypes
+	return texts
 
 
-def _doctype_app(doctype: Any) -> str | None:
-	if not isinstance(doctype, str) or not doctype:
-		return None
-	module = frappe.db.get_value("DocType", doctype, "module")
-	return (frappe.local.module_app or {}).get(frappe.scrub(module)) if module else None
+def guard_document(doc: Any, method: str | None = None) -> None:
+	"""`doc_events` entry: no write, submission, cancellation, rename or deletion of a FAC record."""
+	if record_closed(doc.doctype):
+		_refuse()
 
 
 def _resolved(held: Any) -> bool:
@@ -192,17 +213,13 @@ def _resolved(held: Any) -> bool:
 	return all(isinstance(document, dict) and isinstance(document.get("doctype"), str) for document in documents)
 
 
-def _named_doctypes(path: str, form: dict) -> list[Any]:
-	"""DocTypes a request reads, writes or runs a method of: the route, `doctype`, `dt` and every object."""
-	names = []
-	for prefix in RECORD_PREFIXES:
-		if path.startswith(prefix):
-			names.append(path[len(prefix) :].partition("/")[0])
+def _route_doctypes(path: str) -> list[str]:
+	"""DocTypes a route reads, writes or runs a method of."""
+	names = [path[len(prefix) :].partition("/")[0] for prefix in RECORD_PREFIXES if path.startswith(prefix)]
 	route = path.removeprefix(METHOD_PREFIXES[2])
 	if route != path and "/" in route.strip("/"):
 		names.append(route.partition("/")[0])
-	names.extend(form.get(key) for key in DOCTYPE_KEYS)
-	return names + _values(form)[1]
+	return names
 
 
 def _runs_assistant_core(text: str) -> bool:
@@ -219,13 +236,18 @@ def is_assistant_core_request(path: str, form: dict) -> bool:
 	# Frappe's v1 API ends the method name at its first slash. v2 routes name a DocType before it.
 	methods = [path[len(prefix) :].partition("/")[0] for prefix in METHOD_PREFIXES[:2] if path.startswith(prefix)]
 	methods += [path[len(METHOD_PREFIXES[2]) :]] if path.startswith(METHOD_PREFIXES[2]) else []
+	texts = _texts(form)
 	# Some Frappe methods run the method that one of their values names, so every value counts.
-	if any(_runs_assistant_core(text) for text in [*methods, *_values(form)[0]]):
+	if any(_runs_assistant_core(text) for text in [*methods, *texts]):
 		return True
-	# A document field that names no DocType may hold a FAC record, so the request is closed.
-	if not all(_resolved(form[key]) for key in DOCUMENT_KEYS if key in form):
+	# Any text may name the DocType a method works on, such as `document_type` of a Bulk Update.
+	fac_doctypes = assistant_core_doctypes()
+	if any(name in fac_doctypes for name in [*_route_doctypes(path), *texts]):
 		return True
-	return any(_doctype_app(doctype) == gate_rules.FAC_APP for doctype in _named_doctypes(path, form))
+	# A record method gets a document field that names no DocType. The request is closed.
+	if {*methods, form.get("cmd")}.isdisjoint(RECORD_METHODS):
+		return False
+	return not all(_resolved(form[key]) for key in DOCUMENT_KEYS if key in form)
 
 
 def guard_request() -> None:
@@ -233,8 +255,11 @@ def guard_request() -> None:
 	request = getattr(frappe.local, "request", None)
 	if request is None or not _installed():
 		return
-	if not is_assistant_core_request(getattr(request, "path", "") or "", frappe.form_dict):
-		return
+	if is_assistant_core_request(getattr(request, "path", "") or "", frappe.form_dict):
+		_refuse()
+
+
+def _refuse() -> None:
 	if access.principal() != access.GUEST:
 		access.record_denial("auth", "assistant_core_endpoint_closed")
 	frappe.throw(_("The page or record was not found.", context="platform_core.access"), frappe.DoesNotExistError)

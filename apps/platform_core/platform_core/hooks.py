@@ -584,6 +584,7 @@ doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
+	# CC-P400: no record of Frappe Assistant Core is written or deleted outside install and migration.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
 		"before_insert": [
@@ -592,6 +593,7 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -606,17 +608,20 @@ doc_events = {
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"before_update_after_submit": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
 		"before_rename": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -630,6 +635,7 @@ doc_events = {
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.

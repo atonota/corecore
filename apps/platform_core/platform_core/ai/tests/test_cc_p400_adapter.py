@@ -6,6 +6,7 @@ apps, the request, the method overrides and the DocType modules. FAC is not inst
 """
 
 import json
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
@@ -13,6 +14,9 @@ from unittest.mock import MagicMock, patch
 import frappe
 
 from platform_core import hooks
+from platform_core.access import assistant_core_records as records
+from platform_core.access import engine
+from platform_core.access import hooks as access_hooks
 from platform_core.ai import assistant_core_adapter as adapter
 from platform_core.ai import assistant_core_gate as gate_rules
 
@@ -28,12 +32,21 @@ def site_frappe(installed=(FAC,), conf=None):
 	site.get_installed_apps.return_value = list(installed)
 	site.conf = dict(conf or {})
 	site.override_whitelisted_method.side_effect = lambda method: OVERRIDES.get(method, method)
-	site.db.get_value.side_effect = lambda _doctype, name, _field: {FAC_DOCTYPE: "FAC Admin", "Note": "Desk"}.get(name)
-	site.local.module_app = {"fac_admin": FAC, "desk": "frappe"}
-	site.scrub = frappe.scrub
+	site.get_module_list.side_effect = lambda app: ["FAC Admin"] if app == FAC else ["Desk"]
+	# FAC's only module holds one DocType on this made-up site.
+	site.get_all.side_effect = lambda doctype, **query: [FAC_DOCTYPE] if query["filters"]["module"][1] == ["FAC Admin"] else []
+	site.flags = frappe._dict()
+	site.session.user = "user@example.test"
 	site.DoesNotExistError = frappe.DoesNotExistError
 	site.throw.side_effect = frappe.DoesNotExistError
 	return site
+
+
+@contextmanager
+def on_site(site):
+	"""The adapter and the record rule see the same made-up site."""
+	with patch.object(adapter, "frappe", site), patch.object(records, "frappe", site):
+		yield site
 
 
 class GuardTests(TestCase):
@@ -41,7 +54,7 @@ class GuardTests(TestCase):
 		site = site_frappe(installed)
 		site.local.request = SimpleNamespace(path=path)
 		site.form_dict = frappe._dict(form or {})
-		with patch.object(adapter, "frappe", site), patch.object(adapter, "access") as access:
+		with on_site(site), patch.object(adapter, "access") as access:
 			self.access = access
 			access.principal.return_value = "user"
 			access.GUEST = "Guest"
@@ -104,6 +117,27 @@ class GuardTests(TestCase):
 					else:
 						self.check(prefix + method, form).record_denial.assert_not_called()
 
+	def test_closed_and_passing_requests_share_one_table(self):
+		bulk = json.dumps({"doctype": "Bulk Update", "document_type": FAC_DOCTYPE, "field": "enabled", "update_value": "1"})
+		filters = json.dumps({"company": "A", "from_date": "2026-01-01"})
+		for closed, path, form in (
+			(True, "/api/method/run_doc_method", {"method": "bulk_update", "docs": bulk}),
+			(True, "/", {"cmd": "run_doc_method", "method": "bulk_update", "docs": bulk}),
+			(True, "/api/method/frappe.desk.doctype.tag.tag.add_tags", {"tags": '["a"]', "dt": FAC_DOCTYPE, "docs": '["x"]'}),
+			(True, "/api/method/frappe.www.printview.get_html_and_style", {"doc": FAC_DOCTYPE, "name": "x"}),
+			(True, "/api/method/frappe.client.insert_many", {"docs": json.dumps([{"name": "x"}])}),
+			(True, "/", {"cmd": "frappe.desk.form.save.savedocs", "doc": "{not json"}),
+			(False, "/api/method/frappe.desk.doctype.tag.tag.add_tags", {"tags": '["a"]', "dt": "Note", "docs": '["n1", "n2"]'}),
+			(False, "/api/method/frappe.www.printview.get_html_and_style", {"doc": "Note", "name": "x", "print_format": "Standard"}),
+			(False, "/api/method/frappe.utils.print_format.render_letterhead_for_print", {"letterhead": "Std", "doc": filters}),
+		):
+			with self.subTest(path=path, form=form):
+				if closed:
+					with self.assertRaises(frappe.DoesNotExistError):
+						self.check(path, form)
+				else:
+					self.check(path, form).record_denial.assert_not_called()
+
 	def test_a_v1_method_name_ends_at_its_first_slash(self):
 		for prefix in ("/api/method/", "/api/v1/method/"):
 			with self.subTest(prefix=prefix), self.assertRaises(frappe.DoesNotExistError):
@@ -139,13 +173,56 @@ class GuardTests(TestCase):
 				access.record_denial.assert_not_called()
 
 
+class RecordTests(TestCase):
+	"""FAC records are closed in the record hooks, whatever shape the request has."""
+
+	def site(self, user="user@example.test", request=True, **flags):
+		site = site_frappe()
+		site.session.user = user
+		site.local.request = SimpleNamespace(path="/") if request else None
+		site.flags = frappe._dict(flags)
+		return site
+
+	def test_every_operation_on_a_fac_record_is_refused_for_a_user(self):
+		with on_site(self.site()), patch.object(access_hooks.raven_access, "record_closed", return_value=False):
+			for ptype in ("read", "write", "create", "delete", "select"):
+				with self.subTest(ptype=ptype):
+					self.assertIs(access_hooks.has_permission(SimpleNamespace(doctype=FAC_DOCTYPE), ptype, "user@example.test"), False)
+			self.assertEqual(str(access_hooks.query_conditions("user@example.test", FAC_DOCTYPE)), str(engine.never()))
+			self.assertFalse(records.record_closed("Note", "user@example.test"))
+
+	def test_document_events_close_fac_writes(self):
+		for event in ("before_validate", "before_cancel", "before_update_after_submit", "before_rename", "on_trash"):
+			with self.subTest(event=event):
+				self.assertIn("platform_core.ai.assistant_core_adapter.guard_document", hooks.doc_events["*"][event])
+		for site in (self.site(), self.site(user="Administrator"), self.site(user="Guest", request=False)):
+			with self.subTest(user=site.session.user), on_site(site), patch.object(adapter, "access"):
+				with self.assertRaises(frappe.DoesNotExistError):
+					adapter.guard_document(SimpleNamespace(doctype=FAC_DOCTYPE))
+				adapter.guard_document(SimpleNamespace(doctype="Note"))
+
+	def test_install_migration_and_system_work_keep_running(self):
+		for site in (
+			self.site(user="Administrator", request=False),
+			self.site(in_install=True),
+			self.site(in_migrate=True),
+			self.site(in_patch=True),
+			self.site(**{records.GATE_RUN_FLAG: True}),
+		):
+			with self.subTest(user=site.session.user, flags=dict(site.flags)), on_site(site):
+				adapter.guard_document(SimpleNamespace(doctype=FAC_DOCTYPE))
+				self.assertFalse(records.record_closed(FAC_DOCTYPE, site.session.user))
+		with on_site(site_frappe(installed=("frappe",))):
+			self.assertFalse(records.record_closed(FAC_DOCTYPE, "user@example.test"))
+
+
 class SettingTests(TestCase):
 	def test_only_one_opens_the_gate(self):
 		for gate_setting, expected in (
 			(1, True), ("1", True), (True, True),
 			(0, False), ("0", False), (False, False), (None, False), ("", False), ("true", False), (2, False), (1.0, False),
 		):
-			with self.subTest(gate_setting=gate_setting), patch.object(adapter, "frappe", site_frappe(conf={adapter.SETTING: gate_setting})):
+			with self.subTest(gate_setting=gate_setting), on_site(site_frappe(conf={adapter.SETTING: gate_setting})):
 				self.assertIs(adapter._enabled(), expected)
 
 
@@ -164,6 +241,7 @@ class SiteAssistantCoreTests(TestCase):
 		site = site_frappe(installed)
 		site.get_module.return_value = SimpleNamespace(__version__=gate_rules.FAC_VERSION)
 		site.db.table_exists.return_value = table
+		site.get_all.side_effect = None
 		site.get_all.return_value = [frappe._dict(name=name, enabled=on) for name, on in rows]
 		plugin_registry = SimpleNamespace(get_all_tools=lambda: {"get_document": None, "run_python_code": None})
 		site.get_attr.side_effect = {
@@ -173,26 +251,36 @@ class SiteAssistantCoreTests(TestCase):
 		return site
 
 	def test_version_is_read_only_when_fac_is_installed(self):
-		with patch.object(adapter, "frappe", self.site()):
+		with on_site(self.site()):
 			self.assertEqual(adapter.SiteAssistantCore().version(), gate_rules.FAC_VERSION)
-		with patch.object(adapter, "frappe", self.site(installed=("frappe",))) as site:
+		with on_site(self.site(installed=("frappe",))) as site:
 			self.assertIsNone(adapter.SiteAssistantCore().version())
 			site.get_module.assert_not_called()
 
 	def test_a_tool_without_a_setting_row_counts_as_on(self):
-		with patch.object(adapter, "frappe", self.site(rows=[("run_python_code", 0), ("send_email", 1)])):
+		with on_site(self.site(rows=[("run_python_code", 0), ("send_email", 1)])):
 			switches = adapter.SiteAssistantCore().tool_switches()
 		self.assertEqual(switches, {"get_document": True, "run_python_code": False, "send_email": True})
-		with patch.object(adapter, "frappe", self.site(table=False)) as site:
+		with on_site(self.site(table=False)) as site:
 			self.assertEqual(adapter.SiteAssistantCore().tool_switches(), {"get_document": True, "run_python_code": True})
 			site.get_all.assert_not_called()
 
+	def test_fac_runs_the_read_tool_as_system_work(self):
+		seen = []
+		registry = SimpleNamespace(execute_tool=lambda tool, arguments: seen.append(dict(site.flags)) or {"data": {}})
+		site = self.site(registry=registry)
+		site.flags = frappe._dict()
+		with on_site(site):
+			adapter.SiteAssistantCore().run("get_document", {})
+		self.assertEqual(seen, [{records.GATE_RUN_FLAG: True}])
+		self.assertFalse(site.flags.get(records.GATE_RUN_FLAG))
+
 	def test_run_returns_fac_answer_and_maps_its_refusal(self):
-		with patch.object(adapter, "frappe", self.site()):
+		with on_site(self.site()):
 			answer = adapter.SiteAssistantCore().run("get_document", {"doctype": "Note", "name": "x"})
 		self.assertEqual(answer["data"], {"tool": "get_document", "doctype": "Note", "name": "x"})
 		for error in (PermissionError("no"), ValueError("off")):
-			with self.subTest(error=error), patch.object(adapter, "frappe", self.site(registry=FakeRegistry(error))):
+			with self.subTest(error=error), on_site(self.site(registry=FakeRegistry(error))):
 				with self.assertRaises(gate_rules.GateDenied) as denial:
 					adapter.SiteAssistantCore().run("get_document", {})
 				self.assertEqual(denial.exception.code, "upstream_refused")
@@ -206,7 +294,7 @@ class ApplySettingsTests(SiteAssistantCoreTests):
 	def test_every_tool_outside_the_read_tools_is_switched_off(self):
 		site = self.site(rows=[("run_python_code", 1), ("get_document", 1)])
 		site.db.exists.side_effect = lambda _doctype, name: name == "run_python_code"
-		with patch.object(adapter, "frappe", site):
+		with on_site(site):
 			adapter.apply_settings(FAC)
 		site.db.set_value.assert_called_once_with(adapter.TOOL_SETTING_DOCTYPE, "run_python_code", "enabled", 0)
 		inserted = sorted(call.kwargs["tool_name"] for call in site.get_doc.call_args_list)
@@ -218,7 +306,7 @@ class ApplySettingsTests(SiteAssistantCoreTests):
 	def test_nothing_changes_for_another_app_or_without_fac(self):
 		for app_name, installed, table in (("raven", (FAC,), True), (None, ("frappe",), True), (FAC, (FAC,), False)):
 			site = self.site(installed=installed, table=table)
-			with self.subTest(app_name=app_name, installed=installed, table=table), patch.object(adapter, "frappe", site):
+			with self.subTest(app_name=app_name, installed=installed, table=table), on_site(site):
 				adapter.apply_settings(app_name)
 				site.db.set_value.assert_not_called()
 				site.get_doc.assert_not_called()

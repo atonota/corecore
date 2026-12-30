@@ -35,6 +35,7 @@ FAC'ın kendi ucu şu noktalarda Corecore'dan ayrılır:
 
 - `platform_core/ai/assistant_core_gate.py` kapının kurallarını tutar. Frappe'ye bağlı değildir.
 - `platform_core/ai/assistant_core_adapter.py` kuralları siteye bağlar. FAC'a yalnız açık araç kayıt yolundan ulaşır.
+- `platform_core/access/assistant_core_records.py` FAC kayıtlarının kuralını tutar. Kayıt kancaları onu kullanır.
 
 Kurallar şunlardır:
 
@@ -46,15 +47,21 @@ Kurallar şunlardır:
    - Site ayarında `assistant_core_read_gate` değeri `1`, `"1"` ya da `true` olur. `"0"` gibi başka bir metin kapıyı açmaz.
    - FAC 3.4.1 sürümüdür.
    - FAC'ın okuma aracı dışındaki her aracı kendi ayarında kapalıdır.
-6. FAC'ın kendi HTTP girişleri her kullanıcıya 404 döner. Bunlar MCP ucu, istemci kaydı, sohbet sayfası (`/copilot` ve `/copilot.html`) ve keşif belgeleridir.
+6. FAC DocType'larının kaydı isteğin biçiminden bağımsız olarak kapalıdır. Asıl denetim kaydın kendisindedir.
+   - `has_permission` kancası okumayı, yazmayı, oluşturmayı ve silmeyi reddeder. `permission_query_conditions` liste okumasını kapatır.
+   - Frappe, Administrator için `has_permission` kancasını çalıştırmaz (`frappe/permissions.py:108`). Bu yüzden `doc_events` kancası yazmayı, gönderimi, iptali, ad değişikliğini ve silmeyi ayrıca kapatır. Web isteğindeki Administrator da bu kurala girer.
+   - Kurulum, geçiş, yama ve web isteği dışındaki Administrator işi çalışmayı sürdürür. `apply_settings` ve FAC'ın kendi kurulumu bu yolla çalışır.
+   - Kapının okuma çağrısı sürerken FAC kendi kayıtlarını yazabilir. Çekirdek bu çağrıdan önce kaydın iznini denetler.
+   - Web isteğindeki Administrator FAC kaydını okuyabilir. Frappe bu okumayı kanca çağırmadan açar.
+7. FAC'ın kendi HTTP girişleri her kullanıcıya 404 döner. Bu istek koruması ilk kapıdır. Bunlar MCP ucu, istemci kaydı, sohbet sayfası (`/copilot` ve `/copilot.html`) ve keşif belgeleridir.
    - Koruma bütün istek değerlerine bakar. `upload_file` ya da `make_mapped_doc` başka bir yöntemin adını taşıyabilir. Bir değer `frappe_assistant_core.` ile başlarsa istek kapanır.
    - Koruma `override_whitelisted_methods` hedefini de çözer. Yalnız belirteç yöntemi geçer.
-   - FAC DocType'larının kaydı, `/api/v2/method/<DocType>/<yöntem>` çağrısı ve `run_doc_method` çağrısı kapanır.
-   - Koruma `doc`, `docs` ve `document` alanlarındaki belgeleri ve listeleri gezer. JSON metni de çözülür. `insert_many`, `bulk_update` ve v2 `run_doc_method` bu yoldan kapanır.
-   - Belge alanının DocType'ı çözülemezse istek kapanır. Koruma tanımadığı isteği geçirmez.
+   - Yol ya da isteğin herhangi bir metni bir FAC DocType adıysa istek kapanır. `Bulk Update` kaydının `document_type` alanı bu yoldan kapanır.
+   - Belgeyi kayda çeviren yöntem DocType'ı çözülemeyen bir belge alırsa istek kapanır. `insert_many`, `bulk_update`, `savedocs` ve `run_doc_method` bu yöntemlerdendir.
+   - Koruma başka isteklerin biçimini tahmin etmez. Toplu etiket ekleme, baskı önizlemesi ve rapor anteti geçer. Tanınmayan biçim kayıt düzeyindeki denetime kalır.
    - v1 yöntem adı Frappe'de olduğu gibi ilk eğik çizgide biter. Koruma adı aynı biçimde keser.
    - Canlı sitede ayar sabittir ve kapalıdır. Dağıtım denetimi açık değeri bildirir.
-7. FAC kurulunca ve her güncellemeden sonra `apply_settings` okuma aracı dışındaki FAC araçlarını kapatır.
+8. FAC kurulunca ve her güncellemeden sonra `apply_settings` okuma aracı dışındaki FAC araçlarını kapatır.
 
 Biri FAC ayarından bir Python, SQL ya da yazma aracını yeniden açarsa kapı kendiliğinden kapanır.
 
