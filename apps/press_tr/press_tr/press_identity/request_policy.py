@@ -155,6 +155,8 @@ CUSTOMER_METHODS = (
 	"press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team owner or admin reads the installment terms of a plan.
 	"press_tr.api.billing.get_installment_options",
+	# CC-P290: a team owner or admin reads the open payment methods of a market.
+	"press_tr.api.billing.list_payment_methods",
 	# CW-P40: a team owner lists the pending and active support requests of the own teams.
 	"press_tr.api.support_requests.list_open_requests",
 	# CW-P47: a signed-in customer reads the service announcements for the panel band.
@@ -197,6 +199,8 @@ PUBLIC_NAMES = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: in CUSTOMER_METHODS.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CC-P290: in CUSTOMER_METHODS.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 	# CW-P40 and CW-P47: both are in CUSTOMER_METHODS.
 	"support.list_access": "press_tr.api.support_requests.list_open_requests",
 	"service.announcements": "press_tr.api.announcements.list_service_announcements",
