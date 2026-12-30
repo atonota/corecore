@@ -658,10 +658,11 @@ class CCP359ReviewTest(BillingHarness):
 	def test_texts_say_an_old_key_opens_a_new_payment(self) -> None:
 		"""Review finding 3: the purge texts follow core.is_expired, not an "expired" answer."""
 		source = Path(self.billing.__file__).read_text(encoding="utf-8")
-		contract = CONTRACT.read_text(encoding="utf-8")
-		for text in (" ".join(source.split()), " ".join(contract.split())):
+		contract_text = " ".join(CONTRACT.read_text(encoding="utf-8").split())
+		for text in (" ".join(source.split()), contract_text):
 			self.assertFalse('gets the "expired" answer' in text, "the texts promise an expired answer")
 			self.assertTrue("counts as a new key" in text, "the texts do not name the new key")
+		self.assertFalse("is not replayed: the answer is 417" in contract_text, "contract refuses an old key")
 
 	def test_purge_reads_the_records_in_bounded_pages(self) -> None:
 		"""Review finding 1: the purge reads at most one page of records per query."""

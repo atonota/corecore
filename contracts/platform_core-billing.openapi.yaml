@@ -79,8 +79,8 @@ paths:
         The request needs an `Idempotency-Key` header (contracts/idempotency.md). The same key with
         the same body returns the first answer with `Idempotent-Replayed: true` and opens no new
         intent. The "PLT Payment Start" record keeps that answer. Its client secret sits in an
-        encrypted password field, and only the user who opened it may read it. A form older than
-        24 hours is not replayed: the answer is 417 and the panel starts a new payment.
+        encrypted password field, and only the user who opened it may read it. A key older
+        than 24 hours is a new key: the request opens a new payment intent.
         Limited to 10 requests per 3600 seconds per signed-in user.
       parameters:
         - name: Idempotency-Key
