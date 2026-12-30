@@ -53,6 +53,7 @@ PADDLE_CONF = {
 PLAN_PRICE_USD = Decimal("400.00")
 PERIOD = "PTR Subscription Period"
 NOW_DAY = NOW.date()
+JSON_NULL = object()
 
 
 def sign(raw: bytes, secret=PADDLE_CONF["paddle_webhook_secret"], timestamp=None) -> str:
@@ -106,9 +107,12 @@ class FakePaddle:
 		answer = copy.deepcopy(FIXTURE["get_transaction"])
 		subtotal = sent["items"][0]["price"]["unit_price"]["amount"]
 		answer["data"].update(id=transaction_id, status=self.status, custom_data=sent["custom_data"])
-		# Paddle sends the adjustments only when the transaction has some. ``None`` leaves them out.
+		# Paddle sends the adjustments only when the transaction has some. ``None`` leaves them out,
+		# ``JSON_NULL`` sends ``"adjustments": null``.
 		if query == "include=adjustments" and self.adjustments is not None:
-			answer["data"]["adjustments"] = copy.deepcopy(self.adjustments)
+			answer["data"]["adjustments"] = (
+				None if self.adjustments is JSON_NULL else copy.deepcopy(self.adjustments)
+			)
 		paid = str(int(subtotal) - int(self.discount_cents) + int(self.tax_cents))
 		answer["data"]["details"]["totals"].update(
 			subtotal=subtotal,
@@ -633,6 +637,15 @@ class GermanCustomerPaysWithPaddle(PaddleCase):
 		self.assertEqual(answer["status"], "SUCCESS")
 		self.assertEqual(len(self.periods()), 1)
 
+	def test_payment_with_null_adjustments_opens_the_plan(self):
+		self.paddle_server.adjustments = JSON_NULL
+		form = self.checkout()
+
+		answer = self.post_webhook(self.notification(form["conversation_id"]))
+
+		self.assertEqual(answer["status"], "SUCCESS")
+		self.assertEqual(len(self.periods()), 1)
+
 
 class TrialSiteUsesItsOwnPeriod(PaddleCase):
 	"""One paid period moves one trial site. The move writes the site into the period."""
@@ -725,6 +738,72 @@ class TrialSiteUsesItsOwnPeriod(PaddleCase):
 		later = self.site("site-b")
 		later.change_plan(PLAN)
 		self.assertEqual(later.plan, PLAN)
+
+	def test_every_trial_move_records_its_period(self):
+		"""Card, operator and period moves; a deleted card, an archived site and an old site."""
+		cards = importlib.import_module("press_tr.iyzico").STORED_CARD_DOCTYPE
+
+		class CardPress(PressTrialSite):
+			# Press skips its card check for a system user and for a team with a card.
+			def change_plan(self, plan, ignore_card_setup=False):
+				self.plan = plan
+
+		before, after = NOW - timedelta(days=1), NOW + timedelta(days=1)
+		# path of site-a, paid period, then, old site-c moved at, site-a moves, site-b moves, period
+		table = [
+			("card", True, "delete card", None, True, False, "site-a"),
+			("operator", True, None, None, True, False, "site-a"),
+			("period", True, None, None, True, False, "site-a"),
+			("card", False, None, None, True, False, None),
+			("operator", False, None, None, True, False, None),
+			("card", True, "archive", None, True, True, "site-b"),
+			("period", True, "archive", None, True, True, "site-b"),
+			# site-c moved before this PR after the payment, so it used the period.
+			(None, True, None, after, None, False, None),
+			# The team paid after site-c moved. It is not asked to pay again.
+			(None, True, None, before, None, True, "site-b"),
+			# Press's move record is missing: the period stays free for the customer.
+			(None, True, None, "unknown", None, True, "site-b"),
+		]
+		for path, paid, then, old_move, a_moves, b_moves, holder in table:
+			with self.subTest(path=path, paid=paid, then=then, old_move=old_move):
+				self.fake.records.update({"Site": {}, PERIOD: {}, cards: {}, "Site Plan Change": {}})
+				if paid:
+					end = NOW_DAY + timedelta(days=30)
+					self.fake.records[PERIOD]["p-1"] = {
+						"team": "team-a",
+						"plan": PLAN,
+						"period_start": NOW_DAY,
+						"period_end": end,
+						"creation": NOW,
+					}
+				first = self.site("site-a", press=PressTrialSite if path == "period" else CardPress)
+				second = self.site("site-b")
+				if old_move:
+					self.site("site-c", plan=PLAN)
+					if old_move != "unknown":
+						self.fake.records["Site Plan Change"]["spc-1"] = {
+							"site": "site-c",
+							"to_plan": PLAN,
+							"creation": old_move,
+						}
+				if path:
+					if path == "card":
+						self.fake.records[cards]["card-1"] = {"team": "team-a"}
+					roles = ["System Manager"] if path == "operator" else ["Press User"]
+					self.fake_frappe.get_roles = lambda user=None, roles=roles: roles
+					first.change_plan(PLAN)
+					self.assertEqual(first.plan == PLAN, a_moves)
+				self.fake.records[cards] = {}
+				self.fake_frappe.get_roles = lambda user=None: ["Press User"]
+				if then == "archive":
+					self.fake.records["Site"]["site-a"]["status"] = "Archived"
+
+				answer = second.change_plan(PLAN)
+
+				self.assertEqual(second.plan == PLAN, b_moves)
+				self.assertEqual(bool(answer and answer.get("card_required")), not b_moves)
+				self.assertEqual(self.period_sites(), [holder] if paid else [])
 
 
 class PaddleNotSetUp(PaddleCase):
