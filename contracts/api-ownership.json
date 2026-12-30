@@ -8,6 +8,66 @@
   },
   "endpoints": [
     {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsAlert.send_alert",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsAlert.test_alert",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsImportJob.bulk_enqueue",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsImportJob.enqueue",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsTable.import_to_warehouse",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.access.link_search.search_link",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/access/link_search.py",

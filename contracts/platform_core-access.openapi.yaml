@@ -2256,6 +2256,69 @@ paths:
         "503":
           description: No scanner is configured, or the scanner did not answer. The file was deleted and not saved.
 
+  /platform_core.access.insights_access.GuardedInsightsTable.import_to_warehouse:
+    post:
+      tags: [access]
+      operationId: guardedInsightsTableImportToWarehouse
+      summary: Guarded Insights table import to the warehouse.
+      description: |
+        Document method extension for `Insights Table v3` (CC-P434). Checks active site membership,
+        read permission on the table document and that neither the in-memory document nor its saved
+        database row carries `before_import_script`, then delegates to Insights `import_to_warehouse`.
+      responses:
+        "200":
+          description: The clean table import was queued by Insights.
+        "403":
+          description: Guest request, inactive company member, missing read permission or a table script.
+
+  /platform_core.access.insights_access.GuardedInsightsImportJob.enqueue:
+    post:
+      tags: [access]
+      operationId: guardedInsightsImportJobEnqueue
+      summary: Refuse queuing an Insights table import job.
+      description: |
+        Document method extension for `Insights Table Import Job` (CC-P434). Import jobs execute
+        written Python scripts, so every call is refused with HTTP 403.
+      responses:
+        "403":
+          description: Always refused because written Python scripts are disabled on Corecore sites.
+
+  /platform_core.access.insights_access.GuardedInsightsImportJob.bulk_enqueue:
+    post:
+      tags: [access]
+      operationId: guardedInsightsImportJobBulkEnqueue
+      summary: Refuse bulk-queuing an Insights table import job.
+      description: |
+        Document method extension for `Insights Table Import Job` (CC-P434). Import jobs execute
+        written Python scripts, so every call is refused with HTTP 403.
+      responses:
+        "403":
+          description: Always refused because written Python scripts are disabled on Corecore sites.
+
+  /platform_core.access.insights_access.GuardedInsightsAlert.send_alert:
+    post:
+      tags: [access]
+      operationId: guardedInsightsAlertSendAlert
+      summary: Refuse sending an Insights alert.
+      description: |
+        Document method extension for `Insights Alert` (CC-P434). Alerts execute with their author's
+        permissions and send rows to external recipients, so every call is refused with HTTP 403.
+      responses:
+        "403":
+          description: Always refused because Insights alerts are disabled on Corecore sites.
+
+  /platform_core.access.insights_access.GuardedInsightsAlert.test_alert:
+    post:
+      tags: [access]
+      operationId: guardedInsightsAlertTestAlert
+      summary: Refuse testing an Insights alert.
+      description: |
+        Document method extension for `Insights Alert` (CC-P434). Alerts execute with their author's
+        permissions and send rows to external recipients, so every call is refused with HTTP 403.
+      responses:
+        "403":
+          description: Always refused because Insights alerts are disabled on Corecore sites.
+
 x-replaced-endpoints:
   description: |
     The engine puts its own function in place of four Frappe endpoints: the two search endpoints, link validation

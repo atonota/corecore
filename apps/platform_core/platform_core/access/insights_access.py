@@ -10,7 +10,7 @@ not require it. The source of v3.52.2 shows where it already obeys the core:
 - Fields. `insights_table_v3.get_permitted_columns_for_table` reads `frappe.model.get_permitted_fields`.
   `access.field_level` hides a field with its permission level, so the field is not in the list.
 
-Four Insights paths do not obey them. This thin adapter closes them:
+Five Insights paths do not obey them. This thin adapter closes them:
 
 1. Written SQL. A native query, a SQL step, a SQL column, a script and an expression outside the
    allowed functions and columns read tables directly. Every request and every save that carries one
@@ -25,9 +25,10 @@ Four Insights paths do not obey them. This thin adapter closes them:
    the expression rule.
 
 Where it runs. `extend_doctype_class` puts the same checks in the run methods of Insights: the build of
-every query, the query of a chart, a connection, an alert, a table import and an import job. The
-document in memory and its saved copy are checked right before each run, whatever the request looked
-like. Each `validate` runs the same check before the Insights `validate`, which may run a script itself.
+every query, the query of a chart, every connection and remote table read (including every table import),
+the REST API client (always refused), an alert, a manual table import and an import job. The document in
+memory and its saved copy are checked right before each run, whatever the request looked like. Each
+`validate` runs the same check before the Insights `validate`, which may run a script itself.
 The request guard stays the first gate.
 
 Same session. Members are Website Users (G-16). `method_allowed`, a `website_user_method_checks`
@@ -39,6 +40,7 @@ access from the Insights roles, so idpass may give them to Website Users.
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
 import json
 
@@ -719,6 +721,17 @@ def check_run(doc) -> None:
 		_validate(doc.doctype, saved)
 
 
+def _table_record_name(data_source: str, table_name: str) -> str:
+	"""The primary key Insights gives an `Insights Table v3` row (`insights_table_v3.py:282-283`)."""
+	return hashlib.md5(f"{data_source}{table_name}".encode(), usedforsecurity=False).hexdigest()[:10]
+
+
+def _check_saved_table(data_source: object, table_name: object) -> None:
+	if not (isinstance(data_source, str) and data_source and isinstance(table_name, str) and table_name):
+		_refuse_unreadable()
+	validate_table(_saved(TABLE, _table_record_name(data_source, table_name)))
+
+
 class GuardedValidate:
 	"""The check runs before the Insights `validate`, which may run written code (v3.52.2
 	`insights_table_v3.py:65-72`). A `doc_events` handler would run after it (`frappe/model/document.py`)."""
@@ -745,16 +758,21 @@ class GuardedInsightsChart(GuardedValidate):
 
 
 class GuardedInsightsDataSource(GuardedValidate):
-	"""`Insights Data Source v3`: every connection of a source opens here. An import job, run by hand or
-	by `execute_table_import_job`, asks for the API client before its script runs."""
+	"""`Insights Data Source v3`: every connection and remote table read opens here. Every table import
+	reads its remote table before `before_import_script` runs (`data_warehouse.py:677-683,924,935-941`),
+	and an import job asks for the API client before its script runs (`insights_table_import_job.py:197`)."""
 
 	def _get_ibis_backend(self, *args, **kwargs):
 		check_run(self)
 		return super()._get_ibis_backend(*args, **kwargs)
 
-	def get_api_client(self, *args, **kwargs):
+	def get_ibis_table(self, table_name):
 		check_run(self)
-		return super().get_api_client(*args, **kwargs)
+		_check_saved_table(self.get("name"), table_name)
+		return super().get_ibis_table(table_name)
+
+	def get_api_client(self):
+		validate_data_source({})
 
 
 class GuardedInsightsDashboard(GuardedValidate):
@@ -762,21 +780,27 @@ class GuardedInsightsDashboard(GuardedValidate):
 
 
 class GuardedInsightsTable(GuardedValidate):
-	"""`Insights Table v3`: a table import runs the before import script (`data_warehouse.py:935-941`)."""
+	"""`Insights Table v3`: a manual import checks the table too (`insights_table_v3.py:245-250`)."""
 
-	def import_to_warehouse(self, *args, **kwargs):
+	@frappe.whitelist(methods=["POST"])
+	def import_to_warehouse(self):
 		check_run(self)
-		return super().import_to_warehouse(*args, **kwargs)
-
-
-def _refuse_import_job(doc, *args, **kwargs):
-	validate_import_job(doc)
+		self.check_permission("read")
+		return super().import_to_warehouse()
 
 
 class GuardedInsightsImportJob(GuardedValidate):
 	"""`Insights Table Import Job`: no job is queued by hand. The scheduler queues only enabled jobs."""
 
-	enqueue = bulk_enqueue = _refuse_import_job
+	@frappe.whitelist(methods=["POST"])
+	def enqueue(self):
+		validate_import_job(self)
+		self.check_permission("read")
+
+	@frappe.whitelist(methods=["POST"])
+	def bulk_enqueue(self, run_count: int = 0):
+		validate_import_job(self)
+		self.check_permission("read")
 
 
 class GuardedInsightsTeam(GuardedValidate):
@@ -790,7 +814,17 @@ def _refuse_alert_run(doc, *args, **kwargs):
 class GuardedInsightsAlert(GuardedValidate):
 	"""`Insights Alert`: no alert sends or runs its queries, by hand or by the scheduler."""
 
-	send_alert = test_alert = run_query = run_message_queries = _refuse_alert_run
+	@frappe.whitelist(methods=["POST"])
+	def send_alert(self, force: bool = False):
+		validate_alert(self)
+		self.check_permission("read")
+
+	@frappe.whitelist(methods=["POST"])
+	def test_alert(self):
+		validate_alert(self)
+		self.check_permission("read")
+
+	run_query = run_message_queries = _refuse_alert_run
 
 
 def close_saved_content() -> None:

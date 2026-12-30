@@ -16,7 +16,9 @@ are absent, so live site output is not proven yet).
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
+import inspect
 import json
 import sys
 import types
@@ -151,6 +153,27 @@ class Harness:
 		frappe.get_attr = _resolve
 		frappe.override_whitelisted_method = lambda method: method
 		frappe.get_installed_apps = lambda: ["frappe", "platform_core", "insights"]
+		frappe.whitelisted = set()
+		frappe.guest_methods = set()
+		frappe.allowed_http_methods_for_whitelisted_func = {}
+
+		def expose(allow_guest=False, xss_safe=False, methods=None, rate_limit=None):
+			allowed = ("GET", "POST", "PUT", "DELETE", "QUERY") if not methods else (
+				(methods,) if isinstance(methods, str) else tuple(methods)
+			)
+			if "GET" in allowed and "QUERY" not in allowed:
+				allowed = (*allowed, "QUERY")
+
+			def decorate(fn):
+				frappe.whitelisted.add(fn)
+				frappe.allowed_http_methods_for_whitelisted_func[fn] = allowed
+				if allow_guest:
+					frappe.guest_methods.add(fn)
+				return fn
+
+			return decorate
+
+		frappe.__dict__["whitelist"] = expose
 		def exists(doctype, name=None):
 			return (doctype, name) in site.records if doctype != "Role" else name in site.role_desk_access
 
@@ -215,17 +238,43 @@ class Harness:
 		if doctype == "Insights Chart v3":
 			self.site.charts[doc["name"]] = doc
 
-	def run(self, doctype: str, method: str, user: str, fields: dict):
+	def run(self, doctype: str, method: str, user: str, fields: dict, *args, **kwargs):
 		"""A run method on the class Frappe builds from `extend_doctype_class` over the Insights class."""
 		self.frappe.session.user = user
 		upstream = type("Upstream", (), {
 			"get": lambda doc, key, default=None: doc.__dict__.get(key, default),
-			method: lambda doc, *args, **kwargs: self.ran.append((doctype, method)),
+			"check_permission": lambda doc, permtype="read": None,
+			method: lambda doc, *a, **kw: self.ran.append((doctype, method)),
 		})
 		entries = self.hook_values["extend_doctype_class"].get(doctype) or []
 		document = type("Extended", (*(self.frappe.get_attr(entry) for entry in entries), upstream), {})()
 		document.__dict__.update(fields, doctype=doctype)
-		return getattr(document, method)()
+		return getattr(document, method)(*args, **kwargs)
+
+	def run_doc_method(self, doctype: str, method: str, user: str, fields: dict,
+		http_method: str = "POST", args: dict | None = None):
+		"""`frappe.handler.run_doc_method` (`frappe/handler.py:341-355`) over the extended class."""
+		self.frappe.session.user = user
+		upstream = type("Upstream", (), {
+			"get": lambda doc, key, default=None: doc.__dict__.get(key, default),
+			"check_permission": lambda doc, permtype="read": None,
+			method: lambda doc: self.ran.append((doctype, method)),
+		})
+		entries = self.hook_values["extend_doctype_class"].get(doctype) or []
+		document = type("Extended", (*(self.frappe.get_attr(entry) for entry in entries), upstream), {})()
+		document.__dict__.update(fields, doctype=doctype)
+		method_obj = getattr(document, method)
+		fn = getattr(method_obj, "__func__", method_obj)
+		if fn not in self.frappe.whitelisted or (user == "Guest" and fn not in self.frappe.guest_methods):
+			self.frappe.throw("not whitelisted", self.frappe.PermissionError)
+		if http_method not in self.frappe.allowed_http_methods_for_whitelisted_func.get(fn, ()):
+			self.frappe.throw("http method not allowed", self.frappe.PermissionError)
+		fnargs = list(inspect.signature(method_obj).parameters)
+		if not fnargs:
+			return method_obj()
+		if "args" in fnargs or not isinstance(args, dict):
+			return method_obj(args)
+		return method_obj(**args)
 
 	def method_allowed(self, user: str, target, form: dict) -> bool:
 		self.frappe.session.user = user
@@ -728,12 +777,88 @@ class InsightsTrialTest(unittest.TestCase):
 		self.adapter.close_saved_content()
 		self.assertEqual(records[(IMPORT_JOB, "nightly")], {"name": "nightly", "enabled": 0, "script": ""})
 		self.assertIsNone(records[(TABLE, "t-old")]["before_import_script"])
-		with self.refused():
-			self.harness.run(SOURCE, "get_api_client", "Administrator",
-				{"name": "rest", "type": "REST API", "api_base_url": "https://api.example.test"})
+		# REST sources are closed, so `get_api_client` refuses every source, even a `Site DB` row altered in DB.
+		records[(SOURCE, "Site DB")] = {"name": "Site DB", "is_site_db": 1, "type": "REST API"}
+		for user, fields in (
+			("Administrator", {"name": "rest", "type": "REST API", "api_base_url": "https://api.example.test"}),
+			("Administrator", records[(SOURCE, "Site DB")]),
+			("Administrator", {"name": "Site DB", "is_site_db": 1}),
+			(NORTH, {"name": "Site DB", "is_site_db": 1}),
+		):
+			with self.subTest(user=user, fields=fields), self.refused():
+				self.harness.run(SOURCE, "get_api_client", user, fields)
 		self.assertEqual(self.harness.ran, [])
-		self.harness.run(SOURCE, "get_api_client", "Administrator", {"name": "Site DB", "is_site_db": 1})
-		self.assertEqual(self.harness.ran, [(SOURCE, "get_api_client")])
+
+	def test_c_warehouse_import_via_get_ibis_table_refuses_saved_script_in_db(self) -> None:
+		# `WarehouseTable.get_ibis_table` queues an import without `import_to_warehouse` (`data_warehouse.py:599`),
+		# and the job reads `before_import_script` from DB and calls `ds.get_ibis_table(table_name)` (`:679,924`)
+		# before `_apply_before_import_script` (`:935-941`).
+		key = lambda table: hashlib.md5(f"Site DB{table}".encode(), usedforsecurity=False).hexdigest()[:10]  # noqa: E731
+		records = self.harness.site.records
+		records[(SOURCE, "Site DB")] = {"name": "Site DB", "is_site_db": 1}
+		records[(TABLE, key("tabSales Order"))] = {
+			"name": key("tabSales Order"), "data_source": "Site DB", "table": "tabSales Order",
+			"before_import_script": "table.limit(1)",
+		}
+		records[(TABLE, key("tabClean"))] = {
+			"name": key("tabClean"), "data_source": "Site DB", "table": "tabClean", "before_import_script": "",
+		}
+		for user in ("Administrator", NORTH):
+			with self.subTest(user=user), self.assertRaises(self.adapter.SqlRefusedError):
+				self.harness.run(SOURCE, "get_ibis_table", user, {"name": "Site DB", "is_site_db": 1}, "tabSales Order")
+		self.assertEqual(self.harness.ran, [])
+		self.harness.run(SOURCE, "get_ibis_table", "Administrator", {"name": "Site DB", "is_site_db": 1}, "tabClean")
+		self.harness.run(SOURCE, "get_ibis_table", NORTH, {"name": "Site DB", "is_site_db": 1}, "tabUnlisted")
+		self.assertEqual(self.harness.ran, [(SOURCE, "get_ibis_table"), (SOURCE, "get_ibis_table")])
+
+	def test_b_overridden_methods_match_insights_http_exposure(self) -> None:
+		# Insights v3.52.2 exposes only these five overridden methods via `run_doc_method`, all POST-only.
+		insights_http = {
+			(TABLE, "import_to_warehouse"): ("POST",),
+			(IMPORT_JOB, "enqueue"): ("POST",),
+			(IMPORT_JOB, "bulk_enqueue"): ("POST",),
+			(ALERT, "send_alert"): ("POST",),
+			(ALERT, "test_alert"): ("POST",),
+		}
+		frappe = self.harness.frappe
+		expose = frappe.__dict__["whitelist"]
+		checked = set()
+		for doctype, entries in self.harness.hook_values["extend_doctype_class"].items():
+			guards = [frappe.get_attr(entry) for entry in entries if entry.startswith(ADAPTER + ".")]
+			if not guards:
+				continue
+			methods = {
+				name for guard in guards for base in guard.__mro__ if base.__module__ == ADAPTER
+				for name, member in base.__dict__.items() if callable(member)
+			}
+			upstream_body = {}
+			for name in methods:
+				fn = lambda doc: None  # noqa: E731
+				if (doctype, name) in insights_http:
+					fn = expose(methods=list(insights_http[(doctype, name)]))(fn)
+				upstream_body[name] = fn
+			upstream = type("Upstream", (), upstream_body)
+			extended = type("Extended", (*guards, upstream), {})
+			for name in sorted(methods):
+				checked.add((doctype, name))
+				top_fn = getattr(extended, name)
+				base_fn = getattr(upstream, name)
+				with self.subTest(doctype=doctype, method=name):
+					self.assertEqual(top_fn in frappe.whitelisted, base_fn in frappe.whitelisted)
+					self.assertEqual(top_fn in frappe.guest_methods, base_fn in frappe.guest_methods)
+					self.assertEqual(
+						frappe.allowed_http_methods_for_whitelisted_func.get(top_fn),
+						frappe.allowed_http_methods_for_whitelisted_func.get(base_fn),
+					)
+		self.assertTrue(set(insights_http).issubset(checked))
+		# Clean table import succeeds via `run_doc_method` with no extra `None` argument, and GET or script fails.
+		self.harness.site.records[(TABLE, "t-old")] = {"name": "t-old", "before_import_script": "table.limit(1)"}
+		self.harness.run_doc_method(TABLE, "import_to_warehouse", NORTH, {"name": "t-clean"})
+		self.assertEqual(self.harness.ran, [(TABLE, "import_to_warehouse")])
+		with self.refused():
+			self.harness.run_doc_method(TABLE, "import_to_warehouse", NORTH, {"name": "t-clean"}, http_method="GET")
+		with self.assertRaises(self.adapter.SqlRefusedError):
+			self.harness.run_doc_method(TABLE, "import_to_warehouse", NORTH, {"name": "t-old"})
 
 	def test_b_a_number_named_invitation_passes(self) -> None:
 		# Insights User Invitation, Table Link v3 and Resource Permission are autoincrement: their names are numbers.

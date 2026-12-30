@@ -91,8 +91,8 @@ Insights v3.52.2 kaynağında `exec_with_return` ve `safe_exec` çağıran her y
 | Yer | Çalışan kod | Nasıl kapandı |
 | --- | --- | --- |
 | `insights_table_v3.py` satır 65-72, `validate` | Tablonun `before_import_script` alanı | `GuardedInsightsTable.validate`, Insights `validate` yönteminden önce reddeder. |
-| `data_warehouse.py` satır 935-941, arka plan aktarımı | Aynı alan, veritabanından okunur | `import_to_warehouse` reddeder. `close_saved_content` kayıtlı betiği boşaltır. |
-| `insights_table_import_job.py` satır 183-209, `_run_script` | İşin `script` alanı | Kayıt, `enqueue` ve `bulk_enqueue` reddedilir. Eski işler kapanır ve betikleri boşalır. `execute_table_import_job`, betikten önce `get_api_client` çağırır. Bu yöntem `Site DB` dışındaki kaynağı reddeder. |
+| `data_warehouse.py` satır 935-941, arka plan aktarımı | Aynı alan, veritabanından okunur | Her aktarım betikten önce `InsightsDataSourcev3.get_ibis_table` çağırır (`data_warehouse.py` satır 679 ve 924). `GuardedInsightsDataSource.get_ibis_table` ve `import_to_warehouse` kayıtlı betik varsa reddeder. `close_saved_content` kayıtlı betiği boşaltır. |
+| `insights_table_import_job.py` satır 183-209, `_run_script` | İşin `script` alanı | Kayıt, `enqueue` ve `bulk_enqueue` reddedilir. Eski işler kapanır ve betikleri boşalır. `execute_table_import_job`, betikten önce `get_api_client` çağırır. REST kaynağı kapalı olduğu için bu yöntem her zaman reddeder. |
 | `insights_team.py` satır 62-74 ve 388-394 | Takımın tablo kısıtı | `GuardedInsightsTeam.validate`, kısıtı ifade kuralıyla önce denetler. Kısıt yalnız `Site DB` dışındaki kaynakta çalışır. O kaynaklar kapalıdır. |
 | `ibis_utils.py` satır 1734, `evaluate_expression` | Sorgu ifadesi | İfade kuralı her istekte ve kayıtta çalışır. |
 | `ibis_utils.py` satır 2258, `get_code_results` | `code` adımı | `code` adımı reddedilir. |
@@ -103,7 +103,7 @@ Bu yüzden sekiz Insights türünün `validate` yöntemi `extend_doctype_class` 
 Sayı adı yalnız denetlenen türlerde reddedilir. Davet ve tablo bağlantısı gibi otomatik sayı adlı türler etkilenmez.
 
 Deneme imajı Insights kurulunca `insights_guard_names.py` betiğini çalıştırır.
-Betik ezilen her yöntem adını sabitlenen sürümün gerçek sınıfında arar. Ad yoksa derleme durur.
+Betik ezilen her yöntemin adını, whitelist kaydını ve HTTP yöntemini sabitlenen sürümün gerçek sınıfıyla karşılaştırır. Fark varsa derleme durur.
 
 ## Aynı oturum
 

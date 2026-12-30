@@ -43,24 +43,52 @@ class InsightsGuardNamesTest(unittest.TestCase):
         for doctype, methods in self.guards.items():
             self.write_class(doctype, methods)
 
-    def write_class(self, doctype, methods):
+    WHITELISTED = {
+        ("Insights Table v3", "import_to_warehouse"): 'methods=["POST"]',
+        ("Insights Table Import Job", "enqueue"): 'methods=["POST"]',
+        ("Insights Table Import Job", "bulk_enqueue"): 'methods=["POST"]',
+        ("Insights Alert", "send_alert"): 'methods=["POST"]',
+        ("Insights Alert", "test_alert"): 'methods=["POST"]',
+    }
+
+    def write_class(self, doctype, methods, decorators=None):
         scrubbed = doctype.lower().replace(" ", "_")
         folder = self.apps / "insights/insights/insights/doctype" / scrubbed
         folder.mkdir(parents=True, exist_ok=True)
+        overrides = self.WHITELISTED if decorators is None else decorators
+        lines = []
+        for name in sorted(methods):
+            decorator = overrides.get((doctype, name))
+            if decorator is not None:
+                lines.append(f"    @frappe.whitelist({decorator})\n")
+            lines.append(f"    def {name}(self):\n        pass\n")
+        body = "".join(lines)
         # A base class in the same file counts, as `InsightsDataSourceDocument` does in v3.52.2.
-        body = "".join(f"    def {name}(self):\n        pass\n" for name in sorted(methods))
         (folder / f"{scrubbed}.py").write_text(
             f"class Base:\n{body}\n\nclass {doctype.replace(' ', '')}(Base, Document):\n    pass\n")
 
     def test_every_guarded_method_is_listed(self):
         for doctype, method in (("Insights Query v3", "get_builder"), ("Insights Chart v3", "get_query"),
-            ("Insights Data Source v3", "_get_ibis_backend"), ("Insights Data Source v3", "get_api_client"),
+            ("Insights Data Source v3", "_get_ibis_backend"), ("Insights Data Source v3", "get_ibis_table"),
+            ("Insights Data Source v3", "get_api_client"),
             ("Insights Alert", "send_alert"), ("Insights Alert", "run_message_queries"),
             ("Insights Table v3", "import_to_warehouse"), ("Insights Table Import Job", "bulk_enqueue"),
             ("Insights Team", "validate"), ("Insights Dashboard v3", "validate")):
             with self.subTest(doctype=doctype, method=method):
                 self.assertIn(method, self.guards[doctype])
         self.assertEqual(self.check.missing_methods(self.apps), [])
+
+    def test_mismatched_whitelist_or_http_method_stops_the_build(self):
+        expected = ["Insights Table v3.import_to_warehouse whitelist"]
+        self.write_class("Insights Table v3", self.guards["Insights Table v3"], decorators={})
+        self.assertEqual(self.check.missing_methods(self.apps), expected)
+        self.write_class(
+            "Insights Table v3",
+            self.guards["Insights Table v3"],
+            decorators={**self.WHITELISTED, ("Insights Table v3", "import_to_warehouse"): 'methods=["GET"]'},
+        )
+        self.assertEqual(self.check.missing_methods(self.apps), expected)
+        self.assertEqual(self.check.main(["check", str(self.apps)]), 1)
 
     def test_a_renamed_method_stops_the_build(self):
         self.write_class("Insights Query v3", self.guards["Insights Query v3"] - {"get_builder"})
@@ -115,7 +143,10 @@ class InsightsTrialTest(unittest.TestCase):
 
     def test_python_dependencies_are_hashed(self):
         lock = LOCK.read_text()
-        for requirement in ("ibis-framework==11.0.0", "pandas==2.3.3", "sqlalchemy==2.0.41", "python-telegram-bot==21.4"):
+        requirements = (
+            "ibis-framework==11.0.0", "pandas==2.3.3", "sqlalchemy==2.0.41", "python-telegram-bot==21.4",
+        )
+        for requirement in requirements:
             self.assertIn(requirement + " \\\n    --hash=sha256:", lock)
         pinned = re.findall(r"(?m)^([a-z0-9-]+)==", lock)
         self.assertEqual(len(pinned), len(set(pinned)))
@@ -124,8 +155,11 @@ class InsightsTrialTest(unittest.TestCase):
 
     def test_license_and_source_are_recorded(self):
         note = DECISION.read_text()
-        for recorded_fact in ("AGPL-3.0", "https://github.com/frappe/insights", self.pins["PARITY_INSIGHTS_COMMIT"],
-                              ">=15.0.0,<18.0.0"):
+        recorded_facts = (
+            "AGPL-3.0", "https://github.com/frappe/insights", self.pins["PARITY_INSIGHTS_COMMIT"],
+            ">=15.0.0,<18.0.0", "GuardedInsightsDataSource.get_ibis_table",
+        )
+        for recorded_fact in recorded_facts:
             self.assertIn(recorded_fact, note)
 
     def test_core_app_does_not_copy_or_require_insights(self):
