@@ -406,6 +406,8 @@ EXPECTED = {
     "platform_core.api.support.update_ticket": PANEL,
     # CC-P386: a System Manager or Helpdesk Agent Manager starts the SLA escalation check in Desk.
     "platform_core.api.support.escalate_overdue_tickets": ADMIN,
+    # CC-P387: a Helpdesk agent opens the ticket view in Desk.
+    "platform_core.api.support_agent.get_agent_ticket": ADMIN,
     # CC-P354 scanned panel upload. The file is saved only after a clean virus scan (G-48).
     "platform_core.api.panel_upload.upload_scanned_file": PANEL,
     "platform_core.api.reports.run_report": PANEL,
