@@ -289,7 +289,12 @@ before_request = [
 	"press_tr.press_identity.share_links.guard_share_link",
 ]
 # CC-P218: a Press scheduled job reads its suspension and archival period from "Press Settings".
-before_job = ["press_tr.ansible_bridge.activate", "press_tr.lifecycle_periods.before_job"]
+before_job = [
+	"press_tr.ansible_bridge.activate",
+	"press_tr.lifecycle_periods.before_job",
+	# CC-P762: Press's archive job leaves the sites of a closing organization out.
+	"press_tr.press_identity.organization_closure.before_job",
+]
 
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
@@ -372,6 +377,8 @@ doc_events = {
 			"press_tr.team_limits.set_new_team_limits",
 		],
 		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+		# CC-P762: a withdrawal opens the team again and clears its closure.
+		"on_update": "press_tr.press_identity.organization_closure.on_team_update",
 	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},

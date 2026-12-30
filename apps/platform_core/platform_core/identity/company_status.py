@@ -22,11 +22,10 @@ temporary site provider instead of a live site.
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Protocol
 
 import frappe
-from frappe.utils import now_datetime
 
 STATUS_KEY = "platform_company_status"
 ACTIVE = "active"
@@ -109,7 +108,7 @@ class CompanyStatus:
 			return False
 		# A broken stored end fails closed: the company counts as closed.
 		until = parse_withdraw_until(stored)
-		return until is None or now_datetime() >= until
+		return until is None or utc_now() >= until
 
 	def access_open(self, site: str) -> bool:
 		"""True only for an active company. Members of a suspended or closed company stay out."""
@@ -182,7 +181,7 @@ class CompanyStatus:
 		from platform_core.identity.exceptions import InvalidInput
 
 		until = parse_withdraw_until(withdraw_until)
-		if until is None or until <= now_datetime():
+		if until is None or until <= utc_now():
 			frappe.throw(
 				_("Field {0} must be a later date and time.", context="platform_core.identity").format(
 					"withdraw_until"
@@ -192,15 +191,22 @@ class CompanyStatus:
 		return until
 
 
+def utc_now() -> datetime:
+	return datetime.now(UTC)
+
+
 def parse_withdraw_until(text: object) -> datetime | None:
-	"""An ISO date and time without a zone, in the site's time like `now_datetime`, or None."""
+	"""An ISO date and time with its zone, in UTC, or None.
+
+	Press and the company site may keep different system times, so a time without a zone is refused.
+	"""
 	if not isinstance(text, str) or len(text) > 32:
 		return None
 	try:
 		until = datetime.fromisoformat(text)
 	except ValueError:
 		return None
-	return until if until.tzinfo is None else None
+	return until.astimezone(UTC) if until.tzinfo is not None else None
 
 
 def service() -> CompanyStatus:

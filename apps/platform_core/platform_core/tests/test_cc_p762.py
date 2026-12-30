@@ -8,7 +8,8 @@ refused and the company stays closed. Token identities stay out too. All sites a
 """
 
 import ast
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import patch
 
@@ -18,8 +19,8 @@ company_status = base.company_status
 session_policy = base.session_policy
 CompanyClosed = base.CompanyClosed
 SITE = "ccp762-kapanan-a.example.test"
-CLOSED_AT = datetime(2026, 12, 1, 9, 0)
-# Press computes the end from its single withdrawal setting (32 days) and sends it.
+CLOSED_AT = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+# Press computes the end from its single withdrawal setting (32 days) and sends it in UTC.
 UNTIL = (CLOSED_AT + timedelta(days=32)).isoformat()
 SERVICE_USER = "ccp762-servis@example.test"
 
@@ -30,7 +31,7 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 	def setUp(self):
 		super().setUp()
 		self.now = CLOSED_AT
-		patcher = patch("platform_core.identity.company_status.now_datetime", lambda: self.now)
+		patcher = patch("platform_core.identity.company_status.utc_now", lambda: self.now)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		self.closing = self.identity_sync(SITE, "closed", withdraw_until=UNTIL)
@@ -102,7 +103,10 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 		self.assertEqual(self.sites.withdraw_until[SITE], UNTIL)
 
 	def test_wrong_end_is_refused_and_access_stays_closed(self):
-		for index, wrong in enumerate(("32", "yarın", CLOSED_AT.isoformat(), "2026-11-30T09:00:00", 32, None)):
+		# A time without a zone is refused too: Press and the site may keep different system times.
+		wrong_ends = ("32", "tomorrow", CLOSED_AT.isoformat(), "2026-11-30T09:00:00+00:00", 32, None)
+		wrong_ends += (UNTIL[:19],)
+		for index, wrong in enumerate(wrong_ends):
 			site = f"ccp762-yanlis-{index}.example.test"
 			with self.subTest(wrong=wrong):
 				with self.assertRaises(base.InvalidInput):
@@ -140,3 +144,60 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 			"platform_core.ai.oauth.authenticate_request",
 		):
 			self.assertLess(hooks.index(credential), index)
+
+
+class ServiceTokenHookTest(base._CompanySiteCase):
+	"""identity-sync reaches set_company_status through the service token hook, not as a given user."""
+
+	STATUSES: ClassVar[dict[str, str]] = {SITE: company_status.ACTIVE}
+	PATH = "/api/method/platform_core.api.identity.set_company_status"
+
+	def through_hook(self, token: str, status: str, **fields) -> dict:
+		from oidc_verify import TokenError
+
+		from platform_core.identity import service_token
+
+		def verify(raw, **kwargs):
+			if raw != "ccp762-valid-token":
+				raise TokenError("invalid_signature")
+			return {"azp": "identity-sync"}
+
+		request = base._Request()
+		request.path, request.method, request.cookies = self.PATH, "POST", {}
+		request.headers = {"Authorization": f"Bearer {token}"}
+		base.frappe.local.request, base.frappe.local.site = request, SITE
+		base.frappe.local.session = base.frappe._dict(user="Guest", data=base.frappe._dict())
+		self.addCleanup(setattr, base.frappe.local, service_token.CLAIMS_ATTR, None)
+		settings = SimpleNamespace(
+			other_provider=False, issuer="https://idpass.example.test/realms/a", client_id="corecore"
+		)
+		settings.service_azp = ("identity-sync",)
+		with (
+			patch("oidc_verify.verify_access_token", verify),
+			patch("platform_core.identity.site_settings.get", lambda: settings, create=True),
+			patch(
+				"platform_core.identity.oidc_endpoints.jwks_url", lambda s: "https://idpass.example.test/k"
+			),
+			patch("platform_core.identity.jwks.jwks_cache", lambda url: None),
+			patch("frappe.set_user", lambda user: setattr(base.frappe.local.session, "user", user)),
+		):
+			service_token.validate()
+		service_token.require_service("identity-sync")
+		return self.identity_sync(SITE, status, **fields)
+
+	def test_valid_service_token_closes_and_withdraws_through_the_hook(self):
+		with patch("platform_core.identity.company_status.utc_now", lambda: CLOSED_AT):
+			closing = self.through_hook("ccp762-valid-token", "closed", withdraw_until=UNTIL)
+			self.assertEqual(base.frappe.session.user, "Administrator")
+			self.assertFalse(closing["members_can_request_access"])
+			reopened = self.through_hook("ccp762-valid-token", "active", withdraw=True)
+		self.assertTrue(reopened["members_can_request_access"])
+		self.assertNotIn(SITE, {s for s, until in self.sites.withdraw_until.items() if until})
+
+	def test_invalid_service_token_is_refused_by_the_hook(self):
+		from platform_core.identity.exceptions import ServiceTokenRejected
+
+		with self.assertRaises(ServiceTokenRejected):
+			self.through_hook("ccp762-forged-token", "closed", withdraw_until=UNTIL)
+		self.assertEqual(self.sites.writes, [])
+		self.assertEqual(self.sites.statuses[SITE], company_status.ACTIVE)

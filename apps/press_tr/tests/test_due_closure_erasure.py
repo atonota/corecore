@@ -8,11 +8,12 @@ The tests reuse the in-memory Press of CC-30 and CC-P225. All data is invented.
 """
 
 import json
+import sys
 import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import Mock
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock, patch
 
 import test_cc_30 as closure_base
 import test_cc_p224 as archive_base
@@ -67,6 +68,21 @@ class ClosurePeriodDefaultsTest(unittest.TestCase):
 		[record] = self.press.records.values()
 		self.assertEqual(record["delete_on"], date(2027, 6, 25))
 
+	def test_broken_period_still_closes_access_and_sends_no_end(self):
+		self.framework.log_error = Mock()
+		for broken in (0, "0", -3, "on"):
+			with self.subTest(broken=broken):
+				self.press.records.clear()
+				self.press.teams["team-a"]["enabled"] = 1
+				self.framework.db.get_single_value = lambda doctype, field, broken=broken: broken
+				answer = self.close_event("org-a")
+				self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+				self.assertIsNone(answer["withdraw_until"])
+				[record] = self.press.records.values()
+				# The contract floor keeps the backups six calendar months after closure.
+				self.assertEqual(record["delete_on"], date(2027, 6, 25))
+		self.framework.log_error.assert_called()
+
 
 class RealErasureSettingTest(unittest.TestCase):
 	today = erasure_base.TenantErasureTest.today
@@ -83,7 +99,9 @@ class RealErasureSettingTest(unittest.TestCase):
 		self.assertEqual(self.press.deleted_objects, [])
 		self.assertEqual(self.press.snapshots_dropped, [])
 		self.assertEqual(self.press.cleaned_servers, [])
-		self.assertEqual({row["files_availability"] for row in self.press.tables["Site Backup"]}, {"Available"})
+		self.assertEqual(
+			{row["files_availability"] for row in self.press.tables["Site Backup"]}, {"Available"}
+		)
 		self.assertEqual(len(self.press.tables["Site Config"]), 18)
 		self.assertEqual(len(self.keycloak.clients), 6)
 		self.assertEqual(self.keycloak.requests, [])
@@ -133,7 +151,8 @@ class RealErasureSettingTest(unittest.TestCase):
 		self.framework.db.set_single_value = lambda doctype, field, days: singles.update({field: days})
 		self.framework.get_doc = lambda values: SimpleNamespace(insert=lambda **kw: notes.append(values))
 		erasure_base.load(
-			"press_tr.press_identity.closure_periods", erasure_base.APP / "press_identity" / "closure_periods.py"
+			"press_tr.press_identity.closure_periods",
+			erasure_base.APP / "press_identity" / "closure_periods.py",
 		)
 		migration = erasure_base.load(
 			"press_tr.patches.keep_closure_deletion_after_contract_floor",
@@ -147,9 +166,7 @@ class RealErasureSettingTest(unittest.TestCase):
 			{row["name"]: row["delete_on"] for row in closures},
 			{"old-short": date(2027, 2, 28), "old-later": date(2027, 7, 1), "no-date": date(2027, 6, 20)},
 		)
-		self.assertEqual(
-			removed, [("Custom Field", "Press Settings-custom_ptr_closure_retention_days")] * 2
-		)
+		self.assertEqual(removed, [("Custom Field", "Press Settings-custom_ptr_closure_retention_days")] * 2)
 		self.assertEqual(notes, [])
 
 		# An old retention longer than 32 + 180 days is kept, and the change is written down.
@@ -235,13 +252,113 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		repeated = self.close_event("org-a")
 		self.assertTrue(repeated["repeated"])
 		closed_at = self.record["closed_at"]
-		self.assertEqual(repeated["withdraw_until"], (closed_at + timedelta(days=32)).isoformat())
-		for wrong in ("on", -1, "-5"):
+		# Press keeps its system time. The site gets the end in UTC: Istanbul is UTC+3.
+		end = closed_at + timedelta(days=32, hours=-3)
+		self.assertEqual(repeated["withdraw_until"], end.isoformat() + "+00:00")
+		for wrong in ("on", -1, "-5", 0, "0"):
 			with self.subTest(wrong=wrong), self.assertRaises(Exception) as refused:
 				self.framework.db.get_single_value = lambda dt, field, wrong=wrong: wrong
 				self.closure.start_due_archives()
 			self.assertIn("positive", str(refused.exception))
 		self.assert_sites_untouched()
+
+	def test_b_failed_or_incomplete_backup_keeps_the_site_waiting_and_guarded(self):
+		self.start(wait=33)
+		self.drain()
+		backup = self.backups["a.test-copy"]
+		backup.status = "Failure"
+		self.closure.on_backup_update(backup)
+		self.drain()
+		self.backups["b.test-copy"].offsite = 0
+		archive_base.ClosureArchiveTest.complete(self, "b.test")
+		for name in ("a.test", "b.test"):
+			self.sites[name].archive.assert_not_called()
+			with self.assertRaises(self.framework.PermissionError):
+				self.closure.guard_archive_job(SimpleNamespace(job_type="Archive Site", site=name))
+		self.assertEqual(json.loads(self.record["pending_backups"]), {"a.test": None, "b.test": None})
+		# The next run takes a new offsite backup, and only a verified one archives the site.
+		self.assertEqual(sorted(self.closure.start_due_archives()), ["a.test", "b.test"])
+		self.drain()
+		self.assertEqual(self.sites["a.test"].backup.call_count, 2)
+		backup.status = "Pending"
+		archive_base.ClosureArchiveTest.complete(self, "a.test")
+		self.sites["a.test"].archive.assert_called_once()
+
+	def test_press_archive_job_leaves_closing_sites_out_before_it_selects(self):
+		self.start(wait=10)
+		conditions = []
+		site_table = SimpleNamespace(
+			_table_name="tabSite", name=SimpleNamespace(notin=lambda names: ("not in", sorted(names)))
+		)
+
+		class Query:
+			def where(self, condition):
+				conditions.append(condition)
+				return self
+
+		def from_(table):
+			return Query()
+
+		self.framework.qb = SimpleNamespace(from_=from_)
+		press_site = ModuleType("press.press.doctype.site.site")
+		# Press v0.154.1 selects 15 suspended sites with one Site query per run.
+		press_site.archive_suspended_sites = lambda: self.framework.qb.from_(site_table).where("suspended")
+		get_all = self.framework.get_all
+		self.framework.get_all = lambda dt, **kw: (
+			[
+				SimpleNamespace(team=r["team"], pending_backups=r["pending_backups"])
+				for r in self.press.records.values()
+			]
+			if dt == "PTR Organization Closure" and "team" not in kw.get("filters", {})
+			else get_all(dt, **kw)
+		)
+		job = "press.press.doctype.site.site.archive_suspended_sites"
+		with patch.dict(sys.modules, {press_site.__name__: press_site}):
+			self.closure.before_job(kwargs={"job_type": job})
+			self.closure.before_job(kwargs={"job_type": job})
+			sys.modules[press_site.__name__].archive_suspended_sites()
+		self.assertEqual(conditions, [("not in", ["a.test", "b.test"]), "suspended"])
+		self.assertIs(self.framework.qb.from_, from_)
+		# After a withdrawal the team is open, so Press selects its sites again.
+		self.press.teams["team-a"]["enabled"] = 1
+		self.assertEqual(self.closure.closing_sites(), [])
+
+	def test_site_migration_archives_its_old_copy_of_a_closing_site(self):
+		self.start(wait=10)
+		migrations = {("a.test", "bench-old")}
+		self.framework.db.exists = lambda dt, filters: (
+			dt == "Site Migration"
+			and filters["status"] == ["in", ["Pending", "Running"]]
+			and (filters["site"], filters["source_bench"]) in migrations
+		)
+		self.closure.guard_archive_job(
+			SimpleNamespace(job_type="Archive Site", site="a.test", bench="bench-old")
+		)
+		for bench in ("bench-new", None):
+			with self.subTest(bench=bench), self.assertRaises(self.framework.PermissionError):
+				self.closure.guard_archive_job(
+					SimpleNamespace(job_type="Archive Site", site="a.test", bench=bench)
+				)
+
+	def test_withdrawal_clears_the_closure_so_a_later_closure_starts_again(self):
+		self.start(wait=10)
+		team = SimpleNamespace(name="team-a", enabled=1, has_value_changed=lambda field: field == "enabled")
+		self.press.teams["team-a"]["enabled"] = 1
+		self.closure.on_team_update(team)
+		self.assertEqual(json.loads(self.record["pending_backups"]), {})
+		self.assertIsNone(self.record["delete_on"])
+		# Press disables the team for another reason. The old closure date archives nothing.
+		self.press.teams["team-a"]["enabled"] = 0
+		self.press.clock_time += timedelta(days=30)
+		self.closure.start_due_archives()
+		self.drain()
+		self.assert_sites_untouched()
+		self.closure.guard_archive_job(SimpleNamespace(job_type="Archive Site", site="a.test"))
+		# A new closure counts from its own day, not from the withdrawn one.
+		again = self.close_event("org-a")
+		self.assertFalse(again["repeated"])
+		self.assertEqual(self.record["closed_at"], self.press.clock_time)
+		self.assertEqual(json.loads(self.record["pending_backups"]), {"a.test": None, "b.test": None})
 
 
 if __name__ == "__main__":

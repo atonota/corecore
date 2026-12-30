@@ -1047,9 +1047,9 @@ paths:
                             type: boolean
                             description: True when an earlier event already recorded this closure.
                           withdraw_until:
-                            type: string
+                            type: [string, "null"]
                             format: date-time
-                            description: CC-P762. End of the withdrawal period from the Press setting. identity-sync sends it to set_company_status.
+                            description: CC-P762. End of the withdrawal period from the Press setting, in UTC with its zone. identity-sync sends it to set_company_status. It is null when the setting is broken. Access still closes and the error is logged.
         "403":
           description: Service identity or organization identifier was rejected.
         "409":
