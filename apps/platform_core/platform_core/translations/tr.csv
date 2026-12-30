@@ -1533,6 +1533,9 @@ This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platf
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
 The company is closed permanently and cannot be opened again.,Şirket kalıcı olarak kapatıldı. Şirket yeniden açılamaz.,platform_core.identity
+The company is closing. Only a withdrawal of the closure opens it again.,Şirket kapanıyor. Şirketi yalnız kapanıştan vazgeçme yeniden açar.,platform_core.identity
+Field {0} must be a later date and time.,{0} alanı ileri bir tarih ve saat olmalıdır.,platform_core.identity
+The company is suspended or closed.,Şirket askıda ya da kapalı.,platform_core.identity
 This plan is not available for this app.,Bu plan bu uygulama için yok.,
 This plan's member limit is not valid.,Bu planın üye sınırı geçersiz.,
 The site has no company setting. Members cannot be counted.,Sitede şirket ayarı yok. Üyeler sayılamıyor.,

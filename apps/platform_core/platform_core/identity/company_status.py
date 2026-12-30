@@ -10,8 +10,9 @@ and it does not go back to suspended either.
 - `CompanyStatus.change` is the only way to change the status. identity-sync calls it through
   `platform_core.api.identity.set_company_status`.
 - A site without a stored status is active. An unknown stored value counts as closed (fail closed).
-- CC-P762: closing keeps the site suspended with its closing time for `platform_closure_withdrawal_days`
-  (default 32). Reopening in that period removes the time. After it, the company is closed permanently.
+- CC-P762: closing keeps the site suspended until the end of the withdrawal period. Press sends that
+  end (`withdraw_until`), so both servers use one period. Only an explicit withdrawal reopens the
+  company in the period and removes the end. After it, the company is closed permanently.
 
 The status is kept in the site's own `site_config.json` under `platform_company_status`. Another
 company's site is never read or changed. The store comes in through the constructor, so tests use a
@@ -21,7 +22,7 @@ temporary site provider instead of a live site.
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Protocol
 
 import frappe
@@ -32,9 +33,7 @@ ACTIVE = "active"
 SUSPENDED = "suspended"
 CLOSED = "closed"
 STATUSES = (ACTIVE, SUSPENDED, CLOSED)
-CLOSED_AT_KEY = "platform_company_closed_at"
-WITHDRAWAL_DAYS_KEY = "platform_closure_withdrawal_days"
-DEFAULT_WITHDRAWAL_DAYS = 32
+WITHDRAW_UNTIL_KEY = "platform_company_withdraw_until"
 
 
 class SiteStatusStore(Protocol):
@@ -46,9 +45,9 @@ class SiteStatusStore(Protocol):
 
 	def lock(self, site: str) -> AbstractContextManager: ...
 
-	def read_closed_at(self, site: str, fresh: bool = False) -> str | None: ...
+	def read_withdraw_until(self, site: str, fresh: bool = False) -> str | None: ...
 
-	def write_closed_at(self, site: str, closed_at: str | None) -> None: ...
+	def write_withdraw_until(self, site: str, until: str | None) -> None: ...
 
 
 class SiteConfigStore:
@@ -66,17 +65,17 @@ class SiteConfigStore:
 		update_site_config(STATUS_KEY, status, validate=False)
 		frappe.local.conf[STATUS_KEY] = status
 
-	def read_closed_at(self, site: str, fresh: bool = False) -> str | None:
+	def read_withdraw_until(self, site: str, fresh: bool = False) -> str | None:
 		self._require_current(site)
-		return (frappe.get_site_config(cached=False) if fresh else frappe.conf).get(CLOSED_AT_KEY)
+		return (frappe.get_site_config(cached=False) if fresh else frappe.conf).get(WITHDRAW_UNTIL_KEY)
 
-	def write_closed_at(self, site: str, closed_at: str | None) -> None:
+	def write_withdraw_until(self, site: str, until: str | None) -> None:
 		from frappe.installer import update_site_config
 
 		self._require_current(site)
 		# update_site_config removes the key when the value is None.
-		update_site_config(CLOSED_AT_KEY, closed_at, validate=False)
-		frappe.local.conf[CLOSED_AT_KEY] = closed_at
+		update_site_config(WITHDRAW_UNTIL_KEY, until, validate=False)
+		frappe.local.conf[WITHDRAW_UNTIL_KEY] = until
 
 	def lock(self, site: str) -> AbstractContextManager:
 		from frappe.utils.synchronization import filelock
@@ -104,28 +103,26 @@ class CompanyStatus:
 			return CLOSED
 		return stored if stored in STATUSES else CLOSED
 
-	def withdraw_until(self, site: str, fresh: bool = False) -> datetime | None:
-		"""The end of the withdrawal period of a pending closure, or None."""
-		closed_at = self._store.read_closed_at(site, fresh=fresh)
-		if not closed_at:
-			return None
-		days = int(frappe.conf.get(WITHDRAWAL_DAYS_KEY) or DEFAULT_WITHDRAWAL_DAYS)
-		if days <= 0:
-			raise ValueError("The withdrawal period must be positive.")
-		return datetime.fromisoformat(closed_at) + timedelta(days=days)
-
 	def _withdrawal_ended(self, site: str, fresh: bool) -> bool:
-		until = self.withdraw_until(site, fresh)
-		return until is not None and now_datetime() >= until
+		stored = self._store.read_withdraw_until(site, fresh=fresh)
+		if not stored:
+			return False
+		# A broken stored end fails closed: the company counts as closed.
+		until = parse_withdraw_until(stored)
+		return until is None or now_datetime() >= until
 
 	def access_open(self, site: str) -> bool:
 		"""True only for an active company. Members of a suspended or closed company stay out."""
 		return self.status(site) == ACTIVE
 
-	def change(self, site: str, wanted: object) -> dict:
+	def change(
+		self, site: str, wanted: object, *, withdraw: object = None, withdraw_until: object = None
+	) -> dict:
 		"""Moves the site to `wanted`. The same request gives the same result twice.
 
-		A closed company refuses every status except closed with 409 `CompanyClosed`.
+		A closed company refuses every status except closed with 409 `CompanyClosed`. A closing
+		company opens only with `withdraw=True`. Another `active`, for example after a payment, is
+		refused with 409 and the closing goes on.
 		"""
 		# Imported here: `session_policy` loads this module on every request and needs only `access_open`.
 		from frappe import _
@@ -139,6 +136,11 @@ class CompanyStatus:
 				),
 				InvalidInput,
 			)
+		if withdraw not in (None, True, False):
+			frappe.throw(
+				_("Field {0} must be true or false.", context="platform_core.identity").format("withdraw"),
+				InvalidInput,
+			)
 		lock = getattr(self._store, "lock", None)
 		with lock(site) if lock else nullcontext():
 			current = self.status(site, fresh=True)
@@ -150,19 +152,55 @@ class CompanyStatus:
 					),
 					CompanyClosed,
 				)
-			# A repeated closing request keeps the first closing time.
-			pending = self._store.read_closed_at(site, fresh=True) if current != CLOSED else None
+			pending = self._store.read_withdraw_until(site, fresh=True) if current != CLOSED else None
+			if wanted == ACTIVE and pending and withdraw is not True:
+				frappe.throw(
+					_(
+						"The company is closing. Only a withdrawal of the closure opens it again.",
+						context="platform_core.identity",
+					),
+					CompanyClosed,
+				)
 			if wanted == CLOSED and current != CLOSED:
-				if not pending:
-					pending = now_datetime().isoformat()
-					self._store.write_closed_at(site, pending)
+				# Access stops first. A wrong end is refused, and the company stays out.
 				if current != SUSPENDED:
 					self._store.write(site, SUSPENDED)
+				# A repeated closing request keeps the first end.
+				if not pending:
+					self._store.write_withdraw_until(site, self._valid_end(withdraw_until).isoformat())
 			elif current != wanted:
+				# The end goes first, so a broken write never leaves an active company that closes.
+				if pending:
+					self._store.write_withdraw_until(site, None)
 				self._store.write(site, wanted)
-			if wanted == ACTIVE and pending:
-				self._store.write_closed_at(site, None)
 		return {"site": site, "status": wanted, "members_can_request_access": wanted == ACTIVE}
+
+	@staticmethod
+	def _valid_end(withdraw_until: object) -> datetime:
+		from frappe import _
+
+		from platform_core.identity.exceptions import InvalidInput
+
+		until = parse_withdraw_until(withdraw_until)
+		if until is None or until <= now_datetime():
+			frappe.throw(
+				_("Field {0} must be a later date and time.", context="platform_core.identity").format(
+					"withdraw_until"
+				),
+				InvalidInput,
+			)
+		return until
+
+
+def parse_withdraw_until(text: object) -> datetime | None:
+	"""An ISO date and time without a zone, in the site's time like `now_datetime`, or None."""
+	if not isinstance(text, str) or len(text) > 32:
+		return None
+	try:
+		until = datetime.fromisoformat(text)
+	except ValueError:
+		return None
+	return until if until.tzinfo is None else None
 
 
 def service() -> CompanyStatus:

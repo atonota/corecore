@@ -171,7 +171,7 @@ class _TemporarySites:
 	def __init__(self, statuses: dict[str, str]):
 		self.statuses = dict(statuses)
 		self.writes: list[tuple[str, str]] = []
-		self.closed_at: dict[str, str | None] = {}
+		self.withdraw_until: dict[str, str | None] = {}
 
 	def read(self, site: str, fresh: bool = False) -> str | None:
 		return self.statuses.get(site)
@@ -183,12 +183,12 @@ class _TemporarySites:
 		self.writes.append((site, status))
 		self.statuses[site] = status
 
-	def read_closed_at(self, site: str, fresh: bool = False) -> str | None:
-		return self.closed_at.get(site)
+	def read_withdraw_until(self, site: str, fresh: bool = False) -> str | None:
+		return self.withdraw_until.get(site)
 
-	def write_closed_at(self, site: str, closed_at: str | None) -> None:
-		self.writes.append((site, f"closed_at={closed_at}"))
-		self.closed_at[site] = closed_at
+	def write_withdraw_until(self, site: str, until: str | None) -> None:
+		self.writes.append((site, f"withdraw_until={until}"))
+		self.withdraw_until[site] = until
 
 
 class _Request:
@@ -279,10 +279,10 @@ class _CompanySiteCase(unittest.TestCase):
 		session_policy.before_request()
 		return session_policy.session_member()
 
-	def identity_sync(self, site: str, status: object) -> dict:
+	def identity_sync(self, site: str, status: object, **fields) -> dict:
 		"""identity-sync calls the endpoint on the company's own site with its service token."""
 		frappe.local.site = site
-		return provisioning.set_company_status({"status": status})
+		return provisioning.set_company_status({"status": status, **fields})
 
 
 class TestCC75ASuspendedSiteReopens(_CompanySiteCase):
@@ -357,7 +357,7 @@ class TestCC75EndpointIsWired(unittest.TestCase):
 		source = (PACKAGE / "api" / "identity.py").read_text(encoding="utf-8")
 		endpoint = source.split("def set_company_status(", 1)[1].split("\n\n\n", 1)[0]
 		self.assertIn("service_token.require_service(SERVICE)", endpoint)
-		self.assertIn('_only("status")', endpoint)
+		self.assertIn('_only("status", "withdraw", "withdraw_until")', endpoint)
 		self.assertIn("provisioning.set_company_status(", endpoint)
 
 

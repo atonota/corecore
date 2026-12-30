@@ -161,10 +161,6 @@ class RealErasureSettingTest(unittest.TestCase):
 		self.assertIn("300", note["content"])
 
 
-if __name__ == "__main__":
-	unittest.main()
-
-
 class WithdrawalPeriodArchiveTest(unittest.TestCase):
 	"""CC-P762: closure stops access only. The sites stay until the withdrawal period ends."""
 
@@ -200,3 +196,53 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		self.closure.start_due_archives()
 		self.drain()
 		self.assert_sites_untouched()
+
+	def test_old_closure_backup_waits_for_the_period_and_is_archived_after_it(self):
+		# A closure before CC-P762 already started the backup of a.test.
+		self.start(wait=0)
+		self.record["pending_backups"] = json.dumps({"a.test": "a.test-copy", "b.test": None})
+		self.press.clock_time += timedelta(days=10)
+		archive_base.ClosureArchiveTest.complete(self, "a.test")
+		self.sites["a.test"].archive.assert_not_called()
+		self.press.clock_time += timedelta(days=23)
+		self.assertEqual(sorted(self.closure.start_due_archives()), ["a.test", "b.test"])
+		self.drain()
+		self.sites["a.test"].archive.assert_called_once()
+		self.sites["b.test"].backup.assert_called_once()
+
+	def test_press_and_manual_archive_jobs_skip_a_closing_site(self):
+		self.start(wait=10)
+		job = SimpleNamespace(job_type="Archive Site", site="a.test")
+		with self.assertRaises(self.framework.PermissionError):
+			self.closure.guard_archive_job(job)
+		# Other jobs and other teams' sites are not touched.
+		self.closure.guard_archive_job(SimpleNamespace(job_type="Backup Site", site="a.test"))
+		self.closure.guard_archive_job(SimpleNamespace(job_type="Archive Site", site="other.test"))
+		# The closure itself archives after the period and a verified offsite backup.
+		self.press.clock_time += timedelta(days=23)
+		self.sites["a.test"].archive.side_effect = lambda **kw: self.closure.guard_archive_job(job)
+		self.closure.start_due_archives()
+		self.drain()
+		archive_base.ClosureArchiveTest.complete(self, "a.test")
+		self.sites["a.test"].archive.assert_called_once()
+		self.assertNotIn(self.closure.CLOSURE_ARCHIVE_FLAG, self.framework.flags)
+		# After a withdrawal the team is open, so a later archive is Press's own decision.
+		self.press.teams["team-a"]["enabled"] = 1
+		self.closure.guard_archive_job(SimpleNamespace(job_type="Archive Site", site="b.test"))
+
+	def test_press_sends_the_single_end_of_the_withdrawal_period(self):
+		self.start(wait=3)
+		repeated = self.close_event("org-a")
+		self.assertTrue(repeated["repeated"])
+		closed_at = self.record["closed_at"]
+		self.assertEqual(repeated["withdraw_until"], (closed_at + timedelta(days=32)).isoformat())
+		for wrong in ("on", -1, "-5"):
+			with self.subTest(wrong=wrong), self.assertRaises(Exception) as refused:
+				self.framework.db.get_single_value = lambda dt, field, wrong=wrong: wrong
+				self.closure.start_due_archives()
+			self.assertIn("positive", str(refused.exception))
+		self.assert_sites_untouched()
+
+
+if __name__ == "__main__":
+	unittest.main()

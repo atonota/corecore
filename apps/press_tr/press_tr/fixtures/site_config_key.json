@@ -239,6 +239,20 @@
   },
   {
     "doctype": "Site Config Key",
+    "name": "platform_company_status",
+    "key": "platform_company_status",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "platform_company_withdraw_until",
+    "key": "platform_company_withdraw_until",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
     "name": "platform_panel_url",
     "key": "platform_panel_url",
     "type": "String",

@@ -2651,8 +2651,10 @@ paths:
 
         - `active` reopens a suspended company. Then its members can request access again.
         - `suspended` pauses the company. Members of a suspended company cannot use the site.
-        - `closed` stops access and starts the withdrawal period (CC-P762, default 32 days). In it, `active` reopens the company.
+        - `closed` stops access and starts the withdrawal period (CC-P762). `withdraw_until` is its end from Press. A missing or past end returns 400, and access stays closed.
+        - In the period only `active` with `withdraw: true` reopens the company. Another `active`, for example after a payment, returns 409 `CompanyClosed`.
         - When the period ends, the company is closed permanently.
+        - Token identities of a suspended or closed company (service key, mobile, API key) get 401. The identity-sync service token stays allowed.
         - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
 
         **This endpoint can close member sessions.** On a suspended or closed site the next member request
@@ -5498,6 +5500,13 @@ components:
           type: string
           enum: [active, suspended, closed]
           description: The wanted status. Only a suspended company can become active again.
+        withdraw:
+          type: boolean
+          description: CC-P762. True only when the customer withdraws a pending closure.
+        withdraw_until:
+          type: string
+          format: date-time
+          description: CC-P762. With `closed`, the end of the withdrawal period from Press, in the site's time. A repeated closing keeps the first end.
 
     SetCompanyStatusResult:
       type: object

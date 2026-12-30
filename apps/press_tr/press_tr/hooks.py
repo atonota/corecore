@@ -344,7 +344,11 @@ doc_events = {
 			"press_tr.site_setup.settle_site_setup",
 		],
 	},
-	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
+	"Agent Job": {
+		"on_update": "press_tr.site_setup.settle_settings_job",
+		# CC-P762: Press's suspended-site job and a manual archive leave a closing team's site alone.
+		"before_insert": "press_tr.press_identity.organization_closure.guard_archive_job",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
@@ -505,6 +509,8 @@ fixtures = [
 					"model_gateway_user_requests_per_minute",
 					"panel_manifest_path",
 					"plan_limit",
+					"platform_company_status",
+					"platform_company_withdraw_until",
 					"platform_panel_url",
 					"server_script_enabled",
 					"shell_mobile_doctypes",

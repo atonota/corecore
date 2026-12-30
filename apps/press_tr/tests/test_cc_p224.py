@@ -29,6 +29,7 @@ class ClosureArchiveTest(unittest.TestCase):
 		periods = {"custom_ptr_closure_withdrawal_days": 32, "custom_ptr_backup_erasure_days": days}
 		f.db.get_single_value = lambda dt, field: periods[field]
 		f.log_error = Mock()
+		f.flags = {}
 		f.set_user = lambda user: setattr(f.session, "user", user)
 		f.enqueue = lambda method, enqueue_after_commit, **kw: self.jobs.append((method, kw))
 		f.get_all = lambda dt, **kw: (

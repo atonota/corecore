@@ -983,7 +983,7 @@ paths:
     post:
       operationId: closeOrganization
       summary: Stop access for a closed Keycloak organization.
-      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after the withdrawal period and after verifying its offsite backup. Other archive jobs skip the site meanwhile. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
       security:
         - identitySync: []
       requestBody:
@@ -1025,7 +1025,7 @@ paths:
                             const: false
                       - type: object
                         additionalProperties: false
-                        required: [team, closed, closure, revoked_sessions, kept_members, repeated]
+                        required: [team, closed, closure, revoked_sessions, kept_members, repeated, withdraw_until]
                         properties:
                           team:
                             type: string
@@ -1046,6 +1046,10 @@ paths:
                           repeated:
                             type: boolean
                             description: True when an earlier event already recorded this closure.
+                          withdraw_until:
+                            type: string
+                            format: date-time
+                            description: CC-P762. End of the withdrawal period from the Press setting. identity-sync sends it to set_company_status.
         "403":
           description: Service identity or organization identifier was rejected.
         "409":

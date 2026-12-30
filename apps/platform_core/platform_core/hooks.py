@@ -59,6 +59,8 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# CC-P762: after every credential hook, a token of a suspended or closed company is refused.
+	"platform_core.identity.session_policy.refuse_token_of_inactive_company",
 	# D-19: the language check again, after a credential hook named the user.
 	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.

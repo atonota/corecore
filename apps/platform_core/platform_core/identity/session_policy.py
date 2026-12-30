@@ -463,6 +463,28 @@ def before_request() -> None:
 		mark_activity(sid, user)
 
 
+def refuse_token_of_inactive_company() -> None:
+	"""CC-P762 (`auth_hooks`): a token of a suspended or closed company is refused like a session.
+
+	`before_request` runs before the token hooks name the user, so it sees only cookie sessions. This
+	hook runs after them: ServiceKey, mobile, agent, OAuth and Frappe API key identities stay out.
+	The identity-sync service token acts as Administrator. It stays exempt, so it can reopen the
+	company. A cookie session is left to `before_request`, which ends it.
+	"""
+	session = getattr(frappe.local, "session", None)
+	if getattr(frappe.local, "request", None) is None or session is None:
+		return
+	sid, user = session.get("sid"), session.get("user")
+	if not user or user in site_membership.EXEMPT_USERS or sid not in (None, "", "Guest", user):
+		return
+	if not company_status.service().access_open(frappe.local.site):
+		frappe.set_user("Guest")
+		frappe.throw(
+			frappe._("The company is suspended or closed.", context="platform_core.identity"),
+			frappe.AuthenticationError,
+		)
+
+
 def end_session(sid: str, user: str, reason: str) -> None:
 	"""Closes the cookie session and answers 401 `SessionExpired` (SZ-8)."""
 	from frappe.auth import clear_cookies
