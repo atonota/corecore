@@ -250,6 +250,8 @@ ai_write_closed_doctypes = [
 	"PLT Subscription Refund",
 	# CC-P179: quota counters change only through the locked reservation in quota_counter.
 	"PLT Quota Counter",
+	# CC-P359: a payment start record is written once by platform_core.api.billing.start_payment.
+	"PLT Payment Start",
 	# CC-P216: a consent record changes only through the consent endpoints, which write the audit history.
 	"PLT Consent Preference",
 	# CC-P229: support session audit records are immutable and written only by support_session.
@@ -372,6 +374,13 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-P359: the panel reads team billing data through these. They call Press with the site identity.
+	"platform_core.api.billing.list_plans",
+	"platform_core.api.billing.start_payment",
+	"platform_core.api.billing.list_invoices",
+	"platform_core.api.billing.download_invoice_pdf",
+	"platform_core.api.billing.list_payment_methods",
+	"platform_core.api.billing.get_credit",
 	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
 	"platform_core.api.support.create_ticket",
 	# CC-P233: active company members list their readable company tickets on this site.

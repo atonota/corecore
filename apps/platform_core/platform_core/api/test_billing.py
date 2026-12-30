@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""Endpoint permission tests for `platform_core.api.billing.get_address_format` (CC-P265)."""
+"""Endpoint permission tests for `platform_core.api.billing`.
+
+- CC-P265: `get_address_format`.
+- CC-P359, G-143: guest and foreign data denial of each panel billing endpoint and of the operator
+  purge of expired payment secrets. The harness of
+  tests/test_cc_p359.py stands in Frappe, Press and the key layer. A guest and a member of another
+  company are refused before Press is called, so no billing data leaves.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +20,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
+if str(PACKAGE.parent) not in sys.path:
+	sys.path.insert(0, str(PACKAGE.parent))
+
+from platform_core.tests.test_cc_p359 import (  # noqa: E402
+	ADMIN,
+	OUTSIDER,
+	BillingHarness,
+	_PermissionError as _HarnessPermissionError,
+)
 
 
 def _has_real_frappe() -> bool:
@@ -69,6 +85,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe.utils": frappe_utils,
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"platform_core.api": api_package,
+		"requests": _module("requests", post=None, RequestException=OSError),
 	}
 
 
@@ -165,6 +182,78 @@ class BillingAddressFormatEndpointAccessTests(unittest.TestCase):
 			self.assertRaises(_ValidationError),
 		):
 			self.billing_api.get_address_format(billing_country="DE")
+
+
+
+ARGUMENTS = {
+	"list_plans": {},
+	"start_payment": {"amount": "250.00"},
+	"list_invoices": {},
+	"download_invoice_pdf": {"invoice": "INV-OWN-1"},
+	"list_payment_methods": {},
+	"get_credit": {},
+	"purge_expired_payment_secrets": {},
+}
+
+
+class BillingEndpointAccessTests(BillingHarness):
+	def _refused(self, caller: str, endpoint: str, **arguments) -> None:
+		with self.assertRaises(_HarnessPermissionError) as refused:
+			self._call(caller, endpoint, **(arguments or ARGUMENTS[endpoint]))
+		self.assertEqual(self.press.calls, [])
+		self.assertNotIn("filecontent", self.response)
+		self.assertNotIn("INV-OWN", str(refused.exception))
+
+	def test_list_plans_guest_denied(self) -> None:
+		self._refused("Guest", "list_plans")
+
+	def test_list_plans_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "list_plans")
+
+	def test_start_payment_guest_denied(self) -> None:
+		self._refused("Guest", "start_payment")
+		self.assertEqual(self.layer.scopes, [])
+
+	def test_start_payment_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "start_payment")
+		self.assertEqual(self.layer.scopes, [])
+
+	def test_list_invoices_guest_denied(self) -> None:
+		self._refused("Guest", "list_invoices")
+
+	def test_list_invoices_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "list_invoices")
+
+	def test_download_invoice_pdf_guest_denied(self) -> None:
+		self._refused("Guest", "download_invoice_pdf")
+
+	def test_download_invoice_pdf_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "download_invoice_pdf")
+		# An administrator of this site asks for another team's invoice. Press refuses it.
+		with self.assertRaises(_HarnessPermissionError):
+			self._call(ADMIN, "download_invoice_pdf", invoice="INV-FOREIGN-1")
+		self.assertNotIn("filecontent", self.response)
+
+	def test_list_payment_methods_guest_denied(self) -> None:
+		self._refused("Guest", "list_payment_methods")
+
+	def test_list_payment_methods_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "list_payment_methods")
+
+	def test_get_credit_guest_denied(self) -> None:
+		self._refused("Guest", "get_credit")
+
+	def test_get_credit_foreign_data_denied(self) -> None:
+		self._refused(OUTSIDER, "get_credit")
+
+	def test_purge_expired_payment_secrets_guest_denied(self) -> None:
+		self._refused("Guest", "purge_expired_payment_secrets")
+
+	def test_purge_expired_payment_secrets_foreign_data_denied(self) -> None:
+		# Only an operator removes secrets. A team administrator or an outsider is refused.
+		self._refused(OUTSIDER, "purge_expired_payment_secrets")
+		self._refused(ADMIN, "purge_expired_payment_secrets")
+		self.assertEqual(self.layer.rows, {})
 
 
 if __name__ == "__main__":
