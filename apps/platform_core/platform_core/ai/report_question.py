@@ -444,7 +444,7 @@ class ReportQuestionRouter:
 	) -> dict[str, Any] | None:
 		language = self._language(choice.get("language"))
 		unmet = choice.get("unmet_conditions")
-		if choice.get("kind") == KIND_NO_REPORT or set(choice) - CHOICE_KEYS or unmet not in (None, []):
+		if choice.get("kind") == KIND_NO_REPORT or set(choice) - CHOICE_KEYS or unmet != []:
 			return self._missing(language)
 		entry = next((entry for entry in offered if entry.report == choice.get("report")), None)
 		period = choice.get("period")
@@ -633,15 +633,20 @@ class SiteReportSource:
 			with _muted_messages():
 				report, user_companies = self._report(entry)
 				filter_companies = self._check_filters(report, entry, filters, user_companies)
-				output = self._access_api.execute_panel_report(report.name, filters) or {}
+				try:
+					output = self._access_api.execute_panel_report(report.name, filters) or {}
+				except frappe.ValidationError as error:
+					# A report run that rejects its own filters is unexpected after the checks above.
+					self._log_error(error)
+					raise ReportRefusedError(entry.report) from None
 				columns = list(output.get("columns") or [])
-				rows = self._report_rows(entry, output)
-				rows = leaf_rows(columns, rows, entry.leaf_rows)
+				rows = leaf_rows(columns, self._report_rows(entry, output), entry.leaf_rows)
 				self._column_guard(report, columns, entry.value_field)
 				rows = self._runner.narrow(self._user, report, columns, rows)
 				companies = self._covered_companies(entry, columns, user_companies, filter_companies)
-				if filter_companies is not None:
-					rows = self._narrow_companies(columns, rows, filter_companies)
+				if companies is not None:
+					# The panel narrowing may keep a company the user can no longer read.
+					rows = self._narrow_companies(columns, rows, set(companies))
 				return columns, _SelectedLeaves(rows), companies
 		except ReportRefusedError:
 			raise
@@ -849,11 +854,9 @@ class SiteReportSource:
 			return self._access_api.narrow_report_companies(columns, rows, companies)
 		names = [column_name(column) for column in columns]
 		company_field = next((column_name(col) for col in columns if self._is_company_column(col)), None)
-		return (
-			list(rows)
-			if company_field is None
-			else [r for r in rows if _cell(r, names, company_field) in companies]
-		)
+		if company_field is None:
+			return list(rows)
+		return [r for r in rows if _cell(r, names, company_field) in companies]
 
 	@staticmethod
 	def _check_value_column(report: Any, columns: list, value_field: str) -> None:
