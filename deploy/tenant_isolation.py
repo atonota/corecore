@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """CC-P358 (G-147): tenant isolation tiers, tier 2 provisioning and the isolation check.
 
-G-147 names three tiers. The press_tr "Site" field ``ptr_isolation_tier`` records the tier of each
-tenant. A blank field is tier 1.
+G-147 names three tiers. The press_tr "Site" field ``ptr_requested_isolation_tier`` records the
+tier an operator requested for each tenant. A blank field is tier 1.
 
 1. Shared bench. Every site runs in the same bench processes as the same system user.
 2. Own bench. The tenant gets its own system user, its own bench folder (mode 0700), its own
@@ -10,16 +10,21 @@ tenant. A blank field is tier 1.
 3. Own server, own network and own secrets. The DevOps owner builds the server. This script only
    plans it and checks two tier 3 tenants against each other.
 
-``provision`` sends the same commands to a ``Host`` and a ``Database``. ``ShellHost`` and
-``MariaDBClient`` reach a real server through an optional command prefix, for example
-``docker --context colima exec -i <container>``. ``verify`` then acts as the first tenant: it
-tries to read the second tenant's secret file and to open the second tenant's database.
+``provision`` sends the same commands to a ``Host`` and a ``Database``. It refuses a tenant whose
+bench folder or site_config.json already exists, so an old encryption key is never overwritten.
+``ShellHost`` and ``MariaDBClient`` reach only a disposable trial container through
+``docker --context colima exec -i <container>``. The container name must match ``CONTAINER``.
+The MariaDB client reads SQL on stdin and the password from a 0600 option file, so no secret
+appears in a process argument.
 
-The command line only accepts local ``*.localhost`` sites. It never reaches a customer server.
+``verify`` first checks that each tenant opens its own file and database. It then tries both
+directions. Only an explicit denial counts; a missing file or an unknown database is an error.
+The process and container split is not checked and is reported as ``not_checked``.
+
+The command line only runs tier 2 on local ``*.localhost`` sites. It never reaches a customer server.
 
 Usage: python3 deploy/tenant_isolation.py --first-site a.localhost --second-site b.localhost \
-           --tier 2 --prefix "docker --context colima exec -i fs-cc-p358-bench-1" \
-           --db-prefix "docker --context colima exec -i fs-cc-p358-db-1" --result result.json
+           --bench-container fs-cc-p358-bench-1 --db-container fs-cc-p358-db-1 --result result.json
 """
 
 from __future__ import annotations
@@ -31,7 +36,6 @@ import json
 import os
 import re
 import secrets
-import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -53,6 +57,12 @@ TENANT_ROOT = "/srv/tenants"
 SECRETS_ROOT = "/srv/tenant-secrets"
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,31}")
 LOCAL_SITE = re.compile(r"(?:[a-z0-9-]+\.)+localhost")
+# A disposable compose container of this trial: project "fs-cc-p358", service, index.
+CONTAINER = re.compile(r"fs-cc-p358-[a-z]+(?:-[a-z]+)*-[0-9]{1,3}")
+# The path that mktemp prints: absolute, without spaces or parent steps.
+OPTION_FILE = re.compile(r"(?:/[\w.-]+)+")
+DB_HOST = "127.0.0.1"
+NOT_CHECKED = ("process", "container")
 # The environment variable that holds the MariaDB admin credential. The value is never printed.
 ADMIN_CREDENTIAL_ENV = "TENANT_DB_ROOT_PASSWORD"
 REPORT_FORMAT = 1
@@ -150,6 +160,7 @@ class Secrets:
 
 
 class Host(Protocol):
+	def exists(self, path: str) -> bool: ...
 	def ensure_user(self, name: str) -> None: ...
 	def make_private_dir(self, path: str, owner: str) -> None: ...
 	def write_private_file(self, path: str, owner: str, content: bytes) -> None: ...
@@ -179,17 +190,23 @@ def database_sql(tenant_plan: Plan, password: str) -> str:
 	if not re.fullmatch(r"[\w-]+", password):
 		raise ValueError("Unsafe database password")
 	db, user = tenant_plan.db_name, tenant_plan.db_user
-	return "; ".join((
+	return ";\n".join((
 		f"CREATE DATABASE IF NOT EXISTS `{db}`",
 		f"CREATE USER IF NOT EXISTS '{user}'@'%' IDENTIFIED BY '{password}'",
 		f"ALTER USER '{user}'@'%' IDENTIFIED BY '{password}'",
 		f"GRANT ALL PRIVILEGES ON `{db}`.* TO '{user}'@'%'",
 		"FLUSH PRIVILEGES",
-	))
+	)) + ";\n"
 
 
 def provision(tenant_plan: Plan, host: Host, db: Database, tenant_secrets: Secrets | None = None) -> Tenant:
 	"""Create the tenant's system user, private bench folders, secret file and database user."""
+	existing = [tenant_plan.site_dir, tenant_plan.site_config]
+	if tenant_plan.tier != 1:
+		existing.insert(0, tenant_plan.bench_dir)
+	for path in existing:
+		if host.exists(path):
+			raise FileExistsError(f"{path} already exists; it is not overwritten")
 	tenant_secrets = tenant_secrets or new_secrets()
 	user = tenant_plan.unix_user
 	host.ensure_user(user)
@@ -206,29 +223,60 @@ def provision(tenant_plan: Plan, host: Host, db: Database, tenant_secrets: Secre
 	return Tenant(tenant_plan, tenant_secrets, host, db)
 
 
-def verify(first: Tenant, second: Tenant) -> dict:
-	"""Act as the first tenant against the second one. Both attempts must be denied."""
-	reasons = []
-	leaked = None
+def attempt(action) -> tuple[str, object]:
+	"""allowed, denied or error. Only an explicit denial counts as denied."""
 	try:
-		leaked = json.loads(first.host.read_as(first.plan.unix_user, second.plan.site_config))
-		file_read = "allowed"
-	except (PermissionError, FileNotFoundError):
-		file_read = "denied"
-	# With a leaked secret file the first tenant uses the second tenant's own password.
-	user, password = (
-		(leaked["db_user"], leaked["db_password"]) if leaked
-		else (first.plan.db_user, first.secrets.db_password)
-	)
-	try:
-		first.db.connect(user, password, second.plan.db_name)
-		db_connect = "allowed"
+		return "allowed", action()
 	except PermissionError:
-		db_connect = "denied"
+		return "denied", None
+	except (OSError, LookupError, RuntimeError):
+		return "error", None
+
+
+def probe(actor: Tenant, target: Tenant) -> dict:
+	"""Act as ``actor`` against ``target``: read its secret file, then open its database."""
+	if actor.host is not target.host and actor.db is not target.db:
+		return {"file_read": "separate_server", "db_connect": "separate_server"}
+	file_read, content = attempt(lambda: actor.host.read_as(actor.plan.unix_user, target.plan.site_config))
+	user, password = actor.plan.db_user, actor.secrets.db_password
 	if file_read == "allowed":
-		reasons.append("the first tenant reads the second tenant's secret file")
-	if db_connect == "allowed":
-		reasons.append("the first tenant opens the second tenant's database")
+		# With a leaked secret file the actor uses the target's own credentials.
+		try:
+			leaked = json.loads(content)
+			user, password = leaked["db_user"], leaked["db_password"]
+		except (ValueError, KeyError, TypeError):
+			pass
+	db_connect, _ = attempt(lambda: actor.db.connect(user, password, target.plan.db_name))
+	return {"file_read": file_read, "db_connect": db_connect}
+
+
+def combined(results: list[str]) -> str:
+	for outcome in ("allowed", "error", "separate_server"):
+		if outcome in results:
+			return outcome
+	return "denied"
+
+
+def verify(first: Tenant, second: Tenant) -> dict:
+	"""Check own access, then act as each tenant against the other one. Every attempt must be denied."""
+	reasons = []
+	own_access = {}
+	for tenant in (first, second):
+		plan_, site = tenant.plan, tenant.plan.site
+		own_access[site] = {
+			"file_read": attempt(lambda: tenant.host.read_as(plan_.unix_user, plan_.site_config))[0],
+			"db_connect": attempt(lambda: tenant.db.connect(plan_.db_user, tenant.secrets.db_password, plan_.db_name))[0],
+		}
+		for check, outcome in own_access[site].items():
+			if outcome != "allowed":
+				reasons.append(f"{site} cannot pass its own {check} check ({outcome})")
+	directions = {"first_to_second": probe(first, second), "second_to_first": probe(second, first)}
+	for direction, results in directions.items():
+		for check, outcome in results.items():
+			if outcome == "allowed":
+				reasons.append(f"{direction}: {check} is allowed")
+			elif outcome == "error":
+				reasons.append(f"{direction}: {check} ended without a denial")
 	tiers = {first.plan.tier, second.plan.tier}
 	if 1 in tiers:
 		reasons.append("tier 1 tenants share the bench")
@@ -242,32 +290,52 @@ def verify(first: Tenant, second: Tenant) -> dict:
 		reasons.append("tier 3 tenants share a server")
 	if 3 in tiers and first.plan.network == second.plan.network:
 		reasons.append("tier 3 tenants share a network")
+	separate = any(outcome == "separate_server" for results in directions.values() for outcome in results.values())
+	if separate and 3 not in tiers:
+		reasons.append("only tier 3 tenants are on separate servers")
 	return {
 		"format": REPORT_FORMAT,
 		"first_site": first.plan.site,
 		"second_site": second.plan.site,
 		"tiers": sorted(tiers),
-		"file_read": file_read,
-		"db_connect": db_connect,
+		"own_access": own_access,
+		"directions": directions,
+		"file_read": combined([results["file_read"] for results in directions.values()]),
+		"db_connect": combined([results["db_connect"] for results in directions.values()]),
+		**{resource: "not_checked" for resource in NOT_CHECKED},
 		"status": "fail" if reasons else "pass",
 		"reasons": reasons,
 	}
 
 
+def colima_prefix(container: str) -> list[str]:
+	"""The only way this script reaches a server: one local Colima trial container."""
+	if not isinstance(container, str) or not CONTAINER.fullmatch(container):
+		raise ValueError(f"Not a local trial container: {container!r}")
+	return ["docker", "--context", "colima", "exec", "-i", container]
+
+
 def run(prefix: list[str], args: list[str], content: bytes | None = None) -> subprocess.CompletedProcess:
-	"""Run one fixed argument list without a shell. Only ``prefix`` comes from the operator."""
+	"""Run one fixed argument list without a shell. ``prefix`` comes from ``colima_prefix``."""
 	return subprocess.run([*prefix, *args], input=content, capture_output=True, check=False)
 
 
-class ShellHost:
-	"""A Linux server, reached directly or through ``prefix`` (for example ``docker exec -i``)."""
+def failure(completed, fallback: str) -> str:
+	return completed.stderr.decode(errors="replace").strip() or fallback
 
-	def __init__(self, prefix: list[str] | None = None):
-		self.prefix = prefix or []
+
+class ShellHost:
+	"""A Linux trial container reached through ``docker --context colima exec -i``."""
+
+	def __init__(self, container: str):
+		self.prefix = colima_prefix(container)
 
 	def _check(self, completed):
 		if completed.returncode:
-			raise RuntimeError(completed.stderr.decode(errors="replace").strip() or "command failed")
+			raise RuntimeError(failure(completed, "command failed"))
+
+	def exists(self, path):
+		return run(self.prefix, ["test", "-e", path]).returncode == 0
 
 	def ensure_user(self, name):
 		if run(self.prefix, ["id", "-u", name]).returncode:
@@ -283,53 +351,73 @@ class ShellHost:
 		completed = run(self.prefix, ["runuser", "-u", user, "--", "cat", "--", path])
 		if completed.returncode == 0:
 			return completed.stdout
-		error = completed.stderr.decode(errors="replace")
+		error = failure(completed, "read failed")
 		if "Permission denied" in error:
 			raise PermissionError(path)
 		if "No such file" in error:
 			raise FileNotFoundError(path)
-		raise RuntimeError(error.strip() or "read failed")
+		raise RuntimeError(error)
+
+
+def option_file_text(user: str, password: str) -> bytes:
+	"""A MariaDB [client] option file. Values are quoted; line breaks are refused."""
+	if not IDENTIFIER.fullmatch(user) and user != "root":
+		raise ValueError("Unsafe database user")
+	if not password or any(char in password for char in "\r\n\0"):
+		raise ValueError("Unsafe database password")
+	quoted = password.replace("\\", "\\\\").replace('"', '\\"')
+	return f'[client]\nuser={user}\npassword="{quoted}"\n'.encode()
 
 
 class MariaDBClient:
-	"""A MariaDB server reached with the ``mariadb`` client. Passwords travel in MYSQL_PWD."""
+	"""MariaDB in a trial container. SQL goes on stdin and the password in a 0600 option file."""
 
-	def __init__(self, prefix: list[str] | None = None, host: str = "127.0.0.1",
-	             admin_user: str = "root", admin_credential_env: str = ADMIN_CREDENTIAL_ENV):
-		self.prefix = prefix or []
-		self.host = host
+	def __init__(self, container: str, admin_user: str = "root", admin_credential_env: str = ADMIN_CREDENTIAL_ENV):
+		self.prefix = colima_prefix(container)
 		self.admin_user = admin_user
 		self.admin_credential_env = admin_credential_env
 
-	def _client(self, user, password, args):
-		# docker exec passes only named variables, so MYSQL_PWD goes through "env".
-		command = ["env", f"MYSQL_PWD={password}", "mariadb", "-h", self.host, "-u", user, *args]
-		return run(self.prefix, command)
+	def _client(self, user, password, sql, args=()):
+		made = run(self.prefix, ["mktemp"])
+		path = made.stdout.decode(errors="replace").strip()
+		if made.returncode or not OPTION_FILE.fullmatch(path) or "/.." in path:
+			raise RuntimeError(failure(made, "mktemp failed"))
+		try:
+			written = run(self.prefix, ["install", "-m", "0600", "/dev/stdin", path], option_file_text(user, password))
+			if written.returncode:
+				raise RuntimeError(failure(written, "option file failed"))
+			# --defaults-extra-file must be the first option of the client.
+			return run(self.prefix, ["mariadb", f"--defaults-extra-file={path}", "-h", DB_HOST, *args], sql.encode())
+		finally:
+			run(self.prefix, ["rm", "-f", "--", path])
 
 	def execute(self, sql):
 		password = os.environ.get(self.admin_credential_env, "")
-		completed = self._client(self.admin_user, password, ["-e", sql])
+		if not password:
+			raise RuntimeError(f"{self.admin_credential_env} is not set")
+		completed = self._client(self.admin_user, password, sql)
 		if completed.returncode:
-			raise RuntimeError(completed.stderr.decode(errors="replace").strip() or "SQL failed")
+			raise RuntimeError(failure(completed, "SQL failed"))
 
 	def connect(self, user, password, database):
-		completed = self._client(user, password, ["-D", database, "-e", "SELECT 1"])
+		completed = self._client(user, password, "SELECT 1", ["-D", database])
 		if completed.returncode == 0:
 			return
-		error = completed.stderr.decode(errors="replace")
-		if "Access denied" in error or "Unknown database" in error:
-			raise PermissionError(error.strip())
-		raise RuntimeError(error.strip() or "connect failed")
+		error = failure(completed, "connect failed")
+		if "Access denied" in error:
+			raise PermissionError(error)
+		if "Unknown database" in error:
+			raise LookupError(error)
+		raise RuntimeError(error)
 
 
 def parse_args(argv):
 	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	parser.add_argument("--first-site", required=True)
 	parser.add_argument("--second-site", required=True)
-	parser.add_argument("--tier", type=int, choices=sorted(TIERS), default=2)
-	parser.add_argument("--prefix", default="", help="Command prefix that reaches the bench server.")
-	parser.add_argument("--db-prefix", default="", help="Command prefix that reaches the MariaDB client.")
-	parser.add_argument("--db-host", default="127.0.0.1")
+	parser.add_argument("--tier", type=int, choices=(2,), default=2, help="Only tier 2 runs from the command line.")
+	parser.add_argument("--bench-container", required=True, help="Trial bench container, e.g. fs-cc-p358-bench-1.")
+	parser.add_argument("--db-container", required=True, help="Trial MariaDB container, e.g. fs-cc-p358-db-1.")
 	parser.add_argument("--result", required=True, help="Where the JSON report is written.")
 	return parser.parse_args(argv)
 
@@ -340,12 +428,12 @@ def main(argv=None) -> int:
 	if not all(LOCAL_SITE.fullmatch(site) for site in sites) or sites[0] == sites[1]:
 		print("Use two different local *.localhost sites.", file=sys.stderr)
 		return 2
-	if args.tier == 3:
-		print("A tier 3 server is built by the DevOps owner. This script does not create it.", file=sys.stderr)
+	try:
+		host, db = ShellHost(args.bench_container), MariaDBClient(args.db_container)
+		first, second = (provision(plan(site, args.tier), host, db) for site in sites)
+	except (ValueError, FileExistsError) as error:
+		print(error, file=sys.stderr)
 		return 2
-	host = ShellHost(shlex.split(args.prefix))
-	db = MariaDBClient(shlex.split(args.db_prefix), args.db_host)
-	first, second = (provision(plan(site, args.tier), host, db) for site in sites)
 	report = verify(first, second)
 	Path(args.result).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 	print(json.dumps({"status": report["status"], "reasons": report["reasons"]}))

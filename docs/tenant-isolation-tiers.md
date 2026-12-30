@@ -8,10 +8,13 @@ Yalıtım kademesi, kiracının öteki kiracılardan ne kadar ayrı çalıştı�
 ## Kademe nerede tutulur
 
 Her kiracının bir “Site” kaydı vardır.
-press_tr bu kayda “Isolation Tier” alanını ekler. Alanın kod adı `ptr_isolation_tier` olur.
+press_tr bu kayda “Requested Isolation Tier” alanını ekler. Alanın kod adı `ptr_requested_isolation_tier` olur.
+Alan, operatörün bu kiracı için istediği kademeyi tutar.
+Alan, kademenin kurulduğunu kanıtlamaz. Kanıt aşağıdaki denemenin sonucudur.
 Alan 1, 2 ya da 3 değerini alır.
 Alan boş kalırsa sistem 1. kademeyi yazar.
 Başka bir değer girilirse sistem kaydı reddeder.
+Kademeyi yalnız “Press Ops Admin” rolündeki operatör değiştirir. Öteki kullanıcıların değişikliği reddedilir.
 
 ## Kademeler
 
@@ -50,7 +53,13 @@ Bench klasörünü yalnız bu kullanıcı açabilir. Klasörün izni 0700 olur.
 
 ## Kurulum ve denetim
 
-`deploy/tenant_isolation.py` betiği 2. kademe bench'ini kurar.
+`deploy/tenant_isolation.py` betiği yerel deneme kapsayıcısında 2. kademe bench'ini kurar.
+Komut satırı yalnız 2. kademeyi kabul eder.
+Betik kapsayıcıya yalnız `docker --context colima exec -i <kapsayıcı>` ile ulaşır.
+Kapsayıcının adı `fs-cc-p358-<hizmet>-<sıra>` kalıbına uymalıdır. Örnek: `fs-cc-p358-bench-1`.
+ssh, uzak sunucu ve boş ad reddedilir.
+
+Bench klasörü ya da `site_config.json` zaten varsa betik durur. Böylece eski şifreleme anahtarı silinmez.
 Betik şu adımları uygular:
 
 1. Kiracı için ayrı sistem kullanıcısı açar.
@@ -60,10 +69,20 @@ Betik şu adımları uygular:
 5. Bu kullanıcıya yalnız kendi veritabanında yetki verir.
 6. Kiracıya yeni bir şifreleme anahtarı üretir.
 
-Betik sonra iki kiracıyı birbirine karşı dener.
-Birinci kiracı ikinci kiracının ayar dosyasını okumayı dener.
-Birinci kiracı ikinci kiracının veritabanına bağlanmayı da dener.
-İki deneme de reddedilmezse betik 1 koduyla çıkar.
+Parolalar süreç argümanında görünmez.
+SQL komutları MariaDB istemcisine stdin üzerinden gider.
+Parola, 0600 izinli geçici seçenek dosyasında durur. Dosya her çağrıdan sonra silinir.
+
+Betik sonra iki kiracıyı dener:
+
+1. Her kiracı önce kendi ayar dosyasını ve veritabanını açar. Açamazsa deneme düşer.
+2. Birinci kiracı ikinci kiracının ayar dosyasını okumayı ve veritabanına bağlanmayı dener.
+3. İkinci kiracı da aynı denemeyi birinci kiracıya karşı yapar.
+
+Yalnız açık ret “denied” sayılır.
+Eksik dosya ve bilinmeyen veritabanı “error” olur. Bu sonuç da denemeyi düşürür.
+Herhangi bir deneme reddedilmezse betik 1 koduyla çıkar.
+Süreç ve konteyner ayrımını betik denemez. Raporda bu iki alan `not_checked` yazar.
 
 Betik yalnız yerel `*.localhost` sitelerini kabul eder.
 Betik müşteri sunucusuna bağlanmaz.

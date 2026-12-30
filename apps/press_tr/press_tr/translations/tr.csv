@@ -1048,8 +1048,9 @@ Sites whose warning could not be sent. The next run tries again.,Uyarısı gönd
 Sites that are back under their disk quota. Their overage is closed.,Disk kotasının altına yeniden inen sitelerdir. Bu sitelerin aşım kaydı kapanır.,press_tr.openapi
 You cannot run the disk quota check.,Disk kotası denetimini çalıştıramazsınız.,press_tr
 "The isolation tier must be 1, 2 or 3.","Yalıtım kademesi 1, 2 ya da 3 olmalıdır.",press_tr
-Isolation Tier,Yalıtım Kademesi,Site
-"1: shared bench. 2: own bench, own database user and own encryption key. 3: own server, own network and own secrets. New sites start at tier 1.","1: Paylaşımlı bench. 2: Ayrı bench, ayrı veritabanı kullanıcısı ve ayrı şifreleme anahtarı. 3: Ayrı sunucu, ayrı ağ ve ayrı sırlar. Yeni site 1. kademeyle başlar.",Site
+Only an operator can change the requested isolation tier.,İstenen yalıtım kademesini yalnız operatör değiştirebilir.,press_tr
+Requested Isolation Tier,İstenen Yalıtım Kademesi,Site
+"The isolation tier requested for this site. Only an operator changes it. 1: shared bench. 2: own bench, own database user and own encryption key. 3: own server, own network and own secrets. New sites start at tier 1.","Bu site için istenen yalıtım kademesidir. Kademeyi yalnız operatör değiştirir. 1: Paylaşımlı bench. 2: Ayrı bench, ayrı veritabanı kullanıcısı ve ayrı şifreleme anahtarı. 3: Ayrı sunucu, ayrı ağ ve ayrı sırlar. Yeni site 1. kademeyle başlar.",Site
 Support Scope,Destek kapsamı,Support Access
 Single customer-consented support capability requested for this record.,Bu kayıt için müşteri rızasıyla istenen tekil destek kapsamı.,Support Access
 Status: Outage,Durum: Kesinti,press_tr.announcement
