@@ -17,7 +17,7 @@ requires-python = ">=3.11"
 # Frappe constraints: PyJWT~=2.13.0 (16.50), PyJWT~=2.15.0 (16.56), cryptography~=50.0.0 (both)
 dependencies = [
     "PyJWT>=2.13.0,<3",
-    "cryptography>=50.0.0,<51",
+    "cryptography>=50.0.0,<52",
 ]
 
 [project.urls]
