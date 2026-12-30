@@ -72,6 +72,7 @@ class GuardTests(TestCase):
 			(f"/api/resource/{FAC_DOCTYPE}", None),
 			(f"/api/v1/resource/{FAC_DOCTYPE}/run_python_code", None),
 			(f"/api/v2/document/{FAC_DOCTYPE}/run_python_code", None),
+			(f"/api/v2/doctype/{FAC_DOCTYPE}/count", None),
 			("/api/method/run_doc_method", {"dt": FAC_DOCTYPE, "dn": "x", "method": "save"}),
 			("/api/method/run_doc_method", {"docs": json.dumps({"doctype": FAC_DOCTYPE}), "method": "save"}),
 			("/api/method/frappe.client.get", {"doctype": FAC_DOCTYPE, "name": "x"}),
@@ -79,6 +80,35 @@ class GuardTests(TestCase):
 		):
 			with self.subTest(path=path, form=form), self.assertRaises(frappe.DoesNotExistError):
 				self.check(path, form)
+
+	def test_a_request_that_reaches_a_fac_record_or_cannot_be_resolved_is_closed(self):
+		fac, note = {"doctype": FAC_DOCTYPE, "name": "x"}, {"doctype": "Note", "name": "x"}
+		shapes = {
+			"FAC record": (True, (fac, json.dumps(fac), [note, fac], json.dumps([note, fac]))),
+			"unresolved": (True, ({"name": "x"}, "{not json", "FAC Settings", [note, "x"], [{"doctype": ["x"]}], 7)),
+			"other record": (False, (note, json.dumps(note), [note], json.dumps([note]))),
+		}
+		paths = (
+			("/api/method/", "frappe.client.insert_many"), ("/api/v1/method/", "frappe.client.bulk_update"),
+			("/api/v2/method/", "run_doc_method"), ("/api/method/", "frappe.desk.form.save.savedocs"), ("/", ""),
+		)
+		for (prefix, method), field, (kind, (closed, values)) in (
+			(path, field, shape) for path in paths for field in adapter.DOCUMENT_KEYS for shape in shapes.items()
+		):
+			for held in values:
+				form = {field: held, **({"cmd": "run_doc_method"} if prefix == "/" else {})}
+				with self.subTest(path=prefix + method, field=field, kind=kind, held=held):
+					if closed:
+						with self.assertRaises(frappe.DoesNotExistError):
+							self.check(prefix + method, form)
+					else:
+						self.check(prefix + method, form).record_denial.assert_not_called()
+
+	def test_a_v1_method_name_ends_at_its_first_slash(self):
+		for prefix in ("/api/method/", "/api/v1/method/"):
+			with self.subTest(prefix=prefix), self.assertRaises(frappe.DoesNotExistError):
+				self.check(prefix + "frappe.client.ping_fac/any/thing")
+		self.check("/api/v2/method/Note/get_title").record_denial.assert_not_called()
 
 	def test_fac_pages_are_closed(self):
 		for path in ("/copilot", "/copilot/", "/copilot.html", "/copilot/chat", "/.well-known/oauth-authorization-server"):

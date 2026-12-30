@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Read-only gate to Frappe Assistant Core (CC-P400, docs/decisions/0050-assistant-core-read-gate.md).
+"""Read-only gate to Frappe Assistant Core (CC-P400, docs/decisions/0051-assistant-core-read-gate.md).
 
 Frappe Assistant Core (FAC) is a separate AGPL-3.0 app of the trial site. Its code is not copied
 here and the core does not require it. This module holds the rules of the gate and imports no

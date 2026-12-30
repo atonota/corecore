@@ -9,7 +9,8 @@ The rules live in `assistant_core_gate`. This module gives them the site:
 2. `guard_request` runs in `auth_hooks`. FAC's own HTTP entries (its MCP endpoint, its OAuth client
    registration and its chat) answer 404 for every user, because their sign-in and log rules differ
    from the core's. A FAC function named by any request value or by a method override, and every
-   record or method of a FAC DocType, is closed too. Only Frappe's token method passes. The denial
+   record or method of a FAC DocType, is closed too. A document field whose DocType cannot be read
+   closes the request as well. Only Frappe's token method passes. The denial
    of a known user is written to the "AI Action Log".
 3. `apply_settings` runs after FAC's install and after every migration. It switches off every FAC
    tool outside `READ_TOOLS`, so the Python, SQL and write tools are closed before the gate opens.
@@ -38,8 +39,9 @@ TOOL_SETTING_DOCTYPE = "FAC Tool Configuration"
 REGISTRY_PATH = "frappe_assistant_core.core.tool_registry.get_tool_registry"
 PLUGIN_MANAGER_PATH = "frappe_assistant_core.utils.plugin_manager.get_plugin_manager"
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
-RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/")
+RECORD_PREFIXES = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/", "/api/v2/doctype/")
 DOCTYPE_KEYS = ("doctype", "dt")
+DOCUMENT_KEYS = ("doc", "docs", "document")
 OAUTH_EXCHANGE_METHOD = "frappe.integrations.oauth2.get_token"
 # FAC pages and discovery documents, without the leading slash. The discovery documents name FAC's
 # own MCP endpoint.
@@ -150,18 +152,30 @@ def _installed() -> bool:
 	return gate_rules.FAC_APP in (frappe.get_installed_apps() or [])
 
 
-def _texts(held: Any) -> list[str]:
-	"""Every text among the values of a request. A JSON body can nest them."""
-	texts, pending = [], [held]
+def _json(text: str) -> Any:
+	if text.lstrip()[:1] not in ("{", "["):
+		return None
+	try:
+		return json.loads(text)
+	except ValueError:
+		return None
+
+
+def _values(form: dict) -> tuple[list[str], list[Any]]:
+	"""Every text of a request and every DocType its objects name. JSON text counts as its objects."""
+	texts, doctypes, pending = [], [], [form]
 	while pending:
 		part = pending.pop()
 		if isinstance(part, str):
 			texts.append(part)
-		elif isinstance(part, dict):
+			part = _json(part)
+		if isinstance(part, dict):
+			if "doctype" in part:
+				doctypes.append(part["doctype"])
 			pending.extend(part.values())
 		elif isinstance(part, (list, tuple)):
 			pending.extend(part)
-	return texts
+	return texts, doctypes
 
 
 def _doctype_app(doctype: Any) -> str | None:
@@ -171,8 +185,15 @@ def _doctype_app(doctype: Any) -> str | None:
 	return (frappe.local.module_app or {}).get(frappe.scrub(module)) if module else None
 
 
+def _resolved(held: Any) -> bool:
+	"""A document field holds one document or a list of them, as objects or JSON text, each with a DocType."""
+	held = _json(held) if isinstance(held, str) else held
+	documents = held if isinstance(held, list) else [held]
+	return all(isinstance(document, dict) and isinstance(document.get("doctype"), str) for document in documents)
+
+
 def _named_doctypes(path: str, form: dict) -> list[Any]:
-	"""DocTypes a request reads, writes or runs a method of: the route, `doctype`, `dt` and `docs`."""
+	"""DocTypes a request reads, writes or runs a method of: the route, `doctype`, `dt` and every object."""
 	names = []
 	for prefix in RECORD_PREFIXES:
 		if path.startswith(prefix):
@@ -181,16 +202,7 @@ def _named_doctypes(path: str, form: dict) -> list[Any]:
 	if route != path and "/" in route.strip("/"):
 		names.append(route.partition("/")[0])
 	names.extend(form.get(key) for key in DOCTYPE_KEYS)
-	for key in ("doc", "docs"):
-		held = form.get(key)
-		if isinstance(held, str):
-			try:
-				held = json.loads(held)
-			except ValueError:
-				continue
-		if isinstance(held, dict):
-			names.append(held.get("doctype"))
-	return names
+	return names + _values(form)[1]
 
 
 def _runs_assistant_core(text: str) -> bool:
@@ -204,9 +216,14 @@ def is_assistant_core_request(path: str, form: dict) -> bool:
 	page = path.strip("/ ").removesuffix(".html")
 	if any(page == closed or page.startswith(closed + "/") for closed in CLOSED_PAGES):
 		return True
+	# Frappe's v1 API ends the method name at its first slash. v2 routes name a DocType before it.
+	methods = [path[len(prefix) :].partition("/")[0] for prefix in METHOD_PREFIXES[:2] if path.startswith(prefix)]
+	methods += [path[len(METHOD_PREFIXES[2]) :]] if path.startswith(METHOD_PREFIXES[2]) else []
 	# Some Frappe methods run the method that one of their values names, so every value counts.
-	methods = [path[len(prefix) :] for prefix in METHOD_PREFIXES if path.startswith(prefix)]
-	if any(_runs_assistant_core(text) for text in [*methods, *_texts(form)]):
+	if any(_runs_assistant_core(text) for text in [*methods, *_values(form)[0]]):
+		return True
+	# A document field that names no DocType may hold a FAC record, so the request is closed.
+	if not all(_resolved(form[key]) for key in DOCUMENT_KEYS if key in form):
 		return True
 	return any(_doctype_app(doctype) == gate_rules.FAC_APP for doctype in _named_doctypes(path, form))
 

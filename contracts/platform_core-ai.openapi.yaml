@@ -1287,7 +1287,7 @@ x-mcp-oauth:
   sessionCheckResponseLimitBytes: 8192
   humanApprovalGranted: false
 
-# CC-P400: read-only gate to Frappe Assistant Core (docs/decisions/0050-assistant-core-read-gate.md).
+# CC-P400: read-only gate to Frappe Assistant Core (docs/decisions/0051-assistant-core-read-gate.md).
 # The tool exists only while the gate is open. It is an app tool, so it is not in `x-mcp-tools`.
 x-assistant-core-gate:
   upstream: {app: frappe_assistant_core, version: 3.4.1, license: AGPL-3.0,

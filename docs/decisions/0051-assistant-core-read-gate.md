@@ -1,4 +1,4 @@
-# Karar notu 0050: Frappe Assistant Core yalnız okuyan dış kapı olarak
+# Karar notu 0051: Frappe Assistant Core yalnız okuyan dış kapı olarak
 
 Karar tarihi 29 Aralık 2026 Salı günüdür. Bu not CC-P400 işi içindir.
 Proje sahibi uygulamanın eklenmesini 28 Aralık 2026 Pazartesi günü onayladı.
@@ -50,6 +50,9 @@ Kurallar şunlardır:
    - Koruma bütün istek değerlerine bakar. `upload_file` ya da `make_mapped_doc` başka bir yöntemin adını taşıyabilir. Bir değer `frappe_assistant_core.` ile başlarsa istek kapanır.
    - Koruma `override_whitelisted_methods` hedefini de çözer. Yalnız belirteç yöntemi geçer.
    - FAC DocType'larının kaydı, `/api/v2/method/<DocType>/<yöntem>` çağrısı ve `run_doc_method` çağrısı kapanır.
+   - Koruma `doc`, `docs` ve `document` alanlarındaki belgeleri ve listeleri gezer. JSON metni de çözülür. `insert_many`, `bulk_update` ve v2 `run_doc_method` bu yoldan kapanır.
+   - Belge alanının DocType'ı çözülemezse istek kapanır. Koruma tanımadığı isteği geçirmez.
+   - v1 yöntem adı Frappe'de olduğu gibi ilk eğik çizgide biter. Koruma adı aynı biçimde keser.
    - Canlı sitede ayar sabittir ve kapalıdır. Dağıtım denetimi açık değeri bildirir.
 7. FAC kurulunca ve her güncellemeden sonra `apply_settings` okuma aracı dışındaki FAC araçlarını kapatır.
 
