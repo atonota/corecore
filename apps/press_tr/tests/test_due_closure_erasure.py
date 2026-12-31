@@ -72,6 +72,37 @@ class ClosurePeriodDefaultsTest(unittest.TestCase):
 		[record] = self.press.records.values()
 		self.assertEqual(record["delete_on"], date(2027, 6, 25))
 
+	def test_repeated_closure_recovers_only_a_missing_deadline_from_the_original_date(self):
+		self.framework.log_error = Mock()
+		periods = {"custom_ptr_closure_withdrawal_days": 0, "custom_ptr_backup_erasure_days": 180}
+		self.framework.db.get_single_value = lambda dt, field: periods[field]
+		self.assertIsNone(self.close_event("org-a")["withdraw_until"])
+		[record] = self.press.records.values()
+		closed = record["closed_at"]
+		self.press.clock_time += timedelta(days=40)
+		self.assertIsNone(self.close_event("org-a")["withdraw_until"])
+		periods["custom_ptr_closure_withdrawal_days"] = 32
+		repeated = self.close_event("org-a")
+		self.assertTrue(repeated["repeated"])
+		self.assertIsNotNone(repeated["withdraw_until"])
+		self.assertEqual(record["withdraw_until"], closed + timedelta(days=32))
+		self.assertEqual(record["delete_on"], closed.date() + timedelta(days=212))
+		record["withdraw_until"] = None
+		later = closed.date() + timedelta(days=300)
+		record["delete_on"] = later
+		self.close_event("org-a")
+		self.assertEqual(record["delete_on"], later)
+
+	def test_overflow_in_either_period_still_closes_the_team(self):
+		self.framework.log_error = Mock()
+		for setting in ("custom_ptr_closure_withdrawal_days", "custom_ptr_backup_erasure_days"):
+			with self.subTest(setting=setting):
+				self.press.records.clear()
+				self.press.teams["team-a"]["enabled"] = 1
+				self.framework.db.get_single_value = lambda dt, field: 4_000_000 if field == setting else 32
+				self.assertIsNone(self.close_event("org-a")["withdraw_until"])
+				self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+
 	def test_broken_period_still_closes_access_and_sends_no_end(self):
 		self.framework.log_error = Mock()
 		for broken in (0, "0", -3, "on"):
@@ -138,6 +169,40 @@ class RealErasureSettingTest(unittest.TestCase):
 				validate(SimpleNamespace(get={REAL_ERASURE: 1}.get))
 		ready[:] = ["withdrawal", "download", "final_email"]
 		validate(SimpleNamespace(get={REAL_ERASURE: 1}.get))
+
+	def test_only_pending_legacy_closures_receive_a_deadline_once(self):
+		self.start(delete_on=None)
+		closed = datetime(2026, 12, 20, 8)
+		later = date(2027, 7, 1)
+		closures = self.press.tables["PTR Organization Closure"]
+		closures[:] = [
+			{"name": "pending", "closed_at": closed, "delete_on": later},
+			{"name": "inactive", "closed_at": closed, "delete_on": None},
+			{"name": "dated", "closed_at": closed, "delete_on": later, "withdraw_until": closed},
+		]
+		settings = {}
+		self.framework.db.get_singles_dict = lambda doctype: dict(settings)
+		erasure_base.load(
+			"press_tr.press_identity.closure_periods",
+			erasure_base.APP / "press_identity" / "closure_periods.py",
+		)
+		migration = erasure_base.load(
+			"press_tr.patches.freeze_closure_deadlines",
+			erasure_base.APP / "patches" / "freeze_closure_deadlines.py",
+		)
+		self.framework.log_error = Mock()
+		for invalid in (0, 4_000_000):
+			settings["custom_ptr_closure_withdrawal_days"] = invalid
+			migration.execute()
+			self.assertNotIn("withdraw_until", closures[0])
+		settings.clear()
+		migration.execute()
+		settings["custom_ptr_closure_withdrawal_days"] = 60
+		migration.execute()
+		self.assertEqual(closures[0]["withdraw_until"], closed + timedelta(days=32))
+		self.assertEqual(closures[0]["delete_on"], later)
+		self.assertNotIn("withdraw_until", closures[1])
+		self.assertEqual(closures[2]["withdraw_until"], closed)
 
 	def test_old_closure_deletion_date_is_not_earlier_than_six_calendar_months(self):
 		self.start(delete_on=None)
@@ -250,6 +315,18 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		# After a withdrawal the team is open, so a later archive is Press's own decision.
 		self.press.teams["team-a"]["enabled"] = 1
 		self.closure.guard_archive_job(SimpleNamespace(job_type="Archive Site", site="b.test"))
+
+	def test_new_setting_cannot_shorten_the_promised_period(self):
+		self.start(wait=3)
+		first = self.close_event("org-a")
+		self.framework.db.get_single_value = lambda dt, field: 1
+		self.assertEqual(self.close_event("org-a")["withdraw_until"], first["withdraw_until"])
+		self.assertEqual(self.closure.start_due_archives(), [])
+		self.closure.process_site("team-a", "a.test", start=True)
+		self.assert_sites_untouched()
+		self.suspend_for_closure()
+		self.enable_team()
+		self.assertIsNone(self.record["delete_on"])
 
 	def test_press_sends_the_single_end_of_the_withdrawal_period(self):
 		self.start(wait=3)
@@ -374,7 +451,7 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 		):
 			self.sites[name].status, self.sites[name].suspended_at = "Suspended", when
 			activity[name] = [SimpleNamespace(reason=reason, creation=when)]
-		get_all, set_value = self.framework.get_all, self.framework.db.set_value
+		get_value, set_value = self.framework.db.get_value, self.framework.db.set_value
 
 		def press_set_value(dt, name, field, new_value=None, update_modified=True):
 			if dt != "Site":
@@ -384,16 +461,15 @@ class WithdrawalPeriodArchiveTest(unittest.TestCase):
 
 		self.framework.db.set_value = press_set_value
 
-		def press_get_all(dt, **kw):
-			filters = kw.get("filters", {})
+		def press_get_value(dt, filters, field, **kw):
 			if dt == "Site Activity":
-				self.assertEqual(
-					(filters["action"], kw["order_by"], kw["limit"]), ("Suspend Site", "creation desc", 1)
-				)
-				return activity.get(filters["site"], [])
-			return get_all(dt, **kw)
+				self.assertEqual((filters["action"], field), ("Suspend Site", "reason"))
+				self.assertEqual((kw["order_by"], kw["for_update"]), ("creation desc", True))
+				rows = activity.get(filters["site"], [])
+				return rows[0].reason if rows else None
+			return get_value(dt, filters, field, **kw)
 
-		self.framework.get_all = press_get_all
+		self.framework.db.get_value = press_get_value
 
 	def enable_team(self):
 		self.press.teams["team-a"]["enabled"] = 1
@@ -500,7 +576,7 @@ class WithdrawalTableTest(ReactivationAccessTests, unittest.TestCase):
 
 		owner = self.press.teams["team-a"]["user"]
 		self.framework.session = Session(user=actor or owner, sid="owner-session")
-		self.framework.form_dict = {}
+		self.framework.form_dict = {"cmd": "press.api.account.reactivate_account"}
 		team = SimpleNamespace(
 			name="team-a",
 			user=owner,

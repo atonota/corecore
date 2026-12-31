@@ -7,6 +7,7 @@
   "team",
   "organization_id",
   "closed_at",
+  "withdraw_until",
   "revoked_session_count",
   "kept_member_count",
   "delete_on",
@@ -44,6 +45,14 @@
    "label": "Closed At",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "description": "The deadline set when the team closed.",
+   "fieldname": "withdraw_until",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Withdrawal Deadline",
+   "read_only": 1
   },
   {
    "description": "Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.",
