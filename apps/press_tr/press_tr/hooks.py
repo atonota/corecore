@@ -405,6 +405,8 @@ extend_doctype_class = {
 override_whitelisted_methods = {
 	# CC-P762: an account withdrawal must preserve independent site suspensions.
 	"press.api.account.reactivate_account": "press_tr.press_identity.organization_closure.reactivate_account",
+	# CC-P764: filter only the copies Press has authorized and selected for this site.
+	"press.api.site.backups": "press_tr.press_identity.organization_closure.site_backups",
 	"press.api.developer.marketplace.get_subscription_info": "press_tr.renewal.get_subscription_info",
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.

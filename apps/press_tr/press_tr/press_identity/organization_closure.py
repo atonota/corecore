@@ -9,6 +9,7 @@ People who also belong to another open organization keep those sessions. One rec
 
 import json
 from contextlib import contextmanager
+from datetime import datetime
 from importlib import import_module
 
 import frappe
@@ -107,8 +108,10 @@ def require_open_organization(user: str) -> None:
 def guard_request() -> None:
 	"""Auth hook: a remaining session of a closed organization does not work."""
 	user = frappe.session.user
-	if user in {"Guest", "Administrator"} or frappe.local.flags.press_identity_sync:
+	if user == "Guest":
 		return
+	if user == "Administrator" or frappe.local.flags.press_identity_sync:
+		return guard_backup_request()
 	request = getattr(frappe, "request", None)
 	if request is not None and request.path.rstrip("/") in LOGOUT_PATHS:
 		return
@@ -117,6 +120,103 @@ def guard_request() -> None:
 		deny()
 	if only_closed_teams(user):
 		deny()
+	guard_backup_request()
+
+
+def guard_backup_request() -> None:
+	"""CC-P764: protect direct links independently of the filtered list."""
+	# request_policy resolves the callable for cmd, overrides and v1/v2 route spellings.
+	resolved = getattr(frappe.local, "press_request_target", None)
+	if not resolved or getattr(resolved[0], "__module__", "") != "press.api.site":
+		return
+	if getattr(resolved[0], "__name__", "") != "get_backup_link":
+		return
+	site = frappe.form_dict.get("name")
+	backup = frappe.form_dict.get("backup")
+	if not isinstance(site, str) or not site or not isinstance(backup, str) or not backup:
+		deny()
+	if closure_backup_deadline(site, backup) is not None:
+		# Press 0.154.1 may return a permanent link. It cannot enforce the deadline.
+		deny()
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def site_backups(name: str) -> list[dict]:
+	"""Filter the existing Press list without extending the caller's access or its page size."""
+	from press.api.site import backups
+
+	from press_tr.press_identity.request_policy import API_PREFIXES
+
+	# Only the original route is public. Press 0.154.1 can include config URLs in these rows.
+	if frappe.request.path.rstrip("/") not in {prefix + "press.api.site.backups" for prefix in API_PREFIXES}:
+		deny()
+	if not name or closure_backup_deadline(name) is not None:
+		deny()
+	# Invoke the decorated function directly so Press still checks Site access, applies both
+	# limits and chooses the fields and order. A transfer can leave copies of a previous team.
+	rows = backups(name=name)
+	if not rows:
+		return rows
+	# list-limit: only the records returned by Press for this site.
+	owners = frappe.get_all(
+		"Site Backup",
+		filters={"site": name, "name": ["in", [row["name"] for row in rows]]},
+		fields=["name", "team"],
+	)
+	by_name = {row["name"]: row["team"] for row in owners if row["team"]}
+	closed = closed_teams(set(by_name.values()))
+	return [row for row in rows if row["name"] in by_name and by_name[row["name"]] not in closed]
+
+
+def closure_backup_deadline(site: str, backup: str | None = None) -> datetime | None:
+	"""Return the closed site's exclusive cutoff, or None for ordinary Press permissions.
+
+	This is an eligibility check only. It never returns a file, link, key or site configuration.
+	"""
+	document = frappe.db.get_value("Site", site, ["team", "status"], as_dict=True)
+	if not document or not document.team:
+		deny()
+	team = document.team
+	record = frappe.db.get_value(
+		CLOSURE_DOCTYPE,
+		{"team": team},
+		["closed_at", "withdraw_until", "delete_on", "pending_backups"],
+		as_dict=True,
+	)
+	if not record or not record.delete_on:
+		if backup:
+			# A direct link can name a copy outside the Press list, even an unavailable one.
+			owner = frappe.db.get_value("Site Backup", {"site": site, "name": backup}, "team")
+			if not owner or closed_teams({owner}):
+				deny()
+		return None
+
+	from press.utils import is_admin_user, is_team_owner
+
+	from press_tr.press_identity.customer import signed_in_customer
+
+	user = frappe.session.user
+	if user in {"Guest", "Administrator"} or frappe.local.flags.press_identity_sync:
+		deny()
+	signed_in_customer({"name", "backup", "file"})
+	if team not in user_teams(user) or not open_teams(user):
+		deny()
+	if not (is_team_owner(team) or is_admin_user(team)):
+		deny()
+	if document.status == "Archived" or frappe.db.get_value("Team", team, "enabled") != 0:
+		deny()
+	try:
+		pending = json.loads(record.pending_backups or "{}")
+	except (TypeError, ValueError):
+		deny()
+	if not isinstance(pending, dict) or site not in pending:
+		deny()
+	if not isinstance(record.closed_at, datetime) or now_datetime() < record.closed_at:
+		deny()
+	if not isinstance(record.withdraw_until, datetime):
+		deny()
+	refuse_late_withdrawal(record.withdraw_until)
+	return record.withdraw_until
 
 
 class FrappeSessionStore:

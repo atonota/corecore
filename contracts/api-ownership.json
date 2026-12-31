@@ -3745,6 +3745,19 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.press_identity.organization_closure.site_backups",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.pricing.create_price_revision",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/pricing.py",
@@ -4882,6 +4895,14 @@
     {
       "endpoint": "press.api.account.reactivate_account",
       "target": "press_tr.press_identity.organization_closure.reactivate_account",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "press.api.site.backups",
+      "target": "press_tr.press_identity.organization_closure.site_backups",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "upstream-patch",
