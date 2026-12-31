@@ -7,7 +7,6 @@
     "apps/platform_core/platform_core/customer_support.py": 1647,
     "apps/platform_core/platform_core/identity/anonymization_scope.py": 1614,
     "apps/platform_core/platform_core/identity/impersonation.py": 1763,
-    "apps/platform_core/platform_core/identity/tests/test_anonymization.py": 1186,
     "apps/platform_core/platform_core/model_gateway/tests/test_large_file.py": 1060,
     "apps/platform_core/platform_core/notification_email.py": 1030,
     "apps/platform_core/platform_core/sdk/name_match.py": 1075,
