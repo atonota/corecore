@@ -36,6 +36,7 @@ def with_sample_tools():
 OUTSIDE_TESTS = (
 	"cc_114_sandbox.py",
 	"cc_114_stand_ins.py",
+	"cc_p253_site_sandbox.py",
 	"test_ai_record_rule_denials.py",
 	"test_cc_107.py",
 	"test_cc_111.py",
@@ -53,7 +54,6 @@ OUTSIDE_TESTS = (
 	"test_cc_179.py",
 	"test_cc_207.py",
 	"test_cc_208.py",
-	"test_cc_p253.py",
 	"test_cc_p324.py",
 	"test_cc_p360.py",
 	"test_cc_p364.py",
