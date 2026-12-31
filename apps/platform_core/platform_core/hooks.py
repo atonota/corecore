@@ -71,6 +71,8 @@ auth_hooks = [
 	"platform_core.access.service_scope.check_request",
 	# CC-P439: a user without an active membership reaches no Raven entry, with a token too.
 	"platform_core.access.raven_access.guard_request",
+	# CC-P400: Frappe Assistant Core's own HTTP entries stay closed. External apps use the core's MCP endpoint.
+	"platform_core.ai.assistant_core_adapter.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
@@ -133,11 +135,13 @@ before_app_install = [
 # CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
 # CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
 # CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.
+# CC-P400: every Frappe Assistant Core tool outside the read gate is switched off.
 after_app_install = [
 	"platform_core.setup.support.ensure_fields",
 	"platform_core.access.raven_access.apply_settings",
 	"platform_core.setup.writer_fields.ensure_record_fields",
 	"platform_core.setup.suite_model.close_model_calls",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
 ]
 
 after_install = [
@@ -196,6 +200,7 @@ after_migrate = [
 	"platform_core.access.raven_access.apply_settings",
 	"platform_core.setup.writer_fields.ensure_record_fields",
 	"platform_core.setup.suite_model.close_model_calls",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
@@ -590,6 +595,8 @@ ai_tools = [
 	"platform_core.ai.huf_specialist.declare",
 	# CC-P399: the Suite Writer tool only drafts; a human applies the draft.
 	"platform_core.ai.writer_ai_tools.declare",
+	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
+	"platform_core.ai.assistant_core_adapter.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -605,6 +612,7 @@ doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
+	# CC-P400: no record of Frappe Assistant Core is written or deleted outside install and migration.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
 		"before_insert": [
@@ -613,6 +621,7 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -627,17 +636,20 @@ doc_events = {
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"before_update_after_submit": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
 		"before_rename": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -651,6 +663,7 @@ doc_events = {
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.

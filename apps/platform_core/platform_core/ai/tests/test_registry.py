@@ -333,14 +333,15 @@ class TestStaticRules(AiTestCase):
 	# (`dev/bin/ai-readiness`, rule `model`). A test here would have to spell model names itself.
 
 	def test_layer_code_does_not_bypass_permissions(self):
+		# CC-P400: assistant_core_adapter.py reads and switches off Frappe Assistant Core's tool settings.
 		rules = {
 			r"ignore_permissions": {"store.py"},
-			r"frappe\.get_all\(|frappe\.db\.get_all\(": {"store.py"},
+			r"frappe\.get_all\(|frappe\.db\.get_all\(": {"store.py", "assistant_core_adapter.py"},
 			r"frappe\.db\.sql": set(),
 			r"frappe\.qb\b": {"agent_token.py", "store.py"},
-			r"frappe\.db\.(get_value|set_value|exists|delete)\(": {"store.py"},
+			r"frappe\.db\.(get_value|set_value|exists|delete)\(": {"store.py", "assistant_core_adapter.py"},
 			r"\b(eval|exec)\(|subprocess|os\.system|safe_exec|run_server_script": set(),
-			r"frappe\.get_attr\(": {"registry.py"},
+			r"frappe\.get_attr\(": {"registry.py", "assistant_core_adapter.py"},
 		}
 		offenders = []
 		for path in python_files(LAYER, tests=False):
