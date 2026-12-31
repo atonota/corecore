@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Large file jobs: chunk text lives only while the job runs (G-156, AJA-725 finding 2)."""
 
 import unittest
