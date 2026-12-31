@@ -753,3 +753,72 @@ class WithdrawalTableTest(ReactivationAccessTests, unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class ArchiveDeletionDateTest(unittest.TestCase):
+	"""CC-P763: the backups are deleted the backup erasure period after the archive ends."""
+
+	setUp = archive_base.ClosureArchiveTest.setUp
+	close_event = archive_base.ClosureArchiveTest.close_event
+	start = archive_base.ClosureArchiveTest.start
+	due_closures = archive_base.ClosureArchiveTest.due_closures
+	drain = archive_base.ClosureArchiveTest.drain
+	complete = archive_base.ClosureArchiveTest.complete
+
+	def archive_both(self, *, first_day: int, last_day: int):
+		self.drain()
+		self.press.clock_time += timedelta(days=first_day)
+		self.complete("a.test")
+		self.press.clock_time += timedelta(days=last_day - first_day)
+		self.complete("b.test")
+		return self.press.clock_time.date()
+
+	def test_delete_on_is_the_archive_end_day_plus_the_backup_erasure_setting(self):
+		for days in (180, 200):
+			with self.subTest(days=days):
+				self.press.records.clear()
+				self.press.teams["team-a"]["enabled"] = 1
+				self.start(days=days, wait=33)
+				# One archived site does not end the archive: the date waits for the last one.
+				self.drain()
+				self.press.clock_time += timedelta(days=2)
+				self.complete("a.test")
+				self.assertEqual(self.record["delete_on"], self.closed_on + timedelta(days=32 + days))
+				self.press.clock_time += timedelta(days=5)
+				self.complete("b.test")
+				archived_on = self.press.clock_time.date()
+				self.assertEqual(json.loads(self.record["pending_backups"]), {})
+				self.assertEqual(self.record["delete_on"], archived_on + timedelta(days=days))
+				# A repeated completion event keeps the date.
+				self.press.clock_time += timedelta(days=9)
+				self.complete("b.test")
+				self.assertEqual(self.record["delete_on"], archived_on + timedelta(days=days))
+
+	def test_archive_end_never_moves_an_old_date_earlier(self):
+		self.start(wait=33)
+		later = date(2028, 3, 1)
+		self.record["delete_on"] = later
+		self.archive_both(first_day=1, last_day=2)
+		self.assertEqual(self.record["delete_on"], later)
+
+	def test_short_backup_period_keeps_six_calendar_months_after_closure(self):
+		self.start(days=20, wait=33)
+		self.archive_both(first_day=1, last_day=1)
+		self.assertEqual(self.record["delete_on"], date(2027, 6, 25))
+
+	def test_oversized_backup_period_cannot_discard_a_finished_archive(self):
+		self.check_broken_backup_period(4_000_000)
+
+	def test_broken_backup_period_keeps_the_date_and_logs_the_error(self):
+		self.check_broken_backup_period(0)
+
+	def check_broken_backup_period(self, days):
+		self.start(wait=33)
+		before = self.record["delete_on"]
+		periods = {"custom_ptr_closure_withdrawal_days": 32, "custom_ptr_backup_erasure_days": days}
+		self.framework.db.get_single_value = lambda dt, field: periods[field]
+		self.archive_both(first_day=1, last_day=1)
+		self.sites["b.test"].archive.assert_called_once()
+		self.assertEqual(json.loads(self.record["pending_backups"]), {})
+		self.assertEqual(self.record["delete_on"], before)
+		self.framework.log_error.assert_called()

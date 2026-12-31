@@ -52,9 +52,11 @@ def withdrawal_end_utc(end: datetime) -> str:
 
 
 def deletion_date(closed_at: datetime, end: datetime) -> date:
-	"""Backups are deleted when the backup erasure period after the withdrawal period ends.
+	"""The first date: the backup erasure period after the withdrawal period ends.
 
-	Short periods never give a date before six calendar months after closure.
+	The archive deletes the live data after the withdrawal period. When it ends, archived_deletion_date
+	moves this date to the backup erasure period after that day. Short periods never give a date
+	before six calendar months after closure.
 	"""
 	closed = closed_at.date()
 	days = period_days(BACKUP_ERASURE_DAYS)
@@ -66,3 +68,15 @@ def add_calendar_months(day: date, months: int) -> date:
 	month = day.month - 1 + months
 	year, month = day.year + month // 12, month % 12 + 1
 	return day.replace(year=year, month=month, day=min(day.day, monthrange(year, month)[1]))
+
+
+def archived_deletion_date(closed_at: datetime, archived_on: date, current: date | None) -> date:
+	"""CC-P763: the backup erasure period after the day the archive of the last site ended.
+
+	The date never moves earlier than the current one or six calendar months after closure.
+	"""
+	days = period_days(BACKUP_ERASURE_DAYS)
+	dates = [archived_on + timedelta(days=days), add_calendar_months(closed_at.date(), CONTRACT_MONTHS)]
+	if current:
+		dates.append(current.date() if isinstance(current, datetime) else current)
+	return max(dates)

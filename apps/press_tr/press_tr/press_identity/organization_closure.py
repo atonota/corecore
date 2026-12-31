@@ -214,9 +214,9 @@ class OrganizationClosure:
 		# Two Press Settings periods set the deletion date (CC-P760): the withdrawal period, then
 		# the backup erasure period. The date is never earlier than six calendar months after
 		# closure. The sites stay in place in the withdrawal period. start_due_archives archives them
-		# after it, once their offsite backup is verified. The erasure deletes the backups after
-		# the date unless a legal hold keeps them. Each period must be positive.
-		# See press_tr.press_identity.closure_periods.
+		# after it, once their offsite backup is verified. The last archive moves the date (CC-P763).
+		# The erasure deletes the backups after the date unless a legal hold keeps them. Each period
+		# must be positive. See press_tr.press_identity.closure_periods.
 		# list-limit: only sites owned by this team at closure.
 		sites = frappe.get_all("Site", filters={"team": team, "status": ["!=", "Archived"]}, pluck="name")
 		values = {
@@ -531,7 +531,7 @@ def process_site(team: str, site: str, start: bool = False):
 	"""Serialize with reopen and other file notifications. Only consume our own backup."""
 	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:
 		return
-	fields = ["name", "pending_backups", "withdraw_until", "delete_on"]
+	fields = ["name", "pending_backups", "closed_at", "withdraw_until", "delete_on"]
 	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, fields, as_dict=True, for_update=True)
 	if not row or not row.delete_on or not row.withdraw_until or now_datetime() < row.withdraw_until:
 		# The customer may still withdraw. The site and its data stay in place, also for a backup
@@ -562,9 +562,26 @@ def process_site(team: str, site: str, start: bool = False):
 				# No verified closure backup: the site stays listed and guarded. The next
 				# start_due_archives run takes a new offsite backup.
 				pending[site] = None
-		frappe.db.set_value(CLOSURE_DOCTYPE, row.name, "pending_backups", json.dumps(pending))
+		values = {"pending_backups": json.dumps(pending)}
+		if not pending:
+			values["delete_on"] = deletion_after_archive(row)
+		frappe.db.set_value(CLOSURE_DOCTYPE, row.name, values)
 	finally:
 		frappe.set_user(previous)
+
+
+def deletion_after_archive(row):
+	"""CC-P763: the last site is archived today, so the backup erasure period starts today.
+
+	A broken period keeps the current date and logs the error. The archive itself stays done.
+	"""
+	from press_tr.press_identity.closure_periods import archived_deletion_date
+
+	try:
+		return archived_deletion_date(row.closed_at, now_datetime().date(), row.delete_on)
+	except (frappe.ValidationError, OverflowError):
+		frappe.log_error(title=_("Organization closure period is invalid", context="press_tr"))
+		return row.delete_on
 
 
 class ClosureArchive:
