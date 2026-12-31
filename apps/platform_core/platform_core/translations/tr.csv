@@ -2510,6 +2510,18 @@ The Ask ALYF specialist is switched off.,Ask ALYF uzmanı kapalı.,platform_core
 "The model call did not appear in the gateway record, so the Ask ALYF specialist was closed.",Model çağrısı geçidin kaydında görünmedi. Bu yüzden Ask ALYF uzmanı kapatıldı.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+The document is not available.,Belge kullanılamıyor.,platform_core.ai
+You cannot change this document.,Bu belgeyi değiştiremezsiniz.,platform_core.ai
+The Writer assistant waits for a model on this site. Edit the document by hand.,Writer yardımcısı bu sitede bir model bekliyor. Belgeyi elle düzenleyin.,platform_core.ai
+The document draft is not valid.,Belge taslağı geçerli değil.,platform_core.ai
+The model gateway refused the draft. Edit the document by hand or try again later.,Model geçidi taslağı reddetti. Belgeyi elle düzenleyin ya da daha sonra yeniden deneyin.,platform_core.ai
+The document is too long for an AI draft. Nothing was sent to the model.,Belge AI taslağı için çok uzun. Modele hiçbir şey gönderilmedi.,platform_core.ai
+Suite is still saving the document. Try again in a moment.,Suite belgeyi hâlâ kaydediyor. Biraz sonra yeniden deneyin.,platform_core.ai
+Record Type,Kayıt türü,Writer Document
+Record,Kayıt,Writer Document
+"Type of the Corecore record this document belongs to. Corecore Writer endpoints and Frappe document permissions check its read right.",Bu belgenin bağlı olduğu Corecore kaydının türü. Corecore Writer uçları ve Frappe belge izinleri kaydın okuma yetkisini denetler.,Writer Document
+Name of the Corecore record this document belongs to.,Bu belgenin bağlı olduğu Corecore kaydının adı.,Writer Document
+"The document changed after the draft was made. Nothing was saved. Open the latest version and ask for a new draft.",Taslak hazırlandıktan sonra belge değişti. Hiçbir şey kaydedilmedi. Belgenin son halini açın ve yeni taslak isteyin.,platform_core.ai
 Sign in or send a valid Frappe user key.,Oturum açın ya da geçerli bir Frappe kullanıcı anahtarı gönderin.,
 You may not use this model route.,Bu model yolunu kullanma izniniz yok.,
 The AI quota of this site is used up. Ask your administrator for more quota.,Bu sitenin yapay zekâ kotası doldu. Yöneticinizden ek kota isteyin.,
@@ -2528,6 +2540,13 @@ not limited to a company,şirketle sınırlı değil,platform_core.ai
 none,yok,platform_core.ai
 no records found,kayıt bulunamadı,platform_core.ai
 "No report you may run answers this question, so no figure is given. Ask your administrator for a report that covers it.",Bu soruyu yanıtlayan ve çalıştırabileceğiniz bir rapor yok. Bu yüzden sayı verilmedi. Bunu kapsayan bir rapor için yöneticinize başvurun.,platform_core.ai
+Insights cannot run written SQL on this site.,Insights bu sitede yazılmış SQL çalıştıramaz.,platform_core.access
+Insights cannot run written code on this site.,Insights bu sitede yazılmış kod çalıştıramaz.,platform_core.access
+A chart runs with the permissions of each reader. It cannot run as its owner.,Grafik her okurun kendi izinleriyle çalışır. Sahibi adına çalışamaz.,platform_core.access
+A dashboard cannot be public on this site.,Bu sitede pano herkese açık olamaz.,platform_core.access
+Only the site database can be an Insights data source.,Insights veri kaynağı yalnız sitenin veritabanı olabilir.,platform_core.access
+Insights alerts are not available on this site.,Insights uyarıları bu sitede kullanılamaz.,platform_core.access
+Insights cannot read this request.,Insights bu isteği okuyamaz.,platform_core.access
 Another member changed this document after you opened it. Open the latest version and try again.,Siz açtıktan sonra başka bir üye bu belgeyi değiştirdi. Belgenin son halini açın ve yeniden deneyin.,shell.document_status
 {0} submitted this document at {1}.,"{0}, bu belgeyi {1} zamanında kesinleştirdi.",shell.document_status
 {0} cancelled this document at {1}.,"{0}, bu belgeyi {1} zamanında iptal etti.",shell.document_status
@@ -2539,3 +2558,12 @@ Sign in to continue.,Devam etmek için oturum açın.,platform_core.party
 Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
+"Cannot upgrade {0}: field {1} on {2} has type {3}, which conflicts with incoming type {4}.","{0} yükseltilemez: {2} üzerindeki {1} alanının türü {3}, gelen {4} türüyle çakışıyor.",platform_core.access.tenant_customizations
+The HUF workflow service is not available.,HUF iş akışı hizmetine şu anda ulaşılamıyor.,platform_core.ai
+"The HUF workflow may have run, so it is not started again.",HUF iş akışı çalışmış olabilir. Bu yüzden yeniden başlatılmaz.,platform_core.ai
+Workflow {0} is not on the HUF list of this site.,{0} iş akışı bu sitenin HUF listesinde yok.,platform_core.ai
+Python tools are closed on this gate.,Python araçları bu kapıda kapalıdır.,platform_core.ai
+SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platform_core.ai
+Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
+The record could not be read.,Kayıt okunamadı.,platform_core.ai
+The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai

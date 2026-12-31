@@ -5,14 +5,22 @@ Other modules of `platform_core` may import this module and nothing else from th
 """
 
 from platform_core.access import (
+	assistant_core_records,
 	customization,
 	files,
 	link_search,
 	panel_reports,
 	reports,
+	tenant_customizations,
 	term_overrides,
 	workspace_layout,
 )
+
+# CC-P400: the record rule of the read-only Assistant Core gate, for its site binding in the AI layer.
+ASSISTANT_CORE_APP = assistant_core_records.FAC_APP
+ASSISTANT_CORE_RUN_FLAG = assistant_core_records.GATE_RUN_FLAG
+assistant_core_doctypes = assistant_core_records.assistant_core_doctypes
+assistant_core_record_closed = assistant_core_records.record_closed
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -121,3 +129,18 @@ def remove_term_override(source_text: object, language: object = None, context: 
 def resumable_upload_service() -> files.ResumableUploadService:
 	"""Return a `ResumableUploadService` wired to the active Frappe site adapters (CC-195)."""
 	return files.default_resumable_upload_service()
+
+
+def export_tenant_customizations(doctype: str | None = None) -> dict:
+	"""Export the tenant's own Custom Fields and unlocked Property Setters (G-153)."""
+	return tenant_customizations.export_customizations(doctype)
+
+
+def import_tenant_customizations(export_file: object) -> dict:
+	"""Import a tenant customization export through the G-97 and G-153 guards."""
+	return tenant_customizations.import_customizations(export_file)
+
+
+def check_customization_upgrade() -> dict:
+	"""Inspect whether incoming application upgrades preserve this site's customizations (CC-P719)."""
+	return tenant_customizations.check_upgrade_compatibility()

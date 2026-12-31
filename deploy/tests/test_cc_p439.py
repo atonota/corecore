@@ -54,7 +54,7 @@ class RavenTrialTest(unittest.TestCase):
 
     def test_python_dependencies_are_hashed(self):
         lock = LOCK.read_text()
-        for requirement in ("openai==3.76.1", "markitdown==0.1.10", "pandas==3.1.2", "blurhash-python==1.2.2"):
+        for requirement in ("openai==3.76.1", "markitdown==0.1.10", "pandas==2.3.3", "blurhash-python==1.2.2"):
             self.assertIn(requirement + " \\\n    --hash=sha256:", lock)
         pinned = re.findall(r"(?m)^([a-z0-9-]+)==", lock)
         self.assertEqual(len(pinned), len(set(pinned)))

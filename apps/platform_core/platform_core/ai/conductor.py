@@ -261,8 +261,8 @@ REQUEST_STATE = ("request", "request_ip", "mcp_oauth", "yz_agent", specialist_wr
 class SiteParallelRunner:
 	"""Run calls in worker threads, each with its own connection to the current site.
 
-	Frappe keeps the site, database connection and user in thread-local state. A worker
-	thread therefore opens the same site as the same user before it runs a call.
+	Frappe keeps the site, database connection and user in thread-local state. A worker thread opens
+	the same site as the same user and keeps the real session ID, which `set_user` replaces.
 	"""
 
 	def __init__(self, max_workers: int = MAX_PARALLEL_READS, site_framework: Any = None) -> None:
@@ -273,9 +273,8 @@ class SiteParallelRunner:
 		if len(calls) <= 1:
 			return [_capture(call) for call in calls]
 		framework = self._framework
-		site = framework.local.site
-		sites_path = getattr(framework.local, "sites_path", ".")
-		user = framework.session.user
+		site, sites_path = framework.local.site, getattr(framework.local, "sites_path", ".")
+		user, sid = framework.session.user, framework.session.sid
 		lang = getattr(framework.local, "lang", None)
 		active_digest = conversation_correlation.session_id()
 		request_state = {
@@ -289,6 +288,7 @@ class SiteParallelRunner:
 			try:
 				framework.connect()
 				framework.set_user(user)
+				framework.session.sid = sid
 				if lang:
 					framework.local.lang = lang
 				# `init` starts without a request. Without it every log write of the thread fails.

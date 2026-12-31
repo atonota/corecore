@@ -71,6 +71,10 @@ auth_hooks = [
 	"platform_core.access.service_scope.check_request",
 	# CC-P439: a user without an active membership reaches no Raven entry, with a token too.
 	"platform_core.access.raven_access.guard_request",
+	# CC-P400: Frappe Assistant Core's own HTTP entries stay closed. External apps use the core's MCP endpoint.
+	"platform_core.ai.assistant_core_adapter.guard_request",
+	# CC-P434: an Insights request that carries written SQL is refused, with a token too.
+	"platform_core.access.insights_access.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
@@ -130,8 +134,18 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
-# CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
-after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.raven_access.apply_settings"]
+# CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
+# CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
+# CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.
+# CC-P400: every Frappe Assistant Core tool outside the read gate is switched off.
+after_app_install = [
+	"platform_core.setup.support.ensure_fields",
+	"platform_core.access.raven_access.apply_settings",
+	"platform_core.setup.writer_fields.ensure_record_fields",
+	"platform_core.setup.suite_model.close_model_calls",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
+	"platform_core.access.insights_access.apply_settings",
+]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -162,9 +176,11 @@ after_install = [
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
+# CC-P719: refuse upgrades with field type conflicts and restore tenant customizations after migrate.
 before_migrate = [
 	"platform_core.net.frappe_egress.install",
 	"platform_core.shell.approved_extensions.keep_approved_versions",
+	"platform_core.access.tenant_customizations.guard_upgrade_customizations",
 ]
 after_migrate = [
 	"platform_core.setup.support.ensure_fields",
@@ -185,6 +201,11 @@ after_migrate = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
 	"platform_core.access.raven_access.apply_settings",
+	"platform_core.setup.writer_fields.ensure_record_fields",
+	"platform_core.setup.suite_model.close_model_calls",
+	"platform_core.ai.assistant_core_adapter.apply_settings",
+	"platform_core.access.insights_access.apply_settings",
+	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -315,8 +336,11 @@ user_data_fields = [
 		"redact_fields": ["guardian_email"],
 	},
 ]
-# CC-P439: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
-website_user_method_checks = ["platform_core.access.raven_access.method_allowed"]
+# CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
+website_user_method_checks = [
+	"platform_core.access.raven_access.method_allowed",
+	"platform_core.access.insights_access.method_allowed",
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -476,6 +500,10 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.issue_agent_token",
 	# CC-P364: the end user talks to the conductor, the single AI assistant.
 	"platform_core.api.ai.ask_conductor",
+	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
+	"platform_core.ai.writer_assistant_api.open_document",
+	"platform_core.ai.writer_assistant_api.draft_document",
+	"platform_core.ai.writer_assistant_api.apply_draft",
 	"platform_core.api.ai.list_proposals",
 	"platform_core.api.ai.list_second_approvals",
 	"platform_core.api.ai.get_proposal",
@@ -570,6 +598,12 @@ ai_tools = [
 	"platform_core.shell.ai_tools.declare",
 	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
 	"platform_core.shell.public_page_ai_tools.declare",
+	# CC-P396: separate HUF visual workflow trial service registered as an HTTP specialist.
+	"platform_core.ai.huf_specialist.declare",
+	# CC-P399: the Suite Writer tool only drafts; a human applies the draft.
+	"platform_core.ai.writer_ai_tools.declare",
+	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
+	"platform_core.ai.assistant_core_adapter.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -582,9 +616,16 @@ clear_cache = [
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
+	# CC-P434: Insights reads only the site database, with each reader's permissions, no SQL and no alert.
+	"Insights Query v3": {"validate": "platform_core.access.insights_access.validate_query"},
+	"Insights Chart v3": {"validate": "platform_core.access.insights_access.validate_chart"},
+	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
+	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
+	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
+	# CC-P400: no record of Frappe Assistant Core is written or deleted outside install and migration.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
 		"before_insert": [
@@ -593,6 +634,7 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -607,17 +649,20 @@ doc_events = {
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
 		"before_update_after_submit": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
 		"before_rename": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
 		],
@@ -631,6 +676,7 @@ doc_events = {
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.assistant_core_adapter.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
@@ -846,6 +892,10 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
+	# CC-P399: a settings save cannot switch Suite Sheets' own model calls back on.
+	"Sheets AI Settings": {
+		"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"],
+	},
 }
 
 after_request = [
@@ -870,8 +920,15 @@ page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
 # Access rule engine (erisim-kurali task). Decision note: docs/decisions/0006-access-rule.md
-permission_query_conditions = {"*": "platform_core.access.hooks.query_conditions"}
-has_permission = {"*": "platform_core.access.hooks.has_permission"}
+permission_query_conditions = {
+	"*": "platform_core.access.hooks.query_conditions",
+	# CC-P399: a record-linked Writer document opens only through its record, never from a list.
+	"Writer Document": "platform_core.setup.writer_fields.query_conditions",
+}
+has_permission = {
+	"*": "platform_core.access.hooks.has_permission",
+	"Writer Document": "platform_core.setup.writer_fields.has_permission",
+}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
@@ -892,6 +949,15 @@ extend_doctype_class = {
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
 	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
+	# CC-P434: Insights checks each document right before it runs, whatever the request looked like.
+	"Insights Query v3": ["platform_core.access.insights_access.GuardedInsightsQuery"],
+	"Insights Chart v3": ["platform_core.access.insights_access.GuardedInsightsChart"],
+	"Insights Data Source v3": ["platform_core.access.insights_access.GuardedInsightsDataSource"],
+	"Insights Alert": ["platform_core.access.insights_access.GuardedInsightsAlert"],
+	"Insights Dashboard v3": ["platform_core.access.insights_access.GuardedInsightsDashboard"],
+	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
+	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
+	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
