@@ -39,7 +39,6 @@
     "deploy/restore_drill.py": 1294,
     "deploy/tests/test_cc_p187.py": 1240,
     "deploy/tests/test_edge_behind_host_proxy.py": 1082,
-    "deploy/tests/test_live_desk_policy.py": 1418,
     "deploy/tests/test_live_turkey_defaults.py": 1255,
     "deploy/tests/test_remote.py": 1165,
     "dev/ai_readiness/gate.py": 1328,
