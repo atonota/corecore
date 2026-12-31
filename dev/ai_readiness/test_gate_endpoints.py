@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Whitelisted endpoint, override and test base checks of the gate.
 
 GateTests in test_gate.py mixes this class in. The tests keep their test_gate IDs.

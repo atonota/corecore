@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """AI tool, SQL, provider and model name checks of the gate.
 
 GateTests in test_gate.py mixes this class in. The tests keep their test_gate IDs.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared paths and samples for the gate self-tests."""
 
 from pathlib import Path
