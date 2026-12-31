@@ -433,6 +433,12 @@ The caller cannot create a price revision.,İstek sahibi yeni fiyatlı plan aça
 "Invalid plan name, price, or effective date, or a subscriber team has no email address.","Plan adı, fiyat ya da başlangıç tarihi geçersiz. Ya da bir abone ekibinin e-posta adresi yok.",press_tr.openapi
 Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
 The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi
+Reactivate the signed-in owner's disabled Press account.,Oturum açan kişinin kapalı Press hesabını yeniden açın.,press_tr.openapi
+Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.,Press oturum açan kişinin tek ana hesabını seçer. Hesap sahibi süre dolmadan kapanış isteğini geri alabilir. Başka nedenlerle askıya alınan siteler askıda kalır. Kapanış isteği yoksa Press hesabı her zamanki gibi yeniden açar.,press_tr.openapi
+Press reactivated the account.,Press hesabı yeniden açtı.,press_tr.openapi
+Name of the reactivated team.,Yeniden açılan ekibin adı.,press_tr.openapi
+The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.,Kullanıcının yeniden açabileceği tek bir kapalı hesap yok ya da vazgeçme süresi geçersiz veya dolmuş.,press_tr.openapi
+Press rejected the account change during validation.,Press denetim sırasında hesap değişikliğini reddetti.,press_tr.openapi
 The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,{0} değeri - işaretiyle başlıyor. Yedekleme aracı böyle bir değeri seçenek olarak okur. Yeni bir anahtar üretin.,press_tr
 You cannot open this page,Bu sayfayı açamazsınız,press_tr
 You do not have permission to see this page. Sign in with the right account and try again.,Bu sayfayı görme izniniz yok. Doğru hesapla giriş yapın ve yeniden deneyin.,press_tr
