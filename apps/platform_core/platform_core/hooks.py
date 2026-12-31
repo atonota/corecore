@@ -73,6 +73,8 @@ auth_hooks = [
 	"platform_core.access.raven_access.guard_request",
 	# CC-P400: Frappe Assistant Core's own HTTP entries stay closed. External apps use the core's MCP endpoint.
 	"platform_core.ai.assistant_core_adapter.guard_request",
+	# CC-P434: an Insights request that carries written SQL is refused, with a token too.
+	"platform_core.access.insights_access.guard_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	# CC-P215: the terms gate again, after API keys and OAuth tokens named the user.
@@ -132,7 +134,7 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
-# CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
+# CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
 # CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
 # CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.
 # CC-P400: every Frappe Assistant Core tool outside the read gate is switched off.
@@ -142,6 +144,7 @@ after_app_install = [
 	"platform_core.setup.writer_fields.ensure_record_fields",
 	"platform_core.setup.suite_model.close_model_calls",
 	"platform_core.ai.assistant_core_adapter.apply_settings",
+	"platform_core.access.insights_access.apply_settings",
 ]
 
 after_install = [
@@ -201,6 +204,7 @@ after_migrate = [
 	"platform_core.setup.writer_fields.ensure_record_fields",
 	"platform_core.setup.suite_model.close_model_calls",
 	"platform_core.ai.assistant_core_adapter.apply_settings",
+	"platform_core.access.insights_access.apply_settings",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
@@ -332,8 +336,11 @@ user_data_fields = [
 		"redact_fields": ["guardian_email"],
 	},
 ]
-# CC-P439: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
-website_user_method_checks = ["platform_core.access.raven_access.method_allowed"]
+# CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
+website_user_method_checks = [
+	"platform_core.access.raven_access.method_allowed",
+	"platform_core.access.insights_access.method_allowed",
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -609,6 +616,12 @@ clear_cache = [
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
 
 doc_events = {
+	# CC-P434: Insights reads only the site database, with each reader's permissions, no SQL and no alert.
+	"Insights Query v3": {"validate": "platform_core.access.insights_access.validate_query"},
+	"Insights Chart v3": {"validate": "platform_core.access.insights_access.validate_chart"},
+	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
+	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
+	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -936,6 +949,15 @@ extend_doctype_class = {
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
 	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
+	# CC-P434: Insights checks each document right before it runs, whatever the request looked like.
+	"Insights Query v3": ["platform_core.access.insights_access.GuardedInsightsQuery"],
+	"Insights Chart v3": ["platform_core.access.insights_access.GuardedInsightsChart"],
+	"Insights Data Source v3": ["platform_core.access.insights_access.GuardedInsightsDataSource"],
+	"Insights Alert": ["platform_core.access.insights_access.GuardedInsightsAlert"],
+	"Insights Dashboard v3": ["platform_core.access.insights_access.GuardedInsightsDashboard"],
+	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
+	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
+	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [

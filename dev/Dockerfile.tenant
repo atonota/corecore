@@ -33,6 +33,10 @@ ARG RAVEN_TAG=v3.3.0
 ARG RAVEN_COMMIT=a3ff80b9421f537352d93373dc04c3056ef73871
 # Frappe Suite (CC-P399, docs/decisions/0053-suite-trial.md): requires Frappe >=16.62.0,<18.0.0.
 ARG SUITE_COMMIT=66a0209221d1eaee26042cdaadda8d26ff3a6f1a
+# Insights v3.52.2 (CC-P434, docs/decisions/0052-insights-trial.md) requires Frappe >=15.0.0,<18.0.0.
+# AGPL-3.0, https://github.com/frappe/insights. Its code is not changed or copied into our apps.
+ARG INSIGHTS_TAG=v3.52.2
+ARG INSIGHTS_COMMIT=92b117a039cf0fbb075f3c39661140f4d83474dc
 RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpdesk.git apps/helpdesk \
     && test "$(git -C apps/helpdesk rev-parse HEAD)" = "$HELPDESK_COMMIT" \
     && git init -q apps/telephony \
@@ -46,7 +50,10 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
     && git init -q apps/suite \
     && git -C apps/suite fetch -q --depth 1 https://github.com/frappe/suite.git "$SUITE_COMMIT" \
     && git -C apps/suite checkout -q FETCH_HEAD \
-    && test "$(git -C apps/suite rev-parse HEAD)" = "$SUITE_COMMIT"
+    && test "$(git -C apps/suite rev-parse HEAD)" = "$SUITE_COMMIT" \
+    && git clone --depth 1 --branch "$INSIGHTS_TAG" https://github.com/frappe/insights.git apps/insights \
+    && test "$(git -C apps/insights rev-parse HEAD)" = "$INSIGHTS_COMMIT" \
+    && (cd apps/insights && yarn install --frozen-lockfile)
 # blurhash-python, a Raven dependency, has no Python 3.14 wheel. Its source needs a C compiler.
 USER root
 RUN apt-get update \
@@ -60,10 +67,11 @@ RUN (cd apps/suite && pnpm install --frozen-lockfile) \
     && uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core -e apps/wiki -e apps/suite \
-    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/raven \
+    && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/raven -e apps/insights \
+    && env/bin/python -I apps/platform_core/platform_core/access/insights_guard_names.py apps \
     && uv pip install --python env/bin/python --no-deps /workspace/libs/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
-    && printf '\ntr_localization\nplatform_core\nwiki\nsuite\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
+    && printf '\ntr_localization\nplatform_core\nwiki\nsuite\ntelephony\nhelpdesk\nraven\ninsights\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
-    && bench build --apps platform_core,tr_localization,wiki,suite,telephony,helpdesk,raven
+    && bench build --apps platform_core,tr_localization,wiki,suite,insights,telephony,helpdesk,raven
