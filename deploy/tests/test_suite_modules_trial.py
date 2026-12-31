@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The module bridge is an opt-in target, outside release and normal trial images."""
 
 import re
