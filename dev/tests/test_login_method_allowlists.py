@@ -319,6 +319,8 @@ EXPECTED = {
     # PARTY-05 (CC-P593): a desk user with the party right reads and updates the party addresses.
     "platform_core.api.party_address.get_preferred_addresses": ADMIN,
     "platform_core.api.party_address.update_shipping_address": ADMIN,
+    # PARTY-04 (CC-P592): a desk user with the Contact write right adds a contact channel.
+    "platform_core.api.party_channels.add_contact_channel": ADMIN,
     # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
     "platform_core.api.help.get_route_help": PANEL,
     # CC-P314 release notes. A signed-in panel account reads the latest release notes in its language.
