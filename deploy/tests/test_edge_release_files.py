@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Release tests for the edge behind the proxy of the server (AJA-6832, split out in CC-P523).
 
 bin/deploy sends the inner edge files, and check-deploy still takes an older release without them.
