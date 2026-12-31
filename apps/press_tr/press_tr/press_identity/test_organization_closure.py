@@ -1,8 +1,36 @@
 # SPDX-License-Identifier: AGPL-3.0
-"""CC-P762 access cases run in WithdrawalTableTest with the in-memory Press account."""
+"""Access cases for the in-memory Press withdrawal and backup tests."""
 
 from datetime import timedelta
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
+
+class SiteBackupAccessTests:
+	def test_site_backups_guest_denied(self):
+		# An open site must also deny a guest before asking Press for any files.
+		self.site.team = "team-b"
+		self.target("backups")
+		self.framework.session.user = "Guest"
+		with self.assertRaises(self.framework.PermissionError):
+			self.closure.site_backups(name=self.framework.form_dict["name"])
+		self.list_copies.assert_not_called()
+
+	def test_site_backups_foreign_data_denied(self):
+		self.target("backups")
+		with self.assertRaises(self.framework.PermissionError):
+			self.request_as("owner-b@example.test", "sid-owner-b", team="team-b")
+		self.list_copies.assert_not_called()
+
+	def test_foreign_owner_with_valid_session_cannot_list_closed_site_backups(self):
+		self.target("backups")
+		self.framework.session.user = "owner-b@example.test"
+		self.framework.session.sid = "sid-owner-b"
+		self.headers["X-Frappe-CSRF-Token"] = self.framework.session.data["csrf_token"]
+		with patch.object(self.closure, "user_teams", wraps=self.closure.user_teams) as membership:
+			with self.assertRaises(self.framework.PermissionError):
+				self.closure.site_backups(name=self.framework.form_dict["name"])
+		membership.assert_called_once_with("owner-b@example.test")
+		self.list_copies.assert_not_called()
 
 
 class ReactivationAccessTests:

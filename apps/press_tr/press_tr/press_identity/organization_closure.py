@@ -133,11 +133,39 @@ def guard_backup_request() -> None:
 		return
 	site = frappe.form_dict.get("name")
 	backup = frappe.form_dict.get("backup")
-	if not isinstance(site, str) or not site or not isinstance(backup, str) or not backup:
+	if not isinstance(backup, str) or not backup:
 		deny()
-	if closure_backup_deadline(site, backup) is not None:
+	SiteBackupAccess(site).check_permission(backup)
+
+
+class SiteBackupAccess:
+	"""Apply the same closure restrictions to Press lists and individual backup links."""
+
+	def __init__(self, site: str):
+		self.site = site
+
+	def check_permission(self, backup: str | None = None) -> None:
+		if not frappe.session.user or frappe.session.user == "Guest":
+			deny()
+		if not isinstance(self.site, str) or not self.site:
+			deny()
 		# Press 0.154.1 may return a permanent link. It cannot enforce the deadline.
-		deny()
+		if closure_backup_deadline(self.site, backup) is not None:
+			deny()
+
+	def visible_copies(self, rows: list[dict]) -> list[dict]:
+		"""A transfer can leave copies belonging to a previous team."""
+		if not rows:
+			return rows
+		# list-limit: only the records returned by Press for this site.
+		owners = frappe.get_all(
+			"Site Backup",
+			filters={"site": self.site, "name": ["in", [row["name"] for row in rows]]},
+			fields=["name", "team"],
+		)
+		by_name = {row["name"]: row["team"] for row in owners if row["team"]}
+		closed = closed_teams(set(by_name.values()))
+		return [row for row in rows if row["name"] in by_name and by_name[row["name"]] not in closed]
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -150,22 +178,11 @@ def site_backups(name: str) -> list[dict]:
 	# Only the original route is public. Press 0.154.1 can include config URLs in these rows.
 	if frappe.request.path.rstrip("/") not in {prefix + "press.api.site.backups" for prefix in API_PREFIXES}:
 		deny()
-	if not name or closure_backup_deadline(name) is not None:
-		deny()
+	access = SiteBackupAccess(name)
+	access.check_permission()
 	# Invoke the decorated function directly so Press still checks Site access, applies both
-	# limits and chooses the fields and order. A transfer can leave copies of a previous team.
-	rows = backups(name=name)
-	if not rows:
-		return rows
-	# list-limit: only the records returned by Press for this site.
-	owners = frappe.get_all(
-		"Site Backup",
-		filters={"site": name, "name": ["in", [row["name"] for row in rows]]},
-		fields=["name", "team"],
-	)
-	by_name = {row["name"]: row["team"] for row in owners if row["team"]}
-	closed = closed_teams(set(by_name.values()))
-	return [row for row in rows if row["name"] in by_name and by_name[row["name"]] not in closed]
+	# limits and chooses the fields and order.
+	return access.visible_copies(backups(name=name))
 
 
 def closure_backup_deadline(site: str, backup: str | None = None) -> datetime | None:

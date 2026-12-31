@@ -2,6 +2,7 @@
 """CC-P764. Exercise the closure auth hook with CC-30's in-memory Press and invented sites."""
 
 import ast
+import secrets
 import sys
 import unittest
 from datetime import datetime, time, timedelta
@@ -10,11 +11,13 @@ from unittest.mock import Mock
 
 import test_cc_30 as base
 
+from press_tr.press_identity.test_organization_closure import SiteBackupAccessTests
+
 MEMBER = "shared@example.test"
 SITE = "a.test"
 
 
-class ClosureBackupAccessTest(unittest.TestCase):
+class ClosureBackupAccessTest(SiteBackupAccessTests, unittest.TestCase):
 	close_event = base.OrganizationClosureTest.close_event
 
 	def setUp(self):
@@ -28,8 +31,8 @@ class ClosureBackupAccessTest(unittest.TestCase):
 		self.record = self.press.records["closure-1"]
 		self.framework.session.user = MEMBER
 		self.framework.session.sid = "sid-shared"
-		self.framework.session.data = {"csrf_token": "session-token"}
-		self.headers = {"X-Frappe-CSRF-Token": "session-token"}
+		self.framework.session.data = {"csrf_token": secrets.token_urlsafe()}
+		self.headers = {"X-Frappe-CSRF-Token": self.framework.session.data["csrf_token"]}
 		identity = ModuleType("press_tr.press_identity.deletion")
 		identity.human_identity = Mock()
 		sys.modules[identity.__name__] = identity
@@ -60,7 +63,7 @@ class ClosureBackupAccessTest(unittest.TestCase):
 		if doctype == "Site Backup":
 			self.assertEqual(filters, {"site": SITE, "name": self.framework.form_dict["backup"]})
 			self.assertEqual(args[0], "team")
-			return next((team for name, team, _ in self.backups if name == filters["name"]), None)
+			return next((team for name, team, _status in self.backups if name == filters["name"]), None)
 		return self.press.get_value(doctype, filters, *args, **kwargs)
 
 	def get_all(self, doctype, **kwargs):
@@ -95,7 +98,7 @@ class ClosureBackupAccessTest(unittest.TestCase):
 	def request_as(self, user, sid, team=None):
 		base.OrganizationClosureTest.request_as(self, user, sid, team)
 		if self.framework.request.path.endswith("press.api.site.backups"):
-			target, _ = self.framework.local.press_request_target
+			target, _options = self.framework.local.press_request_target
 			return target(name=self.framework.form_dict["name"])
 
 	def test_other_team_session_cannot_list_or_fetch_closed_site_backups(self):
@@ -111,7 +114,7 @@ class ClosureBackupAccessTest(unittest.TestCase):
 		self.press.sessions["stale"] = "owner-a@example.test"
 		with self.assertRaises(base.PermissionDenied):
 			self.request_as("owner-a@example.test", "stale")
-		self.headers["X-Frappe-CSRF-Token"] = "session-token"
+		self.headers["X-Frappe-CSRF-Token"] = self.framework.session.data["csrf_token"]
 		with self.assertRaises(base.PermissionDenied):
 			self.closure.closure_backup_deadline(SITE)
 
@@ -265,7 +268,7 @@ class ClosureBackupAccessTest(unittest.TestCase):
 		self.headers.clear()
 		with self.assertRaises(base.PermissionDenied):
 			self.closure.closure_backup_deadline(SITE)
-		self.headers["X-Frappe-CSRF-Token"] = "session-token"
+		self.headers["X-Frappe-CSRF-Token"] = self.framework.session.data["csrf_token"]
 		self.human_identity.side_effect = base.PermissionDenied
 		with self.assertRaises(base.PermissionDenied):
 			self.closure.closure_backup_deadline(SITE)
