@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 # Frappe document events a domain may publish to other modules.
@@ -197,7 +199,8 @@ class SourceCheck(ast.NodeVisitor):
             return
         if not self.source or not target or target == self.source:
             return
-        self.graph[self.source].add(target)
+        location = f"{self.path.relative_to(self.root)}:{getattr(node, 'lineno', 1)}"
+        self.graph[self.source].setdefault(target, location)
         if target not in self.policy["modules"][self.source]:
             self.error(node, "IMPORT", f"{self.source} cannot depend on {target}")
             return
@@ -557,7 +560,9 @@ def cycles(graph: dict) -> list[str]:
 
     def visit(node: str) -> None:
         if node in active:
-            found.append("CYCLE " + " -> ".join(active[active.index(node) :] + [node]))
+            # The location is the import that closes the loop: the reverse mandatory dependency.
+            location = graph[active[-1]][node]
+            found.append(f"{location} CYCLE " + " -> ".join(active[active.index(node) :] + [node]))
             return
         if node in finished:
             return
@@ -611,7 +616,7 @@ def layer(visitor: SourceCheck) -> str:
 
 def scan(root: Path, policy: dict) -> tuple[list[str], list[dict], list[dict]]:
     """Inspect backend apps, libraries and identity services without executing them."""
-    graph = {module: set() for module in policy["modules"]}
+    graph = {module: {} for module in policy["modules"]}
     errors, doctypes, files, skipped = [], {}, [], []
     paths = backend_files(root)
     records = domain_records(policy)
@@ -689,6 +694,104 @@ def scan(root: Path, policy: dict) -> tuple[list[str], list[dict], list[dict]]:
     return sorted(set(errors)) + cycles(graph), files, skipped
 
 
+# CC-P696: the context map is read from the files that already govern access. The module
+# graph, the domains, the API ownership record and the app hooks are the only inventory.
+def contract_versions(root: Path, policy: dict) -> dict[str, str]:
+    """Highest endpoint version of each module in contracts/api-ownership.json."""
+    path, best = root / "contracts/api-ownership.json", {}
+    rows = json.loads(path.read_text()).get("endpoints", []) if path.exists() else []
+    for row in rows:
+        module, version = owner(str(row.get("endpoint", "")), policy), str(row.get("version", ""))
+        key = tuple(int(part) for part in version.split(".") if part.isdigit())
+        if module and key and key > best.get(module, ((), ""))[0]:
+            best[module] = (key, version)
+    return {module: version for module, (_, version) in best.items()}
+
+
+def hook_links(root: Path, policy: dict, versions: dict) -> list[dict]:
+    """Document event subscriptions to a domain record type of another writer."""
+    records, links = domain_records(policy), {}
+    for hooks in sorted(root.glob("apps/*/*/hooks.py")):
+        app = hooks.parent.name
+        try:
+            tree = ast.parse(hooks.read_text(), filename=str(hooks))
+            project = hooks.parents[1] / "pyproject.toml"
+            pyproject = tomllib.loads(project.read_text()) if project.exists() else {}
+        except (SyntaxError, ValueError, OSError):
+            continue  # scan() already reports a file it cannot read.
+        values = {
+            node.targets[-1].id: node.value
+            for node in tree.body
+            if isinstance(node, ast.Assign) and isinstance(node.targets[-1], ast.Name)
+        }
+        try:
+            required = set(ast.literal_eval(values.get("required_apps", ast.List(elts=[]))))
+        except ValueError:
+            required = set()
+        events = values.get("doc_events")
+        ranges = pyproject.get("tool", {}).get("bench", {}).get("frappe-dependencies", {})
+        for key, methods in zip(events.keys, events.values) if isinstance(events, ast.Dict) else ():
+            domain = records.get(literal(key))
+            if not domain or not isinstance(methods, ast.Dict):
+                continue
+            functions = []
+            for node in methods.values:
+                with contextlib.suppress(ValueError):
+                    paths = ast.literal_eval(node)
+                    functions.extend([paths] if isinstance(paths, str) else paths)
+            producer, producer_app = domain["writer"], domain["writer"].split(".")[0]
+            for function in functions:
+                consumer = owner(function, policy) or app
+                if consumer == producer:
+                    continue
+                row = links.setdefault(
+                    (producer, consumer, domain["name"]),
+                    {
+                        "producer": producer,
+                        "consumer": consumer,
+                        "domain": domain["name"],
+                        "direction": "producer_notifies_consumer",
+                        "contract_version": ranges.get(producer_app) or versions.get(producer),
+                        "optional": producer_app != app and producer_app not in required,
+                        "translation": [],
+                        "source": f"{hooks.relative_to(root).as_posix()}:{key.lineno}",
+                    },
+                )
+                row["translation"] = sorted({*row["translation"], function})
+    return list(links.values())
+
+
+def context_map(root: Path, policy: dict) -> list[dict]:
+    """Producer, consumer, direction, contract version, optionality and translation boundary.
+
+    A module link is a declared dependency. Its translation boundary is the consumer files that
+    really reach the producer; an empty list means declared but unused.
+    """
+    files, versions = scan(root, policy)[1], contract_versions(root, policy)
+    writers = {}
+    for name, domain in sorted(policy.get("domains", {}).items()):
+        writers.setdefault(domain.get("writer"), name)
+    links = [
+        {
+            "producer": producer,
+            "consumer": consumer,
+            "domain": writers.get(producer),
+            "direction": "consumer_calls_producer",
+            "contract_version": versions.get(producer),
+            "optional": False,
+            "translation": sorted(
+                entry["path"]
+                for entry in files
+                if entry["owner"] == consumer and producer in entry["modules"]
+            ),
+            "source": "dev/module-boundaries.json",
+        }
+        for consumer, producers in sorted(policy["modules"].items())
+        for producer in sorted(producers)
+    ]
+    return links + hook_links(root, policy, versions)
+
+
 def check(root: Path, policy: dict) -> list[str]:
     return scan(root, policy)[0]
 
@@ -728,9 +831,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report", action="store_true", help="print owner, layer and dependencies of each file as JSON"
     )
+    parser.add_argument(
+        "--context-map", action="store_true", help="print the context map of modules and domains as JSON"
+    )
     args = parser.parse_args(argv)
     try:
         policy = json.loads(args.policy.read_text())
+        if args.context_map:
+            print(json.dumps({"links": context_map(args.root.resolve(), policy)}, indent=2, sort_keys=True))
+            return 0
         if args.report:
             boundary_report = report(args.root.resolve(), policy)
             print(json.dumps(boundary_report, indent=2, sort_keys=True))

@@ -358,7 +358,8 @@
       "context_map": {
         "evidence": [
           "dev/tests/test_boundaries.py::BoundaryTests::test_cycles_are_reported",
-          "dev/tests/test_boundaries.py::BoundaryTests::test_other_modules_cannot_call_ai_or_gateway"
+          "dev/tests/test_boundaries.py::BoundaryTests::test_other_modules_cannot_call_ai_or_gateway",
+          "dev/tests/test_boundaries.py::BoundaryTests::test_context_map_shows_identity_crm_and_accounting_links"
         ]
       }
     },
