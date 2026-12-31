@@ -1,0 +1,120 @@
+{
+ "autoname": "hash",
+ "description": "One customer event that an SDK module sent. A customer profile is the events of one company and profile contact.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_key",
+  "company",
+  "contact",
+  "profile_contact",
+  "module",
+  "contract_version",
+  "event_id",
+  "event_type",
+  "occurred_at",
+  "data"
+ ],
+ "fields": [
+  {
+   "description": "Company, module and module event ID. It is unique, so a repeated event is stored once.",
+   "fieldname": "event_key",
+   "fieldtype": "Data",
+   "label": "Event Key",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Organization that owns the profile. A profile never spans companies.",
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Company",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Frappe Contact that the module named in the event. It is the exact identity.",
+   "fieldname": "contact",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Contact",
+   "options": "Contact",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Contact whose profile holds the event. It differs from Contact after a merge.",
+   "fieldname": "profile_contact",
+   "fieldtype": "Link",
+   "label": "Profile Contact",
+   "options": "Contact",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "SDK module that sent the event, for example crm.leads.",
+   "fieldname": "module",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Module",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Version of the customer_profiles.event contract that the module used.",
+   "fieldname": "contract_version",
+   "fieldtype": "Int",
+   "label": "Contract Version",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Event ID in the sending module.",
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "label": "Event ID",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Event name in the sending module, for example lead_created.",
+   "fieldname": "event_type",
+   "fieldtype": "Data",
+   "label": "Event Type",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Time of the event in the sending module. Profile events are sorted by it.",
+   "fieldname": "occurred_at",
+   "fieldtype": "Datetime",
+   "label": "Occurred At",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Event details that the module sent. Contact master data is not copied here.",
+   "fieldname": "data",
+   "fieldtype": "JSON",
+   "label": "Data",
+   "read_only": 1
+  }
+ ],
+ "module": "Customer Profiles",
+ "name": "CPF Customer Event",
+ "naming_rule": "Random",
+ "permissions": [
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "occurred_at",
+ "sort_order": "ASC"
+}

@@ -475,6 +475,44 @@
           ]
         }
       },
+      "customer_profiles": {
+        "entity": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_events_of_two_modules_appear_in_one_profile_in_order"
+          ]
+        },
+        "value_object": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_contract_module_and_company_are_checked"
+          ]
+        },
+        "aggregate": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_exact_identifier_merges_and_split_undoes_it"
+          ]
+        },
+        "aggregate_root": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestSameNameStaysApart::test_cc_p436_b_same_name_keeps_two_profiles_and_refuses_merge"
+          ]
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestErasureDeletesProfile::test_cc_p436_c_erasure_deletes_profile_and_events"
+          ]
+        },
+        "repository": {
+          "not_applicable": "FrappeEventStore wraps the Frappe Document API; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "not_applicable": "Module events arrive through the record_event action; the app registers no document event."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestErasureDeletesProfile::test_cc_p436_c_erasure_needs_delete_permission"
+          ]
+        }
+      },
       "erpnext_bridge": {
         "entity": {
           "not_applicable": "Purchasing documents are ERPNext entities; the bridge keeps only an operation log record."
