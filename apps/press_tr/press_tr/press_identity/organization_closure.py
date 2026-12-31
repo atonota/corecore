@@ -97,8 +97,14 @@ def only_closed_teams(user: str) -> bool:
 
 
 def require_open_organization(user: str) -> None:
-	"""The sign-in callback calls this before it opens a Press session."""
-	if only_closed_teams(user):
+	"""The sign-in callback calls this before it opens a Press session.
+
+	CC-P764: in the withdrawal period the Team owner still signs in, but guard_request lets that
+	session reach only the backup download and logout.
+	"""
+	from press_tr.press_identity.closure_download import download_teams
+
+	if only_closed_teams(user) and not download_teams(user):
 		deny()
 
 
@@ -109,6 +115,11 @@ def guard_request() -> None:
 		return
 	request = getattr(frappe, "request", None)
 	if request is not None and request.path.rstrip("/") in LOGOUT_PATHS:
+		return
+	from press_tr.press_identity.closure_download import allows_request
+
+	if allows_request(user):
+		# CC-P764: get_backup_links checks the owner, the site's team and the period again.
 		return
 	team = frappe.get_request_header(TEAM_HEADER)
 	if isinstance(team, str) and team and closed_teams({team}):
