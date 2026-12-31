@@ -590,10 +590,24 @@ class QueueQueryTest(SharedDatabaseCase):
         db.close()
         store = self.stack.app.store
 
-        started = time.monotonic()
-        with deadline(0.02), self.assertRaises(Busy):
-            store.repeatable_jobs(limit=3, max_attempts=5, min_interval=30.0)
-        self.assertLess(time.monotonic() - started, 0.5)
+        # Expire the deadline when SQLite starts the scan, after the lock was acquired.
+        # Even a fast machine must interrupt the real query, not just fail to take the lock.
+        with mock.patch("identity_sync.deadline.time") as clock:
+            clock.monotonic.return_value = 0.0
+
+            def expire_on_scan(statement: str) -> None:
+                if statement.lstrip().upper().startswith("SELECT"):
+                    clock.monotonic.return_value = 0.02
+
+            store._db.set_trace_callback(expire_on_scan)
+            try:
+                started = time.monotonic()
+                with deadline(0.02), self.assertRaises(Busy) as caught:
+                    store.repeatable_jobs(limit=3, max_attempts=5, min_interval=30.0)
+                self.assertLess(time.monotonic() - started, 0.5)
+            finally:
+                store._db.set_trace_callback(None)
+        self.assertEqual(caught.exception.__context__.sqlite_errorcode, sqlite3.SQLITE_INTERRUPT)
 
 
 class NetworkDeadlineTest(unittest.TestCase):
