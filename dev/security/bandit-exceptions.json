@@ -1658,7 +1658,7 @@
   },
   {
     "rule": "B110",
-    "file": "identity/identity_sync/tests/test_server.py",
+    "file": "identity/identity_sync/tests/test_server_accounts.py",
     "code": "except Exception:  # the dropped connection reaches the client as an error",
     "statementSha256": "717c42f8ad8c6bf5205ffe215d7dfd93cf37145e5e50546d583154a77f226517",
     "reason": "The crash simulation expects a dropped test connection and then verifies the saved dead letter.",
@@ -1667,7 +1667,7 @@
   },
   {
     "rule": "B110",
-    "file": "identity/identity_sync/tests/test_server.py",
+    "file": "identity/identity_sync/tests/test_server_approvals.py",
     "code": "except Exception:  # the dropped connection reaches the client as an error",
     "statementSha256": "7bb6722e447ca5e4d80a4c368a23c53781337407d8c5571366db2744cb86e6d6",
     "reason": "The crash simulation expects a dropped test connection and then verifies the saved operation state.",
