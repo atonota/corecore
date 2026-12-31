@@ -2567,3 +2567,4 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
