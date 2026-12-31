@@ -122,9 +122,9 @@ def site_owner_denial(owner: str, tool_name: str, arguments: dict) -> str | None
 	"""The owner's rights on the site now: an enabled user, the tool's roles and write permission."""
 	import frappe
 
-	from platform_core.ai import registry
+	from platform_core.ai import registry, store
 
-	if not frappe.db.get_value("User", owner, "enabled"):
+	if owner in ("", "Guest") or not store.user_enabled(owner):
 		return "owner_disabled"
 	if tool_name:
 		tool = registry.find(tool_name)
