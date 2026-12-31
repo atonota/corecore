@@ -44,7 +44,6 @@
     "deploy/tests/test_remote.py": 1165,
     "dev/ai_readiness/gate.py": 1328,
     "dev/ai_readiness/test_gate.py": 1959,
-    "dev/tests/test_ignore_permissions_gate.py": 1813,
     "e2e/stack": 1440,
     "identity/identity_sync/identity_sync/server.py": 1259,
     "identity/identity_sync/tests/test_pipeline.py": 1742,
