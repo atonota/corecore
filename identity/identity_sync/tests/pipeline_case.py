@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared setup of the end-to-end pipeline tests in `test_pipeline`."""
 
 from __future__ import annotations

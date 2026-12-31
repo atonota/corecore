@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Approved plan, recovery and preview tests of the event pipeline. They load through `test_pipeline`."""
 
 from __future__ import annotations

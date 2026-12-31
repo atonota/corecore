@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Idempotency, failure and unknown outcome tests of the event pipeline. They load through `test_pipeline`."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Account deletion tests of the event pipeline. They load through `test_pipeline`."""
 
 from __future__ import annotations
