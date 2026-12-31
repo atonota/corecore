@@ -59,6 +59,8 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# CC-P762: after every credential hook, a token of a suspended or closed company is refused.
+	"platform_core.identity.session_policy.refuse_token_of_inactive_company",
 	# D-19: the language check again, after a credential hook named the user.
 	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
@@ -160,9 +162,11 @@ after_install = [
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
+# CC-P719: refuse upgrades with field type conflicts and restore tenant customizations after migrate.
 before_migrate = [
 	"platform_core.net.frappe_egress.install",
 	"platform_core.shell.approved_extensions.keep_approved_versions",
+	"platform_core.access.tenant_customizations.guard_upgrade_customizations",
 ]
 after_migrate = [
 	"platform_core.setup.support.ensure_fields",
@@ -183,6 +187,7 @@ after_migrate = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
 	"platform_core.access.raven_access.apply_settings",
+	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.

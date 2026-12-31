@@ -132,11 +132,13 @@ def anonymize_user(issuer: object = None, subject: object = None) -> dict:
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=SERVICE_LIMIT, seconds=SERVICE_WINDOW, user_based=True)
 @safe_errors
-def set_company_status(status: object = None) -> dict:
+def set_company_status(status: object = None, withdraw: object = None, withdraw_until: object = None) -> dict:
 	"""Suspends, reopens or closes the company of this site (CC-75). A closed company never reopens."""
 	service_token.require_service(SERVICE)
-	_only("status")
-	return provisioning.set_company_status({"status": status})
+	_only("status", "withdraw", "withdraw_until")
+	return provisioning.set_company_status(
+		{"status": status, "withdraw": withdraw, "withdraw_until": withdraw_until}
+	)
 
 
 # --- user management of the panel (G-98). The session's role is checked in `user_admin`. ---

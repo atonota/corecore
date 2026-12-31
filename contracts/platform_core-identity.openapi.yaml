@@ -2649,16 +2649,22 @@ paths:
         A company site is `active`, `suspended` or `closed`. A site without a stored status is `active`.
         Suspension is a pause. Closing is a permanent decision.
 
-        - `active` reopens a suspended company. Then its members can request access again.
+        - With no pending closure, `active` without `withdraw: true` reopens a suspended company. Then its members can request access again.
+        - With no pending closure, `active` with `withdraw: true` returns the current `active` or `suspended` status unchanged. Retrying a withdrawal cannot cancel a suspension. A numeric `withdraw` returns 400.
         - `suspended` pauses the company. Members of a suspended company cannot use the site.
-        - `closed` closes the company permanently.
+        - `closed` stops access and starts the withdrawal period (CC-P762). `withdraw_until` is its end from Press in UTC. A missing, past or zoneless end returns 400, and access stays closed. The closing is still kept, so only a withdrawal opens the company. A later `closed` request of that closing also takes a past end, and then the company is closed.
+        - In the period only `active` with `withdraw: true` reopens the company. Another `active`, for example after a payment, returns 409 `CompanyClosed`.
+        - A company that was suspended before the closing, or that gets `suspended` in the period, stays suspended after the withdrawal. The answer then says `suspended`.
+        - When the period ends, the company is closed permanently.
+        - Token identities of a suspended or closed company (service key, mobile, API key) get 401. The identity-sync service token stays allowed.
         - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
 
         **This endpoint can close member sessions.** On a suspended or closed site the next member request
         ends the session with 401 `SessionExpired`.
 
         The status is kept only on this site. Another company's site does not change.
-        For the same request the endpoint returns the same body.
+        Repeating a request returns the same body unless the company status has changed in the meantime.
+        In that case a repeated withdrawal returns the current status.
       x-yikici: true
       security:
         - serviceToken: []
@@ -5497,6 +5503,13 @@ components:
           type: string
           enum: [active, suspended, closed]
           description: The wanted status. Only a suspended company can become active again.
+        withdraw:
+          type: boolean
+          description: CC-P762. True only when the customer withdraws a pending closure.
+        withdraw_until:
+          type: string
+          format: date-time
+          description: CC-P762. With `closed`, the end of the withdrawal period from Press, in UTC with its zone (for example `2027-01-02T09:00:00+00:00`). A time without a zone returns 400. A repeated closing keeps the first end.
 
     SetCompanyStatusResult:
       type: object

@@ -22,6 +22,10 @@ LOCKED_KEYS_BY_TYPE = {
 		"identity_keycloak_only",
 		"mcp_oauth_enabled",
 		"mobile_allow_development_http",
+		# CC-P762: identity-sync marks a closing company, also when it has no valid end.
+		"platform_company_closing",
+		# CC-P762: a suspension from before the closing, or in it, stays after a withdrawal.
+		"platform_company_keep_suspended",
 	},
 	"JSON": {
 		"identity_oidc_extra_hosts",
@@ -60,6 +64,9 @@ LOCKED_KEYS_BY_TYPE = {
 		"mcp_oauth_resource",
 		"mobile_identity_sync_url",
 		"panel_manifest_path",
+		# CC-P762: only identity-sync sets the company status and the end of its withdrawal period.
+		"platform_company_status",
+		"platform_company_withdraw_until",
 		"platform_panel_url",
 	},
 }
@@ -90,7 +97,7 @@ class SiteConfigKeysTest(unittest.TestCase):
 	def test_fixture_locks_the_tenant_identity_keys(self):
 		rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
 		internal = {row["key"]: row["internal"] for row in rows}
-		self.assertEqual(len(LOCKED_KEYS), 34)
+		self.assertEqual(len(LOCKED_KEYS), 38)
 		for key in sorted(LOCKED_KEYS):
 			with self.subTest(key=key):
 				self.assertEqual(internal.get(key), 1)
