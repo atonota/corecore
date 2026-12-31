@@ -546,9 +546,9 @@ class SizeCc12SplitTest(unittest.TestCase):
 			selected_state = selector.select_district(province_state, "kadıköy", user=member)
 			self.assertEqual(selected_state.district, "Kadıköy")
 
-			phone = SHELL_API.PhoneStandardizer().standardize("0 (532) 555 01 99", user=member)
-			self.assertEqual(phone.standard, "+905325550199")
-			self.assertEqual(phone.local_display, "0532 555 01 99")
+			phone = SHELL_API.PhoneStandardizer().standardize("0 (532) 000 00 12", user=member)
+			self.assertEqual(phone.standard, "+905320000012")
+			self.assertEqual(phone.local_display, "0532 000 00 12")
 
 			self.assertTrue(
 				SHELL_API.search_text_matches("belgeler", "Satış Faturalar Özeti", "tr-TR")
@@ -639,6 +639,54 @@ class SizeCc12SplitTest(unittest.TestCase):
 			alpha_site.frappe.session.user = beta_clerk
 			with self.assertRaises(PermissionError):
 				BOOTSTRAP.get_bootstrap(alpha_auditor)
+
+	def test_cc_p504_runtime_owner_survives_temporary_module_reload(self):
+		alpha_site = _SizeCc12CompanySite("size-cc-12-alpha.localhost", "size_cc_12_alpha", "TR", "TRY")
+		auditor = "size_cc_12_auditor@alpha.example.test"
+		alpha_site.register_member(
+			auditor,
+			company_code="size_cc_12_alpha",
+			language="tr-TR",
+			country="TR",
+			roles=("Size CC 12 Identity Auditor",),
+			can_read_catalogue=True,
+		)
+		tax_doctype = "Size CC 12 Tax Profile"
+		sample_tax_id = "TR9900001242"
+
+		transient_utils = _stand_in_module(
+			"frappe.utils",
+			cint=int,
+			cstr=str,
+			get_system_timezone=lambda: "Europe/Istanbul",
+			now_datetime=None,
+		)
+		transient_frappe = _stand_in_module(
+			"frappe",
+			_=lambda text, context=None: text,
+			ValidationError=_StandInValidationError,
+			PermissionError=PermissionError,
+			utils=transient_utils,
+		)
+		with patch.dict(
+			sys.modules,
+			{
+				"frappe": transient_frappe,
+				"frappe.utils": transient_utils,
+				"platform_core.shell.field_sensitivity": SESSION_LOCALE._field_sensitivity,
+				"platform_core.shell.session_locale": SESSION_LOCALE,
+			},
+		):
+			with patch.dict(sys.modules):
+				sys.modules.pop("platform_core.shell.session_locale", None)
+				reloaded = importlib.import_module("platform_core.shell.session_locale")
+				self.assertIsNot(reloaded, SESSION_LOCALE)
+			with patch.object(SESSION_LOCALE, "frappe", alpha_site.frappe):
+				masker = SHELL_API.IdentityViewMasker()
+				self.assertEqual(
+					masker.mask_field_for_view(tax_doctype, "tax_number", sample_tax_id, auditor),
+					sample_tax_id,
+				)
 
 
 if __name__ == "__main__":

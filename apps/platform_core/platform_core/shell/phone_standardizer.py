@@ -19,22 +19,30 @@ COUNTRY_NAMES = {"Türkiye": "TR", "Turkey": "TR"}
 # Phone numbers in Northern Cyprus are +90 numbers. The private code has no numbering plan (D-20).
 PHONE_REGIONS = {"QN": "TR"}
 
+_THIS_MODULE = sys.modules[__name__]
 _bound_runtime: Any = None
 
 
 def bind_runtime(runtime_module: Any) -> None:
 	"""Bind the `session_locale` module so test patches on `frappe` and `open_markets` apply here."""
 	global _bound_runtime
-	_bound_runtime = runtime_module
+	if _bound_runtime is None:
+		_bound_runtime = runtime_module
+
+
+def _runtime_owner() -> Any:
+	if sys.modules.get(__name__) is _THIS_MODULE:
+		return sys.modules.get("platform_core.shell.session_locale") or _bound_runtime
+	return _bound_runtime or sys.modules.get("platform_core.shell.session_locale")
 
 
 def _active_frappe() -> Any:
-	owner = _bound_runtime or sys.modules.get("platform_core.shell.session_locale")
+	owner = _runtime_owner()
 	return getattr(owner, "frappe", frappe) if owner is not None else frappe
 
 
 def _active_open_markets() -> list[str]:
-	owner = _bound_runtime or sys.modules.get("platform_core.shell.session_locale")
+	owner = _runtime_owner()
 	loader = getattr(owner, "open_markets", open_markets) if owner is not None else open_markets
 	return loader()
 
