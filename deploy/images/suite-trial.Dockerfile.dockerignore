@@ -1,8 +1,0 @@
-**
-!apps/
-!apps/suite_modules/
-!apps/suite_modules/**
-!deploy/
-!deploy/images/
-!deploy/images/add_frappe_parts.py
-**/__pycache__

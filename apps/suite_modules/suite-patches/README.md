@@ -1,6 +1,8 @@
 # Suite yama dizisi
 
-Bu klasör Suite deneme imajının yamalarını tutar. İmajı `deploy/images/suite-trial.Dockerfile` derler.
+Bu klasör Suite modüllerinin deneme yamalarını tutar.
+`deploy/images/tenant-trial.Dockerfile` dosyasındaki `suite-modules-trial` hedefi bu yamaları uygular.
+Varsayılan deneme paketi ve canlı paket bu yamaları kullanmaz.
 Suite sürümü `66a0209221d1eaee26042cdaadda8d26ff3a6f1a` commit koduyla sabittir.
 
 | Yama | Amacı |

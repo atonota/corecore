@@ -6,7 +6,7 @@
 # deploy/bin/build-release never builds it, so no release image carries these apps.
 #   docker build -f deploy/images/tenant-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
 ARG TENANT_IMAGE
-FROM ${TENANT_IMAGE}
+FROM ${TENANT_IMAGE} AS trial
 # Separate apps from their own repositories at pinned commits. AGPL-3.0; their code is not changed
 # or copied into our apps. Helpdesk requires Frappe >=16.68,<17 and Telephony.
 ARG HELPDESK_TAG=v16.4.0
@@ -63,3 +63,37 @@ RUN (cd apps/suite && pnpm install --frozen-lockfile) \
     && printf '\nwiki\nsuite\ntelephony\nhelpdesk\nraven\ninsights\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
     && bench build --apps wiki,suite,insights,telephony,helpdesk,raven
+
+# Only the opt-in module trial uses the compatibility changes approved in decision 0055.
+FROM trial AS suite-modules-trial
+ARG FRAPPE17_COMMIT=bf9b89cdc325c546b08fba12b5ff0ba2cd2447f6
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends patch \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
+RUN --mount=type=bind,source=deploy/images/add_frappe_parts.py,target=/tmp/add_frappe_parts.py \
+    set -eu; \
+    git init -q /tmp/frappe17; \
+    git -C /tmp/frappe17 fetch -q --depth 1 https://github.com/frappe/frappe.git "$FRAPPE17_COMMIT"; \
+    git -C /tmp/frappe17 checkout -q FETCH_HEAD; \
+    test "$(git -C /tmp/frappe17 rev-parse HEAD)" = "$FRAPPE17_COMMIT"; \
+    env/bin/python -I /tmp/add_frappe_parts.py apps/frappe /tmp/frappe17; \
+    rm -rf /tmp/frappe17
+# Only the local bridge comes from this repository. Suite itself is already pinned and built above.
+RUN --mount=type=bind,source=apps/suite_modules,target=/tmp/suite_modules \
+    set -eu; \
+    cp -R /tmp/suite_modules apps/suite_modules; \
+    for item in 0001-mail-list-headers.patch 0002-core-sign-in-rules.patch 0003-archived-file-space.patch; do \
+        test -s "apps/suite_modules/suite-patches/$item"; \
+        patch -d apps/suite -p1 --fuzz=0 < "apps/suite_modules/suite-patches/$item"; \
+    done; \
+    uv pip install --python env/bin/python --no-deps -e apps/suite_modules; \
+    uv pip check --python env/bin/python; \
+    test "$(grep -cx suite sites/apps.txt)" = 1; \
+    test "$(grep -cx suite_modules sites/apps.txt)" = 0; \
+    sed -i 's/^suite$/suite_modules\nsuite/' sites/apps.txt; \
+    ln -sfn "$PWD/apps/suite_modules/suite_modules/public" assets/suite_modules
+
+# No target selected: keep the standard trial, without the bridge or its Frappe changes.
+FROM trial AS default-trial

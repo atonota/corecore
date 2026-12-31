@@ -25,11 +25,16 @@ Suite kendi güncellemelerini almaya da devam etmelidir.
 | Suite | `66a0209221d1eaee26042cdaadda8d26ff3a6f1a` | AGPL-3.0 |
 | Frappe 17 parçaları | `bf9b89cdc325c546b08fba12b5ff0ba2cd2447f6` | MIT |
 
-Suite'in hazır sayfa paketi kendi GitHub yayınından gelir. Derleme paketin özetini denetler.
+[0053 sayılı karar](0053-suite-trial.md) deneme paketinde Suite sürümünü sabitler.
+Deneme paketi, Suite sayfalarını kaynak koddan derler.
+Derleme, Python paketlerinin dosya özetlerini ve JavaScript paketlerinin sürümlerini denetler.
 
 ## Sınır
 
-- Canlı kiracı imajı Suite'i taşımaz. Suite yalnız `deploy/images/suite-trial.Dockerfile` imajındadır.
+- Canlı kiracı imajı Suite'i taşımaz.
+- `deploy/images/tenant-trial.Dockerfile` dosyası iki deneme paketi üretir.
+- Varsayılan `default-trial` paketi Suite'i değiştirmeden kullanır.
+- `suite-modules-trial` hedefi yalnız bu deneme için yerel modülü ve yamaları ekler.
 - `platform_core`, Suite'i ve `suite_modules` uygulamasını istemez.
 - Müşteri sitesine kurulmadan önce bir avukat AGPL-3.0 lisansını incelemelidir.
 
@@ -44,9 +49,11 @@ Lisans kararı 29 Aralık 2026 Salı günü verildi. Proje sahibi kararı ajana 
 
 ## M-4 istisnası
 
-M-4 kuralı Frappe kodunun değiştirilmemesini ister. Bu imaj Frappe 16'ya Frappe 17'den parça ekler.
+M-4 kuralı Frappe kodunun değiştirilmemesini ister.
+`suite-modules-trial` hedefi Frappe 16'ya Frappe 17'den parça ekler.
 Proje sahibi 29 Aralık 2026 Salı günü bu imaj için istisna verdi.
-İstisna yalnız Suite deneme imajını kapsar. Canlı kiracı imajında Frappe kodu değişmez.
+İstisna yalnız bu hedefi kapsar.
+Varsayılan deneme paketinde ve canlı kiracı imajında Frappe kodu değişmez.
 
 Parçaları `deploy/images/add_frappe_parts.py` ekler. Frappe 17 kodu MIT lisanslıdır.
 En büyük parça `frappe.storage` paketidir. Beklenen satır yerinde yoksa betik durur.
@@ -57,14 +64,29 @@ Suite, Frappe 16'nın bir sürümüyle kendiliğinden çalışınca bu adım kal
 
 - Görüntülü görüşme için ayrı bir sunucu gerekir. Bu sunucu kurulmadı.
 - Posta ekleri Drive içinde görünmez.
-- Suite'in Python bağımlılıkları özet listesiyle kilitlenmedi.
 - Posta için Stalwart ve Mailroom ayrıca kurulur. Bu imaj onları taşımaz.
 
 ## Bakım
 
-1. `SUITE_COMMIT` ve `SUITE_ASSETS_SHA256` değerlerini birlikte değiştirin.
-2. İmajı derleyin. Uymayan yama derlemeyi durdurur.
-3. Deneme sitesinde `bench --site <site> migrate` komutunu çalıştırın.
+1. Suite sürümünü 0053 sayılı karara göre güncelleyin.
+2. `TENANT_IMAGE` değerini projedeki kiracı imajına ayarlayın.
+3. Aşağıdaki komutlarla hedefi denetleyip derleyin.
+
+```bash
+python3.14 -B -I -m unittest discover -s deploy/tests -p 'test_suite_modules_trial.py'
+docker --context colima-factory buildx build --load --target suite-modules-trial \
+  --build-arg TENANT_IMAGE="${TENANT_IMAGE:?}" \
+  -f deploy/images/tenant-trial.Dockerfile -t fs-suite-modules:trial .
+```
+
+Uymayan yama derlemeyi durdurur.
+Hedef seçilmezse derleme varsayılan deneme paketini üretir.
+Yeni deneme sitesinde önce `platform_core` uygulamasını kurun.
+Sonra `suite_modules` uygulamasını kurun. En son `suite` uygulamasını kurun.
+Suite zaten kuruluysa modül kurulumu durur.
+
+Modülün kurulu olduğu deneme sitesinde yeni pakete geçin.
+Ardından `bench --site <site> migrate` komutunu çalıştırın.
 
 ## Geri dönüş
 
