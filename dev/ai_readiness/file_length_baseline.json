@@ -2,7 +2,7 @@
   "limit": 999,
   "files": {
     "apps/platform_core/platform_core/ai/conductor.py": 1031,
-    "apps/platform_core/platform_core/ai/fields.py": 2995,
+    "apps/platform_core/platform_core/ai/fields.py": 2993,
     "apps/platform_core/platform_core/ai/specialists.py": 1008,
     "apps/platform_core/platform_core/customer_support.py": 1647,
     "apps/platform_core/platform_core/identity/anonymization_scope.py": 1614,
