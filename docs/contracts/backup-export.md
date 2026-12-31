@@ -69,6 +69,36 @@ Başarı çıktısı yalnız dosya adını, boyutunu ve SHA-256 özetini içerir
 SHA-256 özeti, sonradan dosya değişikliğini karşılaştırmaya yarar.
 Özet, yedeğin sunucudaki özgünlüğünü tek başına kanıtlamaz.
 
+## Şirket kapandığında yedeğe erişim (CC-P764)
+
+Şirket kapanınca Press normal yedek listesini ve indirme bağlantısını vermez.
+Başka bir şirkette açık oturum olması bu kuralı değiştirmez.
+Kapanıştan vazgeçilince Press yine normal izinleri denetler.
+
+Site el değiştirirse Press önce kendi izinlerini denetler.
+Press son 10 yerel yedeği ve ayarda belirtilen sayıda dış yedeği seçer.
+Sunucu bu listeden kapanan şirketin yedeklerini çıkarır.
+Sahibini doğrulayamadığı kayıtları da göstermez.
+Diğer yedeklerin sırası ve içeriği değişmez.
+Listeye girmeyen eski yedekler sonucu etkilemez.
+Doğrudan bağlantı isteğinde sunucu yalnız istenen yedeğin sahibini denetler.
+
+Sunucu, kapanış süresindeki indirme hakkını ayrı denetler.
+Şirket sahibinin veya yöneticisinin doğrulanmış oturumu olmalıdır.
+Site, kapanış anında ve istek sırasında aynı şirkete ait olmalıdır.
+Sunucu, kapanış kaydındaki vazgeçme süresini kullanır.
+Bu süre varsayılan olarak 32 gündür.
+Süre bittiği anda indirme hakkı da biter.
+Yedeklerin ayrıca saklanması bu hakkı uzatmaz.
+
+**Dosya teslimi henüz kapalıdır.**
+Tek şirketi kapanan kişi Press oturumu açamaz.
+Press 0.154.1 yedek listesinde site ayarlarının bağlantısını da döndürebilir.
+İndirme bağlantısının süresi vazgeçme süresini aşabilir.
+Teslim için kimlik doğrulama ve süreli bağlantı gereklidir.
+Bağlantı en geç vazgeçme süresi sonunda geçersiz olmalıdır.
+Ayrıca ekip [site anahtarının ayrı aktarımını](../handoff/backup-restore.md) sınamalıdır.
+
 ## Sınırlar
 
 Yerel testler sahte Press ve depolama yanıtlarını kullanır.

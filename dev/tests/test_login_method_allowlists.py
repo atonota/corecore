@@ -269,6 +269,7 @@ EXPECTED = {
     "press_tr.pricing.get_panel_plans": DASHBOARD,
     # The signed-in account owner uses Press's existing reactivation address (CC-P762).
     "press_tr.press_identity.organization_closure.reactivate_account": DASHBOARD,
+    "press_tr.press_identity.organization_closure.site_backups": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,

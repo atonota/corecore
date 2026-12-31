@@ -163,6 +163,60 @@ paths:
           description: The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.
         "417":
           description: Press rejected the account change during validation.
+  /api/method/press_tr.press_identity.organization_closure.site_backups:
+    get:
+      operationId: getPressSiteBackups
+      x-frappe-original: [press.api.site.backups]
+      summary: List the site's available backups after Press checks access.
+      description: Use the original press.api.site.backups route. Calling the override directly is forbidden. Press selects the latest local and offsite copies. Copies owned by closed teams or without a verified owner are omitted without replacing them.
+      security:
+        - pressSession: []
+        - pressCustomerToken: []
+      parameters:
+        - in: query
+          name: name
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The filtered Press list in the original order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name: {type: string}
+        "403":
+          description: The site is closed, the caller lacks access or the request used the internal address.
+    post:
+      operationId: postPressSiteBackups
+      x-frappe-original: [press.api.site.backups]
+      summary: List the same available backups by POST.
+      description: Use the original press.api.site.backups route. Session requests require the usual Frappe CSRF token.
+      security:
+        - pressSession: []
+        - pressCustomerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        "200":
+          description: The filtered Press list, as in the GET response.
+        "403":
+          description: The site is closed, the caller lacks access or the request used the internal address.
   /api/method/press_tr.api.auth.get_login_url:
     post:
       x-frappe-original: [account.sign_in]
@@ -4097,6 +4151,11 @@ components:
       in: header
       name: Authorization
       description: The API key and secret of the separate MCP service account, sent as a Frappe token.
+    pressCustomerToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: The customer's existing Press API credentials for the backup export tool.
     pressSession:
       type: apiKey
       in: cookie
