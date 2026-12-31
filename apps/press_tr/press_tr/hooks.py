@@ -289,7 +289,12 @@ before_request = [
 	"press_tr.press_identity.share_links.guard_share_link",
 ]
 # CC-P218: a Press scheduled job reads its suspension and archival period from "Press Settings".
-before_job = ["press_tr.ansible_bridge.activate", "press_tr.lifecycle_periods.before_job"]
+before_job = [
+	"press_tr.ansible_bridge.activate",
+	"press_tr.lifecycle_periods.before_job",
+	# CC-P762: Press's archive job leaves the sites of a closing organization out.
+	"press_tr.press_identity.organization_closure.before_job",
+]
 
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
@@ -344,7 +349,11 @@ doc_events = {
 			"press_tr.site_setup.settle_site_setup",
 		],
 	},
-	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
+	"Agent Job": {
+		"on_update": "press_tr.site_setup.settle_settings_job",
+		# CC-P762: Press's suspended-site job and a manual archive leave a closing team's site alone.
+		"before_insert": "press_tr.press_identity.organization_closure.guard_archive_job",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
@@ -368,6 +377,8 @@ doc_events = {
 			"press_tr.team_limits.set_new_team_limits",
 		],
 		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+		# CC-P762: a withdrawal opens the team again and clears its closure.
+		"on_update": "press_tr.press_identity.organization_closure.on_team_update",
 	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
@@ -392,6 +403,8 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+	# CC-P762: an account withdrawal must preserve independent site suspensions.
+	"press.api.account.reactivate_account": "press_tr.press_identity.organization_closure.reactivate_account",
 	"press.api.developer.marketplace.get_subscription_info": "press_tr.renewal.get_subscription_info",
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
@@ -507,6 +520,10 @@ fixtures = [
 					"model_gateway_user_requests_per_minute",
 					"panel_manifest_path",
 					"plan_limit",
+					"platform_company_closing",
+					"platform_company_keep_suspended",
+					"platform_company_status",
+					"platform_company_withdraw_until",
 					"platform_panel_url",
 					"server_script_enabled",
 					"shell_mobile_doctypes",

@@ -11,7 +11,7 @@
       "label": "Closure Withdrawal Period (Days)",
       "insert_after": "trial_sites_count",
       "default": "32",
-      "description": "Days after an organization closes in which the customer may withdraw the closure and download its data. Access stops at closure. Today the sites are still archived at closure, as soon as their offsite backup is verified.",
+      "description": "Days after an organization closes in which the customer may withdraw the closure and download its data. Access stops at closure. The sites and their data stay in place in this period. After it, the sites are archived once their offsite backup is verified.",
       "non_negative": 1,
       "reqd": 1
     },

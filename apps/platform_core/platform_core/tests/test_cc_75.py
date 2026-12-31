@@ -86,9 +86,14 @@ def _install_frappe_stand_in() -> None:
 
 	frappe._ = getattr(frappe, "_", None) or (lambda text, context=None: text)
 	frappe.throw = getattr(frappe, "throw", None) or throw
+	frappe.whitelist = getattr(frappe, "whitelist", None) or (lambda **kwargs: lambda fn: fn)
+	frappe.get_request_header = getattr(frappe, "get_request_header", None) or (
+		lambda name: frappe.local.request.headers.get(name)
+	)
 	frappe._dict = _Dict
 	frappe.flags = getattr(frappe, "flags", None) or _Dict()
 	frappe.form_dict = getattr(frappe, "form_dict", None) or _Dict()
+	frappe.local.form_dict = frappe.form_dict
 	frappe.conf = getattr(frappe, "conf", None) or _Dict()
 	frappe.log_error = getattr(frappe, "log_error", None) or (lambda *args, **kwargs: None)
 	frappe.clear_cache = getattr(frappe, "clear_cache", None) or (lambda user=None, doctype=None: None)
@@ -104,6 +109,10 @@ def _install_frappe_stand_in() -> None:
 		lambda text: "" if text is None else str(text)
 	)
 	frappe_utils.now_datetime = getattr(frappe_utils, "now_datetime", None) or datetime.now
+	frappe_utils.get_datetime = getattr(frappe_utils, "get_datetime", None) or (
+		lambda moment: moment if isinstance(moment, datetime) else datetime.fromisoformat(str(moment))
+	)
+	frappe_utils.get_system_timezone = getattr(frappe_utils, "get_system_timezone", None) or (lambda: "UTC")
 	frappe_utils.time_diff_in_seconds = getattr(
 		frappe_utils, "time_diff_in_seconds", lambda later, earlier: 0
 	)
@@ -113,6 +122,8 @@ def _install_frappe_stand_in() -> None:
 	frappe.utils = frappe_utils
 
 	frappe_model = _module("frappe.model")
+	document = _module("frappe.model.document")
+	document.Document = getattr(document, "Document", object)
 	rename = _module("frappe.model.rename_doc")
 	rename.rename_doc = getattr(rename, "rename_doc", None) or (lambda *args, **kwargs: None)
 	auth = _module("frappe.auth")
@@ -140,6 +151,7 @@ def _install_frappe_stand_in() -> None:
 			"frappe": frappe,
 			"frappe.utils": frappe_utils,
 			"frappe.model": frappe_model,
+			"frappe.model.document": document,
 			"frappe.model.rename_doc": rename,
 			"frappe.auth": auth,
 			"frappe.sessions": sessions,
@@ -171,6 +183,9 @@ class _TemporarySites:
 	def __init__(self, statuses: dict[str, str]):
 		self.statuses = dict(statuses)
 		self.writes: list[tuple[str, str]] = []
+		self.withdraw_until: dict[str, str | None] = {}
+		self.closing: dict[str, bool] = {}
+		self.keep_suspended: dict[str, bool] = {}
 
 	def read(self, site: str, fresh: bool = False) -> str | None:
 		return self.statuses.get(site)
@@ -181,6 +196,27 @@ class _TemporarySites:
 	def write(self, site: str, status: str) -> None:
 		self.writes.append((site, status))
 		self.statuses[site] = status
+
+	def read_withdraw_until(self, site: str, fresh: bool = False) -> str | None:
+		return self.withdraw_until.get(site)
+
+	def write_withdraw_until(self, site: str, until: str | None) -> None:
+		self.writes.append((site, f"withdraw_until={until}"))
+		self.withdraw_until[site] = until
+
+	def read_closing(self, site: str, fresh: bool = False) -> bool:
+		return self.closing.get(site, False)
+
+	def write_closing(self, site: str, closing: bool) -> None:
+		self.writes.append((site, f"closing={closing}"))
+		self.closing[site] = closing
+
+	def read_keep_suspended(self, site: str, fresh: bool = False) -> bool:
+		return self.keep_suspended.get(site, False)
+
+	def write_keep_suspended(self, site: str, keep: bool) -> None:
+		self.writes.append((site, f"keep_suspended={keep}"))
+		self.keep_suspended[site] = keep
 
 
 class _Request:
@@ -271,10 +307,10 @@ class _CompanySiteCase(unittest.TestCase):
 		session_policy.before_request()
 		return session_policy.session_member()
 
-	def identity_sync(self, site: str, status: object) -> dict:
+	def identity_sync(self, site: str, status: object, **fields) -> dict:
 		"""identity-sync calls the endpoint on the company's own site with its service token."""
 		frappe.local.site = site
-		return provisioning.set_company_status({"status": status})
+		return provisioning.set_company_status({"status": status, **fields})
 
 
 class TestCC75ASuspendedSiteReopens(_CompanySiteCase):
@@ -349,7 +385,7 @@ class TestCC75EndpointIsWired(unittest.TestCase):
 		source = (PACKAGE / "api" / "identity.py").read_text(encoding="utf-8")
 		endpoint = source.split("def set_company_status(", 1)[1].split("\n\n\n", 1)[0]
 		self.assertIn("service_token.require_service(SERVICE)", endpoint)
-		self.assertIn('_only("status")', endpoint)
+		self.assertIn('_only("status", "withdraw", "withdraw_until")', endpoint)
 		self.assertIn("provisioning.set_company_status(", endpoint)
 
 
