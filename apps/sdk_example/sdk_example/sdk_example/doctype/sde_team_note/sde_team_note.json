@@ -1,0 +1,49 @@
+{
+ "autoname": "hash",
+ "description": "One short note that the team shares on this company site.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "content"
+ ],
+ "fields": [
+  {
+   "description": "Short title of the note, at most 140 characters.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "description": "Free text of the note. It may stay empty.",
+   "fieldname": "content",
+   "fieldtype": "Small Text",
+   "label": "Content"
+  }
+ ],
+ "module": "SDK Example",
+ "name": "SDE Team Note",
+ "naming_rule": "Random",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "SDK Example Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "title_field": "title"
+}

@@ -1,0 +1,9 @@
+- term_tr: SDK örnek uygulaması
+  code: sdk_example
+  scope: Frappe app
+  definition_tr: Bu uygulama SDK ile baştan sona çalışan küçük bir modülü gösterir.
+- term_tr: Ekip notu
+  code: sde_team_note
+  doctype: SDE Team Note
+  scope: sdk_example record
+  definition_tr: Ekibin şirket sitesinde paylaştığı kısa nottur.

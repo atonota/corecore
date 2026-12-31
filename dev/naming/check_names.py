@@ -28,6 +28,7 @@ APP_PREFIXES = {
     "platform_core": "PLT",
     "press_tr": "PTR",
     "press_tr_finance": "PTF",
+    "sdk_example": "SDE",
     "tr_localization": "TRL",
 }
 RECORD_KINDS = {"DocType", "Report", "Role", "Workspace", "Print Format"}
