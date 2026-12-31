@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Authorization regression checks for the e-invoice cancel endpoint; real HTTP checks remain a site gate."""
 
 import unittest
