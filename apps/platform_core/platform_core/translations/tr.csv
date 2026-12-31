@@ -1684,6 +1684,10 @@ Active,Etkin,PLT Legal Hold
 Released,Kaldırıldı,PLT Legal Hold
 You are not allowed to do this.,Bu işlem için yetkiniz yok.,platform_core.privacy
 Choose comfortable or compact.,Geniş ya da sık görünümü seçin.,platform_core.locale
+The billing service is not reachable. Try again later.,Fatura hizmetine ulaşılamıyor. Daha sonra yeniden deneyin.,platform_core.billing
+You do not have permission to see this billing data.,Bu fatura bilgisini görme izniniz yok.,platform_core.billing
+The amount is not valid.,Tutar geçerli değil.,platform_core.billing
+The invoice name is not valid.,Fatura adı geçerli değil.,platform_core.billing
 AI tool {0} failed,Yapay zekâ aracı {0} hata verdi,platform_core.ai
 AI tool {0} failed during execution,Yapay zekâ aracı {0} çalışırken hata verdi,platform_core.ai
 Tax number service did not answer,Vergi numarası hizmeti yanıt vermedi,platform_core.billing_identity
@@ -1890,6 +1894,17 @@ Published At,Yayım Zamanı,PLT Subprocessor List
 Sub-processors,Alt İşleyenler,PLT Subprocessor List
 Unknown tenant currency role.,Bilinmeyen kiracı para birimi rolü.,platform_core.locale
 Enter a three-letter ISO 4217 currency code.,Üç harfli bir ISO 4217 para birimi kodu girin.,platform_core.locale
+The payment could not be started. Check the amount and try again.,Ödeme başlatılamadı. Tutarı kontrol edip yeniden deneyin.,platform_core.billing
+Payment start records are internal.,Ödeme başlatma kayıtları iç kayıttır.,platform_core.billing
+Amount,Tutar,PLT Payment Start
+Client Secret,İstemci Gizli Anahtarı,PLT Payment Start
+Publishable Key,Açık Anahtar,PLT Payment Start
+Currency,Para Birimi,PLT Payment Start
+Accept the contract texts to continue.,Devam etmek için sözleşme metinlerini onaylayın.,platform_core.billing
+The acceptance needs a web request.,Onay yalnız bir web isteğiyle verilebilir.,platform_core.billing
+The payment form has expired. Start a new payment.,Ödeme formunun süresi doldu. Yeni bir ödeme başlatın.,platform_core.billing
+Not permitted,İzin verilmedi,platform_core.billing
+PLT Payment Start,Ödeme Başlatma,
 Locale,Dil Etiketi,PLT AI Prompt Template
 "BCP 47 locale tag of this prompt template, such as en-GB, tr, or tr-TR.","Bu istem şablonunun en-GB, tr veya tr-TR gibi BCP 47 dil etiketi.",PLT AI Prompt Template
 Enter a valid prompt template locale.,Geçerli bir istem şablonu dil etiketi girin.,PLT AI Prompt Template

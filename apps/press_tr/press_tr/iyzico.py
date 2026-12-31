@@ -543,7 +543,7 @@ def activate_period(payment, payment_id):
 	"""
 	start = frappe.utils.getdate()
 	end = frappe.utils.add_days(frappe.utils.add_months(start, PERIOD_MONTHS), -1)
-	# ignore-permissions: runs inside settle_payment after iyzico's own answer matched the team, amount, currency and plan.
+	# ignore-permissions: runs in settle_payment or PaymentService.apply after the provider's own answer matched amount, currency and plan.
 	frappe.get_doc(
 		{
 			"doctype": PERIOD_DOCTYPE,
@@ -651,9 +651,17 @@ def mark_processed(reference):
 		frappe.db.set_value(WEBHOOK_DOCTYPE, reference, "processed", 1)
 
 
-def send_receipt(user, amount, plan=None):
-	"""Queue the receipt. A plan payment calls it only after its right is open (CC-P174)."""
-	if plan:
+def send_receipt(user, amount, plan=None, currency=CURRENCY):
+	"""Queue the receipt. A plan payment calls it only after its right is open (CC-P174).
+
+	CC-P357: a Paddle payment is in US dollars. Paddle sends its own invoice with the tax.
+	"""
+	if plan and currency != CURRENCY:
+		subject = frappe._("Your plan is active", context="press_tr")
+		message = frappe._(
+			"We received your payment of {0} {1}. Your plan is active for one month.", context="press_tr"
+		).format(amount, currency)
+	elif plan:
 		subject = frappe._("Your plan is active", context="press_tr")
 		message = frappe._(
 			"We received your payment of {0} TRY. Your plan is active for one month.", context="press_tr"
@@ -773,6 +781,8 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 
 	The return value lists the record names: ``settled`` became or already were "SUCCESS",
 	``failed`` turned "Failed", ``pending`` still wait and ``review`` need an operator.
+	CC-P357: a payment of another provider, for example Paddle, is never sent to iyzico. Its own
+	provider answers through ``PaymentService.confirm``.
 	"""
 	cutoff = frappe.utils.now_datetime() - timedelta(minutes=older_than_minutes)
 	report = {"settled": [], "failed": [], "pending": [], "review": []}
@@ -780,16 +790,29 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 	waiting = frappe.get_all(
 		PAYMENT_DOCTYPE,
 		filters={"status": "Pending", "token": ["is", "set"], "creation": ["<", cutoff]},
-		fields=["name", "token"],
+		fields=["name", "token", "provider"],
 		order_by="creation asc",
 		limit=RECONCILE_BATCH,
 	)
 	for row in waiting:
+		if row.get("provider") not in (None, "", "iyzico"):
+			report[confirm_with_provider(row["name"])].append(row["name"])
+			continue
 		try:
 			transition = settle_payment(row["token"], row["name"])
-		except (IyzicoUnavailableError, PaymentMismatchError):
-			# iyzico did not answer or answered for another form. The record waits for the next run.
+		except frappe.ValidationError:
+			# iyzico did not answer, answered for another form or the plan right did not open
+			# (settle_payment logged it). The record waits for the next run.
 			report["pending"].append(row["name"])
+			continue
+		except Exception:
+			# One broken record must not stop the run. settle_payment rolled it back.
+			frappe.log_error(
+				title=frappe._("Payment reconciliation failed", context="press_tr"),
+				reference_doctype=PAYMENT_DOCTYPE,
+				reference_name=row["name"],
+			)
+			report["review"].append(row["name"])
 			continue
 		if transition in ("charged", "settled"):
 			report["settled"].append(row["name"])
@@ -801,6 +824,26 @@ def reconcile_payments(older_than_minutes=RECONCILE_AFTER_MINUTES):
 			report["pending"].append(row["name"])
 	report["review"].extend(review_second_payments(cutoff))
 	return report
+
+
+def confirm_with_provider(name) -> str:
+	"""Settle one payment of another provider. Return the report list of its result."""
+	from press_tr.payment_providers import PaymentService
+
+	try:
+		status = PaymentService.default().confirm(name)
+	except frappe.ValidationError:
+		# The provider did not answer, answered for another payment or is not set up. It waits.
+		return "pending"
+	except Exception:
+		# One broken record must not stop the run. confirm rolled it back; an operator checks it.
+		frappe.log_error(
+			title=frappe._("Payment reconciliation failed", context="press_tr"),
+			reference_doctype=PAYMENT_DOCTYPE,
+			reference_name=name,
+		)
+		return "review"
+	return {"SUCCESS": "settled", "Failed": "failed", "Review": "review"}.get(status, "pending")
 
 
 def review_second_payments(cutoff):

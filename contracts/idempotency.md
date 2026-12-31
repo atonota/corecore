@@ -266,6 +266,24 @@ Açık yöntemleri `press_tr/config/payment_methods.json` dosyası belirler. Her
 
 Sağlayıcı başarılı ödemeyi bildirince sunucu sağlayıcıya ödemenin durumunu yeniden sorar. Sunucu kullanım hakkını bir kez yazar. Aynı bildirim ikinci kez gelirse ikinci dönem ve ikinci e-posta oluşmaz.
 
+Türkiye dışındaki pazarlarda ödemeyi Paddle alır (CC-P357). Paddle kayıtlı satıcıdır. Kayıtlı satıcı, vergiyi hesaplayan, ödeyen ve faturayı kesen şirkettir. Türkiye'de iyzico, Rusya'da YooKassa kalır. Kurallar şunlardır:
+
+1. `payment_methods.json` dosyasındaki `other_markets` listesi, adı yazılmayan her iki harfli ülke kodunda geçerlidir. Bu listede Paddle'ın `card` yöntemi vardır.
+   `RU` pazarı YooKassa'nındır. YooKassa sağlayıcısı henüz hazır değildir. Bu yüzden `RU` listesi boştur ve pazar `PaymentMarketClosed` yanıtı alır.
+2. Pazarı ekibin ülkesi belirler. İstekteki pazar ekibin ülke kodundan farklıysa sunucu 422 kodu döner. Yanıttaki kod `PaymentMarketMismatch` olur. Ülkesi kayıtlı olmayan ekip yalnız `TR` pazarında öder.
+3. Sunucu Paddle ödemesinde planın ABD doları fiyatını kullanır. Fiyatı vergisiz gönderir.
+4. Paddle alıcının ülkesine göre KDV, GST ya da ABD satış vergisini ekler. Sunucu kendi vergi hesabını yapmaz ve fatura yazmaz.
+5. Sunucu ödeme kaydını Paddle'a sormadan önce yazar. Kayıttaki sağlayıcı adı `paddle` olur.
+6. Aynı anahtarla gelen ikinci istek aynı Paddle sayfasını alır. Paddle'a ikinci istek gitmez.
+7. Kart bilgisini Paddle'ın kendi ödeme sayfası alır. Sunucu kart bilgisini almaz ve saklamaz.
+8. Paddle bildirimi `billing.paddle_notice` adresine gönderir. Bu ad `press_tr.api.billing.paddle_webhook` ucunun açık adıdır.
+9. Sunucu önce `Paddle-Signature` başlığını denetler. İmza yanlışsa ya da 300 saniyeden eskiyse 401 kodu döner.
+10. Bildirim başka bir ödemeyi anıyorsa sunucu 422 kodu döner.
+11. Sunucu işlemin durumunu Paddle'a kendisi sorar. Kullanım hakkını CC-P174 kuralıyla açar.
+12. Ödeme bitmişse aynı bildirim yeniden işlenmez. İkinci dönem ve ikinci e-posta oluşmaz.
+13. Paddle sayfasında indirim kodu kullanılırsa tutar plan fiyatını tutmaz. Bu durumda ödeme "Review" durumuna geçer ve plan açılmaz.
+14. Paddle ücreti ya da günün kuru bilinmiyorsa sunucu bu alanları boş değerle yazmaz. Plan yine açılır. Eksik alan ayrıca hata kaydına yazılır.
+
 Takım sahibi ya da takım yöneticisi bir pazarın açık yöntemlerini `press_tr.api.billing.list_payment_methods` ucuyla okur. Bu uç bir şey değiştirmez.
 
 Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.billing.get_checkout_status` ucuyla okur. Bu uç bir şey değiştirmez. Başka bir takımın ödemesi bilinmeyen ödeme gibi 404 kodu alır.
@@ -361,7 +379,9 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
+| Kredi yükleme: panelden ödeme başlatma | `platform_core.api.billing.start_payment` | yeni kayıt | evet | gerekir | gerekmez | var |
 | Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
+| Plan satın alma: Paddle bildirimi | `press_tr.api.billing.paddle_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | var |
 | Ödenmiş fatura: operasyon sitesinde belge açma | `press_tr_finance.api.invoice.create_fc_invoice` | yeni kayıt | hayır | gerekir | gerekmez | var |
 | Fatura iadesi: operatör iadesi | `press_tr.api.ops.refund_invoice` | yeni kayıt | evet | gerekir | gerekmez | var |
@@ -383,6 +403,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 Press `create-fc-invoice` adını çağırır. Operasyon sitesi bu adı `press_tr_finance.api.invoice.create_fc_invoice` işlevine bağlar. Bu uçta iş anahtarı Press fatura adıdır. Ayrıntı `contracts/press_tr_finance-events.md` belgesindedir.
 
 İzin uçları hedef durum türündedir. Yine de sürüm koşulu alırlar. Kullanıcı eski bilgiyle karar vermemelidir.
+
+`platform_core.api.billing.start_payment` ucu ortak iş anahtarı katmanını kullanır (CC-P359). Uç bir ödeme niyeti açar. Ödeme niyeti, kart formuna verilen bekleyen ödemedir. Sonuç kaydı "PLT Payment Start" kaydıdır. Kayıt, kart formunun gizli anahtarını şifreli bir parola alanında tutar. Tekrar gelen istek yeni ödeme niyeti açmaz. Sunucu ilk yanıtı bu kayıttan yeniden üretir. Kaydı yalnız onu açan kullanıcı okur.
 
 ## 11. Toplu işlem ve dosya parçası
 

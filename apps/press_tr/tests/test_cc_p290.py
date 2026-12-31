@@ -97,13 +97,15 @@ class MarketMethods(PaymentMethodsCase):
 		self.assertEqual(self.list_methods(market=" tr ")["market"], "TR")
 
 	def test_closed_market_is_refused_with_a_code(self):
+		# CC-P357: every two letter country code is open, Paddle serves the others. A value that
+		# is not a country code stays closed.
 		with self.assertRaises(self.providers.PaymentMarketClosedError) as caught:
-			self.list_methods(market="DE")
+			self.list_methods(market="DEU")
 
 		self.assertEqual(caught.exception.http_status_code, 422)
 		error = self.fake_frappe.local.response["payment_error"]
 		self.assertEqual(error["code"], "PaymentMarketClosed")
-		self.assertEqual(error["market"], "DE")
+		self.assertEqual(error["market"], "DEU")
 
 
 class ClosedMethod(PaymentMethodsCase):
@@ -124,7 +126,7 @@ class ClosedMethod(PaymentMethodsCase):
 
 	def test_method_of_a_closed_market_is_refused(self):
 		with self.assertRaises(self.providers.PaymentMarketClosedError):
-			self.start(plan=PLAN, market="DE", method="card")
+			self.start(plan=PLAN, market="DEU", method="card")
 
 		self.assertEqual(self.payments(), {})
 
