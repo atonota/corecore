@@ -200,7 +200,9 @@ class LimitTest(UnknownDeletionCase):
         tenant.on("POST", fakes.TENANT_ANONYMIZE, lambda req: next(answers))
         with mock.patch.object(pipeline, "SETTLE_MAX_ATTEMPTS", 1):
             self.press_request()
+            self.assertEqual(self.stack.app.store.dead_letter_state(self.job_id), "unknown")
             self.post_event(OTHER_EVENT)
+        self.assertEqual(self.stack.app.store.dead_letter_state(self.job_id), "unknown")
         self.assertEqual(self.tenant_anonymize_calls(), 2)
         self.assertEqual(self.stack.app.store.dead_letters()[0].attempts, 1)
         self.assertFalse(self.done(self.job_id))

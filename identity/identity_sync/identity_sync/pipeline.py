@@ -728,6 +728,7 @@ class Processor:
                     self._retry(label, lambda action=action, label=label: self._attempt(event, action, label))
                 except _Failed as failure:
                     failures.append(str(failure))
+                    unknown = unknown or failure.unknown
                 except UnknownOutcome:
                     # Unknown outcome. No blind repeat.
                     failures.append(f"{label}: unknown outcome")

@@ -820,17 +820,16 @@ class Store:
         A finished, claimed or limited job is left out.
         """
         now = self._clock()
-        placeholders = ", ".join("?" for _ in JOB_TYPES)
         rows = self._interruptible(
-            f"""
+            """
             SELECT d.event, d.error, d.attempts, d.first_failed_at, d.last_failed_at, d.state
             FROM dead_letters AS d LEFT JOIN job_repeats AS r ON r.job_id = d.event_id
-            WHERE json_extract(d.event, '$.type') IN ({placeholders})
+            WHERE json_extract(d.event, '$.type') IN (SELECT value FROM json_each(?))
               AND NOT EXISTS (SELECT 1 FROM processed_events AS p WHERE p.event_id = d.event_id)
               AND (r.job_id IS NULL OR (r.claimed_until <= ? AND r.attempts < ? AND ? - r.last_at >= ?))
             ORDER BY COALESCE(r.last_at, d.first_failed_at), d.first_failed_at, d.event_id LIMIT ?
-            """,  # only question marks are formatted into the text; every value is bound
-            (*sorted(JOB_TYPES), now, max_attempts, now, min_interval, limit),
+            """,
+            (json.dumps(sorted(JOB_TYPES)), now, max_attempts, now, min_interval, limit),
         )
         return [self._letter(*row) for row in rows]
 
