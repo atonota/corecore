@@ -131,7 +131,14 @@ before_app_install = [
 ]
 
 # CC-P439: the "Raven User" role gets no Desk access and Raven's own model calls stay off.
-after_app_install = ["platform_core.setup.support.ensure_fields", "platform_core.access.raven_access.apply_settings"]
+# CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
+# CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.
+after_app_install = [
+	"platform_core.setup.support.ensure_fields",
+	"platform_core.access.raven_access.apply_settings",
+	"platform_core.setup.writer_fields.ensure_record_fields",
+	"platform_core.setup.suite_model.close_model_calls",
+]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -187,6 +194,8 @@ after_migrate = [
 	"platform_core.privacy.data_protection.ensure_first_list",
 	"platform_core.reseller.commissions.ensure_commission_rates",
 	"platform_core.access.raven_access.apply_settings",
+	"platform_core.setup.writer_fields.ensure_record_fields",
+	"platform_core.setup.suite_model.close_model_calls",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
@@ -479,6 +488,10 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.issue_agent_token",
 	# CC-P364: the end user talks to the conductor, the single AI assistant.
 	"platform_core.api.ai.ask_conductor",
+	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
+	"platform_core.ai.writer_assistant_api.open_document",
+	"platform_core.ai.writer_assistant_api.draft_document",
+	"platform_core.ai.writer_assistant_api.apply_draft",
 	"platform_core.api.ai.list_proposals",
 	"platform_core.api.ai.list_second_approvals",
 	"platform_core.api.ai.get_proposal",
@@ -575,6 +588,8 @@ ai_tools = [
 	"platform_core.shell.public_page_ai_tools.declare",
 	# CC-P396: separate HUF visual workflow trial service registered as an HTTP specialist.
 	"platform_core.ai.huf_specialist.declare",
+	# CC-P399: the Suite Writer tool only drafts; a human applies the draft.
+	"platform_core.ai.writer_ai_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -851,6 +866,10 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
+	# CC-P399: a settings save cannot switch Suite Sheets' own model calls back on.
+	"Sheets AI Settings": {
+		"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"],
+	},
 }
 
 after_request = [
@@ -875,8 +894,15 @@ page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
 # Access rule engine (erisim-kurali task). Decision note: docs/decisions/0006-access-rule.md
-permission_query_conditions = {"*": "platform_core.access.hooks.query_conditions"}
-has_permission = {"*": "platform_core.access.hooks.has_permission"}
+permission_query_conditions = {
+	"*": "platform_core.access.hooks.query_conditions",
+	# CC-P399: a record-linked Writer document opens only through its record, never from a list.
+	"Writer Document": "platform_core.setup.writer_fields.query_conditions",
+}
+has_permission = {
+	"*": "platform_core.access.hooks.has_permission",
+	"Writer Document": "platform_core.setup.writer_fields.has_permission",
+}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {

@@ -54,7 +54,7 @@ STACK_SERVICES = [
 ]
 EXTRA_SERVICES = ["caddy", "mailpit"]
 # sites/apps.txt of the trial image, in install order (images/tenant.Dockerfile, then images/tenant-trial.Dockerfile).
-APPS = ["frappe", "erpnext", "tr_localization", "platform_core", "wiki", "telephony", "helpdesk", "raven"]
+APPS = ["frappe", "erpnext", "tr_localization", "platform_core", "wiki", "suite", "telephony", "helpdesk", "raven"]
 # Apps of the image that cannot be installed yet, each with the issue that tracks the reason,
 # for example {"some_app": "AJA-1"}. tests/test_live.py expects the list without these apps.
 NOT_INSTALLED = {}

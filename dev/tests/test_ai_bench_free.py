@@ -15,9 +15,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "ai/test_writer_assistant_api.py",
     "ai/tests/test_cc_p376.py",
     "ai/tests/test_cc_p377.py",
     "ai/tests/test_cc_p396.py",
+    "ai/tests/test_cc_p399.py",
     "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",

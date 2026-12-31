@@ -55,6 +55,8 @@ tags:
     description: Maintenance commands started by hand
   - name: builder
     description: Page drafts in Frappe Builder and their human publishing
+  - name: writer
+    description: Suite Writer documents linked to Corecore records and their AI drafts
 
 paths:
   /platform_core.api.ai.mcp:
@@ -561,6 +563,135 @@ paths:
                     properties:
                       route: {type: string}
         "403": {description: "Not a human session, no write right, or the page does not exist."}
+
+  /platform_core.ai.writer_assistant_api.open_document:
+    get:
+      tags: [writer]
+      operationId: openWriterDocument
+      summary: Opens a Suite Writer document linked to a Corecore record in the same session (CC-P399).
+      description: |
+        Suite is a separate app on the same site, so the browser keeps its session cookie. The answer has
+        no token and starts no second sign-in. The server checks the session user's read right on the
+        linked record. A hidden record and a missing document give the same 404 answer.
+        This call works without a model route.
+      security: [{humanSession: []}]
+      parameters:
+        - {name: document, in: query, required: true, schema: {type: string, maxLength: 140}, description: Name of the Writer document.}
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [document, title, content, record, path, user]
+                    properties:
+                      document: {type: string}
+                      title: {type: string}
+                      content: {type: string, description: Writer content of the document.}
+                      record:
+                        type: object
+                        required: [doctype, name]
+                        properties:
+                          doctype: {type: string}
+                          name: {type: string}
+                      path: {type: string, description: "Writer path on the same site, such as /writer/DOC-1."}
+                      user: {type: string, description: The session user. No new session is made.}
+        "403": {description: The request did not come from a human session.}
+        "404": {description: "The document does not exist, has no linked record, or its record is hidden from the user. The answer is the same and shows no title or content."}
+
+  /platform_core.ai.writer_assistant_api.draft_document:
+    post:
+      tags: [writer]
+      operationId: draftWriterDocument
+      summary: Drafts new text for a record-linked Writer document through the model gateway (CC-P399).
+      description: |
+        The request, the record reference and the whole current text go to the model only through the model
+        gateway, on the route named by the `writer_assistant_route` site setting. The user needs read rights
+        on the linked record and write rights on the document. The model answers with plain paragraphs.
+        The server escapes them and keeps the draft for this user. The document does not change until
+        `apply_draft`. A document longer than 20000 characters is refused, never cut. Without a route only this AI step waits. The AI tool `writer_draft_document` calls
+        the same step, so the conductor can only draft.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [document, instruction]
+              properties:
+                document: {type: string, maxLength: 140, description: Name of the Writer document.}
+                instruction: {type: string, minLength: 1, maxLength: 2000, description: What the draft should say.}
+      responses:
+        "200":
+          description: The draft. It waits for the user's approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [draft, document, paragraphs, status]
+                    properties:
+                      draft: {type: string, description: Draft ID for apply_draft. It belongs to this user.}
+                      document: {type: string}
+                      paragraphs: {type: array, items: {type: string}}
+                      status: {type: string, enum: [draft]}
+        "403": {description: "Not a human session, no write right on the document, no model route on this site, or the model gateway refused the call (PermissionError)."}
+        "404": {description: "The document does not exist, has no linked record, or its record is hidden from the user. The answer is the same and shows no title or content."}
+        "417": {description: "The request or the model answer does not fit the draft schema, the document is longer than 20000 characters, or Suite has not finished its readable copy. Nothing is sent or kept."}
+
+  /platform_core.ai.writer_assistant_api.apply_draft:
+    post:
+      tags: [writer]
+      operationId: applyWriterDraft
+      summary: Saves a Writer draft after the user approves it (CC-P399).
+      description: |
+        The draft is added at the end of the document. The existing text, tables, pictures and formatting stay.
+        A collaborative document gets the draft through Suite's own log, as a browser tab of the user would.
+        Only a human session may apply a draft. A call made while an agent or the conductor runs is refused.
+        A draft is used once and only by the user who asked for it. The server checks the rights again.
+        When the record right or the document write right was revoked, the draft is dropped and nothing is saved.
+        The draft keeps the document version it was made from: the Suite log head, or `modified` for a
+        document without a log. The server checks it under the write lock.
+        When the document changed after the draft, the draft is dropped, nothing is saved and 417 is returned.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [draft]
+              properties:
+                draft: {type: string, description: Draft ID from draft_document.}
+      responses:
+        "200":
+          description: The draft was saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [document, status]
+                    properties:
+                      document: {type: string}
+                      status: {type: string, enum: [applied]}
+        "403": {description: Not a human session or no write right on the document.}
+        "404": {description: "The draft is unknown, used, expired or belongs to another user, or the record is hidden now. Nothing is saved."}
+        "417": {description: "TimestampMismatchError: the document changed after the draft was made. The draft is dropped and nothing is saved."}
 
   /platform_core.api.ai.reject_proposal:
     post:
