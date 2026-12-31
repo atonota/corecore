@@ -42,7 +42,7 @@
     "deploy/tests/test_live_desk_policy.py": 1418,
     "deploy/tests/test_live_turkey_defaults.py": 1255,
     "deploy/tests/test_remote.py": 1165,
-    "dev/ai_readiness/gate.py": 1328,
+    "dev/ai_readiness/gate.py": 1316,
     "dev/ai_readiness/test_gate.py": 1959,
     "dev/tests/test_ignore_permissions_gate.py": 1813,
     "e2e/stack": 1440,
