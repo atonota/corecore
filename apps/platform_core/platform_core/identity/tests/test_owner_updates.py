@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Account closure, retries, concurrent sessions and owner updates on the tenant site."""
 
 import threading

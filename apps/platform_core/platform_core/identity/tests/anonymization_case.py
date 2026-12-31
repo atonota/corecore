@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared site and account fixtures for the anonymization API tests."""
 
 import hashlib
