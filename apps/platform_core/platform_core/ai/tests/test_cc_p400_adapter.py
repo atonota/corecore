@@ -195,7 +195,8 @@ class RecordTests(TestCase):
 		return site
 
 	def test_every_operation_on_a_fac_record_is_refused_for_a_user(self):
-		has_permission, query_conditions = bound_hook(hooks.has_permission["*"]), bound_hook(hooks.permission_query_conditions["*"])
+		has_permission = bound_hook(hooks.has_permission["*"])
+		query_conditions = bound_hook(hooks.permission_query_conditions["*"])
 		with on_site(self.site()), patch("platform_core.access.raven_access.record_closed", return_value=False):
 			for ptype in ("read", "write", "create", "delete", "select"):
 				with self.subTest(ptype=ptype):

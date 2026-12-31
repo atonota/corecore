@@ -32,7 +32,11 @@ from typing import Any
 import frappe
 from frappe import _
 
-from platform_core.access.api import ASSISTANT_CORE_RUN_FLAG, assistant_core_doctypes, assistant_core_record_closed
+from platform_core.access.api import (
+	ASSISTANT_CORE_RUN_FLAG,
+	assistant_core_doctypes,
+	assistant_core_record_closed,
+)
 from platform_core.ai import access
 from platform_core.ai import assistant_core_gate as gate_rules
 from platform_core.ai import fields as field_rules
