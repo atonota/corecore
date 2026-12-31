@@ -148,7 +148,7 @@ class ClosureBackupAccessTest(SiteBackupAccessTests, unittest.TestCase):
 			self.request_as(MEMBER, "sid-shared", team="team-b")
 		self.human_identity.assert_not_called()
 
-	def test_transferred_site_cannot_serve_an_old_closed_teams_backup(self):
+	def test_site_transfer_keeps_closed_team_backups_private(self):
 		self.site.team = "team-b"
 		self.backups = [("copy-a", "team-a", "Available")]
 		self.list_copies.return_value = [{"name": "copy-a"}]
@@ -275,7 +275,7 @@ class ClosureBackupAccessTest(SiteBackupAccessTests, unittest.TestCase):
 
 	def test_missing_dates_invalid_snapshot_and_archived_sites_fail_closed(self):
 		self.roles.is_admin_user.return_value = True
-		for field, value in (
+		for field, invalid_entry in (
 			("withdraw_until", None),
 			("closed_at", self.press.clock_time + timedelta(days=1)),
 			("pending_backups", "{}"),
@@ -283,8 +283,11 @@ class ClosureBackupAccessTest(SiteBackupAccessTests, unittest.TestCase):
 			("pending_backups", '["a.test"]'),
 		):
 			original = self.record[field]
-			self.record[field] = value
-			with self.subTest(field=field, value=value), self.assertRaises(base.PermissionDenied):
+			self.record[field] = invalid_entry
+			with (
+				self.subTest(field=field, invalid_entry=invalid_entry),
+				self.assertRaises(base.PermissionDenied),
+			):
 				self.closure.closure_backup_deadline(SITE)
 			self.record[field] = original
 		self.site.status = "Archived"

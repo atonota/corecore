@@ -1495,3 +1495,11 @@ Paddle reported {0} for payment {1}. Check the plan right of the team.,"Paddle, 
 The notification does not match a Paddle payment of Press.,Bildirim Press'teki bir Paddle ödemesiyle eşleşmiyor.,press_tr.openapi
 "Paddle payment is not set up, the plan right could not be opened, or the Paddle transaction query is not available. Paddle sends the notification again.",Paddle ödemesi kurulmamış olabilir. Plan hakkı açılamamış olabilir. Paddle işlem sorgusu da kullanılamıyor olabilir. Paddle bildirimi yeniden gönderir.,press_tr.openapi
 "This market does not match the country of your team.",Bu pazar ekibinizin ülkesiyle eşleşmiyor.,press_tr
+List the site's available backups after Press checks access.,Press erişim iznini denetledikten sonra sitenin kullanılabilir yedeklerini listeler.,press_tr.openapi
+Use the original press.api.site.backups route. Calling the override directly is forbidden. Press selects the latest local and offsite copies. Copies owned by closed teams or without a verified owner are omitted without replacing them.,Özgün press.api.site.backups adresini kullanın. İç işlevi doğrudan çağıramazsınız. Press en son yerel ve uzak yedekleri seçer. Kapalı şirketlerin yedeklerini ve sahibi doğrulanamayan yedekleri listeden çıkarır. Çıkardığı yedeklerin yerine başka yedek koymaz.,press_tr.openapi
+The filtered Press list in the original order.,Press kalan yedeklerin sırasını korur.,press_tr.openapi
+"The site is closed, the caller lacks access or the request used the internal address.",Site kapalı olabilir. İstekte bulunan kişinin izni olmayabilir. İstek iç adrese gönderilmiş de olabilir.,press_tr.openapi
+List the same available backups by POST.,Aynı yedekleri POST isteğiyle listeler.,press_tr.openapi
+Use the original press.api.site.backups route. Session requests require the usual Frappe CSRF token.,"Özgün press.api.site.backups adresini kullanın. Frappe oturumla gönderilen isteklerde CSRF anahtarını ister. Bu anahtar başka sitelerden gelen sahte isteklere karşı koruma sağlar.",press_tr.openapi
+"The filtered Press list, as in the GET response.","Press, GET isteğinde olduğu gibi kalan yedekleri listeler.",press_tr.openapi
+The customer's existing Press API credentials for the backup export tool.,Yedekleri dışa aktarma aracı müşterinin mevcut Press API erişim bilgilerini kullanır.,press_tr.openapi
