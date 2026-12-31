@@ -117,3 +117,29 @@ msgstr "Kabul edildi"
 
 msgid "Rejected"
 msgstr "Reddedildi"
+
+msgid "E-Invoice UUID"
+msgstr "E-fatura ETTN"
+
+msgid "Nilvera document UUID (ETTN) used to read the e-invoice status."
+msgstr "E-fatura durumunu okumak için kullanılan Nilvera belge ETTN değeri."
+
+msgid "Nilvera is not configured for this site."
+msgstr "Bu sitede Nilvera ayarı yapılmamış."
+
+msgid "The invoice has not been sent to Nilvera."
+msgstr "Fatura Nilvera'ya gönderilmemiş."
+
+msgid "Nilvera did not answer the status request."
+msgstr "Nilvera durum isteğine yanıt vermedi."
+
+
+msgid "You cannot read the e-invoice status of this invoice."
+msgstr "Bu faturanın e-fatura durumunu okuyamazsınız."
+
+msgid "An invoice is required."
+msgstr "Fatura belirtilmelidir."
+
+msgid "The invoice does not exist."
+msgstr "Fatura bulunamadı."
+

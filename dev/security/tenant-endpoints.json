@@ -1925,6 +1925,15 @@
       "evidence": "System Manager or Accounts Manager only (api/exchange.py). No panel or Desk caller found on 3 December 2026. docs/handoff/tr-localization.md has an operator call it by hand."
     },
     {
+      "route": "/api/method/tr_localization.api.e_invoice.refresh_status",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Accounts User, Accounts Manager or System Manager with read permission on the Sales Invoice (api/e_invoice.py, CC-P423). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.identity.reserve_company_address",
       "methods": [
         "POST"

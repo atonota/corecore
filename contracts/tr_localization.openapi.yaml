@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Turkey localization exchange import
-  version: 0.2.0
+  title: Turkey localization exchange import and e-invoice status
+  version: 0.3.0
 paths:
   /api/method/tr_localization.api.exchange.import_rates:
     post:
@@ -51,6 +51,46 @@ paths:
           description: Guest, missing role, missing create permission, failed CSRF check or method other than POST
         '417':
           description: Invalid, stale, conflicting or unavailable currency bulletin
+  /api/method/tr_localization.api.e_invoice.refresh_status:
+    post:
+      operationId: tr_localization.api.e_invoice.refresh_status
+      summary: Read the Nilvera e-invoice status of one Sales Invoice now
+      description: >-
+        An Accounts User, Accounts Manager or System Manager with read permission on the
+        Sales Invoice asks Nilvera for the current status of its UUID. The answer is stored
+        through the e-invoice status service. A rejection stores its reason. A repeated answer
+        does not write the record again. Nothing is scheduled; the status is read only on request.
+      security:
+        - cookieAuth: []
+        - tokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [invoice], properties: {invoice: {type: string, minLength: 1}}}
+      responses:
+        '200':
+          description: Stored status wrapped in Frappe message
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [invoice, status, rejection_reason, changed]
+                    properties:
+                      invoice: {type: string}
+                      status: {enum: [Pending, Accepted, Rejected]}
+                      rejection_reason: {type: string}
+                      changed: {type: boolean}
+        '403':
+          description: Guest, missing role, no read permission on the invoice or failed CSRF check
+        '404':
+          description: The Sales Invoice does not exist
+        '417':
+          description: Nilvera not configured, invoice not sent, no answer or unknown status
 components:
   securitySchemes:
     cookieAuth:
