@@ -133,6 +133,36 @@ paths:
           description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
+  /api/method/press_tr.press_identity.organization_closure.reactivate_account:
+    post:
+      operationId: reactivatePressAccount
+      x-frappe-original: [press.api.account.reactivate_account]
+      summary: Reactivate the signed-in owner's disabled Press account.
+      description: Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Press reactivated the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Name of the reactivated team.
+        "403":
+          description: The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.
+        "417":
+          description: Press rejected the account change during validation.
   /api/method/press_tr.api.auth.get_login_url:
     post:
       x-frappe-original: [account.sign_in]
@@ -269,11 +299,85 @@ paths:
           description: Notification request limit reached.
         "503":
           description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
+  /api/method/press_tr.api.billing.paddle_webhook:
+    post:
+      x-frappe-original: [billing.paddle_notice]
+      operationId: receivePaddleNotification
+      summary: Receive one signed Paddle payment notification.
+      description: Paddle takes the payment in markets outside Turkey as the merchant of record (CC-P357). Paddle calls this endpoint without a session. Press checks the Paddle-Signature header first, HMAC-SHA256 with the notification secret over the time, a colon and the raw body. A wrong, missing or older than 300 seconds signature changes nothing. Press then asks Paddle for the transaction itself and applies only that answer. A payment that already ended is not processed again, so a repeated notification opens no second period and sends no second email. Press adds no tax of its own. Paddle works out and pays the tax and writes the invoice. One caller may send 600 notifications in 60 seconds.
+      parameters:
+        - name: Paddle-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^ts=[0-9]+;h1=[0-9a-f]{64}(;h1=[0-9a-f]{64})*$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, data]
+              properties:
+                event_id:
+                  type: string
+                event_type:
+                  type: string
+                  description: Press acts on transaction.paid, transaction.completed and transaction.canceled. adjustment.created and adjustment.updated (refund or chargeback) are logged and mailed to every System Manager; the plan right stays. Other events are answered without work.
+                data:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: string
+                      description: The Paddle transaction id that Press stored when the payment started. For an adjustment, the adjustment id.
+                    transaction_id:
+                      type: string
+                      description: Only in an adjustment. The Paddle transaction id of the refunded or charged back payment.
+                    custom_data:
+                      type: object
+                      required: [conversation_id]
+                      properties:
+                        conversation_id:
+                          type: string
+      security: []
+      responses:
+        "200":
+          description: Notification processed, including a repeated notification. replayed is true when the payment had already ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [processed, replayed]
+                    properties:
+                      processed:
+                        type: boolean
+                      replayed:
+                        type: boolean
+                      alerted:
+                        type: boolean
+                        description: True when a refund or chargeback was reported to the operators.
+                      status:
+                        type: string
+                        enum: [Pending, SUCCESS, Failed, Review]
+        "401":
+          description: The signature header is missing, malformed, old or wrong, or the body is not valid.
+        "422":
+          description: The notification does not match a Paddle payment of Press.
+        "429":
+          description: Notification request limit reached.
+        "503":
+          description: Paddle payment is not set up, the plan right could not be opened, or the Paddle transaction query is not available. Paddle sends the notification again.
   /api/method/press_tr.api.billing.reconcile_payments:
     post:
       operationId: reconcileIyzicoPayments
       summary: Compare the waiting card payments with iyzico.
-      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.
+      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record. A payment of another provider, for example Paddle (CC-P357), is never sent to iyzico; its own provider answers.
       security:
         - deskSession: []
       requestBody:
@@ -382,10 +486,10 @@ paths:
                   description: Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.
                 market:
                   type: string
-                  description: The market code, for example TR. Send it together with method. Without both fields Press uses the TR market and the card method.
+                  description: The market code, for example TR. Send it together with method. It must be the ISO code of the team's country; a team without a country pays only in TR (CC-P357). Without both fields Press uses the team's market and the card method.
                 method:
                   type: string
-                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods.
+                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods. Outside TR and RU the card method goes to Paddle (CC-P357) only when the Paddle key, notification secret and address are set. Press then takes the US dollar price of the Site Plan record and returns the address of Paddle's own checkout page. Without these settings the team pays in TR with iyzico.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -422,7 +526,7 @@ paths:
         "417":
           description: The contract texts were not accepted, or the marketing answer is not valid. Press opened no payment.
         "422":
-          description: The plan cannot be paid online, the return address is not on the panel, the same number was sent with another plan, or the market or the method is closed. A closed market or method also returns payment_error with the code PaymentMarketClosed or PaymentMethodClosed.
+          description: The plan cannot be paid online, the return address is not on the panel, the same number was sent with another plan, the market or the method is closed, or the market is not the market of the team's country. These market and method refusals also return payment_error with the code PaymentMarketClosed, PaymentMethodClosed or PaymentMarketMismatch (CC-P357).
         "429":
           description: The user reached the payment start limit. Press opened no payment.
         "503":
@@ -853,7 +957,7 @@ paths:
       x-frappe-original: [billing.payment_methods]
       operationId: listPaymentMethods
       summary: List the open payment methods of one market.
-      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. This operation changes nothing. One user may read 600 lists in 3600 seconds.
+      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. Another country code lists the Paddle card method only when Paddle is set up (CC-P357). This operation changes nothing. One user may read 600 lists in 3600 seconds.
       security:
         - pressSession: []
       parameters:
@@ -1037,7 +1141,7 @@ paths:
     post:
       operationId: closeOrganization
       summary: Stop access for a closed Keycloak organization.
-      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after the withdrawal period and after verifying its offsite backup. Other archive jobs skip the site meanwhile. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
       security:
         - identitySync: []
       requestBody:
@@ -1079,7 +1183,7 @@ paths:
                             const: false
                       - type: object
                         additionalProperties: false
-                        required: [team, closed, closure, revoked_sessions, kept_members, repeated]
+                        required: [team, closed, closure, revoked_sessions, kept_members, repeated, withdraw_until]
                         properties:
                           team:
                             type: string
@@ -1100,6 +1204,10 @@ paths:
                           repeated:
                             type: boolean
                             description: True when an earlier event already recorded this closure.
+                          withdraw_until:
+                            type: [string, "null"]
+                            format: date-time
+                            description: CC-P762. End of the withdrawal period from the Press setting, in UTC with its zone. identity-sync sends it to set_company_status. It is null when the setting is broken. Access still closes and the error is logged.
         "403":
           description: Service identity or organization identifier was rejected.
         "409":

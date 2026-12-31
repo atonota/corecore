@@ -169,7 +169,12 @@ def set_company_status(request: dict) -> dict:
 	Only a suspended company opens again. Then its members can request access again. A closed company
 	stays closed: the request answers 409 `CompanyClosed` and nothing changes.
 	"""
-	return company_status.service().change(frappe.local.site, request.get("status"))
+	return company_status.service().change(
+		frappe.local.site,
+		request.get("status"),
+		withdraw=request.get("withdraw"),
+		withdraw_until=request.get("withdraw_until"),
+	)
 
 
 def _retry_write(step, data: dict) -> dict:

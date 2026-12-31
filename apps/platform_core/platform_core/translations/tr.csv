@@ -1533,6 +1533,9 @@ This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platf
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
 The company is closed permanently and cannot be opened again.,Şirket kalıcı olarak kapatıldı. Şirket yeniden açılamaz.,platform_core.identity
+The company is closing. Only a withdrawal of the closure opens it again.,Şirket kapanıyor. Şirketi yalnız kapanıştan vazgeçme yeniden açar.,platform_core.identity
+Field {0} must be a later date and time.,{0} alanı ileri bir tarih ve saat olmalıdır.,platform_core.identity
+The company is suspended or closed.,Şirket askıda ya da kapalı.,platform_core.identity
 This plan is not available for this app.,Bu plan bu uygulama için yok.,
 This plan's member limit is not valid.,Bu planın üye sınırı geçersiz.,
 The site has no company setting. Members cannot be counted.,Sitede şirket ayarı yok. Üyeler sayılamıyor.,
@@ -2507,6 +2510,18 @@ The Ask ALYF specialist is switched off.,Ask ALYF uzmanı kapalı.,platform_core
 "The model call did not appear in the gateway record, so the Ask ALYF specialist was closed.",Model çağrısı geçidin kaydında görünmedi. Bu yüzden Ask ALYF uzmanı kapatıldı.,platform_core.ai
 Specialist {0} was closed because it reported a model call outside the model gateway.,{0} uzmanı model geçidi dışında bir model çağrısı bildirdiği için kapatıldı.,platform_core.ai
 The requested tool was not found.,İstenen araç bulunamadı.,platform_core.ai
+The document is not available.,Belge kullanılamıyor.,platform_core.ai
+You cannot change this document.,Bu belgeyi değiştiremezsiniz.,platform_core.ai
+The Writer assistant waits for a model on this site. Edit the document by hand.,Writer yardımcısı bu sitede bir model bekliyor. Belgeyi elle düzenleyin.,platform_core.ai
+The document draft is not valid.,Belge taslağı geçerli değil.,platform_core.ai
+The model gateway refused the draft. Edit the document by hand or try again later.,Model geçidi taslağı reddetti. Belgeyi elle düzenleyin ya da daha sonra yeniden deneyin.,platform_core.ai
+The document is too long for an AI draft. Nothing was sent to the model.,Belge AI taslağı için çok uzun. Modele hiçbir şey gönderilmedi.,platform_core.ai
+Suite is still saving the document. Try again in a moment.,Suite belgeyi hâlâ kaydediyor. Biraz sonra yeniden deneyin.,platform_core.ai
+Record Type,Kayıt türü,Writer Document
+Record,Kayıt,Writer Document
+"Type of the Corecore record this document belongs to. Corecore Writer endpoints and Frappe document permissions check its read right.",Bu belgenin bağlı olduğu Corecore kaydının türü. Corecore Writer uçları ve Frappe belge izinleri kaydın okuma yetkisini denetler.,Writer Document
+Name of the Corecore record this document belongs to.,Bu belgenin bağlı olduğu Corecore kaydının adı.,Writer Document
+"The document changed after the draft was made. Nothing was saved. Open the latest version and ask for a new draft.",Taslak hazırlandıktan sonra belge değişti. Hiçbir şey kaydedilmedi. Belgenin son halini açın ve yeni taslak isteyin.,platform_core.ai
 Sign in or send a valid Frappe user key.,Oturum açın ya da geçerli bir Frappe kullanıcı anahtarı gönderin.,
 You may not use this model route.,Bu model yolunu kullanma izniniz yok.,
 The AI quota of this site is used up. Ask your administrator for more quota.,Bu sitenin yapay zekâ kotası doldu. Yöneticinizden ek kota isteyin.,
@@ -2543,3 +2558,7 @@ Sign in to continue.,Devam etmek için oturum açın.,platform_core.party
 Enter a reason and a time from 1 to 24 hours.,Bir neden yazın ve 1 ile 24 saat arasında bir süre girin.,platform_core.identity
 Only a company administrator can decide on support access.,Destek erişimine yalnız şirket yöneticisi karar verebilir.,platform_core.identity
 The decision could not be saved. Try again.,Karar kaydedilemedi. Yeniden deneyin.,platform_core.identity
+"Cannot upgrade {0}: field {1} on {2} has type {3}, which conflicts with incoming type {4}.","{0} yükseltilemez: {2} üzerindeki {1} alanının türü {3}, gelen {4} türüyle çakışıyor.",platform_core.access.tenant_customizations
+The HUF workflow service is not available.,HUF iş akışı hizmetine şu anda ulaşılamıyor.,platform_core.ai
+"The HUF workflow may have run, so it is not started again.",HUF iş akışı çalışmış olabilir. Bu yüzden yeniden başlatılmaz.,platform_core.ai
+Workflow {0} is not on the HUF list of this site.,{0} iş akışı bu sitenin HUF listesinde yok.,platform_core.ai

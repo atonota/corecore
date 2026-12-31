@@ -14,6 +14,7 @@ from platform_core.model_gateway import (
 	spending_limit,
 	translation,
 )
+from platform_core.model_gateway.policy import Denied as Denied
 from platform_core.model_gateway.prompt_templates import (
 	InMemoryPromptTemplateStore as InMemoryPromptTemplateStore,
 )

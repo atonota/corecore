@@ -190,6 +190,8 @@ EXPECTED = {
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
+    # CC-P357: Paddle's payment notification. The signed body authorizes it.
+    "press_tr.api.billing.paddle_webhook": GUEST,
     # CC-P205: a System Manager reconciles the waiting iyzico payments. Desk only.
     "press_tr.api.billing.reconcile_payments": ADMIN,
     "press_tr.outbound_email.feedback.receive": GUEST,
@@ -265,6 +267,8 @@ EXPECTED = {
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
     "press_tr.pricing.get_panel_plans": DASHBOARD,
+    # The signed-in account owner uses Press's existing reactivation address (CC-P762).
+    "press_tr.press_identity.organization_closure.reactivate_account": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,

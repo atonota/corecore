@@ -83,7 +83,9 @@ class WikiPinTest(unittest.TestCase):
 class WikiAppOrderTest(unittest.TestCase):
     def test_trial_image_adds_wiki_after_the_core(self):
         self.assertEqual(apps_txt(TENANT.read_text()), ["tr_localization", "platform_core"])
-        self.assertEqual(apps_txt(TRIAL.read_text()), ["wiki", "telephony", "helpdesk", "raven", "insights"])
+        self.assertEqual(
+            apps_txt(TRIAL.read_text()), ["wiki", "suite", "telephony", "helpdesk", "raven", "insights"]
+        )
 
     def test_development_image_has_the_same_order(self):
         apps = apps_txt((ROOT / "dev/Dockerfile.tenant").read_text())
