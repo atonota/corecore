@@ -31,7 +31,7 @@ class TrialDatabase:
 	"""The users, user defaults, Email Queue and browser push subscription of the trial site."""
 
 	def __init__(self):
-		self.users = {USER: {"enabled": 1, "mobile_no": "+905550000430"}}
+		self.users = {USER: {"enabled": 1, "mobile_no": "+905550000043"}}
 		self.user_defaults: dict[tuple[str, str], str] = {}
 		self.email_queue: list[dict] = []
 		self.subscription = web_push.StoredPushSubscription("sub-1", USER, "https://push.test/1", "k", "a")
@@ -112,7 +112,7 @@ class TestCCP430OneCall(unittest.TestCase):
 		self.assertEqual(outcome.delivered_channels, ("email", "web_push", "sms"))
 		self.assertEqual(site.sent(), (["Order 430 is ready"],) * 3)
 		sms = site.sms_outbox[0]
-		self.assertEqual((sms.phone, sms.template_registration_id), ("+905550000430", "TR-430"))
+		self.assertEqual((sms.phone, sms.template_registration_id), ("+905550000043", "TR-430"))
 		self.assertEqual(site.records(), {"email": SENT, "sms": SENT, "web_push": SENT})
 
 	def test_b_sms_turned_off_or_no_mobile_number_sends_email_but_no_sms(self):
