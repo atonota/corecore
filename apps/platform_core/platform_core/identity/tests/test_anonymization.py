@@ -21,10 +21,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import frappe
-from frappe.core.doctype.user.user import rewrite_owner_fields
 from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 from frappe.tests.test_api import FrappeAPITestCase
-from frappe.utils.background_jobs import get_queue, get_queue_args
 
 from platform_core.identity import anonymization, anonymization_scope, provider_setup
 from platform_core.identity.tests import helpers as h
@@ -114,29 +112,11 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
 		return doc
 
-	@staticmethod
-	def _pending_renames():
-		"""Returns the queued owner updates of the sample people. The test site has no worker to run them.
-
-		Frappe 16.68 moves `owner` to the new name in a job (`User.after_rename`). It refuses to delete or
-		rename a user while that job waits (`User.validate_no_pending_owner_sweep`).
-		"""
-		jobs = []
-		for job in get_queue("long").jobs:
-			queued = get_queue_args(job)
-			if (
-				queued.get("site") == frappe.local.site
-				and queued.get("method") == "frappe.core.doctype.user.user.rewrite_owner_fields"
-				and queued["kwargs"]["old_name"] in (DELETED, NAMESAKE)
-			):
-				jobs.append(job)
-		return jobs
-
 	@classmethod
 	def _remove_test_people(cls):
 		"""Removes the sample people and what earlier runs anonymized. Only test data is touched."""
 		# The rows that such a job would update are deleted below, so the job has no work left.
-		for job in cls._pending_renames():
+		for job in h.pending_owner_updates(expected_hash()):
 			job.delete()
 		for email in (DELETED, NAMESAKE):
 			for name in frappe.get_all("Contact Email", filters={"email_id": email}, pluck="parent"):
@@ -153,7 +133,12 @@ class TestAnonymizeUser(FrappeAPITestCase):
 			frappe.delete_doc("User", email, force=True, ignore_permissions=True, ignore_missing=True)
 		frappe.db.commit()
 
-	def call(self, path=ANONYMIZE, body=None, **token):
+	def call(self, path=ANONYMIZE, body=None, *, work=True, **token):
+		"""`work` stands for a worker: it runs the owner update while the request waits for it."""
+		with h.owner_update_worker() if work else h.no_worker():
+			return self._send(path, body, **token)
+
+	def _send(self, path, body, **token):
 		signed = self.key.sign(h.access_payload(**token))
 		return h.request(
 			h.new_client().post,
@@ -236,9 +221,6 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		self.assertTrue(frappe.db.exists("ToDo", self.todo.name))
 		self.assertEqual(frappe.db.get_value("ToDo", self.todo.name, "description"), "Ornek is kaydi")
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "allocated_to"), DELETED)
-		# Frappe moves the owner in a background job. Do here what the worker does.
-		(job,) = self._pending_renames()
-		rewrite_owner_fields(**get_queue_args(job)["kwargs"])
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
 
 	def test_shared_business_file_stays_and_personal_file_goes(self):
@@ -1110,16 +1092,146 @@ class TestAnonymizeUser(FrappeAPITestCase):
 				frappe.destroy()
 
 		threads = [threading.Thread(target=worker, args=(name,)) for name in ("a", "b")]
-		for thread in threads:
-			thread.start()
-		for thread in threads:
-			thread.join(timeout=120)
+		with h.owner_update_worker():
+			for thread in threads:
+				thread.start()
+			for thread in threads:
+				thread.join(timeout=120)
 		self.assertEqual(set(results), {"a", "b"})
 		self.assertIsInstance(results["a"], dict, results)
 		self.assertEqual(results["a"], results["b"])
 		h.refresh()
 		self.assertEqual(frappe.db.count("User", {"name": ("like", "deleted-user-%")}), 1)
 		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Anonymized")
+
+	# --- the owner update runs in a job ---------------------------------------------------------------
+
+	def test_the_result_is_not_anonymized_before_the_owner_update_ends(self):
+		response = self.call(work=False)
+		self.assertEqual(response.status_code, 409, response.data[:500])
+		self.assertEqual(response.json.get("exc_type"), "AnonymizationPending")
+		self.assertNotIn(DELETED, response.get_data(as_text=True))
+		h.refresh()
+		self.assertFalse(frappe.db.exists("User", DELETED))
+		self.assertEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
+		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Renamed")
+
+		h.run_owner_updates(expected_hash())
+		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
+		record = frappe.db.get_value(DELETION, expected_hash(), ["state", "user"], as_dict=True)
+		self.assertEqual(record.state, "Anonymized")
+		self.assertRegex(record.user, r"^deleted-user-")
+		repeated = self.call(work=False)
+		self.assertEqual(repeated.status_code, 200, repeated.data[:500])
+		self.assertEqual(repeated.json["message"]["user"], record.user)
+
+	def test_a_repeated_request_starts_a_lost_owner_update_again(self):
+		self.assertEqual(self.call(work=False).status_code, 409)
+		for job in h.pending_owner_updates(expected_hash()):
+			job.delete()
+		self.assertEqual(self.call().status_code, 200)
+		h.refresh()
+		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
+
+	def test_a_repeated_request_queues_one_owner_update(self):
+		for _attempt in range(2):
+			self.assertEqual(self.call(work=False).status_code, 409)
+		self.assertEqual(len(h.pending_owner_updates(expected_hash())), 1)
+
+	def test_legacy_inline_rename_and_newer_owner_jobs(self):
+		from frappe.core.doctype.user import user
+
+		with patch.object(frappe, "__version__", "16.62.0"):
+			self.assertFalse(anonymization._inline_owner_update())
+		with patch.object(user, "rewrite_owner_fields"):
+			del user.rewrite_owner_fields
+			for version in ("16.56.0", "16.61.0"):
+				with patch.object(frappe, "__version__", version):
+					self.assertTrue(anonymization._inline_owner_update())
+			with patch.object(frappe, "__version__", "16.68.0"), self.assertRaises(RuntimeError):
+				anonymization._inline_owner_update()
+
+	def test_failed_job_is_not_reported_as_pending(self):
+		from frappe.utils.background_jobs import JobStatus
+
+		self.assertEqual(self.call(work=False).status_code, 409)
+		(job,) = h.pending_owner_updates(expected_hash())
+		job.set_status(JobStatus.FAILED)
+		response = self._send(ANONYMIZE, None)
+		self.assertEqual(response.status_code, 500, response.data[:300])
+		self.assertEqual(response.json.get("exc_type"), "IdentityInternalError")
+		self.assertEqual(self.call().status_code, 200)
+
+	def test_a_failed_owner_update_does_not_end_the_anonymization(self):
+		self.assertEqual(self.call(work=False).status_code, 409)
+		with patch("frappe.core.doctype.user.user.rewrite_owner_fields", side_effect=RuntimeError(DELETED)):
+			with self.assertRaisesRegex(RuntimeError, "^Owner update failed$") as failure:
+				h.run_owner_updates(expected_hash())
+		self.assertTrue(failure.exception.__suppress_context__)
+		h.refresh()
+		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Renamed")
+		self.assertEqual(self.call().status_code, 200)
+
+	def test_reserved_address_can_only_be_reassigned_after_owner_cleanup(self):
+		response = self._send(ANONYMIZE, None)
+		self.assertEqual(response.status_code, 409)
+		self.assertEqual(response.json["exc_type"], "AnonymizationPending")
+		h.refresh()
+		with self.assertRaises(anonymization.IdentityConflict):
+			h.ensure_user(DELETED)
+		frappe.db.rollback()
+		client = h.new_client()
+		h.make_link("reserved-address-other", NAMESAKE)
+		frappe.db.commit()
+		h.login_with_keycloak(client, h.userinfo("reserved-address-other", NAMESAKE))
+		h.refresh()
+		self.assertGreater(h.session_count(NAMESAKE), 0)
+		with self.assertRaises(anonymization.IdentityConflict):
+			frappe.rename_doc("User", NAMESAKE, DELETED.upper(), force=True)
+		frappe.db.rollback()
+		self.assertTrue(frappe.db.exists("User", NAMESAKE))
+		self.assertFalse(frappe.db.exists("User", DELETED))
+		self.assertGreater(h.session_count(NAMESAKE), 0)
+		self.assertEqual(h.logged_user(client), NAMESAKE)
+		frappe.db.delete(LINK, {"subject": "reserved-address-other"})
+		frappe.db.commit()
+		h.run_owner_updates(expected_hash())
+		h.ensure_user(DELETED)
+		row = self._comment(DELETED, "Yeni kisi yazdi")
+		frappe.db.commit()
+		self.assertEqual(self.call().status_code, 200)
+		h.refresh()
+		self.assertEqual(frappe.db.get_value("Comment", row.name, "owner"), DELETED)
+		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
+
+	def test_retry_after_anonymous_user_disappears_never_targets_a_reused_address(self):
+		self.assertEqual(self.call(work=False).status_code, 409)
+		h.refresh()
+		anonymous = anonymization._anonymous_name(expected_hash())
+		frappe.delete_doc("User", anonymous, force=True, ignore_permissions=True)
+		frappe.db.commit()
+		with self.assertRaises(anonymization.IdentityConflict):
+			h.ensure_user(DELETED)
+		frappe.db.rollback()
+		with patch.object(anonymization, "close_sessions") as close:
+			self.assertEqual(self.call().status_code, 200)
+		close.assert_not_called()
+		h.refresh()
+		h.ensure_user(DELETED)
+		frappe.db.set_value("User", DELETED, "first_name", "Yeni")
+		frappe.db.commit()
+		self.assertEqual(self.call().status_code, 200)
+		h.refresh()
+		self.assertEqual(frappe.db.get_value("User", DELETED, ["first_name", "enabled"]), ("Yeni", 1))
+		self.assertFalse(frappe.db.exists("User", anonymous))
+
+	def test_the_anonymous_address_is_accepted_outside_tests(self):
+		# Frappe refuses the reserved `.invalid` domain for users, but not while tests run.
+		with patch.object(frappe, "in_test", False):
+			response = self.call()
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		h.refresh()
+		self.assertFalse(frappe.db.exists("User", DELETED))
 
 	# --- refusals ---------------------------------------------------------------------------------
 

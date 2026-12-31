@@ -179,6 +179,51 @@ class RepeatTest(UnknownDeletionCase):
 
 
 class LimitTest(UnknownDeletionCase):
+    def test_pending_owner_updates_do_not_exhaust_the_retry_budget(self) -> None:
+        tenant = self.stack.tenant
+        finish = tenant._defaults[("POST", fakes.TENANT_ANONYMIZE)]
+        tenant.on("POST", fakes.TENANT_ANONYMIZE, fakes.frappe_error(409, "AnonymizationPending"))
+        self.press_request()
+        for number in range(pipeline.SETTLE_MAX_ATTEMPTS + 1):
+            self.post_event({**OTHER_EVENT, "id": f"e-wait-{number}"})
+        self.assertIn(SUBJECT, self.stack.keycloak.users)
+        self.assertFalse(self.done(self.job_id))
+        self.assertEqual(self.stack.app.store.dead_letters()[0].attempts, 0)
+        tenant.on("POST", fakes.TENANT_ANONYMIZE, finish)
+        self.post_event(OTHER_EVENT)
+        self.assertTrue(self.done(self.job_id))
+        self.assertNotIn(SUBJECT, self.stack.keycloak.users)
+
+    def test_pending_after_worker_failure_still_counts_the_attempt(self) -> None:
+        tenant = self.stack.tenant
+        answers = iter([(500, None), fakes.frappe_error(409, "AnonymizationPending")])
+        tenant.on("POST", fakes.TENANT_ANONYMIZE, lambda req: next(answers))
+        with mock.patch.object(pipeline, "SETTLE_MAX_ATTEMPTS", 1):
+            self.press_request()
+            self.post_event(OTHER_EVENT)
+        self.assertEqual(self.tenant_anonymize_calls(), 2)
+        self.assertEqual(self.stack.app.store.dead_letters()[0].attempts, 1)
+        self.assertFalse(self.done(self.job_id))
+
+    def test_pending_polls_are_spaced_and_do_not_reset_previous_failures(self) -> None:
+        tenant = self.stack.tenant
+        tenant.on("POST", fakes.TENANT_ANONYMIZE, (400, None))
+        self.press_request()
+        self.assertEqual(self.tenant_anonymize_calls(), 1)
+        tenant.on("POST", fakes.TENANT_ANONYMIZE, fakes.frappe_error(409, "AnonymizationPending"))
+        with mock.patch.object(pipeline, "SETTLE_MAX_ATTEMPTS", 2):
+            self.post_event(OTHER_EVENT)
+            self.assertEqual(self.tenant_anonymize_calls(), 2)
+            with mock.patch.object(pipeline, "SETTLE_INTERVAL_SECONDS", 60.0):
+                self.post_event({**OTHER_EVENT, "id": "e-too-soon"})
+                self.assertEqual(self.tenant_anonymize_calls(), 2)
+            tenant.on("POST", fakes.TENANT_ANONYMIZE, (400, None))
+            for number in range(3):
+                self.post_event({**OTHER_EVENT, "id": f"e-stop-{number}"})
+        self.assertEqual(self.tenant_anonymize_calls(), 3)
+        self.assertEqual(self.stack.app.store.dead_letters()[0].attempts, 2)
+        self.assertIn(SUBJECT, self.stack.keycloak.users)
+
     def test_repeats_of_one_job_are_spaced_and_counted(self) -> None:
         self.slow(self.stack.tenant, fakes.TENANT_ANONYMIZE, LATE, times=1)
         self.first_request_times_out()

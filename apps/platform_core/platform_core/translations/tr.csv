@@ -466,6 +466,7 @@ This e-mail belongs to a desk user and cannot be provisioned.,Bu e-posta bir yö
 Field {0} is longer than {1} characters.,{0} alanı {1} karakterden uzun.,platform_core.identity
 Field {0} must be text.,{0} alanı metin olmalıdır.,platform_core.identity
 This account cannot be anonymized.,Bu hesap anonim yapılamaz.,platform_core.identity
+The anonymization is not finished yet. Try again later.,Anonimleştirme henüz bitmedi. Daha sonra yeniden deneyin.,platform_core.identity
 Remove required field {0} from clear_fields.,Zorunlu {0} alanını clear_fields listesinden çıkarın.,platform_core.identity
 Remove required field {0} from the account deletion scope.,Zorunlu {0} alanını hesap silme kapsamından çıkarın.,platform_core.identity
 Repair Version record {0} before account deletion.,Hesap silmeden önce {0} adlı Version kaydını düzeltin.,platform_core.identity
@@ -498,11 +499,12 @@ User,Kullanıcı,PLT Identity Deletion
 Deleted At,Silinme zamanı,PLT Identity Deletion
 Shared Titles,Paylaşılan başlıklar,PLT Identity Deletion
 Disabled,Kapatıldı,PLT Identity Deletion
+Renamed,Ad değişti,PLT Identity Deletion
 Anonymized,Anonim yapıldı,PLT Identity Deletion
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",PLT Identity Deletion
 "HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özeti 64 onaltılık karakterden oluşur. Anahtar site ayarından gelir. Ham çift saklanmaz.",PLT Identity Deletion
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",PLT Identity Deletion
-Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,PLT Identity Deletion
+Renamed means owner updates are pending. Anonymized means the updates are complete.,Ad değişti durumunda kayıt sahipleri güncelleniyor. Anonim yapıldı durumunda güncelleme bitti.,PLT Identity Deletion
+The old address is reserved until owner updates finish. Only the anonymous name remains afterwards.,Sistem kayıt sahiplerini güncelleyene kadar eski adresi ayırır. Sonra yalnız anonim adı tutar.,PLT Identity Deletion
 When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,PLT Identity Deletion
 "HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Sistem, silinen kişinin başka kayıtla paylaştığı başlıkların HMAC-SHA256 özetlerini saklar. Her satırda bir özet bulunur. Sistem başlığın kendisini saklamaz. Diğer kayıt daha sonra silinse de sistem bu başlıkları paylaşılmış sayar (AJA-6071).",PLT Identity Deletion
 Unknown field: {0},Bilinmeyen alan: {0},platform_core.identity

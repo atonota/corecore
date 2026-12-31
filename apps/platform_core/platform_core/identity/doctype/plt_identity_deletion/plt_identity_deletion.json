@@ -25,23 +25,24 @@
    "unique": 1
   },
   {
-   "description": "Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.",
+   "description": "Renamed means owner updates are pending. Anonymized means the updates are complete.",
    "fieldname": "state",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "State",
-   "options": "Disabled\nAnonymized",
+   "options": "Disabled\nRenamed\nAnonymized",
    "read_only": 1,
    "reqd": 1
   },
   {
-   "description": "Current name of the Frappe user. It is the anonymous name after step 2.",
+   "description": "The old address is reserved until owner updates finish. Only the anonymous name remains afterwards.",
    "fieldname": "user",
    "fieldtype": "Data",
    "label": "User",
    "length": 140,
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "When step 1 recorded the deletion.",
@@ -62,7 +63,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-02 15:00:00.000000",
+ "modified": "2026-12-31 05:01:18.425633",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "PLT Identity Deletion",

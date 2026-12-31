@@ -742,7 +742,9 @@ class Store:
             for operation_id, outcome_team, deleted_at, deleted_count in rows
         ]
 
-    def add_dead_letter(self, event: Event, error: str, *, state: str = "failed") -> None:
+    def add_dead_letter(
+        self, event: Event, error: str, *, state: str = "failed", pending_owner_update: bool = False
+    ) -> None:
         """Write the event to the dead-letter queue. Increment attempts if it is already queued."""
         if state not in STATES:
             raise ValueError("invalid dead letter state")
@@ -751,15 +753,22 @@ class Store:
             self._db.execute(
                 """
                 INSERT INTO dead_letters (event_id, event, error, state, attempts, first_failed_at, last_failed_at)
-                VALUES (?, ?, ?, ?, 1, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(event_id) DO UPDATE SET
                     error = excluded.error,
                     state = excluded.state,
-                    attempts = attempts + 1,
+                    attempts = attempts + excluded.attempts,
                     last_failed_at = excluded.last_failed_at
                 """,
-                (event.id, json.dumps(event.to_dict()), error, state, now, now),
+                (event.id, json.dumps(event.to_dict()), error, state, int(not pending_owner_update), now, now),
             )
+            if pending_owner_update:
+                # A confirmed 409 ended this call. Release only this attempt, retaining last_at
+                # for spacing and all earlier failures. Commit together with the queued job.
+                self._db.execute(
+                    "UPDATE job_repeats SET attempts = MAX(attempts - 1, 0), claimed_until = 0 WHERE job_id = ?",
+                    (event.id,),
+                )
 
     def claim_repeat(
         self,
@@ -805,7 +814,7 @@ class Store:
         return "claimed"
 
     def repeatable_jobs(self, *, limit: int, max_attempts: int, min_interval: float) -> list[DeadLetter]:
-        """Queued account jobs that `claim_repeat` would accept now, oldest first, at most `limit`.
+        """Queued account jobs that `claim_repeat` would accept now, least recently tried first, at most `limit`.
 
         The database picks them, so a long queue is never read in full (inceleme 18).
         A finished, claimed or limited job is left out.
@@ -819,7 +828,7 @@ class Store:
             WHERE json_extract(d.event, '$.type') IN ({placeholders})
               AND NOT EXISTS (SELECT 1 FROM processed_events AS p WHERE p.event_id = d.event_id)
               AND (r.job_id IS NULL OR (r.claimed_until <= ? AND r.attempts < ? AND ? - r.last_at >= ?))
-            ORDER BY d.first_failed_at, d.event_id LIMIT ?
+            ORDER BY COALESCE(r.last_at, d.first_failed_at), d.first_failed_at, d.event_id LIMIT ?
             """,  # only question marks are formatted into the text; every value is bound
             (*sorted(JOB_TYPES), now, max_attempts, now, min_interval, limit),
         )

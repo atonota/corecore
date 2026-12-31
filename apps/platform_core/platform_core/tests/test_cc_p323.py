@@ -247,6 +247,7 @@ def _anonymization(site: TrialSite):
 	)
 	exceptions = _module(
 		"platform_core.identity.exceptions",
+		AnonymizationPending=InvalidError,
 		DeletionKeyMissing=InvalidError,
 		IdentityConflict=InvalidError,
 		IdentityDeleted=InvalidError,
@@ -290,12 +291,15 @@ def _privacy_api(site: TrialSite):
 		"platform_core.identity": _module(
 			"platform_core.identity",
 			login_accounts=_module("login_accounts", reject_parameters=reject_parameters),
+			parental_consent=_module("parental_consent"),
 			personal_data=_module("personal_data"),
 		),
 		"platform_core.identity.safe_errors": _module(
 			"platform_core.identity.safe_errors", safe_errors=lambda function: function
 		),
-		"platform_core.shell.http": _module("platform_core.shell.http", require_session=lambda: site.user),
+		"platform_core.shell.http": _module(
+			"platform_core.shell.http", no_store=lambda: None, require_session=lambda: site.user
+		),
 	}
 	return _load("platform_core_api_privacy_cc_p323", PACKAGE / "api" / "privacy.py", stand_ins, frappe)
 

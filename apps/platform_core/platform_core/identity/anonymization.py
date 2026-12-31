@@ -1,6 +1,6 @@
 """Account deletion on the tenant site (PROJE-KAYDI.md O-27, docs/sozlesmeler.md section 7, anonymization rules).
 
-Two steps, both safe to repeat:
+Three steps, all safe to repeat:
 
 1. `disable_step` closes the account: the user is disabled, API keys and stored secrets are deleted,
    the deletion is recorded and committed. Then every session is closed page by page.
@@ -8,6 +8,10 @@ Two steps, both safe to repeat:
    query (frappe/sessions.py:76). Closing them after the commit keeps the record safe.
 2. `anonymize_step` removes the personal data, renames the user to an anonymous name and deletes the
    identity link, so the raw `sub` is gone. No session is left, so no Frappe call commits early.
+3. `finish_step` replaces the old address in `owner` and `modified_by` of every table, then sets the
+   record to “Anonymized”. It can take minutes, so a job runs it. The request waits a short time for it.
+   While it is not finished the caller gets 409 `AnonymizationPending` and asks again. Such a request
+   also starts a lost job again. Until then the record keeps the old address, because the job needs it.
 
 The deletion record keeps only the HMAC-SHA256 digest of `(iss, sub)` (`identity_hash`). Provisioning,
 enabling and e-mail changes check it before altering data. All paths use the same lock order:
@@ -20,6 +24,7 @@ some tables (personal_data_deletion_request.py:317), which could change another 
 
 import hashlib
 import hmac
+import time
 
 import frappe
 from frappe import _
@@ -30,6 +35,7 @@ from frappe.utils.password import delete_all_passwords_for
 
 from platform_core.identity import anonymization_scope, keycloak_session, provisioning
 from platform_core.identity.exceptions import (
+	AnonymizationPending,
 	DeletionKeyMissing,
 	IdentityConflict,
 	IdentityDeleted,
@@ -40,11 +46,17 @@ from platform_core.session_storage import stored_sid_argument
 
 DELETION = "PLT Identity Deletion"
 DISABLED = "Disabled"
+RENAMED = "Renamed"
 ANONYMIZED = "Anonymized"
 ON_LEGAL_HOLD = "On Legal Hold"
 PROTECTED_USERS = ("Administrator", "Guest")
 KEY_SETTING = "kimlik_deletion_hmac_key"
 ANON_DOMAIN = "deleted.invalid"
+FINISH_JOB = "platform_core.identity.anonymization.finish_step"
+FINISH_TIMEOUT_SECONDS = 36000
+# Three pending checks must fit in identity-sync's five-second settlement budget.
+FINISH_WAIT_SECONDS = 0.5
+FINISH_POLL_SECONDS = 0.1
 
 
 def identity_hash(issuer: str, subject: str) -> str:
@@ -117,8 +129,88 @@ def anonymize_user(data: dict) -> dict:
 		return {"anonymized": True, "found": False}
 	if record.state == ANONYMIZED:
 		return _result(record.user)
-	close_sessions(record.user)
-	return _with_retry(anonymize_step, issuer, subject)
+	if record.state == DISABLED:
+		close_sessions(record.user, deletion=record.name)
+		_with_retry(anonymize_step, issuer, subject)
+		frappe.db.commit()
+	if _queue_owner_update(record.name):
+		return _result(_anonymous_name(record.name))
+	frappe.throw(
+		_("The anonymization is not finished yet. Try again later.", context="platform_core.identity"),
+		AnonymizationPending,
+	)
+
+
+def _queue_owner_update(record_name: str) -> bool:
+	from frappe.utils.background_jobs import get_job, is_job_enqueued
+
+	# Serialize the queue check and the enqueue. An already completed request needs no job.
+	state = frappe.db.get_value(DELETION, record_name, "state", for_update=True)
+	if state == ANONYMIZED:
+		return True
+	if state != RENAMED:
+		raise RuntimeError("Unexpected deletion phase")
+	job_id = f"finish-anonymization-{record_name}"
+	job = get_job(job_id)
+	if job and job.is_failed:
+		# Report the failed attempt before another request can restart it.
+		job.delete()
+		raise RuntimeError("Owner update failed")
+	frappe.enqueue(
+		FINISH_JOB,
+		queue="long",
+		timeout=FINISH_TIMEOUT_SECONDS,
+		job_id=job_id,
+		deduplicate=True,
+		record_name=record_name,
+	)
+	frappe.db.commit()
+	if _wait_for_owner_update(record_name):
+		return True
+	if is_job_enqueued(job_id):
+		return False
+	# The job could have committed between our last read and the queue check.
+	frappe.db.commit()
+	if frappe.db.get_value(DELETION, record_name, "state") != ANONYMIZED:
+		raise RuntimeError("Owner update did not finish")
+	return True
+
+
+def _wait_for_owner_update(record_name: str) -> bool:
+	deadline = time.monotonic() + FINISH_WAIT_SECONDS
+	while True:
+		# A new transaction, because the old snapshot does not show what the job commits.
+		frappe.db.commit()
+		if frappe.db.get_value(DELETION, record_name, "state") == ANONYMIZED:
+			return True
+		if time.monotonic() >= deadline:
+			return False
+		time.sleep(FINISH_POLL_SECONDS)
+
+
+def guard_rename_target(doc, method, old, new, merge=False) -> None:
+	"""User.after_rename can close sessions and commit before document hooks run."""
+	target = new.strip().lower()
+	# Wait for any concurrent rename to release this address before reading deletion state.
+	frappe.db.get_value("User", target, "name", for_update=True)
+	_check_reserved_address(target)
+
+
+def guard_reserved_address(doc, method=None, *args, **kwargs) -> None:
+	"""The inserted or renamed User row already holds the target lock."""
+	_check_reserved_address(doc.name)
+
+
+def _check_reserved_address(address: str) -> None:
+	if frappe.flags.in_install or (frappe.flags.in_migrate and not frappe.db.table_exists(DELETION)):
+		return
+	if frappe.db.get_value(
+		DELETION, {"user": address, "state": ("in", [DISABLED, RENAMED])}, "name", for_update=True
+	):
+		frappe.throw(
+			_("This e-mail is already linked to a different identity.", context="platform_core.identity"),
+			IdentityConflict,
+		)
 
 
 def _legal_hold(issuer: str, subject: str) -> dict | None:
@@ -131,9 +223,10 @@ def _legal_hold(issuer: str, subject: str) -> dict | None:
 	user = frappe.db.get_value(provisioning.LINK, {"issuer": issuer, "subject": subject}, "user")
 	if not user and frappe.conf.get(KEY_SETTING):
 		record = frappe.db.get_value(
-			DELETION, identity_hash(issuer, subject), ["state", "user"], as_dict=True
+			DELETION, identity_hash(issuer, subject), ["name", "state", "user"], as_dict=True
 		)
-		user = record.user if record and record.state != ANONYMIZED else None
+		if record and record.state == DISABLED:
+			user = record.user
 	if not user:
 		return None
 	decision = legal_hold.decide_for_person(user)
@@ -227,34 +320,98 @@ def _close_account(user: str) -> None:
 	frappe.cache.hdel("user_doc", user)
 
 
-def close_sessions(user: str) -> None:
+def close_sessions(user: str, *, deletion: str | None = None) -> None:
 	"""Closes every session page by page. Frappe returns at most 100 per query (frappe/sessions.py:76)."""
 	while sids := get_sessions_to_clear(user=user, force=True):
+		# Another request may have finished the rename since the last page. Never close a
+		# replacement user's sessions. Check after reading the page, before touching its IDs.
+		if deletion and frappe.db.get_value(DELETION, deletion, "state", for_update=True) != DISABLED:
+			return
 		for sid in sids:
 			delete_session(user=user, reason="Account deleted", **stored_sid_argument(sid))
 			keycloak_session.forget(sid, stored=True)
 
 
-def anonymize_step(issuer: str, subject: str) -> dict:
+def anonymize_step(issuer: str, subject: str) -> None:
 	"""Step 2. Removes personal data, renames the user and deletes the identity link (raw `sub`)."""
 	link, record = lock_identity(issuer, subject)
 	if not record:
 		frappe.throw(
 			_("No user is linked to this identity.", context="platform_core.identity"), IdentityNotFound
 		)
-	if record.state == ANONYMIZED:
-		return _result(record.user)
+	if record.state in (RENAMED, ANONYMIZED):
+		return  # A second call finished this step while we waited for the lock.
+	if record.state != DISABLED or not link or link.user != record.user:
+		frappe.throw(
+			_("No user is linked to this identity.", context="platform_core.identity"), IdentityNotFound
+		)
 	user = record.user
 	anon = _anonymous_name(record.name)
 	anonymization_scope.anonymize(user, anon, deletion=record.name)
-	if frappe.db.exists("User", user) and user != anon:
-		rename_doc("User", user, anon, force=True, show_alert=False)
+	if frappe.db.exists("User", user):
+		_rename_user(user, anon)
 		# The Frappe rename writes an Edit comment that names the old address.
 		anonymization_scope.scrub_after_rename(user, anon)
-	if link:
-		_forget_link(link.name)
-	frappe.db.set_value(DELETION, record.name, {"state": ANONYMIZED, "user": anon}, update_modified=False)
-	return _result(anon)
+	_forget_link(link.name)
+	# Frappe 16.56 through 16.61 updates both owner fields in User.after_rename itself.
+	if _inline_owner_update():
+		frappe.db.set_value(DELETION, record.name, {"state": ANONYMIZED, "user": anon}, update_modified=False)
+		return
+	# Persist the phase in the same transaction. The anonymous User can later be removed.
+	frappe.db.set_value(DELETION, record.name, "state", RENAMED, update_modified=False)
+
+
+def _inline_owner_update() -> bool:
+	from frappe.core.doctype.user import user
+
+	if hasattr(user, "rewrite_owner_fields"):
+		return False
+	major, minor = frappe.__version__.split(".")[:2]
+	if major == "16" and 56 <= int(minor) < 62:
+		return True
+	raise RuntimeError("Unsupported User.after_rename implementation")
+
+
+def _rename_user(user: str, anon: str) -> None:
+	doc = frappe.get_doc("User", user)
+	# Frappe refuses the reserved `.invalid` domain for users. The anonymous address needs it: nobody can
+	# ever own it. Every other check of the rename stays.
+	validate_domain = getattr(doc, "validate_email_domain", None)
+	if validate_domain:
+		doc.validate_email_domain = lambda email: None if email == anon else validate_domain(email)
+	flags = frappe.flags
+	kept_flag = flags.in_personal_data_deletion
+	# Frappe then neither queues its own owner update nor writes the address to a Contact. `finish_step`
+	# does the owner update, because only our own job can record that it ended.
+	flags.in_personal_data_deletion = True
+	try:
+		rename_doc(doc=doc, new=anon, force=True, show_alert=False)
+	finally:
+		flags.in_personal_data_deletion = kept_flag
+
+
+def finish_step(record_name: str) -> None:
+	"""Prevent the worker error log from capturing an address or a query containing it."""
+	try:
+		_finish_owner_update(record_name)
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.RetryBackgroundJobError):
+		raise frappe.RetryBackgroundJobError("Retry owner update") from None
+	except Exception:
+		raise RuntimeError("Owner update failed") from None
+
+
+def _finish_owner_update(record_name: str) -> None:
+	from frappe.core.doctype.user.user import rewrite_owner_fields
+
+	# The job is queued under the deletion row lock. Never reprocess a completed record.
+	record = frappe.db.get_value(DELETION, record_name, ["state", "user"], as_dict=True)
+	if not record or record.state != RENAMED:
+		return
+	anon = _anonymous_name(record_name)
+	# Rows that a new user of the old address wrote stay theirs (`rewrite_owner_fields`).
+	rewrite_owner_fields(record.user, anon, commit=True)
+	frappe.db.set_value(DELETION, record_name, {"state": ANONYMIZED, "user": anon}, update_modified=False)
+	frappe.db.commit()
 
 
 def _forget_link(name: str) -> None:
