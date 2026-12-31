@@ -531,8 +531,10 @@ class WithdrawalTableTest(ReactivationAccessTests, unittest.TestCase):
 			for node in hooks.body
 			if isinstance(node, ast.Assign) and node.targets[0].id == "override_whitelisted_methods"
 		)
-		handler = overrides.get("press.api.account.reactivate_account")
-		self.assertEqual(handler, "press_tr.press_identity.organization_closure.reactivate_account")
+		reactivation_method = overrides.get("press.api.account.reactivate_account")
+		self.assertEqual(
+			reactivation_method, "press_tr.press_identity.organization_closure.reactivate_account"
+		)
 		with patch.object(self.framework, "get_doc", get_locked_team):
 			try:
 				self.assertEqual(self.closure.reactivate_account(), "team-a")

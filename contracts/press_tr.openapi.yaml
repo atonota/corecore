@@ -133,6 +133,40 @@ paths:
           description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
+  /api/method/press_tr.press_identity.organization_closure.reactivate_account:
+    post:
+      operationId: reactivatePressAccount
+      x-frappe-original: [press.api.account.reactivate_account]
+      summary: Reactivate the signed-in owner's disabled Press account.
+      description: |
+        Press selects the caller's only top-level account from the session.
+        During a pending closure the owner can withdraw before the deadline.
+        Sites suspended for independent reasons stay suspended.
+        Accounts without a pending closure follow the normal Press reactivation flow.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Press reactivated the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Name of the reactivated team.
+        "403":
+          description: The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.
+        "417":
+          description: Press rejected the account change during validation.
   /api/method/press_tr.api.auth.get_login_url:
     post:
       x-frappe-original: [account.sign_in]
