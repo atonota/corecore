@@ -24,6 +24,7 @@ import frappe
 from platform_core.api import model as model_http
 from platform_core.model_gateway import (
 	adapters,
+	api,
 	gateway,
 	ledger,
 	plan_quota,
@@ -744,6 +745,51 @@ class ResponsesFormatTests(unittest.TestCase):
 			with self.subTest(code=code), self.assertRaises(Denied) as failure:
 				responses_format.read_request(body)
 			self.assertEqual(failure.exception.code, code)
+
+
+class ResponsesUsageTests(unittest.TestCase):
+	def test_fresh_usage_respects_the_quota_even_when_an_answer_is_cached(self):
+		with (
+			FlowResponsesSite(monthly_tokens=10) as site,
+			patch.object(gateway.response_cache, "Slot") as cache_slot,
+		):
+			frappe.local.session = frappe._dict(user=FLOW_USER)
+			frappe.local.flags = frappe._dict()
+			cache_slot.return_value.read.return_value = {"text": "Cached answer"}
+			with self.assertRaises(Denied) as failure:
+				api.complete_responses(ROUTE, {"input": "How many fixture moons?"}, require_new_usage=True)
+			self.assertEqual((failure.exception.status, failure.exception.code), (429, "quota_exceeded"))
+			self.assertEqual(FakeProvider.sent, [])
+			self.assertEqual(site.ledger.rows, {})
+			self.assertEqual(site.quota.remaining, 10)
+
+	def test_request_body_cannot_set_the_usage_policy(self):
+		with self.assertRaises(Denied) as failure:
+			api.complete_responses(ROUTE, {"input": "How many fixture moons?", "require_new_usage": True})
+		self.assertEqual((failure.exception.status, failure.exception.code), (400, "invalid_request"))
+
+	def test_fresh_usage_bypasses_cached_answer_and_charges_the_quota(self):
+		body = {"input": "How many fixture moons?", "max_output_tokens": 32}
+		with (
+			FlowResponsesSite(monthly_tokens=100_000) as site,
+			patch.object(gateway.response_cache, "Slot") as cache_slot,
+		):
+			frappe.local.session = frappe._dict(user=FLOW_USER)
+			frappe.local.flags = frappe._dict()
+			cache_slot.return_value.read.return_value = {"text": "Cached answer"}
+			cached = api.complete_responses(ROUTE, body)
+			self.assertEqual(cached["output_text"], "Cached answer")
+			self.assertEqual(site.ledger.rows, {})
+			self.assertEqual(site.quota.remaining, 100_000)
+
+			fresh = api.complete_responses(ROUTE, body, require_new_usage=True)
+			self.assertEqual(fresh["output_text"], "Fixture moons: three.")
+			cache_slot.assert_called_once()
+			cache_slot.return_value.write.assert_not_called()
+			[recorded] = site.ledger.rows.values()
+			self.assertEqual((recorded["user"], recorded["result"]), (FLOW_USER, "success"))
+			self.assertGreater(recorded["tokens"], 0)
+			self.assertEqual(site.quota.remaining, 100_000 - recorded["tokens"])
 
 
 class AskAlyfBridgeTruncatedAnswerTests(unittest.TestCase):

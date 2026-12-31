@@ -366,13 +366,22 @@ class RecordChangeIsRefused(AskAlyfTrialTestCase):
 		fake_gateway_api = types.ModuleType("platform_core.model_gateway.api")
 		fake_gateway_api.ALLOWED_READ_TOOLS = bridge.ALLOWED_READ_TOOLS
 		fake_gateway_api.recorded_calls_since = site.log.names_since
-		fake_gateway_api.complete_responses = lambda route, body, *, read_only=True, allowed_tools=None: (
-			bridge.ResponsesTranslator(
+		cached_answer = None
+
+		def complete_responses(route, body, *, read_only=True, allowed_tools=None, require_new_usage=False):
+			nonlocal cached_answer
+			if not require_new_usage and cached_answer is not None:
+				return copy.deepcopy(cached_answer)
+			answer = bridge.ResponsesTranslator(
 				site.gateway,
 				read_only=read_only,
 				allowed_tools=allowed_tools,
 			).complete(route, body)
-		)
+			if not require_new_usage:
+				cached_answer = copy.deepcopy(answer)
+			return answer
+
+		fake_gateway_api.complete_responses = complete_responses
 		with (
 			patch.object(frappe_module, "conf", {trial_module.TRIAL_CONFIG_KEY: dict(TRIAL_SETTINGS)}, create=True),
 			patch.object(frappe_module, "local", SimpleNamespace(site=TRIAL_SITE), create=True),
@@ -397,8 +406,10 @@ class RecordChangeIsRefused(AskAlyfTrialTestCase):
 			self.assertEqual((refused.exception.status, refused.exception.code), (403, "read_only_mode"))
 			self.assertEqual(site.gateway.calls, [])
 
-			answer = trial_module.complete(responses_body(tools=[function_tool("get_list")]))
-			self.assertEqual(answer["metadata"]["gateway_log"], ["usage-1"])
+			for expected_log in ("usage-1", "usage-2"):
+				answer = trial_module.complete(responses_body(tools=[function_tool("get_list")]))
+				self.assertEqual(answer["metadata"]["gateway_log"], [expected_log])
+			self.assertNotIn(self.specialist, site.switches.overrides)
 
 
 class ModelCallIsRecorded(AskAlyfTrialTestCase):
