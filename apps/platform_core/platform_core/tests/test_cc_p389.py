@@ -56,6 +56,7 @@ class TrialSite:
 		frappe.get_meta = lambda doctype: types.SimpleNamespace(has_field=lambda field: hasattr(self.settings, field))
 		frappe.get_single = lambda doctype: self.settings
 		frappe.get_all = self.get_all
+		frappe._ = lambda message, context=None: message
 		frappe.log_error = lambda *args, **kwargs: None
 		frappe.db = types.SimpleNamespace(
 			get_default=self.defaults.get,

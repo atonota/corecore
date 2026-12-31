@@ -8,6 +8,7 @@ This module fills that setting once per site. It copies no CRM code.
 """
 
 import frappe
+from frappe import _
 
 SETTINGS = "ERPNext CRM Settings"
 # Site default that records the one-time setup, so a later opt-out of the site stays.
@@ -73,4 +74,4 @@ def setup_deal_closure() -> None:
 	try:
 		configure_deal_closure()
 	except Exception:
-		frappe.log_error(title="CC-P389: could not turn on CRM Deal closure")
+		frappe.log_error(title=_("CRM Deal closure could not be turned on"))
