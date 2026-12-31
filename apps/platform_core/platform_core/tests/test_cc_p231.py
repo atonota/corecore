@@ -2512,7 +2512,7 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 			rows = {(row[0], row[2]) for row in csv.reader(handle) if len(row) == 3 and row[1]}
 
 		self.assertIn((SUPPORT_SESSION_ROLE, ""), rows)
-		impersonation_src = (PACKAGE / "identity" / "impersonation.py").read_text(encoding="utf-8")
+		impersonation_src = "".join(p.read_text("utf-8") for p in PACKAGE.glob("identity/impersonation*.py"))
 		deny_messages = set(re.findall(r'\.deny\(\s*"([^"]+)"\s*\)', impersonation_src))
 		direct_messages = set(
 			re.findall(
