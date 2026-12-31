@@ -442,16 +442,13 @@ def naming_findings(root: Path) -> list[Finding] | None:
         for record in records:
             path, line, rule, message = (record[key] for key in ("path", "line", "rule", "message"))
             if (
-                not isinstance(path, str)
-                or not path
+                not isinstance(path, str) or not path
                 or Path(path).is_absolute()
                 or ".." in Path(path).parts
                 or type(line) is not int
                 or line < 1
-                or not isinstance(rule, str)
-                or not rule
-                or not isinstance(message, str)
-                or not message.strip()
+                or not isinstance(rule, str) or not rule
+                or not isinstance(message, str) or not message.strip()
             ):
                 raise ValueError("Naming checker returned an invalid finding.")
             findings.append(Finding(path, line, f"naming.{rule}", message))
