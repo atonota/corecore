@@ -11,6 +11,7 @@ from platform_core.access import (
 	link_search,
 	panel_reports,
 	reports,
+	tenant_customizations,
 	term_overrides,
 	workspace_layout,
 )
@@ -128,3 +129,18 @@ def remove_term_override(source_text: object, language: object = None, context: 
 def resumable_upload_service() -> files.ResumableUploadService:
 	"""Return a `ResumableUploadService` wired to the active Frappe site adapters (CC-195)."""
 	return files.default_resumable_upload_service()
+
+
+def export_tenant_customizations(doctype: str | None = None) -> dict:
+	"""Export the tenant's own Custom Fields and unlocked Property Setters (G-153)."""
+	return tenant_customizations.export_customizations(doctype)
+
+
+def import_tenant_customizations(export_file: object) -> dict:
+	"""Import a tenant customization export through the G-97 and G-153 guards."""
+	return tenant_customizations.import_customizations(export_file)
+
+
+def check_customization_upgrade() -> dict:
+	"""Inspect whether incoming application upgrades preserve this site's customizations (CC-P719)."""
+	return tenant_customizations.check_upgrade_compatibility()

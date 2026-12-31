@@ -16,7 +16,15 @@ from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTo
 LEEWAY = 30
 IDENTITY_ENDPOINTS = frozenset(
 	helpers.IDENTITY_API_PREFIX + name
-	for name in ("provision", "set_enabled", "change_email", "anonymize_user", "list_identities")
+	for name in (
+		"provision",
+		"set_enabled",
+		"change_email",
+		"anonymize_user",
+		"list_identities",
+		# CC-P762: identity-sync closes a company and withdraws the closure with its service token.
+		"set_company_status",
+	)
 )
 # Service endpoints of other modules that identity-sync calls with its service token (docs/sozlesmeler.md
 # section 7). They are checked before the mobile path rule, so a service token is never read as a phone token.

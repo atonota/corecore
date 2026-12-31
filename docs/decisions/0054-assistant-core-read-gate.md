@@ -1,4 +1,4 @@
-# Karar notu 0051: Frappe Assistant Core yalnız okuyan dış kapı olarak
+# Karar notu 0054: Frappe Assistant Core yalnız okuyan dış kapı olarak
 
 Karar tarihi 29 Aralık 2026 Salı günüdür. Bu not CC-P400 işi içindir.
 Proje sahibi uygulamanın eklenmesini 28 Aralık 2026 Pazartesi günü onayladı.

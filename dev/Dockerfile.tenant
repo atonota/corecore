@@ -31,6 +31,8 @@ ARG TELEPHONY_COMMIT=ce3eed5283b4145c4d9fd9e79f3fc24aff0a5896
 # Raven v3.3.0 (CC-P439, docs/decisions/0049-raven-trial.md): requires Frappe >=15.111.0,<=17.0.0-dev.
 ARG RAVEN_TAG=v3.3.0
 ARG RAVEN_COMMIT=a3ff80b9421f537352d93373dc04c3056ef73871
+# Frappe Suite (CC-P399, docs/decisions/0053-suite-trial.md): requires Frappe >=16.62.0,<18.0.0.
+ARG SUITE_COMMIT=66a0209221d1eaee26042cdaadda8d26ff3a6f1a
 RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpdesk.git apps/helpdesk \
     && test "$(git -C apps/helpdesk rev-parse HEAD)" = "$HELPDESK_COMMIT" \
     && git init -q apps/telephony \
@@ -40,22 +42,28 @@ RUN git clone --depth 1 --branch "$HELPDESK_TAG" https://github.com/frappe/helpd
     && (cd apps/helpdesk && yarn install --frozen-lockfile) \
     && git clone --depth 1 --branch "$RAVEN_TAG" https://github.com/frappe/raven.git apps/raven \
     && test "$(git -C apps/raven rev-parse HEAD)" = "$RAVEN_COMMIT" \
-    && (cd apps/raven && yarn install --frozen-lockfile)
+    && (cd apps/raven && yarn install --frozen-lockfile) \
+    && git init -q apps/suite \
+    && git -C apps/suite fetch -q --depth 1 https://github.com/frappe/suite.git "$SUITE_COMMIT" \
+    && git -C apps/suite checkout -q FETCH_HEAD \
+    && test "$(git -C apps/suite rev-parse HEAD)" = "$SUITE_COMMIT"
 # blurhash-python, a Raven dependency, has no Python 3.14 wheel. Its source needs a C compiler.
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && apt-get install -y --no-install-recommends ffmpeg gcc libc6-dev \
+    && corepack enable pnpm \
     && rm -rf /var/lib/apt/lists/*
 USER frappe
 COPY deploy/images/tenant-requirements.lock.txt deploy/images/tenant-trial-requirements.lock.txt /tmp/
 # The Helpdesk page reads socketio_port from common_site_config.json at build time.
-RUN uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
+RUN (cd apps/suite && pnpm install --frozen-lockfile) \
+    && uv pip install --python env/bin/python --no-deps --require-hashes -r /tmp/tenant-requirements.lock.txt -r /tmp/tenant-trial-requirements.lock.txt \
     && uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
-    && uv pip install --python env/bin/python --no-deps -e apps/platform_core -e apps/wiki \
+    && uv pip install --python env/bin/python --no-deps -e apps/platform_core -e apps/wiki -e apps/suite \
     && uv pip install --python env/bin/python --no-deps -e apps/telephony -e apps/helpdesk -e apps/raven \
     && uv pip install --python env/bin/python --no-deps /workspace/libs/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
-    && printf '\ntr_localization\nplatform_core\nwiki\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
+    && printf '\ntr_localization\nplatform_core\nwiki\nsuite\ntelephony\nhelpdesk\nraven\n' >> sites/apps.txt \
     && bench set-config -gp socketio_port 9000 \
-    && bench build --apps platform_core,tr_localization,wiki,telephony,helpdesk,raven
+    && bench build --apps platform_core,tr_localization,wiki,suite,telephony,helpdesk,raven

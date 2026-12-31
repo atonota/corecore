@@ -7,7 +7,8 @@ least six calendar months after closure, so old records never get an earlier dat
 """
 
 from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
@@ -20,13 +21,30 @@ DEFAULT_BACKUP_ERASURE_DAYS = 180
 
 
 def period_days(field: str) -> int:
-	"""A positive period from Press Settings. An empty value uses the field default."""
+	"""A positive period from Press Settings. Only an empty value uses the field default, so 0 fails."""
 	days = frappe.db.get_single_value("Press Settings", field)
-	if not days:
+	if days is None or days == "":
 		days = frappe.get_meta("Press Settings").get_field(field).default
-	if int(days) <= 0:
+	try:
+		days = int(days)
+	except (TypeError, ValueError):
+		days = 0
+	if days <= 0:
 		frappe.throw(_("Set a positive closure period.", context="press_tr"))
-	return int(days)
+	return days
+
+
+def withdrawal_end(closed_at: datetime) -> datetime:
+	"""CC-P762: the single end of the withdrawal period. Press uses it and sends it to the site."""
+	return closed_at + timedelta(days=period_days(WITHDRAWAL_DAYS))
+
+
+def withdrawal_end_utc(closed_at: datetime) -> str:
+	"""The end in UTC with its zone. Press and the company site may keep different system times."""
+	from frappe.utils import get_system_timezone
+
+	end = withdrawal_end(closed_at).replace(tzinfo=ZoneInfo(get_system_timezone()))
+	return end.astimezone(UTC).isoformat()
 
 
 def deletion_date(closed_at: datetime) -> date:
