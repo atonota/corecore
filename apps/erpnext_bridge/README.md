@@ -52,3 +52,12 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 - `get_party_account_summary`: Müşteri veya tedarikçi cari hesap özetini ERPNext yerleşik `Accounts Receivable Summary` ve `Accounts Payable Summary` raporlarından ayrı hesap yapmadan okur; para birimini ve dönemi yanıta yazar.
 - `list_invoices`: Şirket, cari ve belge yetkisini denetleyerek onaylı satış ve alış faturası özetlerini okur.
 - `list_payments`: Şirket, cari ve ödeme kaydı yetkisini denetleyerek onaylı ödeme kayıtlarını ve eşleşen faturaları okur.
+
+## CRM fırsatının kazanılması (CC-P389)
+
+Frappe CRM 16.11, fırsattan açılan teklif siparişe çevrilip kesinleşince fırsatı kazanılmış yapar.
+Bu kural `crm.integrations.erpnext.deal_outcomes` modülündedir. Kural "ERPNext CRM Settings" içinde `close_deals_from_erpnext` açılınca çalışır.
+Köprü bu ayarı kurulumda ve güncellemede siteye bir kez yazar. İlk Won ve Lost aşamasını seçer. Kayıp nedeni olarak `Other` seçilir.
+Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse ya da ERPNext başka sitedeyse köprü ayara dokunmaz.
+Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
+Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.
