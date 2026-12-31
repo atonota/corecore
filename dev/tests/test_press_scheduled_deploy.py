@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Check the local policy and the scheduling behavior of an optional Press checkout."""
 
-import csv
 import os
 import sys
 import unittest
@@ -13,6 +12,9 @@ from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/press_tr"
+sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
+
 sys.path.insert(0, str(APP))
 
 
@@ -84,8 +86,7 @@ class SchedulePolicyTest(unittest.TestCase):
 		for group in rows:
 			with self.assertRaises(ValueError):
 				self.validate(group, translate=translate)
-		with (APP / "press_tr/translations/tr.csv").open(encoding="utf-8", newline="") as source:
-			known = {(line[0], line[2]) for line in csv.reader(source) if len(line) == 3}
+		known = {(line[0], line[2]) for line in translation_catalog.read_rows(APP / "press_tr/locale/tr.po")}
 		self.assertEqual(len(messages), 3)
 		for message in messages:
 			with self.subTest(message=message[0]):

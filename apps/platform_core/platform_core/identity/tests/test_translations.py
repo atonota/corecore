@@ -2,14 +2,13 @@
 
 Expected behaviour (D-1):
 - every user-visible message of the module is English in code and is translated with a context,
-- the Turkish text is in `translations/tr.csv` with the same context (Frappe 16 CSV: source, text, context),
+- the Turkish text is in `locale/tr.po` with the same context (msgid, msgstr, msgctxt),
 - no row of this module is context-free, so Frappe's own translations are never overridden,
 - DocType labels and descriptions use the DocType name as context, as the desk does
   (frappe/public/js/frappe/form/controls/base_input.js:188 and :232).
 """
 
 import ast
-import csv
 import os
 import re
 from pathlib import Path
@@ -17,6 +16,7 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from platform_core import translation_catalog
 from platform_core.tests.translation_context import context_of
 
 CONTEXT = "platform_core.identity"
@@ -96,8 +96,7 @@ def _template_calls():
 
 
 def _rows():
-	with open(os.path.join(APP, "translations", "tr.csv"), encoding="utf-8", newline="") as handle:
-		return [row for row in csv.reader(handle) if row]
+	return translation_catalog.read_rows(translation_catalog.catalog_path(Path(APP), "tr"))
 
 
 class TestTranslations(IntegrationTestCase):

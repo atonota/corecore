@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""CC-P298: a tr.csv catalog moves to XLIFF 2.1 and back through dev/translation_xliff.py.
+"""CC-P298: a tr.po catalog moves to XLIFF 2.1 and back through dev/translation_xliff.py.
 
 The tests call the command line entry point, the way a translator or a maintainer runs the tool.
 """
 
 import contextlib
-import csv
 import importlib.util
 import io
 import json
@@ -18,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "dev/translation_xliff.py"
 CATALOGS = sorted(
     path
-    for path in ROOT.glob("**/translations/tr.csv")
+    for path in ROOT.glob("**/locale/tr.po")
     if ".git" not in path.parts and "node_modules" not in path.parts
 )
 SLR = "urn:oasis:names:tc:xliff:sizerestriction:2.0"
@@ -26,6 +25,7 @@ SPEC = importlib.util.spec_from_file_location("translation_xliff", TOOL)
 XLIFF = importlib.util.module_from_spec(SPEC)
 sys.modules.setdefault(SPEC.name, XLIFF)
 SPEC.loader.exec_module(XLIFF)
+translation_catalog = XLIFF.translation_catalog
 
 
 class Outcome:
@@ -46,8 +46,7 @@ def units(xliff):
 
 
 def read_rows(path):
-    with path.open(encoding="utf-8", newline="") as handle:
-        return [(row + [""])[:3] for row in csv.reader(handle) if row]
+    return translation_catalog.read_rows(path)
 
 
 class TestCcP298(unittest.TestCase):
@@ -57,12 +56,11 @@ class TestCcP298(unittest.TestCase):
         self.work = Path(self.directory.name)
 
     def write_catalog(self, rows, entries=None):
-        catalog = self.work / "translations" / "tr.csv"
-        catalog.parent.mkdir(exist_ok=True)
-        with catalog.open("w", encoding="utf-8", newline="") as handle:
-            csv.writer(handle, lineterminator="\n").writerows(rows)
+        catalog = self.work / "locale" / "tr.po"
+        translation_catalog.write_rows(catalog, rows, "tr")
         if entries is not None:
-            catalog.with_name("tr.notes.json").write_text(
+            XLIFF.sidecar_path(catalog).parent.mkdir(exist_ok=True)
+            XLIFF.sidecar_path(catalog).write_text(
                 json.dumps({"version": 1, "entries": entries}), encoding="utf-8"
             )
         return catalog
@@ -75,9 +73,10 @@ class TestCcP298(unittest.TestCase):
                 copy = self.work / catalog.relative_to(ROOT)
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 copy.write_bytes(catalog.read_bytes())
-                sidecar = catalog.with_name("tr.notes.json")
+                sidecar = XLIFF.sidecar_path(catalog)
                 if sidecar.exists():
-                    copy.with_name("tr.notes.json").write_bytes(sidecar.read_bytes())
+                    XLIFF.sidecar_path(copy).parent.mkdir(parents=True, exist_ok=True)
+                    XLIFF.sidecar_path(copy).write_bytes(sidecar.read_bytes())
                 xliff = copy.with_suffix(".xlf")
 
                 exported = run_tool("export", copy, xliff)
@@ -178,7 +177,7 @@ class TestCcP298(unittest.TestCase):
         self.assertIn("DOCTYPE", outcome.stderr)
 
     def test_side_files_in_repository_are_valid(self):
-        sidecars = [catalog for catalog in CATALOGS if catalog.with_name("tr.notes.json").exists()]
+        sidecars = [catalog for catalog in CATALOGS if XLIFF.sidecar_path(catalog).exists()]
         self.assertTrue(sidecars)
         for catalog in sidecars:
             with self.subTest(catalog=catalog.relative_to(ROOT).as_posix()):

@@ -192,7 +192,7 @@ class TestDoctypeMenuNames(unittest.TestCase):
 
     def test_framework_menu_names_have_one_turkish_row(self):
         names = json.loads(FRAMEWORK_NAMES.read_text(encoding="utf-8"))["names"]
-        rows = Counter(csv_names("platform_core"))
+        rows = Counter(csv_names("platform_core") + po_names("platform_core"))
         self.assertTrue(names)
         self.assertEqual({name: rows[name] for name in names}, dict.fromkeys(names, 1))
 

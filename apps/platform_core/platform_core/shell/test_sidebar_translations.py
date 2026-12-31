@@ -1,13 +1,12 @@
 """G-73: the Integrations menu names the Connected App link correctly in Turkish.
 
 Frappe's own Turkish file (`frappe/locale/tr.po`) has a typo for "Connected App".
-The fix lives in this app's `translations/tr.csv`, never in Frappe's file.
+The fix lives in this app's `locale/tr.po`, never in Frappe's file.
 The panel reads menu labels from the shell bootstrap, so the test reads them there too.
 """
 
 # The expected Turkish text below is test data. Ruff reads the Turkish dotless i as a typo.
 # ruff: noqa: RUF001
-import csv
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,10 +15,11 @@ from frappe.tests import IntegrationTestCase
 from frappe.translate import clear_cache, get_translations_from_apps
 
 import platform_core
+from platform_core import translation_catalog
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import bump_permission_version
 
-CSV_PATH = Path(platform_core.__file__).parent / "translations" / "tr.csv"
+CATALOG_PATH = Path(platform_core.__file__).parent / "locale" / "tr.po"
 SOURCE = "Connected App"
 EXPECTED = "Bağlı Uygulamalar"
 TYPO = "Bağlı Uyulamalar"
@@ -45,8 +45,7 @@ class TestSidebarTranslations(IntegrationTestCase):
 		self.addCleanup(clear_cache)
 
 	def test_app_translation_file_carries_the_fix(self):
-		with CSV_PATH.open(encoding="utf-8", newline="") as handle:
-			rows = [row for row in csv.reader(handle) if row and row[0] == SOURCE]
+		rows = [row for row in translation_catalog.read_rows(CATALOG_PATH) if row[0] == SOURCE]
 		self.assertEqual(len(rows), 1, rows)
 		_source, translation, *context = rows[0]
 		self.assertEqual(translation, EXPECTED)

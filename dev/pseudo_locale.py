@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Build the `en-XA` pseudo-locale catalog for server messages (CC-P309).
 
-The source texts come from the first column of the app translation catalogs.
+The source texts come from the msgid of the app PO catalogs (`locale/<language>.po`, CC-P425).
 Each text is turned into a pseudo text:
 
 * letters get accents, so a text that skips the catalog stays plain;
@@ -33,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS = ROOT / "apps"
+sys.path.insert(0, str(APPS / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
+
 LANGUAGE = "en-XA"
 START_MARK = "⟦"
 END_MARK = "⟧"
@@ -91,7 +94,7 @@ def source_catalogs(apps: Path = APPS) -> list[Path]:
     """Return the product translation catalogs that hold the source texts."""
     return sorted(
         path
-        for path in apps.rglob("translations/*.csv")
+        for path in apps.rglob(f"{translation_catalog.CATALOG_FOLDER}/*.po")
         if not SKIPPED_PARTS.intersection(path.relative_to(apps).parts)
     )
 
@@ -100,12 +103,9 @@ def source_messages(catalogs: Iterable[Path]) -> list[tuple[str, str]]:
     """Return each distinct (source text, context) pair of the catalogs."""
     seen: dict[tuple[str, str], None] = {}
     for path in catalogs:
-        with path.open(encoding="utf-8", newline="") as handle:
-            for row in csv.reader(handle):
-                if not row or not row[0].strip():
-                    continue
-                context = row[2] if len(row) > 2 else ""
-                seen.setdefault((row[0], context), None)
+        for source, _translation, context in translation_catalog.read_rows(path):
+            if source.strip():
+                seen.setdefault((source, context), None)
     return list(seen)
 
 
@@ -231,7 +231,8 @@ def product_pseudo_rows(apps: Path = APPS) -> list[str]:
         if SKIPPED_PARTS.intersection(path.relative_to(apps).parts) or not path.is_file():
             continue
         relative = path.relative_to(apps).as_posix()
-        if path.suffix in {".csv", ".po", ".json", ".mo"} and LANGUAGE.lower() in path.stem.lower():
+        stem = path.stem.lower().replace("_", "-")
+        if path.suffix in {".csv", ".po", ".json", ".mo"} and LANGUAGE.lower() in stem:
             found.append(f"{relative}: {LANGUAGE} catalog file")
             continue
         if path.suffix not in {".csv", ".po"}:

@@ -263,7 +263,7 @@ class ConductorAcceptanceTests(unittest.TestCase):
 			self.assertEqual(reply["language"], "tr")
 			self.assertEqual(site.fakes.calls, [STOCK])
 			self.assertTrue(reply["answer"].startswith("Answer (tr): stock=12 in stock"))
-			# The note comes from the Turkish catalog `translations/tr.csv`, not from the English source.
+			# The note comes from the Turkish catalog `locale/tr.po`, not from the English source.
 			english_note = "Task {0} could not be completed because specialist {1} is not available."
 			turkish_note = site.turkish_catalog[(english_note, "platform_core.ai")]
 			self.assertNotEqual(turkish_note, english_note)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CC-P418: SDK error messages are written in en-GB and translated through `tr.csv`.
+"""CC-P418: SDK error messages are written in en-GB and translated through `tr.po`.
 
 Expected behaviour comes from task CC-P418 (GILT 4):
 
@@ -10,8 +10,8 @@ Expected behaviour comes from task CC-P418 (GILT 4):
 
 The tests call the published SDK entry points (`preview`, `extract_field`, `Registry.register`)
 and Frappe 16's own `frappe._`. Only the site cache is a stand-in: the translation catalogue is
-read from the real `platform_core/translations/tr.csv` with Frappe's own CSV reader
-(`frappe.translate.get_translation_dict_from_file`). Both users belong to the fictional site
+read from the real `platform_core/locale/tr.po` with Babel's PO reader, which Frappe uses to
+compile it, and keyed as `frappe.gettext.translate.get_translations_from_mo` keys it. Both users belong to the fictional site
 `cc-p418.localhost`.
 """
 
@@ -27,14 +27,14 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
-from frappe.translate import get_translation_dict_from_file
+from babel.messages.pofile import read_po
 
 import platform_core.sdk as sdk
 
 SDK_DIR = Path(sdk.__file__).resolve().parent
 APP_DIR = SDK_DIR.parent
 REPO_ROOT = APP_DIR.parents[2]
-TR_CSV = APP_DIR / "translations" / "tr.csv"
+TR_PO = APP_DIR / "locale" / "tr.po"
 SITE = "cc-p418.localhost"
 SDK_CONTEXT = "platform_core.sdk"
 
@@ -56,7 +56,9 @@ TODAY_IN_TURKISH = {
 def _catalogue(language):
 	if language != "tr":
 		return {}
-	return get_translation_dict_from_file(str(TR_CSV), "tr", "platform_core")
+	with TR_PO.open("rb") as handle:
+		catalog = read_po(handle)
+	return {f"{m.id}:{m.context}" if m.context else m.id: m.string for m in catalog if m.id and m.string}
 
 
 @contextmanager

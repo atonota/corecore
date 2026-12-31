@@ -4,7 +4,6 @@ Run: python3 -B -m unittest discover -s apps/platform_core/platform_core/identit
 -p test_support_session.py
 """
 
-import csv
 import importlib.util
 import io
 import json
@@ -17,7 +16,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
 MODULE = Path(__file__).resolve().parents[1] / "support_session.py"
-TURKISH_CATALOG = Path(__file__).resolve().parents[2] / "translations" / "tr.csv"
+TURKISH_CATALOG = Path(__file__).resolve().parents[2] / "locale" / "tr.po"
 SITE = "tenant.example.test"
 SUPPORT_USER = "support-session@platform.invalid"
 SESSION_KEY = "k" * 43
@@ -594,8 +593,9 @@ class SupportSessionTranslationTest(unittest.TestCase):
 		source = MODULE.read_text(encoding="utf-8")
 		messages = set(re.findall(r'_\(\s*"([^"]+)",\s*context="([^"]+)"', source))
 		self.assertTrue(messages)
-		with TURKISH_CATALOG.open(encoding="utf-8", newline="") as catalog:
-			rows = {(row[0], row[2]) for row in csv.reader(catalog) if len(row) == 3 and row[1]}
+		from platform_core import translation_catalog
+
+		rows = {(row[0], row[2]) for row in translation_catalog.read_rows(TURKISH_CATALOG) if row[1]}
 		self.assertEqual(messages - rows, set())
 
 

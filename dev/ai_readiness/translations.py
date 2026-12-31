@@ -1,8 +1,16 @@
-"""Validate application CSV translations against optional Frappe source catalogs."""
+"""Validate application translation catalogs against optional Frappe source catalogs.
+
+An app catalog is `locale/<language>.po` (CC-P425) or the older `translations/<language>.csv`.
+"""
 
 import ast
 import csv
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 # Contextless rows that may differ from Frappe core, keyed by (CSV language, source).
 # Each value pairs the faulty core text with its approved application translation.
@@ -16,8 +24,19 @@ CORE_CORRECTIONS = {
 
 class TranslationCSVError(ValueError):
     def __init__(self, line):
-        super().__init__("Invalid CSV record.")
+        super().__init__("Invalid translation record.")
         self.line = line
+
+
+def catalog_rows(path):
+    """(line, [source, translation, context]) of an app PO or CSV catalog."""
+    if path.suffix != ".po":
+        return csv_rows(path)
+    try:
+        return translation_catalog.numbered_rows(path.read_text(encoding="utf-8-sig"), path)
+    except ValueError as error:
+        line = re.search(r":(\d+): ", str(error))
+        raise TranslationCSVError(int(line.group(1)) if line else 1) from error
 
 
 def csv_rows(path):
@@ -111,7 +130,7 @@ def check_csv(path, core, emit):
     keys = {}
     conflict = False
     try:
-        for line, row in csv_rows(path):
+        for line, row in catalog_rows(path):
             if len(row) != 3:
                 emit(path, line, "translation-columns", f"Expected 3 translation columns. Found {len(row)}.")
                 continue
@@ -140,9 +159,9 @@ def check_csv(path, core, emit):
                 )
                 conflict = True
     except TranslationCSVError as error:
-        emit(path, error.line, "translation-columns", "Invalid translation CSV record.")
+        emit(path, error.line, "translation-columns", "Invalid translation record.")
     except (OSError, UnicodeError):
-        emit(path, 1, "translation-columns", "Could not read translation CSV.")
+        emit(path, 1, "translation-columns", "Could not read the translation catalog.")
     return conflict
 
 

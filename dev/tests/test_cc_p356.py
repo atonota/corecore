@@ -44,7 +44,7 @@ class TerminologyCheckTests(unittest.TestCase):
 
     def test_repository_translations_follow_glossary(self):
         files = check_terminology.translation_files()
-        self.assertTrue(any(path.suffix == ".csv" for path in files))
+        self.assertIn(check_terminology.ROOT / "apps/platform_core/platform_core/locale/tr.po", files)
         self.assertTrue(any(path.suffix == ".po" for path in files))
         code, output = self.run_checker()
         self.assertEqual(code, 0, output)

@@ -65,6 +65,8 @@ Weblate'in basit CSV türü iki alan ister. Başlıksız öteki türde alan sır
 
 Önerilen yol, CSV dosyalarını önce PO biçimine taşımaktır. Bu iş `gilt-kapsami.md` dosyasındaki GILT 8 işidir. PO ve properties dosyaları beklemeden denenebilir.
 
+CC-P425 bu taşımayı yaptı. Sunucu çevirileri artık `<uygulama>/locale/<dil>.po` dosyalarındadır. Bağlam `msgctxt` satırında durur. Satırlar bölünmez. Weblate bileşeninde satır bölmeyi kapatın. Böylece değişen çeviri yalnız kendi satırını değiştirir. Taslak dosyaları (`translations/drafts/*.csv`) Frappe tarafından okunmaz. Onlar bu taşımanın dışındadır.
+
 ### Zamanlanmış iş
 
 Weblate kendi bakım işlerini Celery beat ile yürütür. D-16 kararı yalnız Frappe zamanlayıcısına ve düzenli yedeğe izin verir. Proje sahibi Weblate için ek izin verdi (D-18).

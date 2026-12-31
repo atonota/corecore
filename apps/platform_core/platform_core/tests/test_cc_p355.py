@@ -19,7 +19,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from platform_core import translation_drafts
+from platform_core import translation_catalog, translation_drafts
 
 APPS = Path(__file__).resolve().parents[3]
 SOURCE_ROWS = [
@@ -41,6 +41,10 @@ def write_csv(path, rows):
 		csv.writer(handle, lineterminator="\n").writerows(rows)
 
 
+def write_source(app, rows):
+	translation_catalog.write_rows(app / "locale" / "tr.po", rows, "tr")
+
+
 def german_translator(source, context):
 	return GERMAN[source]
 
@@ -51,7 +55,7 @@ class DraftFileIsMarkedForReview(unittest.TestCase):
 	def test_every_row_of_a_draft_file_waits_for_review(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 
 			written = translation_drafts.write_draft(app, "de", german_translator)
 			rows = translation_drafts.read_draft(written)
@@ -66,7 +70,7 @@ class DraftFileIsMarkedForReview(unittest.TestCase):
 	def test_legal_text_is_not_machine_translated(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 			asked = []
 
 			def translator(source, context):
@@ -80,7 +84,7 @@ class DraftFileIsMarkedForReview(unittest.TestCase):
 	def test_a_row_without_the_review_mark_fails_the_check(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 			write_csv(app / "translations" / "drafts" / "de.csv", [["Account Name", "Kontoname", ""]])
 
 			problems = translation_drafts.check_draft(app, "de")
@@ -95,7 +99,7 @@ class MissingPlaceholderFailsTheCheck(unittest.TestCase):
 	def test_a_draft_row_without_a_placeholder_fails_the_check(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 			pending = translation_drafts.REVIEW_PENDING
 			write_csv(
 				app / "translations" / "drafts" / "de.csv",
@@ -117,7 +121,7 @@ class MissingPlaceholderFailsTheCheck(unittest.TestCase):
 	def test_a_changed_tag_fails_the_check(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 			write_csv(
 				app / "translations" / "drafts" / "de.csv",
 				[
@@ -138,7 +142,7 @@ class MissingPlaceholderFailsTheCheck(unittest.TestCase):
 	def test_the_writer_refuses_a_translation_that_drops_a_placeholder(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 			broken = dict(GERMAN, **{"Invoice {0} is due on {1}.": "Rechnung ist fällig."})
 
 			with self.assertRaises(translation_drafts.DraftError):
@@ -149,7 +153,7 @@ class MissingPlaceholderFailsTheCheck(unittest.TestCase):
 	def test_a_missing_draft_language_fails_the_check(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+			write_source(app, SOURCE_ROWS)
 
 			problems = translation_drafts.check_app(app)
 
@@ -170,7 +174,7 @@ class DraftTranslators(unittest.TestCase):
 	def test_swiss_german_draft_comes_from_the_german_draft(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = Path(folder) / "sample_app" / "sample_app"
-			write_csv(app / "translations" / "tr.csv", [["Size", "Boyut", ""]])
+			write_source(app, [["Size", "Boyut", ""]])
 			translation_drafts.write_draft(app, "de", lambda source, context: "Größe")
 
 			translation_drafts.write_draft(app, "de-CH", translation_drafts.translator_for(app, "de-CH"))

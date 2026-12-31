@@ -13,12 +13,12 @@ Write one full message with variables and plural forms instead, and format it wi
 A message listed in PENDING is not reported. Each entry names a file outside this item's lane.
 The owning lane fixes the message and removes the entry; a stale entry fails the test.
 
-The second check compares every tr.csv row with contracts/termbase.json (CC-P297).
+The second check compares every tr.po row with contracts/termbase.json (CC-P297).
 A row fails when its translation uses a forbidden form of an approved term.
 A row also fails when a name that stays untranslated is missing from the translation.
 A row listed under "pending" in the termbase is not reported. A stale pending entry fails.
 
-Each ``translations/<language>.csv`` row must still have its source text in the code.
+Each ``locale/<language>.po`` row must still have its source text in the code.
 Code text is any string in app Python or JSON, ``__()`` text in JavaScript and HTML, and the
 summary, description and title of the OpenAPI contracts. A row without such text is an orphan
 and fails the check. The check also prints the translation coverage of each open language.
@@ -27,7 +27,6 @@ Coverage is a report only. It does not fail the check.
 """
 
 import ast
-import csv
 import json
 import re
 import sys
@@ -35,12 +34,18 @@ from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
+
 APPS = ROOT / "apps"
 MESSAGE_FUNCTIONS = {"throw", "msgprint", "log_error"}
 MESSAGE_KEYWORDS = {"msg", "title"}
 SKIPPED_PARTS = {"tests", "patches", "node_modules", "__pycache__"}
 PENDING: dict[str, set[str]] = {}
 TERMBASE = ROOT / "contracts" / "termbase.json"
+# These apps kept PO files before CC-P425 moved the CSV catalogs. The orphan and termbase checks
+# never covered them, so this item keeps that scope.
+UNCHECKED_PO_APPS = {"tr_localization"}
 QUOTED = re.compile(r"“[^”]*”|\"[^\"]*\"|‘[^’]*’")
 
 
@@ -314,17 +319,15 @@ def code_texts(root: Path = ROOT) -> set[str]:
 
 
 def catalog_files(root: Path = ROOT) -> list[Path]:
-    return [path for path in app_files(root, "*.csv") if path.parent.name == "translations"]
+    return [
+        path
+        for path in app_files(root, "*.po")
+        if path.parent.name == translation_catalog.CATALOG_FOLDER and path.parts[-3] not in UNCHECKED_PO_APPS
+    ]
 
 
 def csv_rows(path: Path) -> Iterator[tuple[int, list[str]]]:
-    with path.open(encoding="utf-8", newline="") as source:
-        reader = csv.reader(source)
-        start = 1
-        for row in reader:
-            if row:
-                yield start, row
-            start = reader.line_num + 1
+    yield from translation_catalog.numbered_rows(path.read_text(encoding="utf-8"), path)
 
 
 def orphan_rows(path: Path, texts: set[str]) -> list[tuple[int, str]]:
@@ -407,7 +410,7 @@ def termbase_findings(path: Path, termbase: dict) -> list[tuple[int, str, str, s
 
 
 def check_termbase(files: list[Path] | None = None, termbase_path: Path = TERMBASE, root: Path = ROOT) -> int:
-    """Print each tr.csv row that breaks the termbase and each stale pending entry."""
+    """Print each tr.po row that breaks the termbase and each stale pending entry."""
     termbase = json.loads(termbase_path.read_text(encoding="utf-8"))
     pending = {(entry["file"], entry["source"], entry["rule"]) for entry in termbase.get("pending", [])}
     seen = set()

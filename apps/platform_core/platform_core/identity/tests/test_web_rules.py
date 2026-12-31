@@ -9,7 +9,6 @@
 """
 
 import ast
-import csv
 import os
 import re
 from unittest.mock import patch
@@ -19,6 +18,7 @@ import yaml
 from frappe.tests.test_api import FrappeAPITestCase
 from jsonschema import Draft202012Validator
 
+from platform_core import translation_catalog
 from platform_core.identity import provider_setup
 from platform_core.identity.tests import helpers as h
 
@@ -130,8 +130,8 @@ class TestWebRules(FrappeAPITestCase):
 	# --- F-4 ----------------------------------------------------------------------------------------
 
 	def test_turkish_select_descriptions_use_turkish_options(self):
-		with open(os.path.join(APP, "translations", "tr.csv"), encoding="utf-8", newline="") as handle:
-			rows = {(r[0], r[2] if len(r) > 2 else ""): r[1] for r in csv.reader(handle) if r}
+		catalog = translation_catalog.catalog_path(APP, "tr")
+		rows = {(r[0], r[2]): r[1] for r in translation_catalog.read_rows(catalog)}
 		for doctype in ("PLT Identity Link", "PLT Identity Deletion"):
 			for field in frappe.get_meta(doctype).fields:
 				if field.fieldtype != "Select" or not field.description:

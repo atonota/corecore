@@ -8,8 +8,6 @@ files into a new directory. It never overwrites an existing directory, starts no
 """
 from __future__ import annotations
 
-import csv
-import io
 import json
 import keyword
 import os
@@ -172,11 +170,18 @@ class TestInstall(unittest.TestCase):
 '''.format(name=c["app_name"])
 
 
+def _po_quote(text: str) -> str:
+    escapes = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\t": "\\t", "\r": "\\r"}
+    return '"' + "".join(escapes.get(char, char) for char in text) + '"'
+
+
 def _translations(c: dict) -> str:
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\n")
-    writer.writerow([manager_role(c), c["app_title"] + " Yöneticisi"])
-    return out.getvalue()
+    """Turkish PO catalog, in the layout of platform_core.translation_catalog (CC-P425)."""
+    header = ("Language: tr\n", "MIME-Version: 1.0\n", "Content-Type: text/plain; charset=UTF-8\n",
+              "Content-Transfer-Encoding: 8bit\n")
+    lines = ['msgid ""', 'msgstr ""', *(_po_quote(line) for line in header), ""]
+    lines += [f"msgid {_po_quote(manager_role(c))}", f"msgstr {_po_quote(c['app_title'] + ' Yöneticisi')}"]
+    return "\n".join(lines) + "\n"
 
 
 def _changelog(c: dict) -> str:
@@ -270,7 +275,7 @@ def scaffold_files(params: dict) -> dict:
         name + "/patches.txt": ("[pre_model_sync]\n# Patches added in this section will be executed before doctypes "
                                 "are migrated\n\n[post_model_sync]\n# Patches added in this section will be executed "
                                 "after doctypes are migrated\n"),
-        name + "/translations/tr.csv": _translations(c),
+        name + "/locale/tr.po": _translations(c),
         name + "/tests/__init__.py": "",
         name + "/tests/test_install.py": _install_test(c),
         name + "/public/.gitkeep": "",

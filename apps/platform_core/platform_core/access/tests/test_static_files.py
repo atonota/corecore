@@ -6,7 +6,7 @@ The contract lives outside the app. Inside a bench it is not there and those tes
 """
 
 import ast
-import csv
+import importlib
 import os
 import re
 import sys
@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve()
 # the name out, so the checks keep working when the package is renamed.
 ENGINE_FOLDER = HERE.parents[1].name
 ENGINE_MODULE = f"{HERE.parents[2].name}.{ENGINE_FOLDER}"
+translation_catalog = importlib.import_module(f"{HERE.parents[2].name}.translation_catalog")
 CONTRACT_NAME = "platform_core-access.openapi.yaml"
 # The longest sentence the plain-language rule allows in an explanation.
 MAX_WORDS = 15
@@ -98,7 +99,7 @@ class TestContractFile(unittest.TestCase):
 
 class TestTranslationRows(unittest.TestCase):
 	def engine_rows(self) -> list[list[str]]:
-		app = next(parent for parent in HERE.parents if (parent / "translations" / "tr.csv").is_file())
+		app = next(parent for parent in HERE.parents if (parent / "locale" / "tr.po").is_file())
 		code = ""
 		files = [
 			*(app / ENGINE_FOLDER).rglob("*.py"),
@@ -109,8 +110,7 @@ class TestTranslationRows(unittest.TestCase):
 			if "tests" not in path.parts and not path.name.startswith("test_"):
 				# Join string literals that continue on the next line.
 				code += re.sub(r'"\s*\n\s*"', "", path.read_text(encoding="utf-8")).replace('\\"', '"')
-		with (app / "translations" / "tr.csv").open(newline="", encoding="utf-8") as handle:
-			rows = list(csv.reader(handle))
+		rows = translation_catalog.read_rows(app / "locale" / "tr.po")
 		return [row for row in rows if (len(row) > 2 and row[2] == "PLT Access Rule") or f'"{row[0]}"' in code]
 
 	def test_turkish_text_uses_short_sentences(self):
@@ -126,7 +126,7 @@ class TestTranslationRows(unittest.TestCase):
 		self.assertEqual(long_ones, [])
 
 
-APP = next(parent for parent in HERE.parents if (parent / "translations" / "tr.csv").is_file())
+APP = next(parent for parent in HERE.parents if (parent / "locale" / "tr.po").is_file())
 # Reads and writes that do not check the permission of the user (G-3, G-5, V-1).
 UNCHECKED = {"get_all", "get_value", "set_value"}
 SEMGREP_RULE = re.compile(r"#\s*nosemgrep: [a-z][a-z0-9.-]*-[a-z0-9-]+(\s|$)")

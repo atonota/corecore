@@ -2,8 +2,8 @@
 """Human review of the machine translation drafts before publication (CC-P429).
 
 A draft row (`translation_drafts`, CC-P355) never reaches users. A person who knows the language
-reviews it and records an approval. Only an approved row moves into `translations/<language>.csv`,
-the file Frappe reads.
+reviews it and records an approval. Only an approved row moves into `locale/<language>.po`,
+the file Frappe reads (CC-P425).
 
 An approval lives in `translations/reviews/<language>.json`. It keeps the source text, the
 context, the approved translation, the role of the reviewer and the review date. It keeps no
@@ -22,7 +22,6 @@ endpoint is `platform_core.translation_review_api.critical_review_report`.
 """
 
 import argparse
-import csv
 import json
 import re
 import sys
@@ -31,6 +30,7 @@ from datetime import date
 from functools import cache
 from pathlib import Path
 
+from platform_core import translation_catalog
 from platform_core import translation_drafts as drafts
 
 REVIEW_FOLDER = Path("translations") / "reviews"
@@ -130,7 +130,7 @@ def ledger_path(app, language):
 
 
 def published_path(app, language):
-	return Path(app) / "translations" / f"{language}.csv"
+	return translation_catalog.catalog_path(Path(app), language)
 
 
 def read_approvals(app, language):
@@ -225,10 +225,7 @@ def dropped_approvals(app, language):
 
 
 def _read_published(path):
-	if not path.is_file():
-		return []
-	with path.open(encoding="utf-8", newline="") as handle:
-		return [row for row in csv.reader(handle) if row]
+	return translation_catalog.read_rows(path)
 
 
 def _published_key(row):
@@ -271,9 +268,7 @@ def promote(app, language, selection=None):
 		else:
 			kept[number] = new
 	if chosen or removed:
-		path.parent.mkdir(parents=True, exist_ok=True)
-		with path.open("w", encoding="utf-8", newline="") as handle:
-			csv.writer(handle, lineterminator="\n").writerows(kept)
+		translation_catalog.write_rows(path, kept, language)
 	return len(chosen), removed
 
 

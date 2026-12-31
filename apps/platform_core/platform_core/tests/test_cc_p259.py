@@ -15,12 +15,11 @@ notification dispatcher in `platform_core.notification_email` is the product cal
 notification into the subject and body of the in-app message and the email.
 
 Each test builds its own cc-p259 trial site: its own site name, users, language, settings and
-message sinks. Translations come from the app's real tr.csv. No message leaves the test.
+message sinks. Translations come from the app's real tr.po. No message leaves the test.
 """
 
 from __future__ import annotations
 
-import csv
 import html
 import importlib
 import importlib.util
@@ -31,7 +30,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 APP_ROOT = Path(__file__).resolve().parents[2]
-TRANSLATION_CSV = APP_ROOT / "platform_core" / "translations" / "tr.csv"
+TRANSLATION_CATALOG = APP_ROOT / "platform_core" / "locale" / "tr.po"
 
 
 def _install_frappe_boundary_if_missing() -> None:
@@ -60,8 +59,9 @@ message_format = importlib.import_module("platform_core.sdk.message_format")
 
 
 def _turkish_catalog() -> dict[tuple[str, str], str]:
-	with TRANSLATION_CSV.open(encoding="utf-8-sig", newline="") as handle:
-		return {(row[0], row[2]): row[1] for row in csv.reader(handle) if len(row) >= 3}
+	from platform_core import translation_catalog
+
+	return {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(TRANSLATION_CATALOG)}
 
 
 class CCP259TrialSite:

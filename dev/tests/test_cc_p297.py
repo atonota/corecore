@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CC-P297: the tr.csv catalogs follow the termbase in contracts/termbase.json.
+"""CC-P297: the tr.po catalogs follow the termbase in contracts/termbase.json.
 
 The tests call dev/check_translations.py the same way its command line does.
 Each case writes its own catalog and termbase, so the repository files do not change the result.
@@ -7,6 +7,7 @@ The last tests run the check on the real catalogs and the real termbase.
 """
 
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -19,6 +20,11 @@ DEV = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_translations", DEV / "check_translations.py")
 CHECKER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECKER)
+
+
+def write_catalog(path, rows):
+    """Write CSV-style row lines as the PO catalog the check reads (CC-P425)."""
+    path.write_text(CHECKER.translation_catalog.format_rows(csv.reader(rows), "tr"), encoding="utf-8")
 
 TERMBASE = {
     "version": 1,
@@ -35,8 +41,8 @@ class TermbaseCheckTest(unittest.TestCase):
         """Write a catalog and a termbase, run the check and return its exit code and output."""
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            catalog = folder / "tr.csv"
-            catalog.write_text("".join(row + "\n" for row in rows), encoding="utf-8")
+            catalog = folder / "tr.po"
+            write_catalog(catalog, rows)
             termbase_path = folder / "termbase.json"
             termbase_path.write_text(json.dumps(termbase), encoding="utf-8")
             output = io.StringIO()
@@ -52,7 +58,7 @@ class TermbaseCheckTest(unittest.TestCase):
             ]
         )
         self.assertEqual(code, 1)
-        self.assertIn("tr.csv:2:", output)
+        self.assertIn("tr.po:11:", output)
         self.assertIn('"Change your password."', output)
         self.assertIn('"şifrenizi"', output)
         self.assertIn('use "parola"', output)
@@ -60,7 +66,7 @@ class TermbaseCheckTest(unittest.TestCase):
     def test_cc_p297_b_translated_name_fails(self):
         code, output = self.run_check(["Sign in with OAuth.,Açık Yetkilendirme ile giriş yapın.,"])
         self.assertEqual(code, 1)
-        self.assertIn("tr.csv:1:", output)
+        self.assertIn("tr.po:8:", output)
         self.assertIn('"OAuth" must stay untranslated', output)
 
     def test_cc_p297_c_rows_that_follow_the_termbase_pass(self):
@@ -78,14 +84,14 @@ class TermbaseCheckTest(unittest.TestCase):
     def test_pending_row_is_skipped_and_a_stale_entry_fails(self):
         termbase = dict(TERMBASE)
         termbase["pending"] = [
-            {"file": "tr.csv", "source": "Change your password.", "rule": "password"},
-            {"file": "tr.csv", "source": "Gone row.", "rule": "MCP"},
+            {"file": "tr.po", "source": "Change your password.", "rule": "password"},
+            {"file": "tr.po", "source": "Gone row.", "rule": "MCP"},
         ]
         rows = ["Change your password.,Şifrenizi değiştirin.,"]
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
-            catalog = folder / "tr.csv"
-            catalog.write_text(rows[0] + "\n", encoding="utf-8")
+            catalog = folder / "tr.po"
+            write_catalog(catalog, rows)
             termbase_path = folder / "termbase.json"
             termbase_path.write_text(json.dumps(termbase), encoding="utf-8")
             output = io.StringIO()

@@ -1,0 +1,150 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "ERPNext is not installed on this site. The {0} record was not created."
+msgstr "Bu sitede ERPNext kurulu değil. {0} kaydı oluşturulmadı."
+
+msgid "This operation key was used with other values. Make a new key and try again."
+msgstr "Bu işlem anahtarı başka değerlerle kullanıldı. Yeni bir anahtar oluşturup tekrar deneyin."
+
+msgid "ERB Operation"
+msgstr "ERPNext İşlemi"
+
+msgctxt "ERB Operation"
+msgid "Operation Key"
+msgstr "İşlem anahtarı"
+
+msgctxt "ERB Operation"
+msgid "Record Kind"
+msgstr "Kayıt türü"
+
+msgctxt "ERB Operation"
+msgid "Module"
+msgstr "Modül"
+
+msgctxt "ERB Operation"
+msgid "Request Digest"
+msgstr "İstek özeti"
+
+msgctxt "ERB Operation"
+msgid "Document Type"
+msgstr "Belge türü"
+
+msgctxt "ERB Operation"
+msgid "Document Name"
+msgstr "Belge adı"
+
+msgid "One row per operation key. The name is the key, so one key opens at most one ERPNext record."
+msgstr "Her işlem anahtarı için tek satır. Satırın adı anahtardır, böylece bir anahtar en çok bir ERPNext kaydı açar."
+
+msgctxt "ERB Operation"
+msgid "Operation key the module sent. A lowercase UUID 4 that is unique on the site."
+msgstr "Modülün gönderdiği işlem anahtarı. Sitede tekil olan küçük harfli UUID 4 değeri."
+
+msgctxt "ERB Operation"
+msgid "Record kind from the SDK contract, for example sales_invoice."
+msgstr "SDK sözleşmesindeki kayıt türü, örneğin sales_invoice."
+
+msgctxt "ERB Operation"
+msgid "Technical name of the module that sent the request."
+msgstr "İsteği gönderen modülün teknik adı."
+
+msgctxt "ERB Operation"
+msgid "SHA-256 of the checked request. The same key with other values is refused."
+msgstr "Denetlenmiş isteğin SHA-256 özeti. Başka değerlerle gelen aynı anahtar reddedilir."
+
+msgctxt "ERB Operation"
+msgid "ERPNext document type opened for the key."
+msgstr "Anahtar için açılan ERPNext belge türü."
+
+msgctxt "ERB Operation"
+msgid "ERPNext document opened for the key."
+msgstr "Anahtar için açılan ERPNext belgesi."
+
+msgid "Only a signed-in human may approve sending a request for quotation."
+msgstr "Teklif isteğinin gönderilmesini yalnız oturum açmış bir insan onaylayabilir."
+
+msgid "Only a signed-in human may submit a purchasing document."
+msgstr "Satınalma belgesini yalnız oturum açmış bir insan onaylayabilir."
+
+msgid "A submitted request for quotation cannot be marked unapproved."
+msgstr "Onaylanmış bir teklif isteği onaysız duruma alınamaz."
+
+msgid "Cancelled requests for quotation cannot be sent."
+msgstr "İptal edilmiş teklif istekleri gönderilemez."
+
+msgid "The request for quotation must be approved before opening a supplier quotation."
+msgstr "Tedarikçi teklifi açılmadan önce teklif isteği onaylanmalıdır."
+
+msgid "The supplier quotation must be submitted before converting to a purchase order."
+msgstr "Tedarikçi teklifi alış siparişine çevrilmeden önce onaylanmalıdır."
+
+msgid "The purchase order must be submitted before opening a purchase invoice."
+msgstr "Alış faturası açılmadan önce alış siparişi onaylanmalıdır."
+
+msgid "Only Supplier Quotation, Purchase Order and Purchase Invoice can be submitted here."
+msgstr "Burada yalnız Supplier Quotation, Purchase Order ve Purchase Invoice onaylanabilir."
+
+msgid "Purchase invoices that change stock are outside the purchasing bridge scope."
+msgstr "Stok değiştiren alış faturaları satınalma köprüsünün kapsamı dışındadır."
+
+msgid "You do not have permission to create a request for quotation."
+msgstr "Teklif isteği oluşturma izniniz yok."
+
+msgid "You do not have permission to update a request for quotation."
+msgstr "Teklif isteğini güncelleme izniniz yok."
+
+msgid "You do not have permission to create a supplier quotation."
+msgstr "Tedarikçi teklifi oluşturma izniniz yok."
+
+msgid "You do not have permission to create a purchase order."
+msgstr "Alış siparişi oluşturma izniniz yok."
+
+msgid "You do not have permission to create a purchase invoice."
+msgstr "Alış faturası oluşturma izniniz yok."
+
+msgid "You do not have permission to submit this purchasing document."
+msgstr "Bu satınalma belgesini onaylama izniniz yok."
+
+msgid "Propose a draft Request for Quotation without sending supplier messages."
+msgstr "Tedarikçiye ileti göndermeden teklif isteği taslağı önerin."
+
+msgid "Propose submitting a Request for Quotation so a human approves supplier delivery."
+msgstr "Tedarikçiye gönderimi bir insanın onaylaması için teklif isteği gönderimi önerin."
+
+msgid "Propose converting a submitted Supplier Quotation into one Purchase Order draft."
+msgstr "Onaylı bir tedarikçi teklifini tek alış siparişi taslağına çevirmeyi önerin."
+
+msgid "Propose opening a Purchase Invoice draft from a Purchase Order without changing stock."
+msgstr "Alış siparişinden stok değiştirmeden alış faturası taslağı açmayı önerin."
+
+msgid "You do not have permission to read company accounting summaries."
+msgstr "Şirket muhasebe özetlerini okuma izniniz yok."
+
+msgid "You do not have permission to read accounting records of this company."
+msgstr "Bu şirketin muhasebe kayıtlarını okuma izniniz yok."
+
+msgid "You do not have permission to read this party account."
+msgstr "Bu cari hesabı okuma izniniz yok."
+
+msgid "You do not have permission to read this party account summary."
+msgstr "Bu cari hesap özetini okuma izniniz yok."
+
+msgid "You do not have permission to read company invoices."
+msgstr "Şirket faturalarını okuma izniniz yok."
+
+msgid "You do not have permission to read company payments."
+msgstr "Şirket ödemelerini okuma izniniz yok."
+
+msgid "Read a customer or supplier current account summary from ERPNext built-in reports."
+msgstr "ERPNext yerleşik raporlarından müşteri veya tedarikçi cari hesap özetini okuyun."
+
+msgid "Read submitted Sales Invoice or Purchase Invoice summaries of an authorized company."
+msgstr "Yetkili şirketin onaylı satış veya alış faturası özetlerini okuyun."
+
+msgid "Read submitted Payment Entry summaries of an authorized company."
+msgstr "Yetkili şirketin onaylı ödeme kaydı özetlerini okuyun."

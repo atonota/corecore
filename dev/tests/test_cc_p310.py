@@ -223,8 +223,9 @@ class TestRepositoryCatalogs(unittest.TestCase):
 
         self.assertTrue(
             {
-                "apps/platform_core/platform_core/translations/tr.csv",
-                "apps/press_tr/press_tr/translations/tr.csv",
+                "apps/platform_core/platform_core/locale/tr.po",
+                "apps/press_tr/press_tr/locale/tr.po",
+                "identity/identity_sync/locale/tr.po",
                 "apps/tr_localization/tr_localization/locale/tr.po",
             }
             <= names,

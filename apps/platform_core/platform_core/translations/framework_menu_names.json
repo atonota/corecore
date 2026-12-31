@@ -1,5 +1,5 @@
 {
- "description": "Names of Frappe and ERPNext record types and modules that their own catalogs leave without Turkish text. The rows are in tr.csv.",
+ "description": "Names of Frappe and ERPNext record types and modules that their own catalogs leave without Turkish text. The rows are in locale/tr.po.",
  "names": [
   "Attachment Queue",
   "Automation Event Subscription",

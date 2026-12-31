@@ -2,7 +2,7 @@
 """Reject Turkish message sources in the SDK folder (CC-P418).
 
 SDK messages are written in en-GB and pass through the translation function. Their Turkish text
-belongs in `apps/platform_core/platform_core/translations/tr.csv`. The check reads message
+belongs in `apps/platform_core/platform_core/locale/tr.po`. The check reads message
 literals only: the first argument of a raised exception and of a translation or message call.
 Locale data, such as Turkish month names in a lookup table, is not a message and is not checked.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 SDK_DIR = Path("apps/platform_core/platform_core/sdk")
 RULE = "sdk-source-language"
-MESSAGE = "Turkish message source. Write it in en-GB and add the Turkish text to translations/tr.csv."
+MESSAGE = "Turkish message source. Write it in en-GB and add the Turkish text to locale/tr.po."
 TURKISH_LETTERS = re.compile("[çğıöşüÇĞİÖŞÜ]")
 MESSAGE_CALLS = frozenset({"_", "_lt", "sdk_message", "throw", "msgprint"})
 

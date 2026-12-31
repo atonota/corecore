@@ -12,7 +12,6 @@ the table under test.
 """
 
 import ast
-import csv
 import importlib
 import json
 import sys
@@ -21,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from platform_core import translation_catalog
 from platform_core.tests import test_cc_p268 as harness
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -62,10 +62,10 @@ FORMAT_FIELDS = {
 	"first_day_of_the_week",
 	"paper_size",
 }
-# Each app keeps its translations in its own catalogue type.
+# Each app keeps its translations in PO catalogues (CC-P425).
 TRANSLATION_FILES = {
-	"platform_core": "platform_core/translations/{language}.csv",
-	"press_tr": "press_tr/translations/{language}.csv",
+	"platform_core": "platform_core/locale/{language}.po",
+	"press_tr": "press_tr/locale/{language}.po",
 	"tr_localization": "tr_localization/locale/{language}.po",
 }
 
@@ -326,12 +326,11 @@ class TestAppCatalogues(unittest.TestCase):
 
 	def test_platform_core_keeps_the_draft_catalogues(self):
 		for language in DRAFT_LANGUAGES:
-			path = PACKAGE / "translations" / f"{language}.csv"
+			path = translation_catalog.catalog_path(PACKAGE, language)
 			with self.subTest(language=language):
 				self.assertTrue(path.is_file(), f"{path} is missing")
 				# A missing line shows the English source text. A present line must be a whole translation.
-				for row in csv.reader(path.read_text(encoding="utf-8").splitlines()):
-					self.assertEqual(len(row), 3, row)
+				for row in translation_catalog.read_rows(path):
 					self.assertTrue(row[0].strip() and row[1].strip(), row)
 
 
@@ -364,15 +363,10 @@ class TestContractAndFiles(unittest.TestCase):
 				path = APPS / app / pattern.format(language=language)
 				with self.subTest(path=str(path.relative_to(ROOT))):
 					self.assertTrue(path.is_file(), f"{path} is missing")
-					text = path.read_text(encoding="utf-8")
-					if path.suffix == ".csv":
-						# A missing line shows the English source text. A present line must be whole.
-						for row in csv.reader(text.splitlines()):
-							self.assertEqual(len(row), 3, row)
-							self.assertTrue(row[0].strip() and row[1].strip(), row)
-					else:
-						self.assertIn(f'"Language: {language}\\n"', text)
-						self.assertNotIn('\nmsgid "', text.split("\n\n", 1)[-1])
+					self.assertIn(f'"Language: {language}\\n"', path.read_text(encoding="utf-8"))
+					# A missing entry shows the English source text. A present entry must be whole.
+					for row in translation_catalog.read_rows(path):
+						self.assertTrue(row[0].strip() and row[1].strip(), row)
 
 
 if __name__ == "__main__":

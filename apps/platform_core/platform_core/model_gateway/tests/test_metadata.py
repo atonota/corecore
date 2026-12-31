@@ -1,10 +1,11 @@
 """Check the gateway's translation and AI write registration."""
 
-import csv
 import json
 import runpy
 import unittest
 from pathlib import Path
+
+from platform_core import translation_catalog
 
 APP_ROOT = Path(__file__).resolve().parents[2]
 
@@ -23,8 +24,7 @@ class GatewayMetadataTests(unittest.TestCase):
 					self.assertTrue(description.strip())
 
 	def test_turkish_translations_include_frappe_context_column(self):
-		with (APP_ROOT / "translations" / "tr.csv").open(encoding="utf-8", newline="") as source:
-			rows = list(csv.reader(source))
+		rows = translation_catalog.read_rows(translation_catalog.catalog_path(APP_ROOT, "tr"))
 		self.assertTrue(rows)
 		self.assertTrue(all(len(row) in (2, 3) for row in rows))
 		keys = {(row[0], row[2] if len(row) == 3 else "") for row in rows}

@@ -1,10 +1,11 @@
 """G-138: check the shipped help topic DocType definitions without a site."""
 
-import csv
 import json
 import unittest
 from datetime import datetime
 from pathlib import Path
+
+from platform_core import translation_catalog
 
 APP = Path(__file__).resolve().parents[1]
 DOCTYPES = APP / "shell" / "doctype"
@@ -82,8 +83,7 @@ class HelpTopicSourceTest(unittest.TestCase):
 		self.assertEqual(definition["fields"][0]["options"], "Role")
 
 	def test_every_field_has_a_description_and_translation(self):
-		with (APP / "translations" / "tr.csv").open(encoding="utf-8", newline="") as source:
-			translations = {(row[0], row[2]) for row in csv.reader(source, strict=True)}
+		translations = {(row[0], row[2]) for row in translation_catalog.read_rows(APP / "locale" / "tr.po")}
 		for path in (TOPIC, ROLE):
 			definition = load(path)
 			name = definition["name"]

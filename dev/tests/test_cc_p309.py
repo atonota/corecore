@@ -247,15 +247,15 @@ class ProductCatalogTests(unittest.TestCase):
     def test_check_finds_a_pseudo_row(self):
         with tempfile.TemporaryDirectory() as folder:
             apps = Path(folder)
-            catalog = apps / "demo" / "demo" / "translations" / "tr.csv"
+            catalog = apps / "demo" / "demo" / "locale" / "tr.po"
             catalog.parent.mkdir(parents=True)
-            catalog.write_text("Save,Kaydet,\nSave,⟦Šåṽé~~⟧,\n", encoding="utf-8")
-            (catalog.parent / "en-XA.csv").write_text("Save,⟦Šåṽé~~⟧,\n", encoding="utf-8")
+            catalog.write_text('msgid "Save"\nmsgstr "Kaydet"\n\nmsgid "Save"\nmsgstr "⟦Šåṽé~~⟧"\n', encoding="utf-8")
+            (catalog.parent / "en_XA.po").write_text('msgid "Save"\nmsgstr "⟦Šåṽé~~⟧"\n', encoding="utf-8")
             self.assertEqual(
                 pseudo_locale.product_pseudo_rows(apps),
                 [
-                    "demo/demo/translations/en-XA.csv: en-XA catalog file",
-                    "demo/demo/translations/tr.csv:2: en-XA row",
+                    "demo/demo/locale/en_XA.po: en-XA catalog file",
+                    "demo/demo/locale/tr.po:5: en-XA row",
                 ],
             )
 

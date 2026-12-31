@@ -2503,13 +2503,13 @@ class TestCCP231ConsentImpersonation(unittest.TestCase):
 		self.assertEqual(ended_sessions, [("imp-sid-1", "Impersonation consent revoked")])
 
 	def test_turkish_translations_exist_for_all_impersonation_messages(self) -> None:
-		"""Every user-visible impersonation string and role label has a Turkish row in `tr.csv`."""
-		import csv
+		"""Every user-visible impersonation string and role label has a Turkish row in `tr.po`."""
 		import re
 
-		catalog_path = PACKAGE / "translations" / "tr.csv"
-		with catalog_path.open(encoding="utf-8", newline="") as handle:
-			rows = {(row[0], row[2]) for row in csv.reader(handle) if len(row) == 3 and row[1]}
+		from platform_core import translation_catalog
+
+		catalog_path = PACKAGE / "locale" / "tr.po"
+		rows = {(row[0], row[2]) for row in translation_catalog.read_rows(catalog_path) if row[1]}
 
 		self.assertIn((SUPPORT_SESSION_ROLE, ""), rows)
 		impersonation_src = (PACKAGE / "identity" / "impersonation.py").read_text(encoding="utf-8")

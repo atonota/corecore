@@ -3,7 +3,7 @@
 Expected behaviour (D-1):
 - every user-visible message of the layer is English in code and is translated with a context,
 - the shared MCP token rejection uses the identity layer's translation context,
-- the Turkish text is in `translations/tr.csv` with the same context (Frappe 16 CSV: source, text, context),
+- the Turkish text is in `locale/tr.po` with the same context (msgid, msgstr, msgctxt),
 - no row of this layer is context-free, except the two DocType names, so Frappe's own translations
   are never overridden,
 - DocType labels and descriptions use the DocType name as context, as the desk does,
@@ -11,13 +11,13 @@ Expected behaviour (D-1):
 """
 
 import ast
-import csv
 import re
 from pathlib import Path
 
 import frappe
 
 import platform_core
+from platform_core import translation_catalog
 from platform_core.ai.errors import CONTEXT
 from platform_core.ai.tests.base import AiTestCase
 
@@ -105,8 +105,7 @@ def message_calls() -> list[tuple[Path, int, str | None, str | None]]:
 
 
 def rows() -> list[list[str]]:
-	with open(APP / "translations" / "tr.csv", encoding="utf-8", newline="") as handle:
-		return [row for row in csv.reader(handle) if row]
+	return translation_catalog.read_rows(translation_catalog.catalog_path(APP, "tr"))
 
 
 class TestTranslations(AiTestCase):

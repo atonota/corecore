@@ -3,21 +3,23 @@
 
 The desk translates a field label with the DocType name as context
 (frappe/public/js/frappe/form/controls/base_input.js). So every label below needs a row in
-`platform_core/translations/tr.csv` with the label, a Turkish text and the DocType name.
+`platform_core/locale/tr.po` with the label, a Turkish text and the DocType name.
 The list is the report's count of 27 November 2026, found again with the same rule: a field label,
 not a Section Break, without any row in the catalog of its app.
 These checks read the source only, so GitHub CI runs them without a Frappe bench.
 """
 
-import csv
 import json
+import sys
 import unittest
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "apps/platform_core/platform_core"
-CATALOG = PACKAGE / "translations/tr.csv"
+CATALOG = PACKAGE / "locale/tr.po"
+sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 REPORT_LABELS = {
     "PLT AI API": ("OAuth Client ID", "Weight"),
@@ -57,8 +59,7 @@ REPORT_LABELS = {
 
 
 def catalog_rows():
-    with CATALOG.open(encoding="utf-8", newline="") as handle:
-        return [row for row in csv.reader(handle) if row]
+    return translation_catalog.read_rows(CATALOG)
 
 
 def doctype_labels():

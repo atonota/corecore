@@ -51,7 +51,7 @@ class LabelContextTests(IntegrationTestCase):
 		self.addCleanup(setattr, frappe.local, "lang", previous)
 
 	def test_url_label_uses_the_doctype_context(self):
-		# tr.csv stores "Base URL" only with the "PLT AI API" context, like every DocType label.
+		# tr.po stores "Base URL" only with the "PLT AI API" context, like every DocType label.
 		with self.assertRaises(frappe.ValidationError) as raised:
 			validation.validate_url("not a url", "Base URL", "PLT AI API")
 		self.assertIn("Bağlantı Adresi", str(raised.exception))

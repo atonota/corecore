@@ -13,7 +13,6 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p208.
 """
 
 import ast
-import csv
 import importlib
 import sys
 import unittest
@@ -21,6 +20,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from rate_stubs import APP_ROOT, FakeFrappe, Rejected, load
+sys.path.insert(0, str(APP_ROOT.parents[1] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 HOOKS = APP_ROOT / "press_tr" / "hooks.py"
 SETTINGS = "Press Settings"
@@ -251,9 +252,8 @@ class VatSchemaTest(unittest.TestCase):
 				self.assertTrue(field.get("description"))
 
 	def test_vat_label_has_turkish_translation(self):
-		path = APP_ROOT / "press_tr" / "translations" / "tr.csv"
-		with path.open(encoding="utf-8", newline="") as source:
-			rows = {(row[0], row[2]): row[1] for row in csv.reader(source)}
+		path = APP_ROOT / "press_tr" / "locale" / "tr.po"
+		rows = {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(path)}
 		self.assertEqual(rows[("VAT", "Invoice")], "KDV")
 
 

@@ -1045,8 +1045,7 @@ def scan(root, commit_base=None, frappe_root=None, coverage=None):
         if path.name == "pyproject.toml" and path.parent.parent == root / "apps":
             app_manifests.append(path)
         if (
-            path.suffix == ".csv"
-            and path.parent.name == "translations"
+            (path.suffix, path.parent.name) in {(".csv", "translations"), (".po", "locale")}
             and len(path.relative_to(root).parts) in {4, 5}
         ):
             translation_paths.append(path)

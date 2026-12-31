@@ -1,10 +1,11 @@
 """Check the shipped Mobile DocType definitions and translation sources."""
 
-import csv
 import json
 import unittest
 from datetime import datetime
 from pathlib import Path
+
+from platform_core import translation_catalog
 
 APP = Path(__file__).resolve().parents[2]
 DEFINITIONS = sorted((APP / "mobile" / "doctype").glob("*/*.json"))
@@ -31,12 +32,8 @@ class MobileSourceMetadataTest(unittest.TestCase):
 					self.assertTrue(description.strip())
 
 	def test_doctype_field_text_uses_supported_translation_context(self):
-		with (APP / "translations" / "tr.csv").open(encoding="utf-8", newline="") as source:
-			rows = csv.reader(source, strict=True)
-			translations = set()
-			for row in rows:
-				self.assertEqual(len(row), 3, f"tr.csv line {rows.line_num}: expected three columns")
-				translations.add((row[0], row[2]))
+		rows = translation_catalog.read_rows(translation_catalog.catalog_path(APP, "tr"))
+		translations = {(row[0], row[2]) for row in rows}
 		for path in DEFINITIONS:
 			definition = json.loads(path.read_text(encoding="utf-8"))
 			name = definition["name"]

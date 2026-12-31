@@ -225,7 +225,7 @@ Sunucu ve `replay-dead-letters` komutu ayrı süreçlerdir. İkisi aynı kayıt 
 
 OpenAPI dosyasındaki özet ve açıklama metinleri İngilizcedir. Araçlar ve yapay zekâ bu metinleri okur.
 
-- Türkçe metin `translations/tr.csv` dosyasındadır.
+- Türkçe metin `locale/tr.po` dosyasındadır.
 - Dosyanın üç sütunu vardır: İngilizce kaynak, Türkçe çeviri ve bağlam.
 - Bağlam, metnin sözleşmedeki yerini söyler. Örneğin `identity_sync.openapi.yaml: paths./healthz.get.summary` yazar.
 - Sözleşmedeki bir metni değiştirirseniz çeviri dosyasındaki satırı da değiştirin. Bir test iki dosyanın uyuştuğunu denetler.

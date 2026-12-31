@@ -191,13 +191,13 @@ class TargetReplyTest(unittest.TestCase):
 
 
 class TranslationTest(unittest.TestCase):
-    """The contract's source text is English. The Turkish text lives in translations/tr.csv.
+    """The contract's source text is English. The Turkish text lives in locale/tr.po.
 
-    The file follows the Frappe layout: source, translation, context. The context names the
+    Each PO entry holds the source (msgid), the translation (msgstr) and the context (msgctxt). The context names the
     place of the text in the contract.
     """
 
-    TRANSLATIONS = ROOT / "identity" / "identity_sync" / "translations" / "tr.csv"
+    TRANSLATIONS = ROOT / "identity" / "identity_sync" / "locale" / "tr.po"
 
     def contract_texts(self) -> dict[str, str]:
         texts: dict[str, str] = {}
@@ -218,10 +218,12 @@ class TranslationTest(unittest.TestCase):
         return texts
 
     def rows(self) -> list[list[str]]:
-        import csv
+        import sys
 
-        with self.TRANSLATIONS.open(encoding="utf-8", newline="") as handle:
-            return list(csv.reader(handle))
+        sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+        from platform_core import translation_catalog
+
+        return translation_catalog.read_rows(self.TRANSLATIONS)
 
     def test_contract_source_text_has_no_turkish_letters(self) -> None:
         turkish = re.compile("[\u00e7\u00c7\u011f\u011e\u0131\u0130\u00f6\u00d6\u015f\u015e\u00fc\u00dc]")
