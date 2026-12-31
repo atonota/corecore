@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Membership limits of a plan and the Press payment notices.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.

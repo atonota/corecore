@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Subscription refunds bound to their original payment number.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.

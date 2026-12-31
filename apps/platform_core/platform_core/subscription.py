@@ -3,7 +3,7 @@
 The code is split by responsibility into `subscription_parts/` (CC-P505). This module stays the
 only import path. It runs each part in its own namespace, in the order of `_PARTS`, so every name,
 every patch on this module and every load of this file by path behave as in the former single file.
-The HTTP endpoints stay in this file.
+The HTTP endpoints and the hook handlers stay in this file.
 """
 
 # ruff: noqa: F821
@@ -41,6 +41,8 @@ NOTICE_RATE_LIMIT = 300
 _START_KEYS = ("starts_at", "starts_on", "valid_from")
 _END_KEYS = ("ends_at", "ends_on", "valid_until")
 _CALENDAR_DAY_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+# CC-165: the site-local plan of an app that Press does not bill, keyed by app name.
+ASSIGNMENTS_KEY = "platform_plan_assignments"
 
 
 _PARTS = (
@@ -74,6 +76,87 @@ def _load_parts() -> None:
 
 
 _load_parts()
+
+
+# Hook handlers stay here: hooks.py names them by this module path.
+def subscription_update_hook() -> None:
+	"""Invalidate the site snapshot and refresh module workspace visibility after a plan change.
+
+	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
+	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
+	"""
+	previous = _generation()
+	frappe.cache.set_value(_GENERATION_KEY, uuid4().hex)
+	for app in _settings():
+		frappe.cache.delete_value(_cache_key(app, previous))
+	events = frappe.conf.get("platform_plan_events") or {}
+	if isinstance(events, dict):
+		for app, event in events.items():
+			_record_plan_event(app, event)
+	_sync_managed_workspaces()
+
+
+def guard_document(doc, method=None, *args, **kwargs) -> None:
+	"""Refuse a record write while the record type's application is not writable.
+
+	`platform_subscriptions.<app>.doctypes` maps a record type to its feature. Deletion is not
+	gated: retention jobs and personal data erasure must work in a read-only application.
+	"""
+	# CC-204: audit history records are append-only on every write, cancel and rename event.
+	_enforce_audit_immutability(doc, method)
+	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
+		return
+	for app, settings in _settings().items():
+		if not isinstance(settings, dict):
+			continue
+		doctypes = settings.get("doctypes")
+		feature = doctypes.get(doc.doctype) if isinstance(doctypes, dict) else None
+		if not feature:
+			continue
+		base, plan_rules = _base_decision(app, feature, "write")
+		if not base["allowed"]:
+			raise frappe.PermissionError(
+				frappe._("This application is read-only. Upgrade the plan to change records.")
+			)
+		if _plan_quota_limit(plan_rules, feature)[0]:
+			quota_service().consume(app, feature)
+
+
+def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
+	frappe.db.after_commit.add(subscription_update_hook)
+
+
+def assign_free_plan() -> dict:
+	"""Give each app without a plan its one free plan when the site opens (CC-165).
+
+	`platform_subscriptions.<app>.free_plan` names the free plan. It must be a key of `plans`.
+	A Press subscription key or an existing site-local assignment is never overwritten.
+	"""
+	assignments = dict(frappe.conf.get(ASSIGNMENTS_KEY) or {})
+	added = {}
+	for app, settings in _settings().items():
+		free_plan = (settings or {}).get("free_plan")
+		if not isinstance(free_plan, str) or free_plan not in (settings.get("plans") or {}):
+			continue
+		if frappe.conf.get(f"sk_{app}") or assignments.get(app):
+			continue
+		assignments[app] = free_plan
+		added[app] = free_plan
+	if added:
+		from frappe.installer import update_site_config
+
+		update_site_config(ASSIGNMENTS_KEY, assignments, validate=False)
+		frappe.conf[ASSIGNMENTS_KEY] = assignments
+		subscription_update_hook()
+	return added
+
+
+def _assigned_plan(app: str) -> str | None:
+	"""Return the site-local plan only while Press has no subscription key for the app."""
+	if frappe.conf.get(f"sk_{app}"):
+		return None
+	plan = (frappe.conf.get(ASSIGNMENTS_KEY) or {}).get(app)
+	return plan if isinstance(plan, str) and plan else None
 
 
 @frappe.whitelist(methods=["POST"])

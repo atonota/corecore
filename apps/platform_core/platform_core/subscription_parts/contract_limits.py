@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Contract dates, contract limit exceptions and the contract limit service.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Parts of `platform_core.subscription` (CC-P505).
 
 `platform_core.subscription` runs each file here in its own namespace. Do not import a part on its

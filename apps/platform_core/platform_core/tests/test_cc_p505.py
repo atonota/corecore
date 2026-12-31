@@ -20,6 +20,8 @@ SOURCE = PACKAGE / "subscription.py"
 PARTS = PACKAGE / "subscription_parts"
 LINE_LIMIT = 999
 ENDPOINTS = ("renew_subscription", "feature_decision", "select_plan", "payment_notice")
+# hooks.py names these by the module path, and dev/tests reads them from subscription.py itself.
+HOOK_HANDLERS = ("guard_document", "meta_changed", "assign_free_plan", "subscription_update_hook")
 PUBLIC_NAMES = """
 CACHE_SECONDS DEFAULT_TIMEZONE DEFAULT_TIME_ZONE QUOTA_KEY_SECONDS ASSIGNMENTS_KEY NOTICE_RATE_LIMIT
 PlanSnapshot SubscriptionGateClock MissingServiceError Clock SystemClock UsageStore CacheUsageStore
@@ -137,6 +139,25 @@ class SubscriptionSplitTest(unittest.TestCase):
 		for part in PARTS.glob("*.py"):
 			with self.subTest(part=part.name):
 				self.assertEqual(whitelisted(part), set())
+
+	def test_hook_handlers_are_defined_in_subscription_py(self):
+		hooks = (PACKAGE / "hooks.py").read_text(encoding="utf-8")
+		defined = {
+			node.name
+			for node in ast.parse(SOURCE.read_text(encoding="utf-8")).body
+			if isinstance(node, ast.FunctionDef)
+		}
+		for name in HOOK_HANDLERS:
+			with self.subTest(handler=name):
+				self.assertIn(f"platform_core.subscription.{name}", hooks)
+				self.assertIn(name, defined)
+
+	def test_every_part_carries_the_spdx_header(self):
+		for part in PARTS.glob("*.py"):
+			with self.subTest(part=part.name):
+				self.assertEqual(
+					part.read_text(encoding="utf-8").splitlines()[0], "# SPDX-License-Identifier: MIT"
+				)
 
 	def test_public_names_keep_their_module(self):
 		module = CompanySite("free").module

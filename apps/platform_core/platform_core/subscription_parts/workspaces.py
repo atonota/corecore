@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Module workspace visibility from plan capabilities.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.

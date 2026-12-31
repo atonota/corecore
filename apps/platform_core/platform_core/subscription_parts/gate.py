@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The subscription gate, the billing-period quota service and the feature guards.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.
@@ -552,32 +553,6 @@ def rollout(app: str, feature: str, *, fallback):
 		return staged
 
 	return decorate
-
-
-def guard_document(doc, method=None, *args, **kwargs) -> None:
-	"""Refuse a record write while the record type's application is not writable.
-
-	`platform_subscriptions.<app>.doctypes` maps a record type to its feature. Deletion is not
-	gated: retention jobs and personal data erasure must work in a read-only application.
-	"""
-	# CC-204: audit history records are append-only on every write, cancel and rename event.
-	_enforce_audit_immutability(doc, method)
-	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
-		return
-	for app, settings in _settings().items():
-		if not isinstance(settings, dict):
-			continue
-		doctypes = settings.get("doctypes")
-		feature = doctypes.get(doc.doctype) if isinstance(doctypes, dict) else None
-		if not feature:
-			continue
-		base, plan_rules = _base_decision(app, feature, "write")
-		if not base["allowed"]:
-			raise frappe.PermissionError(
-				frappe._("This application is read-only. Upgrade the plan to change records.")
-			)
-		if _plan_quota_limit(plan_rules, feature)[0]:
-			quota_service().consume(app, feature)
 
 
 def require_export(doctype: str) -> None:

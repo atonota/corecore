@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Plan snapshots, clocks, usage stores, billing periods and usage records.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.

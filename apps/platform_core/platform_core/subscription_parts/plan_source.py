@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Plan settings, rollout, plan events, the Press lookup, subscription periods and the grace policy.
 
 Part of `platform_core.subscription` (CC-P505). Import the names from that module.
@@ -63,23 +64,6 @@ def _cache_key(app: str, generation: str) -> str:
 	return f"{_CACHE_PREFIX}:{generation}:{app}:{day}"
 
 
-def subscription_update_hook() -> None:
-	"""Invalidate the site snapshot and refresh module workspace visibility after a plan change.
-
-	Press writes a plan change to `platform_plan_events.<app>` and clears the site cache. A newer
-	event refreshes the capability snapshot at once, so an upgrade opens in the same session.
-	"""
-	previous = _generation()
-	frappe.cache.set_value(_GENERATION_KEY, uuid4().hex)
-	for app in _settings():
-		frappe.cache.delete_value(_cache_key(app, previous))
-	events = frappe.conf.get("platform_plan_events") or {}
-	if isinstance(events, dict):
-		for app, event in events.items():
-			_record_plan_event(app, event)
-	_sync_managed_workspaces()
-
-
 def _event_version(event) -> tuple[str, int] | None:
 	if not isinstance(event, dict):
 		return None
@@ -120,10 +104,6 @@ def applied_plan_version(app: str) -> int | None:
 	"""Return the version of the last plan event applied for this site and app."""
 	applied = frappe.cache.get_value(f"{_APPLIED_EVENT_PREFIX}:{app}", use_local_cache=False)
 	return applied.get("version") if isinstance(applied, dict) else None
-
-
-def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
-	frappe.db.after_commit.add(subscription_update_hook)
 
 
 def _press_info(app: str, post_request=None) -> dict | None:
@@ -177,8 +157,6 @@ def _press_info(app: str, post_request=None) -> dict | None:
 
 
 _PERIOD = "PLT Subscription Period"
-# CC-165: the site-local plan of an app that Press does not bill, keyed by app name.
-ASSIGNMENTS_KEY = "platform_plan_assignments"
 
 
 class _SubscriptionPeriods:
@@ -234,39 +212,6 @@ class _SubscriptionPeriods:
 
 def _periods(app, settings):
 	return _SubscriptionPeriods(app, settings, frappe.db, frappe.get_doc, _press_info)
-
-
-def _assigned_plan(app: str) -> str | None:
-	"""Return the site-local plan only while Press has no subscription key for the app."""
-	if frappe.conf.get(f"sk_{app}"):
-		return None
-	plan = (frappe.conf.get(ASSIGNMENTS_KEY) or {}).get(app)
-	return plan if isinstance(plan, str) and plan else None
-
-
-def assign_free_plan() -> dict:
-	"""Give each app without a plan its one free plan when the site opens (CC-165).
-
-	`platform_subscriptions.<app>.free_plan` names the free plan. It must be a key of `plans`.
-	A Press subscription key or an existing site-local assignment is never overwritten.
-	"""
-	assignments = dict(frappe.conf.get(ASSIGNMENTS_KEY) or {})
-	added = {}
-	for app, settings in _settings().items():
-		free_plan = (settings or {}).get("free_plan")
-		if not isinstance(free_plan, str) or free_plan not in (settings.get("plans") or {}):
-			continue
-		if frappe.conf.get(f"sk_{app}") or assignments.get(app):
-			continue
-		assignments[app] = free_plan
-		added[app] = free_plan
-	if added:
-		from frappe.installer import update_site_config
-
-		update_site_config(ASSIGNMENTS_KEY, assignments, validate=False)
-		frappe.conf[ASSIGNMENTS_KEY] = assignments
-		subscription_update_hook()
-	return added
 
 
 def _parse_timestamp(raw_timestamp) -> tuple[float | None, bool]:
