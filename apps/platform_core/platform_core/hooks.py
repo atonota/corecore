@@ -206,6 +206,8 @@ after_migrate = [
 	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
+	# CC-P409: module approval declarations become Frappe Workflows.
+	"platform_core.sdk.approval.install_workflows",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
