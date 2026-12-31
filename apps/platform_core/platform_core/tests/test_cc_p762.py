@@ -63,7 +63,7 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 		self.now = CLOSED_AT + timedelta(days=32, seconds=-1)
 		self.assertEqual(company_status.service().status(SITE), company_status.SUSPENDED)
 
-	def test_b1_withdrawal_on_day_10_reopens_the_company_and_removes_the_end_first(self):
+	def test_b1_withdrawal_on_day_10_reopens_the_company_and_removes_the_end_last(self):
 		self.on_day(10)
 		writes = len(self.sites.writes)
 
@@ -72,7 +72,7 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 		self.assertEqual(reopened, {"site": SITE, "status": "active", "members_can_request_access": True})
 		self.assertEqual(
 			self.sites.writes[writes:],
-			[(SITE, "withdraw_until=None"), (SITE, "closing=False"), (SITE, company_status.ACTIVE)],
+			[(SITE, company_status.ACTIVE), (SITE, "closing=False"), (SITE, "withdraw_until=None")],
 		)
 		stored = self.sign_in(SITE, "p762b" + "b" * 27)
 		self.assertEqual(self.request(SITE, "p762b" + "b" * 27, stored)["site"], SITE)
@@ -103,6 +103,58 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 			self.identity_sync(SITE, "active", withdraw="true")
 		self.assertEqual(self.sites.writes, writes)
 		self.assertEqual(self.sites.withdraw_until[SITE], UNTIL)
+
+	def test_numeric_withdrawal_is_invalid_even_without_a_pending_closure(self):
+		for index, number in enumerate((0, 1, 0.0, 1.0)):
+			site = f"ccp762-number-{index}.example.test"
+			self.sites.statuses[site] = company_status.SUSPENDED
+			writes = list(self.sites.writes)
+			with self.subTest(number=number):
+				with self.assertRaises(base.InvalidInput):
+					self.identity_sync(site, "active", withdraw=number)
+				self.assertEqual(self.sites.writes, writes)
+				self.assertFalse(company_status.service().access_open(site))
+
+	def test_interrupted_closing_restores_the_original_status_after_retry_and_withdrawal(self):
+		methods = ("write_keep_suspended", "write_closing", "write", "write_withdraw_until")
+		for before, method in itertools.product((company_status.ACTIVE, company_status.SUSPENDED), methods):
+			if before == company_status.SUSPENDED and method == "write":
+				continue  # An already suspended company does not need another status write.
+			site = f"ccp762-{before}-{method}.example.test"
+			self.sites.statuses[site] = before
+			# A previous withdrawal may have failed to clear its old suspension marker.
+			self.sites.keep_suspended[site] = (
+				before == company_status.ACTIVE and method == "write_keep_suspended"
+			)
+			with self.subTest(before=before, method=method):
+				with patch.object(self.sites, method, side_effect=OSError), self.assertRaises(OSError):
+					self.identity_sync(site, "closed", withdraw_until=UNTIL)
+				if method in ("write", "write_withdraw_until") or before == company_status.SUSPENDED:
+					self.assertFalse(company_status.service().access_open(site))
+				self.identity_sync(site, "closed", withdraw_until=UNTIL)
+				self.assertEqual(self.sites.statuses[site], company_status.SUSPENDED)
+				self.assertEqual(self.sites.withdraw_until[site], UNTIL)
+				self.assertFalse(company_status.service().access_open(site))
+				reopened = self.identity_sync(site, "active", withdraw=True)
+				self.assertEqual(reopened["status"], before)
+				self.assertEqual(company_status.service().status(site), before)
+
+	def test_interrupted_withdrawal_keeps_access_blocked_and_can_be_retried(self):
+		for index, method in enumerate(("write", "write_closing", "write_withdraw_until")):
+			site = f"ccp762-interrupted-{index}.example.test"
+			self.identity_sync(site, "closed", withdraw_until=UNTIL)
+			with self.subTest(method=method):
+				with patch.object(self.sites, method, side_effect=OSError), self.assertRaises(OSError):
+					self.identity_sync(site, "active", withdraw=True)
+				self.assertFalse(company_status.service().access_open(site))
+				self.assertEqual(self.sites.withdraw_until[site], UNTIL)
+				with self.assertRaises(CompanyClosed):
+					self.identity_sync(site, "active")
+				retried = self.identity_sync(site, "active", withdraw=True)
+				self.assertTrue(retried["members_can_request_access"])
+				self.assertTrue(company_status.service().access_open(site))
+				self.assertFalse(self.sites.closing[site])
+				self.assertIsNone(self.sites.withdraw_until[site])
 
 	def test_wrong_end_is_refused_and_access_stays_closed(self):
 		# A time without a zone is refused too: Press and the site may keep different system times.
@@ -161,15 +213,31 @@ class WithdrawalPeriodTest(base._CompanySiteCase):
 				self.assertEqual(company_status.service().status(site), before)
 				self.assertFalse(self.sites.closing[site])
 				self.assertFalse(self.sites.keep_suspended.get(site, False))
+				# A retry after a lost response must not undo a separate suspension.
+				self.assertEqual(self.identity_sync(site, "active", withdraw=True), reopened)
+				self.assertEqual(company_status.service().status(site), before)
 				# The withdrawn company follows the ordinary rules again.
 				self.assertEqual(self.identity_sync(site, "active")["status"], "active")
+
+	def test_a_late_withdrawal_retry_does_not_clear_a_new_suspension(self):
+		self.on_day(10)
+		self.assertEqual(self.withdraw()["status"], "active")
+		self.identity_sync(SITE, "suspended")
+		writes = len(self.sites.writes)
+		retried = self.withdraw()
+		self.assertEqual(retried, {"site": SITE, "status": "suspended", "members_can_request_access": False})
+		self.assertEqual(len(self.sites.writes), writes)
+		self.assertFalse(company_status.service().access_open(SITE))
+		self.assertEqual(self.identity_sync(SITE, "active")["status"], "active")
 
 	def test_suspension_in_the_period_stays_after_a_withdrawal(self):
 		self.on_day(5)
 		self.assertEqual(self.identity_sync(SITE, "suspended")["status"], "suspended")
 		self.assertTrue(self.sites.keep_suspended[SITE])
 		self.on_day(10)
-		self.assertEqual(self.withdraw()["status"], "suspended")
+		withdrawn = self.withdraw()
+		self.assertEqual(withdrawn["status"], "suspended")
+		self.assertEqual(self.withdraw(), withdrawn)
 		self.assertFalse(company_status.service().access_open(SITE))
 		self.assertNotIn(SITE, {s for s, until in self.sites.withdraw_until.items() if until})
 

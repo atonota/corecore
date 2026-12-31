@@ -263,6 +263,8 @@ EXPECTED = {
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
     "press_tr.pricing.get_panel_plans": DASHBOARD,
+    # The signed-in account owner uses Press's existing reactivation address (CC-P762).
+    "press_tr.press_identity.organization_closure.reactivate_account": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,

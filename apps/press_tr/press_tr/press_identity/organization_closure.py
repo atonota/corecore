@@ -253,6 +253,57 @@ def closure_dates(closed_at) -> tuple:
 		return add_calendar_months(closed_at.date(), CONTRACT_MONTHS), None
 
 
+@frappe.whitelist(methods=["POST"])
+def reactivate_account() -> str:
+	"""Press dashboard: only the signed-in owner can reactivate their own disabled account.
+
+	Press v0.154.1 Team.enable_account unsuspends every site before it saves the team.
+	For a pending closure, let on_team_update handle only closure suspensions instead.
+	"""
+	owner = frappe.session.user
+	if not owner or owner in {"Guest", "Administrator"}:
+		deny()
+	# Press's get_disabled_team_of_user excludes child teams and any owner of an open
+	# account. Lock the same owner's root accounts and refuse an ambiguous target too.
+	accounts = frappe.db.get_values(
+		"Team",
+		{"user": owner, "parent_team": ("is", "not set")},
+		"name",
+		for_update=True,
+		pluck=True,
+		limit=2,
+	)
+	if len(accounts) != 1:
+		deny()
+	name = accounts[0]
+	team = frappe.get_doc("Team", name, for_update=True)
+	if team.user != owner or team.enabled or team.parent_team:
+		deny()
+	closure = frappe.db.get_value(
+		CLOSURE_DOCTYPE, {"team": name}, ["closed_at", "delete_on"], as_dict=True, for_update=True
+	)
+	closing = closure and closure.delete_on
+	if closing:
+		refuse_late_withdrawal(closure.closed_at)
+
+	# As in press.api.account.reactivate_account, the disabled owner has no Team permissions.
+	# The team is already locked and verified. Restore the entire session even on failure.
+	session, form = frappe.session.copy(), frappe.form_dict.copy()
+	try:
+		frappe.set_user("Administrator")
+		if closing:
+			team.enabled = True
+			team.save()
+			team.add_comment("Info", "enabled account")
+		else:
+			team.enable_account()
+	finally:
+		frappe.set_user(owner)
+		frappe.session.update(session)
+		frappe.form_dict.update(form)
+	return name
+
+
 def on_team_update(doc, method=None):
 	"""CC-P762 (Team on_update): a withdrawal opens the team again and clears its closure.
 

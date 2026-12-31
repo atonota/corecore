@@ -85,7 +85,7 @@ class SiteConfigStore:
 		from frappe.installer import update_site_config
 
 		self._require_current(site)
-		# update_site_config removes the key when the value is None.
+		# Python None stores JSON null. Readers treat it as an unset value.
 		update_site_config(WITHDRAW_UNTIL_KEY, until, validate=False)
 		frappe.local.conf[WITHDRAW_UNTIL_KEY] = until
 
@@ -97,7 +97,7 @@ class SiteConfigStore:
 		from frappe.installer import update_site_config
 
 		self._require_current(site)
-		# update_site_config removes the key when the value is None.
+		# Python None stores JSON null. Readers treat it as an unset value.
 		mark = 1 if closing else None
 		update_site_config(CLOSING_KEY, mark, validate=False)
 		frappe.local.conf[CLOSING_KEY] = mark
@@ -134,8 +134,14 @@ class CompanyStatus:
 
 	def status(self, site: str, fresh: bool = False) -> str:
 		stored = self._store.read(site, fresh=fresh)
-		if stored is None or stored == "":
-			return ACTIVE
+		if stored in (None, "", ACTIVE):
+			# A withdrawal writes the resulting status first. Until the last closing key is
+			# cleared it can still fail, so a staged activation must not grant access.
+			if not self._store.read_closing(site, fresh=fresh) and not self._store.read_withdraw_until(
+				site, fresh=fresh
+			):
+				return ACTIVE
+			stored = SUSPENDED
 		if stored == SUSPENDED and self._withdrawal_ended(site, fresh):
 			return CLOSED
 		return stored if stored in STATUSES else CLOSED
@@ -174,7 +180,7 @@ class CompanyStatus:
 				),
 				InvalidInput,
 			)
-		if withdraw not in (None, True, False):
+		if withdraw is not None and not isinstance(withdraw, bool):
 			frappe.throw(
 				_("Field {0} must be true or false.", context="platform_core.identity").format("withdraw"),
 				InvalidInput,
@@ -202,13 +208,15 @@ class CompanyStatus:
 					CompanyClosed,
 				)
 			if wanted == CLOSED and current != CLOSED:
-				# Access stops first. A wrong end is refused, and the company stays out.
-				if current != SUSPENDED:
-					self._store.write(site, SUSPENDED)
-				elif not closing:
-					self._store.write_keep_suspended(site, True)
 				if not closing:
+					# Capture the original status before the closing mark blocks access.
+					# A retry after that mark must not mistake our own suspension for an old one.
+					keep = current == SUSPENDED
+					if self._store.read_keep_suspended(site, fresh=True) != keep:
+						self._store.write_keep_suspended(site, keep)
 					self._store.write_closing(site, True)
+				if self._store.read(site, fresh=True) != SUSPENDED:
+					self._store.write(site, SUSPENDED)
 				# A repeated closing request keeps the first end. A marked closing also takes an end
 				# that has passed, for example after a period setting was repaired, and is then closed.
 				if not pending:
@@ -217,17 +225,21 @@ class CompanyStatus:
 			elif wanted == SUSPENDED and closing:
 				# A suspension in the period stays after a withdrawal.
 				self._store.write_keep_suspended(site, True)
+			elif wanted == ACTIVE and withdraw is True and not closing:
+				# A withdrawal can cancel a pending closure only. A retry is not a reactivation.
+				wanted = current
 			elif current != wanted:
-				# The end goes first, so a broken write never leaves an active company that closes.
-				if pending:
-					self._store.write_withdraw_until(site, None)
+				# Keep the end until the status is durable. A retry still has the original deadline.
+				keep = closing and self._store.read_keep_suspended(site, fresh=True)
+				if keep:
+					wanted = SUSPENDED
+				self._store.write(site, wanted)
 				if closing:
 					self._store.write_closing(site, False)
-				if closing and self._store.read_keep_suspended(site, fresh=True):
+				if pending:
+					self._store.write_withdraw_until(site, None)
+				if keep:
 					self._store.write_keep_suspended(site, False)
-					wanted = SUSPENDED
-				else:
-					self._store.write(site, wanted)
 		return {"site": site, "status": wanted, "members_can_request_access": wanted == ACTIVE}
 
 	@staticmethod

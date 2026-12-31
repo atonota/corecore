@@ -86,9 +86,14 @@ def _install_frappe_stand_in() -> None:
 
 	frappe._ = getattr(frappe, "_", None) or (lambda text, context=None: text)
 	frappe.throw = getattr(frappe, "throw", None) or throw
+	frappe.whitelist = getattr(frappe, "whitelist", None) or (lambda **kwargs: lambda fn: fn)
+	frappe.get_request_header = getattr(frappe, "get_request_header", None) or (
+		lambda name: frappe.local.request.headers.get(name)
+	)
 	frappe._dict = _Dict
 	frappe.flags = getattr(frappe, "flags", None) or _Dict()
 	frappe.form_dict = getattr(frappe, "form_dict", None) or _Dict()
+	frappe.local.form_dict = frappe.form_dict
 	frappe.conf = getattr(frappe, "conf", None) or _Dict()
 	frappe.log_error = getattr(frappe, "log_error", None) or (lambda *args, **kwargs: None)
 	frappe.clear_cache = getattr(frappe, "clear_cache", None) or (lambda user=None, doctype=None: None)
@@ -104,6 +109,10 @@ def _install_frappe_stand_in() -> None:
 		lambda text: "" if text is None else str(text)
 	)
 	frappe_utils.now_datetime = getattr(frappe_utils, "now_datetime", None) or datetime.now
+	frappe_utils.get_datetime = getattr(frappe_utils, "get_datetime", None) or (
+		lambda moment: moment if isinstance(moment, datetime) else datetime.fromisoformat(str(moment))
+	)
+	frappe_utils.get_system_timezone = getattr(frappe_utils, "get_system_timezone", None) or (lambda: "UTC")
 	frappe_utils.time_diff_in_seconds = getattr(
 		frappe_utils, "time_diff_in_seconds", lambda later, earlier: 0
 	)
@@ -113,6 +122,8 @@ def _install_frappe_stand_in() -> None:
 	frappe.utils = frappe_utils
 
 	frappe_model = _module("frappe.model")
+	document = _module("frappe.model.document")
+	document.Document = getattr(document, "Document", object)
 	rename = _module("frappe.model.rename_doc")
 	rename.rename_doc = getattr(rename, "rename_doc", None) or (lambda *args, **kwargs: None)
 	auth = _module("frappe.auth")
@@ -140,6 +151,7 @@ def _install_frappe_stand_in() -> None:
 			"frappe": frappe,
 			"frappe.utils": frappe_utils,
 			"frappe.model": frappe_model,
+			"frappe.model.document": document,
 			"frappe.model.rename_doc": rename,
 			"frappe.auth": auth,
 			"frappe.sessions": sessions,

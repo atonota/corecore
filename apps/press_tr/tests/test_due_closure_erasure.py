@@ -7,6 +7,7 @@ and deletes nothing. A migration keeps old deletion dates at least six calendar 
 The tests reuse the in-memory Press of CC-30 and CC-P225. All data is invented.
 """
 
+import ast
 import itertools
 import json
 import sys
@@ -19,6 +20,8 @@ from unittest.mock import Mock, patch
 import test_cc_30 as closure_base
 import test_cc_p224 as archive_base
 import test_cc_p225 as erasure_base
+
+from press_tr.press_identity.test_organization_closure import ReactivationAccessTests
 
 SETTINGS = Path(__file__).resolve().parents[1] / "press_tr/press_identity/custom/press_settings.json"
 REAL_ERASURE = "custom_ptr_real_erasure_enabled"
@@ -458,7 +461,7 @@ BEFORE_CLOSURE = {
 }
 
 
-class WithdrawalTableTest(unittest.TestCase):
+class WithdrawalTableTest(ReactivationAccessTests, unittest.TestCase):
 	"""CC-P762: each state before closure, each day and each Press withdrawal path."""
 
 	setUp = archive_base.ClosureArchiveTest.setUp
@@ -469,7 +472,7 @@ class WithdrawalTableTest(unittest.TestCase):
 	enable_team = WithdrawalPeriodArchiveTest.enable_team
 
 	def press_archive_selection(self):
-		"""Press v0.154.1 archive_suspended_sites: suspended over 21 days, closing sites left out."""
+		"""Press v0.154.1 archives sites suspended at least 21 days, leaving closing sites out."""
 		cutoff = self.press.clock_time - timedelta(days=21)
 		closing = set().union(
 			*(
@@ -480,8 +483,62 @@ class WithdrawalTableTest(unittest.TestCase):
 		return [
 			s.name
 			for s in self.sites.values()
-			if s.status == "Suspended" and s.suspended_at < cutoff and s.name not in closing
+			if s.status == "Suspended" and s.suspended_at <= cutoff and s.name not in closing
 		]
+
+	def reactivate_account(self, *, accounts=("team-a",), actor=None, **changes):
+		# Press v0.154.1 account.py:455 and team.py:421,1617. Press unsuspends every
+		# suspended site before Team.save(), including sites with unpaid invoices.
+		def press_enable():
+			for site in self.sites.values():
+				if site.team == "team-a" and site.status == "Suspended":
+					site.unsuspend("Account enabled")
+			self.enable_team()
+
+		class Session(dict):
+			user = property(lambda row: row["user"], lambda row, user: row.update(user=user))
+
+		owner = self.press.teams["team-a"]["user"]
+		self.framework.session = Session(user=actor or owner, sid="owner-session")
+		self.framework.form_dict = {}
+		team = SimpleNamespace(
+			name="team-a",
+			user=owner,
+			enabled=0,
+			parent_team=None,
+			enable_account=Mock(side_effect=press_enable),
+			save=Mock(side_effect=self.enable_team),
+			add_comment=Mock(),
+		)
+		vars(team).update(changes)
+		get_doc = self.framework.get_doc
+
+		def get_locked_team(doctype, name, **kwargs):
+			if doctype == "Team":
+				self.assertEqual((name, kwargs["for_update"]), (team.name, True))
+				return team
+			return get_doc(doctype, name, **kwargs)
+
+		def owned_accounts(doctype, filters, fieldname, *, for_update, pluck, limit):
+			self.assertEqual((doctype, fieldname, for_update, pluck, limit), ("Team", "name", True, True, 2))
+			self.assertEqual(filters, {"user": owner, "parent_team": ("is", "not set")})
+			return list(accounts)
+
+		self.framework.db.get_values = Mock(side_effect=owned_accounts)
+		hooks = ast.parse((closure_base.APP / "hooks.py").read_text(encoding="utf-8"))
+		overrides = next(
+			ast.literal_eval(node.value)
+			for node in hooks.body
+			if isinstance(node, ast.Assign) and node.targets[0].id == "override_whitelisted_methods"
+		)
+		handler = overrides.get("press.api.account.reactivate_account")
+		self.assertEqual(handler, "press_tr.press_identity.organization_closure.reactivate_account")
+		with patch.object(self.framework, "get_doc", get_locked_team):
+			try:
+				self.assertEqual(self.closure.reactivate_account(), "team-a")
+			finally:
+				self.assertEqual(self.framework.session.user, actor or owner)
+		return team
 
 	def withdraw(self, path):
 		sites = {
@@ -489,13 +546,11 @@ class WithdrawalTableTest(unittest.TestCase):
 			for name, site in self.sites.items()
 			if name != "other.test"
 		}
-		if path == "reactivate_account":
-			# Press's enable_account unsuspends the disabled team's sites, then saves the Team.
-			for site in self.sites.values():
-				if site.status == "Suspended" and self.reason in ("Disabled Team", "Account disabled"):
-					site.status = "Active"
 		try:
-			self.enable_team()
+			if path == "reactivate_account":
+				self.reactivate_account()
+			else:
+				self.enable_team()
 		except self.framework.PermissionError:
 			# The refused save rolls back the request.
 			self.press.teams["team-a"]["enabled"] = 0
@@ -522,6 +577,8 @@ class WithdrawalTableTest(unittest.TestCase):
 					with self.assertRaises(self.framework.PermissionError):
 						self.withdraw(path)
 					self.assertEqual(self.record, kept)
+					for site in self.sites.values():
+						site.unsuspend.assert_not_called()
 					self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
 					self.assertEqual(
 						{s.status for s in self.sites.values() if s.team == "team-a"}, {"Suspended"}
@@ -540,6 +597,58 @@ class WithdrawalTableTest(unittest.TestCase):
 				self.assertEqual(self.press_archive_selection(), [])
 				for site in self.sites.values():
 					site.archive.assert_not_called()
+
+	def test_reactivation_checks_the_locked_account_before_changing_any_sites(self):
+		self.start(wait=3)
+		self.suspend_for_closure()
+		for changes in ({"enabled": 1}, {"parent_team": "team-b"}):
+			with self.subTest(changes=changes), self.assertRaises(self.framework.PermissionError):
+				self.reactivate_account(**changes)
+		self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+		self.assertIsNotNone(self.record["delete_on"])
+		for site in self.sites.values():
+			site.unsuspend.assert_not_called()
+
+	def test_reactivation_rejects_ambiguous_accounts_even_on_retry(self):
+		self.start(wait=3)
+		self.suspend_for_closure()
+		for accounts in ((), ("team-a", "team-b"), ("team-b", "team-a")):
+			with self.subTest(accounts=accounts), self.assertRaises(self.framework.PermissionError):
+				self.reactivate_account(accounts=accounts)
+		self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+		self.assertIsNotNone(self.record["delete_on"])
+		for site in self.sites.values():
+			site.unsuspend.assert_not_called()
+
+	def test_reactivation_respects_a_press_save_rejection_and_restores_the_owner(self):
+		self.start(wait=3)
+		self.suspend_for_closure()
+		rejected = Mock(side_effect=self.framework.PermissionError)
+		with self.assertRaises(self.framework.PermissionError):
+			self.reactivate_account(save=rejected)
+		rejected.assert_called_once_with()
+		self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
+		self.assertIsNotNone(self.record["delete_on"])
+		for site in self.sites.values():
+			site.unsuspend.assert_not_called()
+
+	def test_reactivation_without_a_closure_keeps_the_press_account_flow(self):
+		self.start(wait=3)
+		self.suspend_for_closure()
+		self.press.records.clear()
+		team = self.reactivate_account()
+		team.enable_account.assert_called_once_with()
+
+	def test_reactivation_of_a_closed_team_selects_only_its_closure_suspensions(self):
+		self.start(wait=30)
+		self.suspend_for_closure()
+		team = self.reactivate_account()
+		team.enable_account.assert_not_called()
+		self.sites["a.test"].unsuspend.assert_called_once_with(self.closure.WITHDRAWAL_REASON)
+		self.sites["b.test"].unsuspend.assert_not_called()
+		self.assertEqual(self.sites["b.test"].suspended_at, self.press.clock_time)
+		self.press.clock_time += timedelta(days=21)
+		self.assertEqual(self.press_archive_selection(), ["b.test"])
 
 	def test_withdrawal_on_day_32_opens_and_on_day_33_is_refused(self):
 		for wait, refused in ((31, False), (32, True)):
