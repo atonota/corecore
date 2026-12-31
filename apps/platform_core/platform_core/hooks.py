@@ -686,6 +686,9 @@ doc_events = {
 		],
 	},
 	"User": {
+		"before_rename": ["platform_core.identity.anonymization.guard_rename_target"],
+		"after_insert": ["platform_core.identity.anonymization.guard_reserved_address"],
+		"after_rename": ["platform_core.identity.anonymization.guard_reserved_address"],
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
 		"before_insert": ["platform_core.record_identity.assign"],
 		"before_validate": ["platform_core.record_identity.protect"],

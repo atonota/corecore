@@ -818,7 +818,14 @@ Temel kurallar kiracı sitesi (`platform_core.api.identity.anonymize_user`) ve P
 - İki uç da kimlik bulunamazsa HTTP 200 döner. Yanıt `anonymized: true` ve `found: false` alanlarını taşır.
 - Anonim yapma isteği HTTP 404 dönerse identity-sync silme akışını durdurur.
 
-1. Silme iki adımdır. Birinci adım hesabı kapatır, oturumları sayfalayarak kapatır, API anahtarlarını iptal eder ve silme durumunu kaydeder. İkinci adım kişisel veriyi anonim yapar. İki adım da tekrar güvenlidir.
+1. Servis önce hesabı ve oturumları kapatır. Erişim anahtarlarını iptal eder.
+   Sonra kayıtlardan kişisel bilgileri kaldırır. Servis bu adımları güvenle tekrarlayabilir.
+   - Kiracı sitesi hesap adını değiştirince silme kaydına “Renamed” yazar.
+   - Arka planda çalışan görev, kayıt sahiplerinin eski adresini değiştirir.
+   - Sistem ancak bu görev bitince “Anonymized” yazar.
+   - Görev yarım saniyede bitmezse site HTTP 409 ve `AnonymizationPending` döner.
+   - Bu yanıt 5 deneme sınırını tüketmez. Servis yeniden denemek için en az 30 saniye bekler.
+   - Görev kaybolduysa yeni istek görevi yeniden başlatır.
 2. Silme kaydı ham kimliği tutmaz. Kayıt `(iss, sub)` çiftinin HMAC-SHA256 özetini tutar. Anahtar site ayarındaki gizli değerdir. Kimlik bağındaki ham `sub` silinir.
 3. Hesap açma, durum değiştirme ve e-posta değiştirme uçları önce silme kaydını denetler. Silinmiş kimlik yeniden açılamaz. Bu uçlar aynı satır kilidini kullanır.
 4. Kapsam Frappe'nin `user_data_fields` kancasından türer. Ek olarak şunlar temizlenir ya da anonim yapılır:

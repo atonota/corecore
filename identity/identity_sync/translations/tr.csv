@@ -52,11 +52,11 @@ Yanıt gövdesi saklanmaz. Örnek: `tenant.provision kiraci1: HTTP 503`.
 The time of the first failure. The unit is seconds since 1970-01-01 00.00 UTC (Unix time).,İlk hatanın zamanı. Birim 1970-01-01 00.00 UTC anından beri geçen saniyedir (Unix zamanı).,identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.first_failed_at.description
 The time of the last failure. The unit is seconds since 1970-01-01 00.00 UTC (Unix time).,Son hatanın zamanı. Birim 1970-01-01 00.00 UTC anından beri geçen saniyedir (Unix zamanı).,identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.last_failed_at.description
 "`failed` shows that the target rejected the operation or could not be reached.
-If the attempt count is 0, the service accepted the event but stopped before it could start the work.
+A count of 0 means the work has not started or the tenant is still updating owners.
 `unknown` shows that it is not known whether the operation finished.
 If the process stopped after a write, the state is also `unknown`.
 ","`failed` değeri hedefin işi reddettiğini ya da ulaşılamadığını gösterir.
-Deneme sayısı 0 ise servis olayı kabul etti ama işe başlayamadan durdu.
+Sayı 0 ise iş başlamadı veya kiracı sitesi kayıt sahiplerini hâlâ güncelliyor.
 `unknown` değeri işin bitip bitmediğinin bilinmediğini gösterir.
 Süreç bir yazmadan sonra durduysa durum yine `unknown` olur.
 ",identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.state.description
@@ -593,7 +593,9 @@ When the step is done, the job goes on from the next step. Step 5 deletes the Ke
 The service continues the job in two places: the next `POST /v1/account-deletions` request for the account,
 and every event handled by `POST /v1/events`.
 Both places keep a count and spacing limit, also after a definite failure.
-One job is tried at most 5 times. The timed-out request counts as one try. Two tries are at least 30 seconds apart.
+The service counts up to 5 attempts per job, including timeouts. Two tries are at least 30 seconds apart.
+A tenant anonymization response of 409 `AnonymizationPending` leaves the job `unknown` until the next check.
+This response does not consume an attempt or reset earlier failures. The spacing limit still applies.
 When a limit is reached, the service calls no target. The reply gives the queue state: `dead_lettered` or `unknown`.
 A human replay with `include_unknown` and an approved reconcile skip the limits.
 When every step is finished and only the final record is missing, no limit applies: no target is called.
@@ -857,7 +859,9 @@ Adım bitince iş sonraki adımdan sürer. 5. adım Keycloak kullanıcısını s
 Servis işi iki yerde sürdürür: hesabın bir sonraki `POST /v1/account-deletions` isteğinde
 ve `POST /v1/events` ucunun işlediği her olayda.
 İki yerde de sayı ve ara sınırı vardır. Sınır kesin bir hatadan sonra da geçerlidir.
-Bir iş en çok 5 kez denenir. Zaman aşımına uğrayan istek de bir deneme sayılır. İki deneme arasında en az 30 saniye geçer.
+Servis her iş için en fazla 5 deneme sayar. Zaman aşımı da sayılır. İki deneme arasında en az 30 saniye geçer.
+Kiracı sitesi 409 ve `AnonymizationPending` dönerse iş sonraki denetime kadar `unknown` durumunda kalır.
+Bu yanıt deneme sayısını değiştirmez. Servis yeniden denemek için yine bekler.
 Sınır dolunca servis hedefi çağırmaz. Cevap işin kuyruktaki durumunu verir: `dead_lettered` ya da `unknown`.
 `include_unknown` ile yapılan insan işletmesi ve onaylı mutabakat sınırları uygulamaz.
 Bütün adımlar bitmiş ve yalnız son kayıt eksikse sınır yoktur. Bu durumda hedefe çağrı gitmez.

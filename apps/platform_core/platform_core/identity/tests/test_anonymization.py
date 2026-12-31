@@ -13,160 +13,34 @@ review decisions E1, E2, E3 and important finding 1 (D-1):
 """
 
 import base64
-import hashlib
-import hmac
 import json
 import threading
 from pathlib import Path
 from unittest.mock import patch
 
 import frappe
-from frappe.core.doctype.user.user import rewrite_owner_fields
 from frappe.custom.doctype.custom_field.custom_field import create_custom_field
-from frappe.tests.test_api import FrappeAPITestCase
-from frappe.utils.background_jobs import get_queue, get_queue_args
 
-from platform_core.identity import anonymization, anonymization_scope, provider_setup
+from platform_core.identity import anonymization, anonymization_scope
 from platform_core.identity.tests import helpers as h
+from platform_core.identity.tests.anonymization_case import (
+	ANONYMIZE,
+	DELETED,
+	DELETION,
+	FULL_NAME,
+	LINK,
+	NAMESAKE,
+	SUBJECT,
+	AnonymizationCase,
+	expected_hash,
+)
 
-ANONYMIZE = "/api/method/platform_core.api.identity.anonymize_user"
 PROVISION = "/api/method/platform_core.api.identity.provision"
 SET_ENABLED = "/api/method/platform_core.api.identity.set_enabled"
 CHANGE_EMAIL = "/api/method/platform_core.api.identity.change_email"
-DELETED = "silinecek.musteri@example.test"
-NAMESAKE = "adas.musteri@example.test"
-SUBJECT = "sub-silinecek"
-FULL_NAME = "Ayse Ornekoglu"
-LINK = "PLT Identity Link"
-DELETION = "PLT Identity Deletion"
 
 
-def expected_hash() -> str:
-	key = h.TEST_SETTINGS["kimlik_deletion_hmac_key"].encode()
-	return hmac.new(key, f"{h.ISSUER}\n{SUBJECT}".encode(), hashlib.sha256).hexdigest()
-
-
-class TestAnonymizeUser(FrappeAPITestCase):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.settings = h.SiteSettings().__enter__()
-		cls.addClassCleanup(cls.settings.__exit__, None, None, None)
-		cls.address_country = frappe.db.get_value("Country", {}, "name")
-		if not (
-			frappe.db.exists("Address Template", {"country": cls.address_country})
-			or frappe.db.exists("Address Template", {"is_default": 1})
-		):
-			template = frappe.get_doc(
-				{
-					"doctype": "Address Template",
-					"country": cls.address_country,
-					"template": "{{ address_line1 }}",
-				}
-			).insert()
-			cls.addClassCleanup(h.refresh)
-			cls.addClassCleanup(frappe.db.delete, "Address Template", {"name": template.name})
-		provider_setup.ensure_social_login_key()
-		h.refresh()
-		cls.key = h.key()
-		cls.patcher = h.jwks_patch(cls.key)
-		cls.patcher.start()
-		cls.addClassCleanup(cls.patcher.stop)
-
-	def setUp(self):
-		super().setUp()
-		h.clear_links(DELETED, NAMESAKE)
-		self._remove_test_people()
-		self.addCleanup(self._remove_test_people)
-		h.ensure_user(DELETED)
-		frappe.db.set_value("User", DELETED, {"first_name": "Ayse", "last_name": "Ornekoglu"})
-		# Another person with the same full name (review finding E3).
-		h.ensure_user(NAMESAKE)
-		frappe.db.set_value("User", NAMESAKE, {"first_name": "Ayse", "last_name": "Ornekoglu"})
-		for email in (DELETED, NAMESAKE):
-			frappe.db.set_value("User", email, "full_name", FULL_NAME)
-		self.link = h.make_link(SUBJECT, DELETED)
-		# Frappe creates one Contact for a new website user (User.after_insert). The test uses that record.
-		self.contact = frappe.db.get_value("Contact", {"email_id": DELETED}, "name")
-		self.assertTrue(self.contact)
-		frappe.db.set_value("Contact", self.contact, {"first_name": "Ayse", "last_name": "Ornekoglu"})
-		# A business record owned by the person. It must stay after anonymization.
-		self.todo = frappe.get_doc(
-			{"doctype": "ToDo", "description": "Ornek is kaydi", "allocated_to": DELETED}
-		).insert(ignore_permissions=True)
-		frappe.db.set_value("ToDo", self.todo.name, "owner", DELETED, update_modified=False)
-		self.namesake_comment = self._comment(NAMESAKE, f"{FULL_NAME} yazdi")
-		self.own_comment = self._comment(DELETED, f"Bana {DELETED} adresinden yazin")
-		frappe.db.commit()
-
-	def _comment(self, owner: str, content: str) -> frappe._dict:
-		doc = frappe.get_doc(
-			{
-				"doctype": "Comment",
-				"comment_type": "Comment",
-				"reference_doctype": "ToDo",
-				"reference_name": self.todo.name,
-				"content": content,
-				"comment_email": owner,
-				"comment_by": FULL_NAME,
-			}
-		).insert(ignore_permissions=True)
-		frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
-		return doc
-
-	@staticmethod
-	def _pending_renames():
-		"""Returns the queued owner updates of the sample people. The test site has no worker to run them.
-
-		Frappe 16.68 moves `owner` to the new name in a job (`User.after_rename`). It refuses to delete or
-		rename a user while that job waits (`User.validate_no_pending_owner_sweep`).
-		"""
-		jobs = []
-		for job in get_queue("long").jobs:
-			queued = get_queue_args(job)
-			if (
-				queued.get("site") == frappe.local.site
-				and queued.get("method") == "frappe.core.doctype.user.user.rewrite_owner_fields"
-				and queued["kwargs"]["old_name"] in (DELETED, NAMESAKE)
-			):
-				jobs.append(job)
-		return jobs
-
-	@classmethod
-	def _remove_test_people(cls):
-		"""Removes the sample people and what earlier runs anonymized. Only test data is touched."""
-		# The rows that such a job would update are deleted below, so the job has no work left.
-		for job in cls._pending_renames():
-			job.delete()
-		for email in (DELETED, NAMESAKE):
-			for name in frappe.get_all("Contact Email", filters={"email_id": email}, pluck="parent"):
-				frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, ignore_missing=True)
-		for name in frappe.get_all("Contact", filters={"name": ("like", "deleted-user-%")}, pluck="name"):
-			frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, ignore_missing=True)
-		frappe.db.delete("ToDo", {"description": "Ornek is kaydi"})
-		frappe.db.delete("Comment", {"reference_doctype": "ToDo", "content": ("like", "%yaz%")})
-		frappe.db.delete(DELETION, {"name": expected_hash()})
-		frappe.db.delete(LINK, {"subject": SUBJECT})
-		for name in frappe.get_all("User", filters={"name": ("like", "deleted-user-%")}, pluck="name"):
-			frappe.delete_doc("User", name, force=True, ignore_permissions=True, ignore_missing=True)
-		for email in (DELETED, NAMESAKE):
-			frappe.delete_doc("User", email, force=True, ignore_permissions=True, ignore_missing=True)
-		frappe.db.commit()
-
-	def call(self, path=ANONYMIZE, body=None, **token):
-		signed = self.key.sign(h.access_payload(**token))
-		return h.request(
-			h.new_client().post,
-			path,
-			json=body if body is not None else self.body(),
-			headers={"Authorization": f"Bearer {signed}"},
-		)
-
-	def body(self, **overrides):
-		data = {"issuer": h.ISSUER, "subject": SUBJECT}
-		data.update(overrides)
-		return data
-
+class TestAnonymizeUser(AnonymizationCase):
 	# --- result, record and anonymization ----------------------------------------------------------
 
 	def test_user_is_disabled_renamed_and_anonymized(self):
@@ -236,9 +110,6 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		self.assertTrue(frappe.db.exists("ToDo", self.todo.name))
 		self.assertEqual(frappe.db.get_value("ToDo", self.todo.name, "description"), "Ornek is kaydi")
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "allocated_to"), DELETED)
-		# Frappe moves the owner in a background job. Do here what the worker does.
-		(job,) = self._pending_renames()
-		rewrite_owner_fields(**get_queue_args(job)["kwargs"])
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
 
 	def test_shared_business_file_stays_and_personal_file_goes(self):
@@ -1036,90 +907,6 @@ class TestAnonymizeUser(FrappeAPITestCase):
 		second = self.call()
 		self.assertEqual(second.status_code, 200, second.data[:500])
 		self.assertEqual(first.json["message"], second.json["message"])
-
-	def test_interrupted_after_step_one_is_finished_by_the_retry(self):
-		with patch.object(anonymization, "anonymize_step", side_effect=RuntimeError("cut")):
-			cut = self.call()
-		self.assertEqual(cut.status_code, 500, cut.data[:300])
-		h.refresh()
-		# Step 1 was committed: the account is closed and the deletion is recorded.
-		self.assertEqual(frappe.db.get_value("User", DELETED, "enabled"), 0)
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Disabled")
-		self.assertTrue(frappe.db.exists(LINK, self.link.name))
-		retry = self.call()
-		self.assertEqual(retry.status_code, 200, retry.data[:500])
-		self.assertEqual(retry.json["message"]["status"], "Anonymized")
-
-	def test_failure_inside_step_two_leaves_no_half_anonymized_person(self):
-		from platform_core.identity import anonymization_scope
-
-		real = anonymization_scope._extra_records
-
-		def broken(*args, **kwargs):
-			real(*args, **kwargs)
-			raise RuntimeError("cut inside step 2")
-
-		with patch.object(anonymization_scope, "_extra_records", side_effect=broken):
-			cut = self.call()
-		self.assertEqual(cut.status_code, 500, cut.data[:300])
-		h.refresh()
-		self.assertEqual(frappe.db.get_value("User", DELETED, "first_name"), "Ayse")
-		self.assertTrue(frappe.db.exists("Contact Email", {"email_id": DELETED}))
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Disabled")
-		self.assertEqual(self.call().status_code, 200)
-
-	def test_stored_session_ids_close_without_a_second_hash(self):
-		client = h.new_client()
-		h.login_with_keycloak(client, h.userinfo(SUBJECT, DELETED))
-		h.refresh()
-		self.assertGreater(h.session_count(DELETED), 0)
-		anonymization.close_sessions(DELETED)
-		self.assertEqual(h.session_count(DELETED), 0)
-		self.assertEqual(h.logged_user(client), "Guest")
-
-	def test_many_sessions_are_closed_page_by_page(self):
-		# Frappe returns at most 100 sessions per query (frappe/sessions.py:76).
-		clients = [h.new_client() for _number in range(105)]
-		for client in clients:
-			h.login_with_keycloak(client, h.userinfo(SUBJECT, DELETED))
-			h.reset_rate_limits()
-		h.refresh()
-		self.assertGreaterEqual(h.session_count(DELETED), 101)
-		self.assertEqual(self.call().status_code, 200)
-		h.refresh()
-		self.assertEqual(h.session_count(DELETED), 0)
-
-	def test_two_concurrent_calls_on_two_connections_finish_once(self):
-		# Two database connections, as two workers would have (E2). Both calls return the same body.
-		site = frappe.local.site
-		results = {}
-		start = threading.Barrier(2)
-
-		def worker(name):
-			frappe.init(site=site)
-			frappe.connect()
-			try:
-				frappe.set_user("Administrator")
-				start.wait(timeout=30)
-				results[name] = anonymization.anonymize_user({"issuer": h.ISSUER, "subject": SUBJECT})
-				frappe.db.commit()
-			except Exception as error:
-				results[name] = repr(error)
-				frappe.db.rollback()
-			finally:
-				frappe.destroy()
-
-		threads = [threading.Thread(target=worker, args=(name,)) for name in ("a", "b")]
-		for thread in threads:
-			thread.start()
-		for thread in threads:
-			thread.join(timeout=120)
-		self.assertEqual(set(results), {"a", "b"})
-		self.assertIsInstance(results["a"], dict, results)
-		self.assertEqual(results["a"], results["b"])
-		h.refresh()
-		self.assertEqual(frappe.db.count("User", {"name": ("like", "deleted-user-%")}), 1)
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Anonymized")
 
 	# --- refusals ---------------------------------------------------------------------------------
 

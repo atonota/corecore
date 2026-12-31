@@ -78,6 +78,9 @@ class TestMergeReview(FrappeAPITestCase):
 		super().setUp()
 		self._cleanup()
 		self.addCleanup(self._cleanup)
+		worker = h.owner_update_worker()
+		worker.start()
+		self.addCleanup(worker.stop)
 		h.ensure_user(FAKE_EMAIL)
 		self.link = h.make_link(FAKE_SUBJECT, FAKE_EMAIL)
 		frappe.cache.delete_keys(session_policy.ACTIVITY_PREFIX)
@@ -280,7 +283,7 @@ class TestMergeReview(FrappeAPITestCase):
 		for header in ("token abc:def", "Bearer not-a-token", "Basic YWJjOmRlZg=="):
 			client = h.new_client()
 			h.login_with_keycloak(client, h.userinfo(FAKE_SUBJECT, FAKE_EMAIL))
-			sid = client.get_cookie("sid").value
+			sid = client.get_cookie("sid", domain=frappe.local.site).value
 			frappe.cache.set_value(
 				session_policy._session_key(sid), int(time.time()) - 3601, expires_in_sec=3600
 			)
@@ -302,7 +305,7 @@ class TestMergeReview(FrappeAPITestCase):
 	def test_background_method_does_not_renew_in_any_address_form(self):
 		client = h.new_client()
 		h.login_with_keycloak(client, h.userinfo(FAKE_SUBJECT, FAKE_EMAIL))
-		key = session_policy._session_key(client.get_cookie("sid").value)
+		key = session_policy._session_key(client.get_cookie("sid", domain=frappe.local.site).value)
 		last_activity = int(time.time()) - 60
 		frappe.cache.set_value(key, last_activity, expires_in_sec=3600)
 		method = "frappe.auth.get_logged_user"

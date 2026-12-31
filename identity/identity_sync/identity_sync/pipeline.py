@@ -161,6 +161,10 @@ class _Planned(NamedTuple):
     actions: tuple[Action, ...]
 
 
+class _OwnerUpdatePending(Exception):
+    """The tenant has accepted the deletion and is still processing its owner fields."""
+
+
 class _Failed(Exception):
     """A step failed for good. The text carries no personal data."""
 
@@ -421,6 +425,10 @@ class Processor:
         self._store.begin(event)
         try:
             names = self._run(event, planned)
+        except _OwnerUpdatePending:
+            # Stop the ordered plan now. Another event can check again after the normal interval.
+            self._store.add_dead_letter(event, "AnonymizationPending", state="unknown", pending_owner_update=True)
+            return EventResult("unknown")
         except _Failed as failure:
             # An event with an unknown outcome is not counted as processed (docs/sozlesmeler.md, section 10).
             state = "unknown" if failure.unknown else "failed"
@@ -492,7 +500,8 @@ class Processor:
         without it. The claim of each job keeps every other caller away from that job.
         The database picks at most `SETTLE_MAX_JOBS` jobs that may be tried now, so a long queue
         is never read in full. One job is tried at most `SETTLE_MAX_ATTEMPTS` times, at least
-        `SETTLE_INTERVAL_SECONDS` apart. After that a human decides.
+        `SETTLE_INTERVAL_SECONDS` apart. A confirmed pending owner update respects the same
+        interval but is not a failed attempt. After the failure limit a human decides.
         """
         results: list[tuple[str, EventResult]] = []
         with deadline(SETTLE_BUDGET_SECONDS, grace=RECORD_GRACE_SECONDS):
@@ -719,6 +728,7 @@ class Processor:
                     self._retry(label, lambda action=action, label=label: self._attempt(event, action, label))
                 except _Failed as failure:
                     failures.append(str(failure))
+                    unknown = unknown or failure.unknown
                 except UnknownOutcome:
                     # Unknown outcome. No blind repeat.
                     failures.append(f"{label}: unknown outcome")
@@ -753,7 +763,17 @@ class Processor:
                 self._store.extend_repeat(event.id, hold=self._hold())
             except Busy:
                 raise _Failed(f"{label}: deadline passed") from None
-        self._execute(action)
+        try:
+            self._execute(action)
+        except HttpError as error:
+            if (
+                event.type in JOB_TYPES
+                and isinstance(action, TenantAnonymizeUser)
+                and error.status == 409
+                and error.code == "AnonymizationPending"
+            ):
+                raise _OwnerUpdatePending from error
+            raise
 
     def _execute(self, action: Action) -> None:
         if isinstance(action, EnsureOrganization):
@@ -805,6 +825,11 @@ class Processor:
         for attempt in range(1, self._max_attempts + 1):
             try:
                 return call()
+            except _OwnerUpdatePending:
+                if attempt > 1:
+                    # A real error already consumed this attempt. Do not refund it on the retry.
+                    raise _Failed(f"{label}: AnonymizationPending", unknown=True) from None
+                raise
             except HttpError as error:
                 reason, transient = str(error), error.transient
             except TransportError as error:

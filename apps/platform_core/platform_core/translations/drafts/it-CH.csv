@@ -456,6 +456,7 @@ This e-mail belongs to a desk user and cannot be provisioned.,Questa e-mail appa
 Field {0} is longer than {1} characters.,Il campo {0} supera {1} caratteri.,platform_core.identity,needs_review
 Field {0} must be text.,Il campo {0} deve essere testo.,platform_core.identity,needs_review
 This account cannot be anonymized.,Questo account non può essere anonimizzato.,platform_core.identity,needs_review
+The anonymization is not finished yet. Try again later.,L’anonimizzazione non è ancora terminata. Riprova più tardi.,platform_core.identity,needs_review
 Remove required field {0} from clear_fields.,Rimuovere il campo obbligatorio {0} da clear_fields.,platform_core.identity,needs_review
 Remove required field {0} from the account deletion scope.,Rimuovere il campo obbligatorio {0} dall'ambito di eliminazione dell'account.,platform_core.identity,needs_review
 Repair Version record {0} before account deletion.,Riparare il record Version {0} prima di eliminare l'account.,platform_core.identity,needs_review
@@ -487,11 +488,12 @@ User,Utente,PLT Identity Deletion,needs_review
 Deleted At,Eliminato il,PLT Identity Deletion,needs_review
 Shared Titles,Titoli condivisi,PLT Identity Deletion,needs_review
 Disabled,Disattivato,PLT Identity Deletion,needs_review
+Renamed,Rinominato,PLT Identity Deletion,needs_review
 Anonymized,Anonimizzato,PLT Identity Deletion,needs_review
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Registra che una identità è stata eliminata (record di progetto O-27). Non conserva alcuna identità in chiaro: solo il digest HMAC-SHA256 della coppia issuer e subject. La predisposizione, l'attivazione e le modifiche dell'e-mail controllano prima questo record, quindi una identità eliminata non può tornare.",PLT Identity Deletion,needs_review
 "HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Digest HMAC-SHA256 della coppia issuer e subject, come 64 caratteri esadecimali. Il sito fornisce la chiave HMAC di eliminazione. La coppia in chiaro non viene memorizzata.",PLT Identity Deletion,needs_review
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Disattivato: il passaggio 1 ha chiuso l'account, le sue sessioni e le sue chiavi API. Anonimizzato: il passaggio 2 ha rimosso i dati personali.",PLT Identity Deletion,needs_review
-Current name of the Frappe user. It is the anonymous name after step 2.,Nome attuale dell'utente Frappe. Dopo il passaggio 2 è il nome anonimo.,PLT Identity Deletion,needs_review
+Renamed means owner updates are pending. Anonymized means the updates are complete.,Dopo la ridenominazione i proprietari sono in attesa di aggiornamento. Con l’anonimizzazione l’aggiornamento è completo.,PLT Identity Deletion,needs_review
+The old address is reserved until owner updates finish. Only the anonymous name remains afterwards.,Il vecchio indirizzo resta riservato fino alla fine dell’aggiornamento dei proprietari. Poi rimane solo il nome anonimo.,PLT Identity Deletion,needs_review
 When step 1 recorded the deletion.,Quando il passaggio 1 ha registrato l'eliminazione.,PLT Identity Deletion,needs_review
 "HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Digest HMAC-SHA256 dei titoli che la persona eliminata ha condiviso con un altro record, uno per riga. Il titolo stesso non viene memorizzato. Una successiva eliminazione dell'altro record considera ancora condivisi questi titoli (AJA-6071).",PLT Identity Deletion,needs_review
 Unknown field: {0},Campo sconosciuto: {0},platform_core.identity,needs_review

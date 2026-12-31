@@ -456,6 +456,7 @@ This e-mail belongs to a desk user and cannot be provisioned.,"Tämä sähköpos
 Field {0} is longer than {1} characters.,Kenttä {0} on pidempi kuin {1} merkkiä.,platform_core.identity,needs_review
 Field {0} must be text.,Kentän {0} on oltava tekstiä.,platform_core.identity,needs_review
 This account cannot be anonymized.,Tätä tiliä ei voi anonymisoida.,platform_core.identity,needs_review
+The anonymization is not finished yet. Try again later.,Anonymisointi ei ole vielä valmis. Yritä myöhemmin uudelleen.,platform_core.identity,needs_review
 Remove required field {0} from clear_fields.,Poista vaadittu kenttä {0} clear_fields-luettelosta.,platform_core.identity,needs_review
 Remove required field {0} from the account deletion scope.,Poista vaadittu kenttä {0} tilin poiston laajuudesta.,platform_core.identity,needs_review
 Repair Version record {0} before account deletion.,Korjaa Version-tietue {0} ennen tilin poistoa.,platform_core.identity,needs_review
@@ -487,11 +488,12 @@ User,Käyttäjä,PLT Identity Deletion,needs_review
 Deleted At,Poistettu,PLT Identity Deletion,needs_review
 Shared Titles,Jaetut otsikot,PLT Identity Deletion,needs_review
 Disabled,Poistettu käytöstä,PLT Identity Deletion,needs_review
+Renamed,Nimetty uudelleen,PLT Identity Deletion,needs_review
 Anonymized,Anonymisoitu,PLT Identity Deletion,needs_review
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Tallentaa, että identiteetti poistettiin (projektitietue O-27). Se ei säilytä raakaidentiteettiä, vain myöntäjän ja subjektin parin HMAC-SHA256-tiivisteen. Luonti, käyttöönotto ja sähköpostimuutokset tarkistavat tämän tietueen ensin, joten poistettu identiteetti ei voi palata.",PLT Identity Deletion,needs_review
 "HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.",Myöntäjän ja subjektin parin HMAC-SHA256-tiiviste 64 heksadesimaalimerkkinä. Sivusto antaa poiston HMAC-avaimen. Raakaparia ei tallenneta.,PLT Identity Deletion,needs_review
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Poistettu käytöstä: vaihe 1 sulki tilin, sen istunnot ja API-avaimet. Anonymisoitu: vaihe 2 poisti henkilötiedot.",PLT Identity Deletion,needs_review
-Current name of the Frappe user. It is the anonymous name after step 2.,Frappe-käyttäjän nykyinen nimi. Vaiheen 2 jälkeen se on anonyymi nimi.,PLT Identity Deletion,needs_review
+Renamed means owner updates are pending. Anonymized means the updates are complete.,Nimen vaihdon jälkeen omistajatiedot odottavat päivitystä. Anonymisoinnin jälkeen päivitys on valmis.,PLT Identity Deletion,needs_review
+The old address is reserved until owner updates finish. Only the anonymous name remains afterwards.,Vanha osoite varataan omistajatietojen päivityksen ajaksi. Sen jälkeen jäljelle jää vain anonyymi nimi.,PLT Identity Deletion,needs_review
 When step 1 recorded the deletion.,"Aika, jolloin vaihe 1 tallensi poiston.",PLT Identity Deletion,needs_review
 "HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","HMAC-SHA256-tiivisteet otsikoista, jotka poistettu henkilö jakoi toisen tietueen kanssa, yksi per rivi. Itse otsikkoa ei tallenneta. Toisen tietueen myöhempi poisto käsittelee nämä otsikot edelleen jaettuina (AJA-6071).",PLT Identity Deletion,needs_review
 Unknown field: {0},Tuntematon kenttä: {0},platform_core.identity,needs_review

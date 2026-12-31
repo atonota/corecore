@@ -326,7 +326,9 @@ Servis işi iki yerde sürdürür:
 
 Her yeniden deneme için sayı ve ara sınırı vardır. Bu sınırlar iki yolda da geçerlidir:
 
-- Servis bir işi en çok 5 kez dener. Önceki zaman aşımı da bir deneme sayılır.
+- Servis bir iş için en fazla 5 deneme sayar. Zaman aşımı da sayılır.
+- Kiracı sitesi HTTP 409 ile `AnonymizationPending` dönerse kayıtların güncellenmesi sürüyor.
+  Servis işi `unknown` durumunda tutar. Bu yanıt deneme sayısını değiştirmez.
 - İki deneme arasında en az 30 saniye geçer.
 - Sınırlar kesin bir hatadan sonra da geçerlidir.
 - Sınır dolarsa servis hedefi çağırmaz. Cevap işin kuyruktaki durumunu verir: `dead_lettered` ya da `unknown`.
