@@ -924,10 +924,13 @@ permission_query_conditions = {
 	"*": "platform_core.access.hooks.query_conditions",
 	# CC-P399: a record-linked Writer document opens only through its record, never from a list.
 	"Writer Document": "platform_core.setup.writer_fields.query_conditions",
+	# CC-P394: an unpublished Corecore Studio draft is listed only to its owner and publishers.
+	"Studio Page": "platform_core.ai.studio_drafts_api.query_conditions",
 }
 has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
+	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.

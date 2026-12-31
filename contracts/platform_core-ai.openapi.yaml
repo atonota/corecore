@@ -564,6 +564,48 @@ paths:
                       route: {type: string}
         "403": {description: "Not a human session, no write right, or the page does not exist."}
 
+  /platform_core.ai.studio_drafts_api.draft_screen:
+    post:
+      tags: [builder]
+      operationId: draftStudioScreen
+      summary: Drafts an unpublished Frappe Studio screen from a description (CC-P394).
+      description: |
+        The description goes to the model only through the model gateway, on the route named by the
+        `studio_drafts_route` site setting. The server keeps only registered components and props and
+        escapes every text. The draft is a Studio Page with `published: 0` in the Corecore Studio App.
+        Only its owner and a System Manager can read or list it; a Studio User cannot. Nothing is published.
+        Without a route only this AI step waits. Manual work in Studio goes on.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [description]
+              properties:
+                description: {type: string, minLength: 1, maxLength: 2000, description: The screen the user describes.}
+      responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
+        "200":
+          description: The draft screen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [page, status, published]
+                    properties:
+                      page: {type: string, description: Name of the Studio Page.}
+                      status: {type: string, enum: [draft]}
+                      published: {type: integer, enum: [0]}
+        "403": {description: "Not a human session, no right to create Studio pages, or no model is set up."}
+        "417": {description: The description or the model answer does not fit the draft schema. No page is written.}
+
   /platform_core.ai.writer_assistant_api.open_document:
     get:
       tags: [writer]

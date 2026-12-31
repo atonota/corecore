@@ -2479,6 +2479,9 @@ Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk
 The Builder assistant is closed on this site. Edit the page by hand.,Builder yardımcısı bu sitede kapalı. Sayfayı elle düzenleyin.,platform_core.ai
 You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
 The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
+You cannot create screens.,Ekran oluşturamazsınız.,platform_core.ai
+The screen assistant is waiting for a model. Build the screen in Studio by hand.,Ekran yardımcısı bir model bekliyor. Ekranı Studio'da elle kurun.,platform_core.ai
+The screen draft is not valid.,Ekran taslağı geçerli değil.,platform_core.ai
 You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
 You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
 PLT Notification Delivery,Bildirim Teslimi,
