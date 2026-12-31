@@ -50,7 +50,6 @@
     "identity/identity_sync/tests/test_pipeline.py": 1742,
     "identity/identity_sync/tests/test_server.py": 1779,
     "identity/keycloak/keycloakify/tests/ui/screens.test.tsx": 1027,
-    "identity/keycloak/themes/identity/account/resources/css/identity-account.css": 1138,
     "identity/keycloak/themes/identity/login/resources/css/identity.css": 1068,
     "tools/press-ai/press_ai/press_ops.py": 1478
   }
