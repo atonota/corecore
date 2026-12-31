@@ -1970,6 +1970,69 @@
       "evidence": "System Manager only (CC-62). Merges the fields a module declares into business record types; a built-in field name is refused. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.billing.download_invoice_pdf",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator downloads an own team invoice PDF from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.get_credit",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator reads the team credit from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_invoices",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator lists the own team invoices from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_payment_methods",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator lists the team payment methods from Press, without card numbers. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_plans",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: an active member of the site company lists the plans Press offers to the site. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.purge_expired_payment_secrets",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P359). Removes the encrypted client secret of payment starts older than one day. No schedule runs it. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.start_payment",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: only a team administrator starts a credit payment. Card data stays with the payment provider. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.invoices.download_invoice",
       "methods": [
         "GET"

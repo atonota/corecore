@@ -59,6 +59,8 @@ auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# CC-P762: after every credential hook, a token of a suspended or closed company is refused.
+	"platform_core.identity.session_policy.refuse_token_of_inactive_company",
 	# D-19: the language check again, after a credential hook named the user.
 	"platform_core.request_language.keep_open_language",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
@@ -167,9 +169,11 @@ after_install = [
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
+# CC-P719: refuse upgrades with field type conflicts and restore tenant customizations after migrate.
 before_migrate = [
 	"platform_core.net.frappe_egress.install",
 	"platform_core.shell.approved_extensions.keep_approved_versions",
+	"platform_core.access.tenant_customizations.guard_upgrade_customizations",
 ]
 after_migrate = [
 	"platform_core.setup.support.ensure_fields",
@@ -192,6 +196,7 @@ after_migrate = [
 	"platform_core.access.raven_access.apply_settings",
 	"platform_core.setup.writer_fields.ensure_record_fields",
 	"platform_core.setup.suite_model.close_model_calls",
+	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -256,6 +261,8 @@ ai_write_closed_doctypes = [
 	"PLT Subscription Refund",
 	# CC-P179: quota counters change only through the locked reservation in quota_counter.
 	"PLT Quota Counter",
+	# CC-P359: a payment start record is written once by platform_core.api.billing.start_payment.
+	"PLT Payment Start",
 	# CC-P216: a consent record changes only through the consent endpoints, which write the audit history.
 	"PLT Consent Preference",
 	# CC-P229: support session audit records are immutable and written only by support_session.
@@ -378,6 +385,13 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-P359: the panel reads team billing data through these. They call Press with the site identity.
+	"platform_core.api.billing.list_plans",
+	"platform_core.api.billing.start_payment",
+	"platform_core.api.billing.list_invoices",
+	"platform_core.api.billing.download_invoice_pdf",
+	"platform_core.api.billing.list_payment_methods",
+	"platform_core.api.billing.get_credit",
 	# CC-P234, CC-P315: active company members open routed tickets, reply, attach verified chunks and edit by version.
 	"platform_core.api.support.create_ticket",
 	# CC-P233: active company members list their readable company tickets on this site.
@@ -572,6 +586,8 @@ ai_tools = [
 	"platform_core.shell.ai_tools.declare",
 	# CC-P618 (PUBLIC-01): read tools for the headless public page publication contract.
 	"platform_core.shell.public_page_ai_tools.declare",
+	# CC-P396: separate HUF visual workflow trial service registered as an HTTP specialist.
+	"platform_core.ai.huf_specialist.declare",
 	# CC-P399: the Suite Writer tool only drafts; a human applies the draft.
 	"platform_core.ai.writer_ai_tools.declare",
 ]

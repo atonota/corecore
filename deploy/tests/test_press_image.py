@@ -433,6 +433,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/trial.request",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/billing.payment_notice",
+        # CC-P357: Paddle is not on Tailscale. Its notification is signed and rate limited.
+        "/api/method/billing.paddle_notice",
         "/api/method/email.feedback",
     }
 

@@ -1,20 +1,27 @@
 # SPDX-License-Identifier: AGPL-3.0
 """CC-30: a closed organization stops new sign-ins and its open sessions.
 
-identity-sync sends the closure event to ``press_tr.api.identity.close_organization``. Press keeps
-the organization as a disabled Team (``enabled = 0``). Sites are archived after offsite backup.
-Access stops: the sessions of people with no other open organization are revoked, sign-in is
-refused, and a request with a remaining session is refused. People who also belong to another
-open organization keep their sessions for that organization. One closure record keeps the result.
+identity-sync calls ``press_tr.api.identity.close_organization``. Press disables the Team. Its sites
+stay until the withdrawal period ends (CC-P762), then they are archived after offsite backup. Sessions
+of people with no other open organization are revoked. Sign-in and remaining sessions are refused.
+People who also belong to another open organization keep those sessions. One record keeps the result.
 """
 
 import json
+from contextlib import contextmanager
+from importlib import import_module
 
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
-from press_tr.press_identity.closure_periods import deletion_date
+from press_tr.press_identity.closure_periods import (
+	CONTRACT_MONTHS,
+	add_calendar_months,
+	deletion_date,
+	withdrawal_end,
+	withdrawal_end_utc,
+)
 from press_tr.press_identity.sessions import SESSION_MAPPING_DOCTYPE, session_mapping_pages
 
 CLOSURE_DOCTYPE = "PTR Organization Closure"
@@ -22,6 +29,15 @@ CLOSURE_DOCTYPE = "PTR Organization Closure"
 TEAM_HEADER = "X-Press-Team"
 LOGOUT_PATHS = frozenset({"/api/method/logout", "/api/v1/method/logout", "/api/v2/method/logout"})
 CLOSURE_REASON = "Organization closed"
+# Set only while ClosureArchive.finish archives a site with a verified offsite backup.
+CLOSURE_ARCHIVE_FLAG = "ptr_closure_archive_site"
+# Press v0.154.1 picks at most 15 suspended sites per run of this job (press/press/doctype/site/site.py).
+PRESS_ARCHIVE_JOB = "press.press.doctype.site.site.archive_suspended_sites"
+# Press v0.154.1 keeps a Site Migration in these statuses while its steps run (site_migration.py).
+ONGOING_MIGRATION = ["Pending", "Running"]
+# Press v0.154.1 suspends a disabled team's sites with these reasons (press/audit.py:636, team.py:404).
+CLOSURE_SUSPEND_REASONS = frozenset({"Disabled Team", "Account disabled"})
+WITHDRAWAL_REASON = "Organization closure withdrawn"
 
 
 def deny() -> None:
@@ -57,12 +73,17 @@ def closed_teams(teams: set[str]) -> set[str]:
 	"""The teams that a CC-30 closure closed and that are still disabled.
 
 	Press disables a team for other reasons too, for example its own account disable flow. Those
-	teams have no closure record, so their people keep Press's own reactivation path.
+	teams have no open closure record, so their people keep Press's own reactivation path. A
+	withdrawn closure has no deletion date (CC-P762).
 	"""
 	if not teams:
 		return set()
 	# list-limit: the closure records of one person's teams.
-	recorded = set(frappe.get_all(CLOSURE_DOCTYPE, filters={"team": ["in", sorted(teams)]}, pluck="team"))
+	recorded = set(
+		frappe.get_all(
+			CLOSURE_DOCTYPE, filters={"team": ["in", sorted(teams)], "delete_on": ["is", "set"]}, pluck="team"
+		)
+	)
 	if not recorded:
 		return set()
 	# list-limit: the teams of one person.
@@ -161,10 +182,11 @@ class OrganizationClosure:
 		existing = frappe.db.get_value(
 			CLOSURE_DOCTYPE,
 			{"team": team},
-			["name", "revoked_session_count", "kept_member_count"],
+			["name", "revoked_session_count", "kept_member_count", "closed_at", "delete_on"],
 			as_dict=True,
 		)
-		if existing and not was_open:
+		# A withdrawn closure has no deletion date. A later closure starts again from its own day.
+		if existing and not was_open and existing.delete_on:
 			# A repeated event keeps the first record. It adds only sessions that it revoked now.
 			if revoked:
 				frappe.db.set_value(
@@ -173,12 +195,14 @@ class OrganizationClosure:
 					"revoked_session_count",
 					existing.revoked_session_count + revoked,
 				)
-			return self.summary(team, existing.name, revoked, kept, repeated=True)
+			end = closure_dates(existing.closed_at)[1]
+			return self.summary(team, existing.name, revoked, kept, end, repeated=True)
 		closed_at = self.clock()
+		delete_on, end = closure_dates(closed_at)
 		# Two Press Settings periods set the deletion date (CC-P760): the withdrawal period, then
 		# the backup erasure period. The date is never earlier than six calendar months after
-		# closure. Today the sites are still archived right after closure, as soon as their
-		# offsite backup is verified (see on_backup_update). The erasure deletes the backups after
+		# closure. The sites stay in place in the withdrawal period. start_due_archives archives them
+		# after it, once their offsite backup is verified. The erasure deletes the backups after
 		# the date unless a legal hold keeps them. Each period must be positive.
 		# See press_tr.press_identity.closure_periods.
 		# list-limit: only sites owned by this team at closure.
@@ -186,7 +210,7 @@ class OrganizationClosure:
 		values = {
 			"organization_id": organization_id,
 			"closed_at": closed_at,
-			"delete_on": deletion_date(closed_at),
+			"delete_on": delete_on,
 			"pending_backups": json.dumps(dict.fromkeys(sites)),
 			"revoked_session_count": revoked,
 			"kept_member_count": kept,
@@ -200,13 +224,13 @@ class OrganizationClosure:
 			# ignore-permissions: verified identity-sync writes an internal closure record.
 			doc.insert(ignore_permissions=True)
 			record = doc.name
-		for site in sites:
-			frappe.enqueue(process_site, team=team, site=site, start=True, enqueue_after_commit=True)
-		return self.summary(team, record, revoked, kept, repeated=False)
+		return self.summary(team, record, revoked, kept, end, repeated=False)
 
 	@staticmethod
-	def summary(team: str, record: str, revoked: int, kept: int, *, repeated: bool) -> dict:
+	def summary(team: str, record: str, revoked: int, kept: int, end, *, repeated: bool) -> dict:
+		# identity-sync passes withdraw_until to set_company_status, so the site uses Press's period.
 		return {
+			"withdraw_until": end,
 			"team": team,
 			"closed": True,
 			"closure": record,
@@ -214,6 +238,228 @@ class OrganizationClosure:
 			"kept_members": kept,
 			"repeated": repeated,
 		}
+
+
+def closure_dates(closed_at) -> tuple:
+	"""The deletion date and the UTC end of the withdrawal period.
+
+	A broken period must not stop the closure: access still closes. The site gets no end and keeps
+	the company out. The backups stay at least until the contract floor. The error is logged.
+	"""
+	try:
+		return deletion_date(closed_at), withdrawal_end_utc(closed_at)
+	except frappe.ValidationError:
+		frappe.log_error(title=_("Organization closure period is invalid", context="press_tr"))
+		return add_calendar_months(closed_at.date(), CONTRACT_MONTHS), None
+
+
+@frappe.whitelist(methods=["POST"])
+def reactivate_account() -> str:
+	"""Press dashboard: only the signed-in owner can reactivate their own disabled account.
+
+	Press v0.154.1 Team.enable_account unsuspends every site before it saves the team.
+	For a pending closure, let on_team_update handle only closure suspensions instead.
+	"""
+	owner = frappe.session.user
+	if not owner or owner in {"Guest", "Administrator"}:
+		deny()
+	# Press's get_disabled_team_of_user excludes child teams and any owner of an open
+	# account. Lock the same owner's root accounts and refuse an ambiguous target too.
+	accounts = frappe.db.get_values(
+		"Team",
+		{"user": owner, "parent_team": ("is", "not set")},
+		"name",
+		for_update=True,
+		pluck=True,
+		limit=2,
+	)
+	if len(accounts) != 1:
+		deny()
+	name = accounts[0]
+	team = frappe.get_doc("Team", name, for_update=True)
+	if team.user != owner or team.enabled or team.parent_team:
+		deny()
+	closure = frappe.db.get_value(
+		CLOSURE_DOCTYPE, {"team": name}, ["closed_at", "delete_on"], as_dict=True, for_update=True
+	)
+	closing = closure and closure.delete_on
+	if closing:
+		refuse_late_withdrawal(closure.closed_at)
+
+	# As in press.api.account.reactivate_account, the disabled owner has no Team permissions.
+	# The team is already locked and verified. Restore the entire session even on failure.
+	session, form = frappe.session.copy(), frappe.form_dict.copy()
+	try:
+		frappe.set_user("Administrator")
+		if closing:
+			team.enabled = True
+			team.save()
+			team.add_comment("Info", "enabled account")
+		else:
+			team.enable_account()
+	finally:
+		frappe.set_user(owner)
+		frappe.session.update(session)
+		frappe.form_dict.update(form)
+	return name
+
+
+def on_team_update(doc, method=None):
+	"""CC-P762 (Team on_update): a withdrawal opens the team again and clears its closure.
+
+	The record stays for its legal hold and counts. Without sites and a deletion date it archives
+	and erases nothing, and a later closure starts from its own day. After the withdrawal period, or
+	with a period that cannot be read, the save is refused: the Team form and Press's
+	reactivate_account cannot open the team, and the closure keeps its date. Before the guard goes,
+	the sites that Press suspended for the disabled team are unsuspended like Press's enable_account
+	does. If that fails, the error rolls the Team save back, so the closure and its guard stay.
+	"""
+	if not doc.enabled or not doc.has_value_changed("enabled"):
+		return
+	row = frappe.db.get_value(
+		CLOSURE_DOCTYPE, {"team": doc.name}, ["name", "closed_at", "delete_on"], as_dict=True
+	)
+	if not row:
+		return
+	if row.delete_on:
+		refuse_late_withdrawal(row.closed_at)
+		# list-limit: the suspended sites of one team.
+		suspended = frappe.get_all("Site", filters={"team": doc.name, "status": "Suspended"}, pluck="name")
+		now = now_datetime()
+		for site in suspended:
+			if closure_suspension(site):
+				frappe.get_doc("Site", site).unsuspend(WITHDRAWAL_REASON)
+			else:
+				# Press archives a site 21 days after its suspension. The customer, for example with
+				# an unpaid invoice, gets that time again from the withdrawal.
+				frappe.db.set_value("Site", site, "suspended_at", now, update_modified=False)
+	frappe.db.set_value(CLOSURE_DOCTYPE, row.name, {"pending_backups": "{}", "delete_on": None})
+
+
+def refuse_late_withdrawal(closed_at) -> None:
+	try:
+		ended = not closed_at or now_datetime() >= withdrawal_end(closed_at)
+	except frappe.ValidationError:
+		ended = True
+	if ended:
+		frappe.throw(
+			_("The withdrawal period has ended. The organization stays closed.", context="press_tr"),
+			frappe.PermissionError,
+		)
+
+
+def closure_suspension(site: str) -> bool:
+	"""True when the last suspension of the site came from a disabled team.
+
+	The customer may have disabled the account before the closure, so the date does not matter.
+	A site suspended for another reason, for example an unpaid invoice, stays suspended.
+	"""
+	# list-limit: the last suspension of one site.
+	last = frappe.get_all(
+		"Site Activity",
+		filters={"site": site, "action": "Suspend Site"},
+		fields=["reason"],
+		order_by="creation desc",
+		limit=1,
+	)
+	return bool(last) and last[0].reason in CLOSURE_SUSPEND_REASONS
+
+
+def waiting_sites(team: str, pending_backups) -> set[str]:
+	"""The sites of a disabled team that wait in its closure. Only the closure archives them."""
+	if not team or frappe.db.get_value("Team", team, "enabled") != 0:
+		return set()
+	return set(json.loads(pending_backups or "{}"))
+
+
+def closing_sites() -> list[str]:
+	# list-limit: the open closures. Each lists only the sites of one team.
+	rows = frappe.get_all(
+		CLOSURE_DOCTYPE, filters={"delete_on": ["is", "set"]}, fields=["team", "pending_backups"]
+	)
+	return sorted(set().union(*(waiting_sites(row.team, row.pending_backups) for row in rows)))
+
+
+@contextmanager
+def closing_sites_left_out():
+	"""Press's archive job selects 15 suspended sites per run. A refused closing site would come
+	first again in every run and block the others, so its Site query leaves them out."""
+	closing = closing_sites()
+	from_ = frappe.qb.from_
+
+	def press_tr_from(table, *args, **kwargs):
+		query = from_(table, *args, **kwargs)
+		if closing and getattr(table, "_table_name", None) == "tabSite":
+			query = query.where(table.name.notin(closing))
+		return query
+
+	frappe.qb.from_ = press_tr_from
+	try:
+		yield
+	finally:
+		frappe.qb.from_ = from_
+
+
+def before_job(method=None, kwargs=None, transaction_type=None, **_hook_arguments) -> None:
+	"""CC-P762: run Press's archive job with the closing sites left out. Press code is not changed."""
+	if (kwargs or {}).get("job_type") != PRESS_ARCHIVE_JOB:
+		return
+	module_name, name = PRESS_ARCHIVE_JOB.rsplit(".", 1)
+	module = import_module(module_name)
+	press_job = getattr(module, name)
+	if getattr(press_job, "press_tr_wrapped", False):
+		return
+
+	def run_outside_closures():
+		with closing_sites_left_out():
+			return press_job()
+
+	run_outside_closures.press_tr_wrapped = True
+	setattr(module, name, run_outside_closures)
+
+
+def guard_archive_job(doc, method=None):
+	"""CC-P762 (Agent Job before_insert): only the closure archives a closed team's site.
+
+	Press's archive_suspended_sites job and a manual archive both create an "Archive Site" Agent
+	Job. While a closed team's site waits in its closure, that job is refused. ClosureArchive.finish
+	archives it after the withdrawal period and a verified offsite backup. A site migration archives
+	only the old copy on its source bench, so its job goes on and the migration finishes. A failed
+	migration removes its half copy on the destination bench. The site's own bench is never archived
+	that way.
+	"""
+	if doc.job_type != "Archive Site" or not doc.site or frappe.flags.get(CLOSURE_ARCHIVE_FLAG) == doc.site:
+		return
+	team = frappe.db.get_value("Site", doc.site, "team")
+	row = (
+		frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, ["pending_backups"], as_dict=True)
+		if team
+		else None
+	)
+	if row and doc.site in waiting_sites(team, row.pending_backups):
+		bench = getattr(doc, "bench", None)
+		if bench and migration_copy(doc.site, bench):
+			return
+		frappe.throw(
+			_(
+				"This site belongs to a closed organization. It is archived only after the withdrawal "
+				"period and a verified offsite backup.",
+				context="press_tr",
+			),
+			frappe.PermissionError,
+		)
+
+
+def migration_copy(site: str, bench: str) -> bool:
+	"""True for a copy that an ongoing Site Migration of the site removes on its own bench."""
+	ongoing = {"site": site, "status": ["in", ONGOING_MIGRATION]}
+	if frappe.db.exists("Site Migration", {**ongoing, "source_bench": bench}):
+		return True
+	# Press v0.154.1 archives the destination copy when a migration fails (site_migration.py:449-462
+	# and :679-684). It must not be the copy that the Site record names.
+	return frappe.db.get_value("Site", site, "bench") != bench and bool(
+		frappe.db.exists("Site Migration", {**ongoing, "destination_bench": bench})
+	)
 
 
 def on_remote_file(doc, method=None):
@@ -235,14 +481,39 @@ def queue_completion(site):
 			frappe.enqueue(process_site, team=team, site=site, enqueue_after_commit=True)
 
 
+def start_due_archives() -> list[str]:
+	"""Start the offsite backup of every closed team whose withdrawal period has ended.
+
+	A backup that a closure started before CC-P762 is checked again, so its site is archived after
+	the period. A repeated run starts no second backup.
+	"""
+	now = now_datetime()
+	cutoff = now - (withdrawal_end(now) - now)
+	# list-limit: the closures whose withdrawal period ended.
+	rows = frappe.get_all(
+		CLOSURE_DOCTYPE,
+		filters={"closed_at": ["<=", cutoff], "delete_on": ["is", "set"]},
+		fields=["team", "pending_backups"],
+	)
+	queued = []
+	for row in rows:
+		for site, backup in json.loads(row.pending_backups or "{}").items():
+			frappe.enqueue(
+				process_site, team=row.team, site=site, start=backup is None, enqueue_after_commit=True
+			)
+			queued.append(site)
+	return queued
+
+
 def process_site(team: str, site: str, start: bool = False):
 	"""Serialize with reopen and other file notifications. Only consume our own backup."""
 	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:
 		return
-	row = frappe.db.get_value(
-		CLOSURE_DOCTYPE, {"team": team}, ["name", "pending_backups"], as_dict=True, for_update=True
-	)
-	if not row:
+	fields = ["name", "pending_backups", "closed_at"]
+	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, fields, as_dict=True, for_update=True)
+	if not row or now_datetime() < withdrawal_end(row.closed_at):
+		# The customer may still withdraw. The site and its data stay in place, also for a backup
+		# that a closure started before CC-P762.
 		return
 	pending = json.loads(row.pending_backups or "{}")
 	if site not in pending or start != (pending[site] is None):
@@ -258,10 +529,16 @@ def process_site(team: str, site: str, start: bool = False):
 		archive = ClosureArchive(document)
 		if start:
 			pending[site] = archive.request_offsite_copy()
-		elif archive.finish(frappe.get_doc("Site Backup", pending[site])):
-			del pending[site]
 		else:
-			return
+			outcome = archive.finish(frappe.get_doc("Site Backup", pending[site]))
+			if outcome == ClosureArchive.WAITING:
+				return
+			if outcome == ClosureArchive.ARCHIVED:
+				del pending[site]
+			else:
+				# No verified closure backup: the site stays listed and guarded. The next
+				# start_due_archives run takes a new offsite backup.
+				pending[site] = None
 		frappe.db.set_value(CLOSURE_DOCTYPE, row.name, "pending_backups", json.dumps(pending))
 	finally:
 		frappe.set_user(previous)
@@ -269,6 +546,8 @@ def process_site(team: str, site: str, start: bool = False):
 
 class ClosureArchive:
 	"""Use Press's Site API. A submitted backup is not yet a verified copy."""
+
+	WAITING, ARCHIVED, FAILED = "waiting", "archived", "failed"
 
 	def __init__(self, site):
 		self.site = site
@@ -283,9 +562,9 @@ class ClosureArchive:
 			)
 			raise
 
-	def finish(self, backup) -> bool:
+	def finish(self, backup) -> str:
 		if backup.status in ("Pending", "Running"):
-			return False
+			return self.WAITING
 		if (
 			backup.site == self.site.name
 			and backup.status == "Success"
@@ -296,10 +575,14 @@ class ClosureArchive:
 			and backup.remote_private_file
 			and backup.remote_public_file
 		):
-			self.site.archive(reason=CLOSURE_REASON, create_offsite_backup=False)
-		else:
-			frappe.log_error(
-				title=_("Organization closure backup failed", context="press_tr"),
-				message=f"{self.site.name}: {backup.name}",
-			)
-		return True
+			frappe.flags[CLOSURE_ARCHIVE_FLAG] = self.site.name
+			try:
+				self.site.archive(reason=CLOSURE_REASON, create_offsite_backup=False)
+			finally:
+				frappe.flags.pop(CLOSURE_ARCHIVE_FLAG, None)
+			return self.ARCHIVED
+		frappe.log_error(
+			title=_("Organization closure backup failed", context="press_tr"),
+			message=f"{self.site.name}: {backup.name}",
+		)
+		return self.FAILED

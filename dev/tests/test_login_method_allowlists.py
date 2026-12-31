@@ -190,6 +190,8 @@ EXPECTED = {
     "press_tr.renewal.get_subscription_info": TENANT,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
+    # CC-P357: Paddle's payment notification. The signed body authorizes it.
+    "press_tr.api.billing.paddle_webhook": GUEST,
     # CC-P205: a System Manager reconciles the waiting iyzico payments. Desk only.
     "press_tr.api.billing.reconcile_payments": ADMIN,
     "press_tr.outbound_email.feedback.receive": GUEST,
@@ -199,6 +201,8 @@ EXPECTED = {
     "press_tr.api.billing.get_checkout_status": PANEL,
     # CC-P212: the operations site writes the signed e-invoice result over the private network.
     "press_tr.api.billing.record_e_invoice_result": TENANT,
+    # CC-P359: a tenant site starts a credit payment with its SaaS site token after the acceptance.
+    "press_tr.api.site_billing.start_credit_payment": TENANT,
     # CC-P212: a team owner or admin downloads the approved e-invoice PDF.
     "press_tr.api.billing.download_e_invoice_pdf": PANEL,
     # CC-P206: a team owner or admin lists and removes the team's stored cards.
@@ -263,6 +267,8 @@ EXPECTED = {
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
     "press_tr.pricing.get_panel_plans": DASHBOARD,
+    # The signed-in account owner uses Press's existing reactivation address (CC-P762).
+    "press_tr.press_identity.organization_closure.reactivate_account": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.ops.create_support_access_on_behalf": SUPPORT,
     "press_tr.api.support.request_access": SUPPORT,
@@ -400,6 +406,14 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
+    "platform_core.api.billing.list_plans": PANEL,
+    "platform_core.api.billing.start_payment": PANEL,
+    "platform_core.api.billing.list_invoices": PANEL,
+    "platform_core.api.billing.download_invoice_pdf": PANEL,
+    "platform_core.api.billing.list_payment_methods": PANEL,
+    "platform_core.api.billing.get_credit": PANEL,
+    # CC-P359: a System Manager removes the client secrets of expired payment starts. Desk only.
+    "platform_core.api.billing.purge_expired_payment_secrets": ADMIN,
     # CC-P234, CC-P315 customer support ticket creation, replies, private verified chunk attachments and versioned ticket edits.
     "platform_core.api.support.create_ticket": PANEL,
     "platform_core.api.support.get_ticket": PANEL,

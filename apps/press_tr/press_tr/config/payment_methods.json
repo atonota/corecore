@@ -3,6 +3,10 @@
 		"TR": [
 			{"method": "card", "provider": "iyzico"},
 			{"method": "installment", "provider": "iyzico"}
-		]
-	}
+		],
+		"RU": []
+	},
+	"other_markets": [
+		{"method": "card", "provider": "paddle"}
+	]
 }
