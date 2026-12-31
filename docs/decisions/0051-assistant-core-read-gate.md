@@ -53,6 +53,7 @@ Kurallar şunlardır:
    - Kurulum, geçiş, yama ve web isteği dışındaki Administrator işi çalışmayı sürdürür. `apply_settings` ve FAC'ın kendi kurulumu bu yolla çalışır.
    - Kapının okuma çağrısı sürerken FAC kendi kayıtlarını yazabilir. Çekirdek bu çağrıdan önce kaydın iznini denetler.
    - Web isteğindeki Administrator FAC kaydını okuyabilir. Frappe bu okumayı kanca çağırmadan açar.
+   - Frappe belge kancasında commit'i kapatır (`frappe/database/database.py:1234`), bu yüzden kayıt düzeyindeki ret "AI Action Log" kaydında kalmaz.
 7. FAC'ın kendi HTTP girişleri her kullanıcıya 404 döner. Bu istek koruması ilk kapıdır. Bunlar MCP ucu, istemci kaydı, sohbet sayfası (`/copilot` ve `/copilot.html`) ve keşif belgeleridir.
    - Koruma bütün istek değerlerine bakar. `upload_file` ya da `make_mapped_doc` başka bir yöntemin adını taşıyabilir. Bir değer `frappe_assistant_core.` ile başlarsa istek kapanır.
    - Koruma `override_whitelisted_methods` hedefini de çözer. Yalnız belirteç yöntemi geçer.

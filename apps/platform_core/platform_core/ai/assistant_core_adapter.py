@@ -32,7 +32,7 @@ from typing import Any
 import frappe
 from frappe import _
 
-from platform_core.access.assistant_core_records import GATE_RUN_FLAG, assistant_core_doctypes, record_closed
+from platform_core.access.api import ASSISTANT_CORE_RUN_FLAG, assistant_core_doctypes, assistant_core_record_closed
 from platform_core.ai import access
 from platform_core.ai import assistant_core_gate as gate_rules
 from platform_core.ai import fields as field_rules
@@ -95,14 +95,14 @@ class SiteAssistantCore:
 
 	def run(self, tool: str, arguments: dict[str, Any]) -> Any:
 		# The gate lends only `READ_TOOLS`, and the core checked the record before this call.
-		frappe.flags[GATE_RUN_FLAG] = True
+		frappe.flags[ASSISTANT_CORE_RUN_FLAG] = True
 		try:
 			return frappe.get_attr(REGISTRY_PATH)().execute_tool(tool, arguments)
 		except (PermissionError, ValueError):
 			# FAC raises the built-in errors when its own tool settings or checks refuse the call.
 			raise gate_rules.GateDenied("upstream_refused") from None
 		finally:
-			frappe.flags[GATE_RUN_FLAG] = False
+			frappe.flags[ASSISTANT_CORE_RUN_FLAG] = False
 
 
 def _enabled() -> bool:
@@ -200,9 +200,12 @@ def _texts(form: dict) -> list[str]:
 	return texts
 
 
-def guard_document(doc: Any, method: str | None = None) -> None:
-	"""`doc_events` entry: no write, submission, cancellation, rename or deletion of a FAC record."""
-	if record_closed(doc.doctype):
+def guard_document(doc: Any, method: str | None = None, *args: Any, **kwargs: Any) -> None:
+	"""`doc_events` entry: no write, submission, cancellation, rename or deletion of a FAC record.
+
+	Frappe passes the old name, the new name and the merge switch to `before_rename` too.
+	"""
+	if assistant_core_record_closed(doc.doctype):
 		_refuse()
 
 

@@ -11,8 +11,8 @@ from typing import Any
 
 import frappe
 
-from platform_core.ai import assistant_core_gate as gate_rules
-
+# The app name of Frappe Assistant Core. `ai.assistant_core_gate.FAC_APP` holds the same name.
+FAC_APP = "frappe_assistant_core"
 # Set while FAC runs the gate's read tool, so that FAC's own bookkeeping on its records still works.
 GATE_RUN_FLAG = "assistant_core_gate_run"
 DOCTYPES_FLAG = "assistant_core_doctypes"
@@ -21,8 +21,8 @@ DOCTYPES_FLAG = "assistant_core_doctypes"
 def assistant_core_doctypes() -> frozenset[str]:
 	"""Every DocType of FAC's modules. Empty without FAC. Frappe resets its flags for every request."""
 	if frappe.flags.get(DOCTYPES_FLAG) is None:
-		installed = gate_rules.FAC_APP in (frappe.get_installed_apps() or [])
-		modules = list(frappe.get_module_list(gate_rules.FAC_APP)) if installed else []
+		installed = FAC_APP in (frappe.get_installed_apps() or [])
+		modules = list(frappe.get_module_list(FAC_APP)) if installed else []
 		# list-limit: the DocTypes of one installed app, a fixed catalogue.
 		found = (
 			frappe.get_all("DocType", filters={"module": ["in", modules]}, pluck="name") if modules else []

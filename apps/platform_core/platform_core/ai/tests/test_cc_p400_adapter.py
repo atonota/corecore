@@ -5,6 +5,7 @@ Frappe is patched inside the adapter, so each case names exactly what the site h
 apps, the request, the method overrides and the DocType modules. FAC is not installed on the bench.
 """
 
+import importlib
 import json
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -14,14 +15,17 @@ from unittest.mock import MagicMock, patch
 import frappe
 
 from platform_core import hooks
-from platform_core.access import assistant_core_records as records
-from platform_core.access import engine
-from platform_core.access import hooks as access_hooks
+from platform_core.access import api as access_api
 from platform_core.ai import assistant_core_adapter as adapter
 from platform_core.ai import assistant_core_gate as gate_rules
 
 FAC = gate_rules.FAC_APP
 FAC_DOCTYPE = "FAC Tool Configuration"
+AUDIT_DOCTYPE = "Assistant Audit Log"
+GUARD = "platform_core.ai.assistant_core_adapter.guard_document"
+# The record rule lives in `platform_core.access`. The AI layer reaches it only through `access.api`.
+RECORDS = "platform_core.access.assistant_core_records"
+RUN_FLAG = access_api.ASSISTANT_CORE_RUN_FLAG
 FAC_METHOD = f"{FAC}.api.fac_endpoint.handle_mcp"
 # FAC v3.4.1 redirects Frappe's token method and, in this made-up case, one more method to its code.
 OVERRIDES = {adapter.OAUTH_EXCHANGE_METHOD: f"{FAC}.api.oauth.get_token", "frappe.client.ping_fac": f"{FAC}.api.ping"}
@@ -42,10 +46,16 @@ def site_frappe(installed=(FAC,), conf=None):
 	return site
 
 
+def bound_hook(path):
+	"""The function a hook path names, as Frappe resolves it without the installed-app check."""
+	module, _dot, name = path.rpartition(".")
+	return getattr(importlib.import_module(module), name)
+
+
 @contextmanager
 def on_site(site):
 	"""The adapter and the record rule see the same made-up site."""
-	with patch.object(adapter, "frappe", site), patch.object(records, "frappe", site):
+	with patch.object(adapter, "frappe", site), patch(RECORDS + ".frappe", site):
 		yield site
 
 
@@ -63,6 +73,7 @@ class GuardTests(TestCase):
 
 	def test_hook_is_registered(self):
 		self.assertIn("platform_core.ai.assistant_core_adapter.guard_request", hooks.auth_hooks)
+		self.assertEqual(access_api.ASSISTANT_CORE_APP, FAC)
 
 	def test_every_way_to_a_fac_function_is_closed(self):
 		for path, form in (
@@ -184,12 +195,14 @@ class RecordTests(TestCase):
 		return site
 
 	def test_every_operation_on_a_fac_record_is_refused_for_a_user(self):
-		with on_site(self.site()), patch.object(access_hooks.raven_access, "record_closed", return_value=False):
+		has_permission, query_conditions = bound_hook(hooks.has_permission["*"]), bound_hook(hooks.permission_query_conditions["*"])
+		with on_site(self.site()), patch("platform_core.access.raven_access.record_closed", return_value=False):
 			for ptype in ("read", "write", "create", "delete", "select"):
 				with self.subTest(ptype=ptype):
-					self.assertIs(access_hooks.has_permission(SimpleNamespace(doctype=FAC_DOCTYPE), ptype, "user@example.test"), False)
-			self.assertEqual(str(access_hooks.query_conditions("user@example.test", FAC_DOCTYPE)), str(engine.never()))
-			self.assertFalse(records.record_closed("Note", "user@example.test"))
+					self.assertIs(has_permission(SimpleNamespace(doctype=FAC_DOCTYPE), ptype, "user@example.test"), False)
+			# The list hook answers with a condition no row meets.
+			self.assertEqual(str(query_conditions("user@example.test", FAC_DOCTYPE)), "1=0")
+			self.assertFalse(access_api.assistant_core_record_closed("Note", "user@example.test"))
 
 	def test_document_events_close_fac_writes(self):
 		for event in ("before_validate", "before_cancel", "before_update_after_submit", "before_rename", "on_trash"):
@@ -201,19 +214,32 @@ class RecordTests(TestCase):
 					adapter.guard_document(SimpleNamespace(doctype=FAC_DOCTYPE))
 				adapter.guard_document(SimpleNamespace(doctype="Note"))
 
+	def test_every_bound_event_gets_frappes_real_arguments(self):
+		# Frappe calls a hook as f(doc, method, *args) (frappe/model/document.py:1987). A rename adds the
+		# old name, the new name and the merge switch (frappe/model/rename_doc.py:74 and :156).
+		arguments = {"before_rename": ("eski", "yeni", False)}
+		bound = [event for event, paths in hooks.doc_events["*"].items() if GUARD in paths]
+		self.assertIn("before_rename", bound)
+		for event in bound:
+			with self.subTest(event=event), on_site(self.site()), patch.object(adapter, "access"):
+				guard = bound_hook(GUARD)
+				guard(SimpleNamespace(doctype="Note"), event, *arguments.get(event, ()))
+				with self.assertRaises(frappe.DoesNotExistError):
+					guard(SimpleNamespace(doctype=FAC_DOCTYPE), event, *arguments.get(event, ()))
+
 	def test_install_migration_and_system_work_keep_running(self):
 		for site in (
 			self.site(user="Administrator", request=False),
 			self.site(in_install=True),
 			self.site(in_migrate=True),
 			self.site(in_patch=True),
-			self.site(**{records.GATE_RUN_FLAG: True}),
+			self.site(**{RUN_FLAG: True}),
 		):
 			with self.subTest(user=site.session.user, flags=dict(site.flags)), on_site(site):
 				adapter.guard_document(SimpleNamespace(doctype=FAC_DOCTYPE))
-				self.assertFalse(records.record_closed(FAC_DOCTYPE, site.session.user))
+				self.assertFalse(access_api.assistant_core_record_closed(FAC_DOCTYPE, site.session.user))
 		with on_site(site_frappe(installed=("frappe",))):
-			self.assertFalse(records.record_closed(FAC_DOCTYPE, "user@example.test"))
+			self.assertFalse(access_api.assistant_core_record_closed(FAC_DOCTYPE, "user@example.test"))
 
 
 class SettingTests(TestCase):
@@ -272,8 +298,28 @@ class SiteAssistantCoreTests(TestCase):
 		site.flags = frappe._dict()
 		with on_site(site):
 			adapter.SiteAssistantCore().run("get_document", {})
-		self.assertEqual(seen, [{records.GATE_RUN_FLAG: True}])
-		self.assertFalse(site.flags.get(records.GATE_RUN_FLAG))
+		self.assertEqual(seen, [{RUN_FLAG: True}])
+		self.assertFalse(site.flags.get(RUN_FLAG))
+
+	def test_fac_writes_its_own_audit_row_while_the_gate_reads(self):
+		# FAC 3.4.1: `execute_tool` runs `_safe_execute`, whose `log_execution` inserts an "Assistant Audit
+		# Log" row with ignore_permissions (core/tool_registry.py:288, core/base_tool.py:605 and
+		# utils/audit_trail.py:124). The row is a FAC record, so only `guard_document` sees its insert.
+		audit_row, written = SimpleNamespace(doctype=AUDIT_DOCTYPE), []
+
+		def execute_tool(tool, arguments):
+			bound_hook(GUARD)(audit_row, "before_validate")
+			written.append(audit_row)
+			return {"success": True, "data": {}}
+
+		site = self.site(registry=SimpleNamespace(execute_tool=execute_tool))
+		site.flags = frappe._dict()
+		site.get_all.side_effect = lambda doctype, **query: [AUDIT_DOCTYPE]
+		with on_site(site), patch.object(adapter, "access"):
+			adapter.SiteAssistantCore().run("get_document", {"doctype": "Note", "name": "x"})
+			self.assertEqual(written, [audit_row])
+			with self.assertRaises(frappe.DoesNotExistError):
+				execute_tool("get_document", {})
 
 	def test_run_returns_fac_answer_and_maps_its_refusal(self):
 		with on_site(self.site()):
