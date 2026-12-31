@@ -5,6 +5,7 @@ Other modules of `platform_core` may import this module and nothing else from th
 """
 
 from platform_core.access import (
+	assistant_core_records,
 	customization,
 	files,
 	link_search,
@@ -14,6 +15,12 @@ from platform_core.access import (
 	term_overrides,
 	workspace_layout,
 )
+
+# CC-P400: the record rule of the read-only Assistant Core gate, for its site binding in the AI layer.
+ASSISTANT_CORE_APP = assistant_core_records.FAC_APP
+ASSISTANT_CORE_RUN_FLAG = assistant_core_records.GATE_RUN_FLAG
+assistant_core_doctypes = assistant_core_records.assistant_core_doctypes
+assistant_core_record_closed = assistant_core_records.record_closed
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
