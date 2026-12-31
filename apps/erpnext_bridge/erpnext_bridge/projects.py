@@ -17,6 +17,7 @@ PROJECT_MEMBER_DOCTYPE = "Project User"
 DEPENDENCY_DOCTYPE = "Task Depends On"
 TASK_FIELDS = ["name", "subject", "status", "exp_end_date", "_assign"]
 MAX_SUBJECT = 140
+MAX_LISTED_TASKS = 500
 
 
 class ErpnextTaskService:
@@ -74,7 +75,9 @@ class ErpnextTaskService:
 		if not isinstance(project, str) or not self.can_see(project, frappe.session.user):
 			self._fail("This project is not available.", exc=frappe.PermissionError)
 		frappe.has_permission(TASK_DOCTYPE, "read", throw=True)
-		tasks = frappe.get_all(TASK_DOCTYPE, filters={"project": project}, fields=TASK_FIELDS, order_by="name asc")
+		tasks = frappe.get_all(
+			TASK_DOCTYPE, filters={"project": project}, fields=TASK_FIELDS, order_by="name asc", limit=MAX_LISTED_TASKS
+		)
 		return {"project": project, "tasks": tasks}
 
 	def waiting_chain(self, task: str, depends_on: str) -> list[str] | None:
@@ -142,6 +145,7 @@ def task_query_conditions(user: str | None = None, doctype: str | None = None) -
 	if user == "Administrator":
 		return ""
 	filters = {"user": user, "parenttype": "Project"}
+	# list-limit: every project of the user must be in the condition, or a member loses tasks.
 	projects = frappe.get_all(PROJECT_MEMBER_DOCTYPE, filters=filters, pluck="parent")
 	allowed = ", ".join(frappe.db.escape(project) for project in projects) or "''"
 	return f"(ifnull(`tabTask`.`project`, '') = '' or `tabTask`.`project` in ({allowed}))"
