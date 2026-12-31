@@ -139,3 +139,14 @@ class FakePayment(base.PaymentProvider):
 			returned = sum(Decimal(refunded) for refunded in payment["refunds"].values())
 			payment["status"] = "refunded" if returned >= Decimal(payment["amount"]) else "partially_refunded"
 		return {"payment_id": payment_id, "status": payment["status"]}
+
+
+class FakeTax(base.TaxProvider):
+	"""Sample tax provider (CC-P421). It holds no rate: the trial site's own config lists fictional
+	rules under `sample_tax_rules`. A site without that setting gets no rule table at all."""
+
+	def rules(self) -> dict | None:
+		import frappe
+
+		rules = frappe.conf.get("sample_tax_rules")
+		return rules if isinstance(rules, dict) and rules else None

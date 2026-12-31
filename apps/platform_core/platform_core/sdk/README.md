@@ -306,7 +306,7 @@ Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasör�
 
 Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
 
-Kayıt yedi tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps` ve `payment`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+Kayıt sekiz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment` ve `tax`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
 
 Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
 
@@ -326,6 +326,8 @@ Sitenin kendi yapılandırması şirketin veri bölgesini `tenant_data_region` a
 3. Yedek de yoksa sunucu `ProviderNotFoundError` hatası verir. Sunucu başka bir sağlayıcıya sessizce geçmez.
 
 Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yedeği olur. Bu yüzden seçim uygulamaların kurulum sırasına bağlı değildir. Kural dışı satır hata verir.
+
+Modül vergiyi `platform_core.sdk.tax.calculate_tax` ile hesaplar. Modül belgenin satırlarını gönderir. Sonuç her satırın vergisini ve toplamı taşır. Sonuç `contracts/tax_result.openapi.json` sözleşmesine uyar. Vergi kurallarını `TaxProvider` sağlayıcısı tutar. SDK vergi oranı tutmaz. Ülkenin kuralı yoksa satır “hesaplanamadı” olur. Sunucu bu satıra sıfır vergi yazmaz.
 
 `platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
 
