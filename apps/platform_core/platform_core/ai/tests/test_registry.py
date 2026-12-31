@@ -49,6 +49,7 @@ OUTSIDE_TESTS = (
 	"test_cc_129.py",
 	"test_cc_178.py",
 	"test_cc_179.py",
+	"cc_179_support.py",
 	"test_cc_207.py",
 	"test_cc_208.py",
 	"test_cc_p253.py",
