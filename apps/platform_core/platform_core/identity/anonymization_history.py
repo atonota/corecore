@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The Version history of the records that account deletion changes (docs/sozlesmeler.md section 7).
 
 The history of a bound record, and of the records and child rows that copy its name, loses the person's

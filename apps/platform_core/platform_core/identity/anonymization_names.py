@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Records and child rows that hold the person's name, for account deletion (docs/sozlesmeler.md section 7).
 
 They are the child tables and the `linked_name_copies` of a `user_data_fields` entry, and the titles that

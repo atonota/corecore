@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Whether a field value names the person, for account deletion (AJA-6587).
 
 `_names_person` is the only place that decides it. `REDACTED` replaces a person's value.
