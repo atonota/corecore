@@ -192,6 +192,8 @@ EXPECTED = {
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # CC-P357: Paddle's payment notification. The signed body authorizes it.
     "press_tr.api.billing.paddle_webhook": GUEST,
+    # CC-P344: YooKassa's payment notice. The signed body authorizes it.
+    "press_tr.api.billing.yookassa_webhook": GUEST,
     # CC-P205: a System Manager reconciles the waiting iyzico payments. Desk only.
     "press_tr.api.billing.reconcile_payments": ADMIN,
     "press_tr.outbound_email.feedback.receive": GUEST,

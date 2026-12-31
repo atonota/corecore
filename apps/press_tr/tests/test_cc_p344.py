@@ -27,7 +27,7 @@ import unittest
 import uuid
 from decimal import Decimal
 
-from iyzico_stubs import FakeResponse
+from iyzico_stubs import FakeResponse, load_file
 from test_cc_p173 import DETAILS, OTHER_REQUEST_ID, PLAN, PLAN_PRICE
 from test_cc_p357 import PaddleCase
 
@@ -43,6 +43,7 @@ YOOKASSA_CONF = {
 OTHER_SECRET = secrets.token_hex(16)
 PLAN_PRICE_RUB = Decimal("36000.00")
 FAKE_PROVIDER = "press_tr.fake_payment_provider.FakePaymentProvider"
+YooKassaWebhookAccessTests = load_file("press_tr/api/test_billing.py").YooKassaWebhookAccessTests
 
 
 def sign(raw: bytes, secret=YOOKASSA_CONF["yookassa_webhook_secret"]) -> str:
@@ -209,28 +210,15 @@ class SameNoticeTwiceIsProcessedOnce(YooKassaCase):
 		self.assertEqual(len(self.periods()), 1)
 		self.assertEqual(len(self.fake.mails), 1)
 
-	def test_unsigned_or_wrongly_signed_notice_is_refused(self):
-		form = self.checkout(market="RU", method="card")
-		raw = self.notice(form["conversation_id"])
 
-		for signature in ("", "t=1,v1=" + "0" * 64, sign(raw, secret=OTHER_SECRET)):
-			with self.subTest(signature=signature), self.assertRaises(self.iyzico.InvalidSignatureError):
-				self.post_notice(raw, signature=signature)
+class Access(YooKassaWebhookAccessTests, YooKassaCase):
+	"""CC-P344-B: an unsigned notice or a notice for another payment changes nothing."""
 
-		self.assertEqual(self.payments()[form["conversation_id"]]["status"], "Pending")
-		self.assertEqual(self.periods(), {})
+	OTHER_REQUEST_ID = OTHER_REQUEST_ID
+	OTHER_SECRET = OTHER_SECRET
 
-	def test_signed_notice_for_another_payment_is_refused(self):
-		form = self.checkout(market="RU", method="card")
-		other = self.checkout(key=OTHER_REQUEST_ID, market="RU", method="card")
-		body = json.loads(self.notice(form["conversation_id"]))
-		body["object"]["id"] = self.payments()[other["conversation_id"]]["token"]
-
-		with self.assertRaises(self.iyzico.PaymentMismatchError):
-			self.post_notice(json.dumps(body).encode())
-
-		self.assertEqual(self.periods(), {})
-
+	def sign(self, raw, secret):
+		return sign(raw, secret=secret)
 
 class TurkishCustomerStaysWithIyzico(YooKassaCase):
 	"""CC-P344-C: a customer in Turkey pays. The payment still goes to iyzico."""
