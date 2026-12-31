@@ -622,6 +622,8 @@ doc_events = {
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
+	# CC-P398: a question to the conductor's Raven bot is answered in the bot's direct message.
+	"Raven Message": {"after_insert": "platform_core.access.raven_conductor.on_message"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -634,6 +636,8 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			# CC-P398: Raven's own AI bots change no record outside Raven.
+			"platform_core.access.raven_conductor.guard_bot_write",
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
@@ -649,6 +653,8 @@ doc_events = {
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			# CC-P398: Raven's own AI bots change no record outside Raven.
+			"platform_core.access.raven_conductor.guard_bot_write",
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
@@ -676,6 +682,8 @@ doc_events = {
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			# CC-P398: Raven's own AI bots change no record outside Raven.
+			"platform_core.access.raven_conductor.guard_bot_write",
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
