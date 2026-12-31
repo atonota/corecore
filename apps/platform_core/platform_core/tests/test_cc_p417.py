@@ -46,7 +46,7 @@ class FixedClock:
 def _open_as(titles: ModuleTitleService, user: str) -> dict:
 	# German is a closed language in the product (D-19). This test site opens it for its readers.
 	with (
-		patch.object(frappe.local, "lang", USERS[user], create=True),
+		patch.object(frappe.local, "lang", USERS[user]),
 		patch("platform_core.api.app_modules.require_session", return_value=user),
 		patch("platform_core.api.app_modules.app_tool_references", return_value={}),
 		patch(
