@@ -4,7 +4,23 @@ Other modules of `platform_core` may import this module and nothing else from th
 (`dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
 """
 
-from platform_core.access import customization, files, link_search, reports, term_overrides, workspace_layout
+from platform_core.access import (
+	assistant_core_records,
+	customization,
+	files,
+	link_search,
+	panel_reports,
+	reports,
+	tenant_customizations,
+	term_overrides,
+	workspace_layout,
+)
+
+# CC-P400: the record rule of the read-only Assistant Core gate, for its site binding in the AI layer.
+ASSISTANT_CORE_APP = assistant_core_records.FAC_APP
+ASSISTANT_CORE_RUN_FLAG = assistant_core_records.GATE_RUN_FLAG
+assistant_core_doctypes = assistant_core_records.assistant_core_doctypes
+assistant_core_record_closed = assistant_core_records.record_closed
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -14,6 +30,43 @@ def report_guard(report_name: str, user: str | None = None) -> None:
 	when the report executes, so calling this is an early answer, not the only protection.
 	"""
 	reports.guard(report_name, user)
+
+
+def panel_report_runner() -> panel_reports.PanelReportRunner:
+	"""The panel's report runner (CC-P246). `check` refuses a report the user may not run.
+
+	`narrow` keeps only the rows of the user's own companies.
+	"""
+	return panel_reports.runner()
+
+
+def panel_report_companies(user: str, columns: list) -> list[str] | None:
+	"""The companies whose rows `narrow` keeps for the user. None: the rows are not limited by company."""
+	if user == "Administrator" or panel_reports.CompanyScope.company_column(columns) is None:
+		return None
+	return list(dict.fromkeys(panel_reports.user_companies(user)))
+
+
+def user_report_companies(user: str) -> list[str] | None:
+	"""The companies assigned to the user for reports, or None for Administrator."""
+	if user == "Administrator":
+		return None
+	return list(dict.fromkeys(panel_reports.user_companies(user)))
+
+
+def report_company_bound(doctype: str | None) -> bool:
+	"""Whether `doctype` belongs to a Company (`panel_reports.company_bound`)."""
+	return panel_reports.company_bound(doctype)
+
+
+def narrow_report_companies(columns: list, rows: list, companies: set[str] | list[str]) -> list:
+	"""Keep only the rows of `companies` when `columns` shows a company."""
+	return panel_reports.CompanyScope(companies).rows(columns, rows)
+
+
+def execute_panel_report(report_name: str, filters: dict) -> dict:
+	"""Run a report through Frappe after `panel_report_runner().check` allowed it."""
+	return panel_reports.execute_report(report_name, filters)
 
 
 def link_search_guard(doctype: str, query: str | None = None) -> None:
@@ -76,3 +129,18 @@ def remove_term_override(source_text: object, language: object = None, context: 
 def resumable_upload_service() -> files.ResumableUploadService:
 	"""Return a `ResumableUploadService` wired to the active Frappe site adapters (CC-195)."""
 	return files.default_resumable_upload_service()
+
+
+def export_tenant_customizations(doctype: str | None = None) -> dict:
+	"""Export the tenant's own Custom Fields and unlocked Property Setters (G-153)."""
+	return tenant_customizations.export_customizations(doctype)
+
+
+def import_tenant_customizations(export_file: object) -> dict:
+	"""Import a tenant customization export through the G-97 and G-153 guards."""
+	return tenant_customizations.import_customizations(export_file)
+
+
+def check_customization_upgrade() -> dict:
+	"""Inspect whether incoming application upgrades preserve this site's customizations (CC-P719)."""
+	return tenant_customizations.check_upgrade_compatibility()

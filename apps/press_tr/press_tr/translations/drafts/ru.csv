@@ -561,8 +561,6 @@ Deletion Date,Дата удаления,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Конец срока хранения. Закрытие не удаляет данные.,PTR Organization Closure,needs_review
 Pending Backups,Ожидающие резервные копии,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,"Сайты, ожидающие проверки внешней резервной копии.",PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Срок хранения при закрытии организации (дни),Press Settings,needs_review
-Set a positive closure retention period.,Задайте положительный срок хранения при закрытии.,press_tr,needs_review
 Team,Команда,PTR Organization Closure,needs_review
 Press team of the closed organization.,Команда Press закрытой организации.,PTR Organization Closure,needs_review
 Organization ID,ID организации,PTR Organization Closure,needs_review
@@ -633,11 +631,9 @@ Duplicate Of,Дубликат,PTR Iyzico Payment Record,needs_review
 Enter the age of the payments in whole minutes.,Введите возраст платежей в целых минутах.,press_tr,needs_review
 A second card payment came for payment {0}. Check payment {1} and refund it.,Пришёл второй платёж картой по платежу {0}. Проверьте платёж {1} и верните его.,press_tr,needs_review
 Compare the waiting card payments with iyzico.,Сверить ожидающие платежи картой с iyzico.,press_tr.openapi,needs_review
-"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","Запускает System Manager. Никакое расписание его не запускает. Press спрашивает iyzico о каждом ожидающем платеже старше указанного числа минут и обрабатывает его так же, как уведомление. Вторая оплаченная форма того же платежа получает собственную запись в статусе Review, ничего не даёт, и каждый System Manager получает оповещение. Повторный запуск не меняет записей.",press_tr.openapi,needs_review
 Only payments older than this many minutes are asked.,Запрашиваются только платежи старше этого числа минут.,press_tr.openapi,needs_review
 "Payment record names of this run, in the settled, failed, pending and review lists.","Названия записей платежей этого запуска в списках settled, failed, pending и review.",press_tr.openapi,needs_review
 The age is not a whole number of minutes.,Возраст не является целым числом минут.,press_tr.openapi,needs_review
-Start the card payment of one paid plan for your team.,Начать оплату картой одного платного тарифа для вашей команды.,press_tr.openapi,needs_review
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Название открытого платного Site Plan самообслуживания, например press-tr-starter.",press_tr.openapi,needs_review
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","Поля покупателя, адреса и возврата iyzico. Press хранит только эти четыре поля. Адрес возврата должен быть адресом https на хосте панели. Без него Press использует адрес панели.",press_tr.openapi,needs_review
 Ignored. Press always uses the price of the Site Plan record.,Игнорируется. Press всегда использует цену записи Site Plan.,press_tr.openapi,needs_review
@@ -646,7 +642,6 @@ The name of the payment record. get_checkout_status reads it.,Название �
 The iyzico form token.,Токен формы iyzico.,press_tr.openapi,needs_review
 The iyzico page that asks for the card.,"Страница iyzico, запрашивающая карту.",press_tr.openapi,needs_review
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Другой запрос с тем же номером сейчас запрашивает форму у iyzico. Повторите отправку того же номера чуть позже.,press_tr.openapi,needs_review
-"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Тариф нельзя оплатить онлайн, адрес возврата не относится к панели, или тот же номер был отправлен с другим тарифом.",press_tr.openapi,needs_review
 The user reached the payment start limit. Press opened no payment.,Пользователь достиг лимита начала платежей. Press не открыл платёж.,press_tr.openapi,needs_review
 Read the last state of one payment of your team.,Прочитать последнее состояние одного платежа вашей команды.,press_tr.openapi,needs_review
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Владелец команды или администратор команды читает сохранённое состояние одного платежа (CC-P173). Pending означает, что iyzico ещё не подтвердил платёж. SUCCESS означает, что платёж проведён. Failed означает, что iyzico отклонил платёж, поэтому пользователь начинает заново с новым Idempotency-Key. Review означает, что ответ iyzico не совпал с платежом, поэтому команда ничего не получила, а оператор проверяет его. Платёж другой команды получает тот же ответ 404, что и неизвестный платёж. Эта операция ничего не меняет. Один пользователь может прочитать 600 состояний за 3600 секунд.",press_tr.openapi,needs_review
@@ -887,7 +882,6 @@ Name of the PTR Organization Closure record to erase.,Название запи�
 The erasure result. Erased is false and a reason is given when nothing was deleted.,"Результат стирания. Erased равно false, и указывается причина, если ничего не было удалено.",press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Название подписанной записи PTR Tenant Erasure.,press_tr.openapi,needs_review
 Why nothing was deleted.,Почему ничего не было удалено.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Вызывающий не является System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Название закрытия отсутствует, закрытие не существует, служебная учётная запись администратора Keycloak не задана или Keycloak отклонил запрос.",press_tr.openapi,needs_review
 Your card payment did not go through,Ваш платёж картой не прошёл,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Нам не удалось списать {0} TRY с вашей сохранённой карты по счёту {1}. Мы повторим попытку. Вы также можете оплатить на странице биллинга.,press_tr,needs_review

@@ -8,7 +8,22 @@ CC-P173: a team owner or admin starts a plan payment and reads its status.
 - ``get_checkout_status`` returns the stored state of one payment of the caller's team. A payment
   of another team gets the same answer as a payment that does not exist.
 
-iyzico's own page asks for the card. The server never receives or stores card data.
+CC-P290: the payment methods of a market.
+
+- ``list_payment_methods`` returns the open methods of one market from
+  ``config/payment_methods.json``. A market without open methods gets 422.
+- ``start_plan_checkout`` takes the ``market`` and the ``method``. A closed method gets 422 with
+  the code ``PaymentMethodClosed``. The provider of the method starts the payment. A request
+  without both fields is an old panel request: it uses the ``TR`` market and the card method.
+
+CC-P357: Paddle takes the payment in markets outside Turkey. Paddle is the merchant of record.
+
+- ``start_plan_checkout`` takes the US dollar price of the "Site Plan" record for Paddle.
+- The market must be the market of the team's country. A team without a country pays in ``TR``.
+  An old panel request without market and method uses the team's market and the card method.
+- ``paddle_webhook`` takes Paddle's signed notification without a session.
+
+iyzico's or Paddle's own page asks for the card. The server never receives or stores card data.
 
 CC-P209: ``get_installment_options`` shows the installment terms of a plan for a card. It takes only
 the first six digits of the card. The price comes from the "Site Plan" record. When iyzico fails,
@@ -29,8 +44,9 @@ from urllib.parse import urlsplit
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from press_tr import e_invoice, iyzico, plans
+from press_tr import e_invoice, iyzico, paddle, plans
 from press_tr.api import rate_limit_namespace
+from press_tr.payment_providers import PaymentRequest, PaymentService, require_team_market, team_market
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 SITE_PLAN = "Site Plan"
@@ -39,9 +55,25 @@ PANEL_SETTING = "platform_panel_url"
 DETAIL_FIELDS = ("buyer", "shippingAddress", "billingAddress", "callbackUrl")
 # The panel field "amount" is accepted and ignored, so an old panel gets the plan price, not 403.
 # CC-P214: the box of the three contract texts and the separate marketing box. CC-P206: the card storage choice.
-CHECKOUT_FIELDS = {"plan", "details", "amount", "terms_accepted", "marketing_consent", "store_card"}
+# CC-P290: an old panel sends no market and no method. It always paid by card. CC-P357: the
+# market of such a request is the market of the team's country.
+CHECKOUT_FIELDS = {
+	"plan",
+	"details",
+	"amount",
+	"terms_accepted",
+	"marketing_consent",
+	"store_card",
+	"market",
+	"method",
+}
+DEFAULT_METHOD = "card"
+METHODS_LIMIT = 600
+METHODS_LIMIT_SECONDS = 3600
 CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
+# CC-P357: the price field of each provider currency on the "Site Plan" record.
+PRICE_FIELDS = {iyzico.CURRENCY: "price_try", paddle.CURRENCY: "price_usd"}
 # The panel asks for the status until the payment ends.
 STATUS_LIMIT = 600
 STATUS_LIMIT_SECONDS = 3600
@@ -72,17 +104,40 @@ def iyzico_webhook():
 	)
 
 
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit_namespace("press_tr.api.billing.paddle_webhook")
+@rate_limit(limit=600, seconds=60)
+def paddle_webhook():
+	"""CC-P357: Paddle calls this endpoint without a session. The signature over the raw body is the proof.
+
+	``handle_notification`` checks the ``Paddle-Signature`` header before it reads or writes a
+	record. A wrong or old signature gets 401, a notification for another payment gets 422.
+	"""
+	return paddle.handle_notification(
+		frappe.request.get_data(cache=True, as_text=False),
+		frappe.get_request_header(paddle.SIGNATURE_HEADER),
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def start_plan_checkout(
-	plan: str, details=None, amount=None, terms_accepted=None, marketing_consent=None, store_card: bool = True
+	plan: str,
+	details=None,
+	amount=None,
+	terms_accepted=None,
+	marketing_consent=None,
+	store_card: bool = True,
+	market=None,
+	method=None,
 ) -> dict:
-	"""CC-P173, CC-P206: open the iyzico form for one paid plan of the caller's own team.
+	"""CC-P173, CC-P206, CC-P290: open the payment form for one paid plan of the caller's own team.
 
 	The team comes from the session. ``amount`` is ignored: the price is the "Site Plan" price.
-	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and
-	iyzico is not called. The team record keeps the version, the moment and the IP address of each
+	CC-P214: ``terms_accepted`` must be ``true``. Without it no payment record is written and the
+	provider is not called. The team record keeps the version, the moment and the IP address of each
 	text. ``marketing_consent`` is the separate marketing box. A missing box is kept as no.
-	``store_card`` opens the form with iyzico's card storage option by default.
+	``store_card`` opens the form with card storage enabled by default.
+	CC-P290: ``method`` must be open in ``market``. Its provider starts the payment.
 	"""
 	# The team check needs Press. A late import keeps the iyzico notification free of it.
 	from press_tr.press_identity.customer import limit_user_requests, team_admin
@@ -98,21 +153,40 @@ def start_plan_checkout(
 		raise iyzico.PaymentMismatchError(
 			frappe._("The payment details are not valid.", context="press_tr")
 		)
-	price = plan_price(plan)
+	service = PaymentService.default()
+	if market is None and method is None:
+		market, method = team_market(team.name, service), DEFAULT_METHOD
+	# The method check comes before the price and the details, so a closed method writes nothing.
+	provider = service.provider_for(market, method)
+	# CC-P357: the team's country decides the market, so a team in Turkey cannot pick Paddle.
+	require_team_market(team.name, market, service)
+	price = plan_price(plan, provider.currency)
 	existing = iyzico.find_payment({"team": team.name, "idempotency_key": key})
 	if existing:
 		# A repeated request keeps the first price, so a price change does not refuse the same key.
 		price = frappe.db.get_value(iyzico.PAYMENT_DOCTYPE, existing, "amount")
-	return iyzico.start_checkout(
-		team.name,
-		key,
-		price,
-		details=checkout_details(details),
+	request = PaymentRequest(
+		team=team.name,
+		idempotency_key=key,
+		amount=iyzico.money(price),
 		plan=plan,
+		method=method,
+		details=checkout_details(details),
 		store_card=store_card,
 		terms_accepted=terms_accepted,
 		marketing_consent=marketing_consent,
 	)
+	return service.start(market, request)
+
+
+@frappe.whitelist(methods=["POST"])
+def list_payment_methods(market: str) -> dict:
+	"""CC-P290: the open payment methods of one market, in the order of the setting file."""
+	from press_tr.press_identity.customer import limit_user_requests, team_admin
+
+	team_admin({"market"})
+	limit_user_requests("press_tr.api.billing.list_payment_methods", METHODS_LIMIT, METHODS_LIMIT_SECONDS)
+	return PaymentService.default().open_methods(market)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -178,15 +252,18 @@ def get_installment_options(plan: str, card_prefix: str) -> dict:
 	return {"plan": plan, "price": str(price), "currency": iyzico.CURRENCY, **options}
 
 
-def plan_price(plan) -> Decimal:
-	"""The Turkish lira price of an open, paid self service plan, read from its "Site Plan" record."""
+def plan_price(plan, currency=iyzico.CURRENCY) -> Decimal:
+	"""The price of an open, paid self service plan, read from its "Site Plan" record.
+
+	CC-P357: the price is in the currency of the provider: Turkish lira or US dollars.
+	"""
 	refused = iyzico.PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
 	if not isinstance(plan, str) or plan not in plans.plan_names(self_service=True, trial=False):
 		raise refused
-	if not frappe.db.get_value(SITE_PLAN, plan, "enabled"):
+	if not frappe.db.get_value(SITE_PLAN, plan, "enabled") or currency not in PRICE_FIELDS:
 		raise refused
 	try:
-		price = iyzico.money(frappe.db.get_value(SITE_PLAN, plan, "price_try"))
+		price = iyzico.money(frappe.db.get_value(SITE_PLAN, plan, PRICE_FIELDS[currency]))
 	except (iyzico.PaymentMismatchError, InvalidOperation):
 		raise refused from None
 	if price <= 0:

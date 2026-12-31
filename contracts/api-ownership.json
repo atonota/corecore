@@ -8,6 +8,66 @@
   },
   "endpoints": [
     {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsAlert.send_alert",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsAlert.test_alert",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsImportJob.bulk_enqueue",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsImportJob.enqueue",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.access.insights_access.GuardedInsightsTable.import_to_warehouse",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/insights_access.py",
+      "owner_team": "erisim-kurali",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.access.link_search.search_link",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/access/link_search.py",
@@ -1621,6 +1681,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.model.responses",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/model.py",
+      "owner_team": "platform-core-gecit",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.model.provider_catalog",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/model.py",
@@ -1922,6 +1994,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.translation_review_api.critical_review_report",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/translation_review_api.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.locale.suggest_locale",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/locale.py",
@@ -2066,6 +2150,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.billing.download_invoice_pdf",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.billing.get_address_format",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/billing.py",
@@ -2074,6 +2170,78 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.get_credit",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_invoices",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_payment_methods",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_plans",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.purge_expired_payment_secrets",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.start_payment",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     },
@@ -2129,6 +2297,18 @@
       "endpoint": "platform_core.api.support.list_tickets",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/support.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.support_agent.get_agent_ticket",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/support_agent.py",
       "owner_team": "platform-core",
       "status": "new-custom",
       "version": "0.1.0",
@@ -2232,6 +2412,30 @@
         "GET"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.party_address.get_preferred_addresses",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.party_address.update_shipping_address",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_address.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "platform_core.api.data_protection.country_rule",
@@ -2845,6 +3049,30 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.paddle_webhook",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.billing.list_payment_methods",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.billing.pending_payment_metrics",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -3337,6 +3565,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.site_billing.start_credit_payment",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "press_tr.api.site_setup.request_company_site",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/site_setup.py",
@@ -3493,6 +3733,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.press_identity.organization_closure.reactivate_account",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.pricing.create_price_revision",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/pricing.py",
@@ -3513,6 +3765,18 @@
       "version": "0.1.0",
       "methods": [
         "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr_finance.api.e_document.retry_e_documents",
+      "app": "press_tr_finance",
+      "file": "apps/press_tr_finance/press_tr_finance/api/e_document.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
         "POST"
       ],
       "access": "authenticated"
@@ -4418,6 +4682,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.ai.writer_assistant_api.open_document",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/writer_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.writer_assistant_api.draft_document",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/writer_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.writer_assistant_api.apply_draft",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/writer_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "suite_modules.gate.list_products",
       "app": "suite_modules",
       "file": "apps/suite_modules/suite_modules/gate.py",
@@ -4617,6 +4917,14 @@
       "version": "0.1.0"
     },
     {
+      "endpoint": "press.api.account.reactivate_account",
+      "target": "press_tr.press_identity.organization_closure.reactivate_account",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
       "endpoint": "press.api.site.get_site_plans",
       "target": "press_tr.pricing.get_panel_plans",
       "app": "press_tr",
@@ -4691,6 +4999,14 @@
     {
       "endpoint": "billing.payment_notice",
       "target": "press_tr.api.billing.iyzico_webhook",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.paddle_notice",
+      "target": "press_tr.api.billing.paddle_webhook",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
@@ -4819,6 +5135,14 @@
     {
       "endpoint": "billing.installment_options",
       "target": "press_tr.api.billing.get_installment_options",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.payment_methods",
+      "target": "press_tr.api.billing.list_payment_methods",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

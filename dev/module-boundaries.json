@@ -506,6 +506,73 @@
           ]
         }
       },
+      "hrms_bridge": {
+        "entity": {
+          "not_applicable": "Shift Assignment is an HRMS entity; the bridge stores no record of its own."
+        },
+        "value_object": {
+          "not_applicable": "The bridge reports upstream version and licence strings as they are and defines no value type."
+        },
+        "aggregate": {
+          "not_applicable": "HR aggregates belong to HRMS; the bridge only checks that their DocType exists."
+        },
+        "aggregate_root": {
+          "not_applicable": "HR aggregates belong to HRMS; the bridge only checks that their DocType exists."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_installed_profile_lists_shift_assignment"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The bridge reads no table; Frappe metadata and permission APIs are its only source."
+        },
+        "domain_event": {
+          "not_applicable": "The bridge registers no document event."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_missing_doctype_or_incompatible_profile_lists_nothing",
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestSiteWithoutHrmsKeepsCrmAndMembership::test_cc_p660_b_core_needs_neither_erpnext_nor_hrms"
+          ]
+        }
+      },
+      "suite_modules": {
+        "entity": {
+          "not_applicable": "Frappe owns User and Suite owns Drive Root. This bridge declares no DocType."
+        },
+        "value_object": {
+          "evidence": [
+            "apps/suite_modules/suite_modules/tests/test_products.py::TestProducts::test_product_definitions_are_immutable_values"
+          ]
+        },
+        "aggregate": {
+          "not_applicable": "Product dependencies describe a fixed catalogue. There are no child records to save together."
+        },
+        "aggregate_root": {
+          "not_applicable": "The bridge stores a list of disabled product IDs in site configuration, not a record tree."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/suite_modules/suite_modules/tests/test_products.py::TestProducts::test_closing_drive_closes_the_documents_but_not_mail"
+          ]
+        },
+        "repository": {
+          "not_applicable": "Frappe supplies site configuration and document access. The bridge defines no persistence layer."
+        },
+        "domain_event": {
+          "evidence": [
+            "apps/suite_modules/suite_modules/tests/test_people.py::TestPeople::test_a_new_person_gets_no_suite_role_and_no_desk",
+            "apps/suite_modules/suite_modules/tests/test_people.py::TestPeople::test_an_administrator_can_give_the_suite_role_at_once"
+          ]
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/suite_modules/suite_modules/tests/test_products.py::TestProducts::test_request_is_matched_by_page_address_and_method",
+            "apps/suite_modules/suite_modules/tests/test_products.py::TestProducts::test_suite_sign_in_is_recognised"
+          ]
+        }
+      },
       "tr_localization": {
         "entity": {
           "evidence": [

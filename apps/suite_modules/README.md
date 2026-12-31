@@ -4,7 +4,7 @@
 Ürünler posta, takvim, dosyalar, belgeler, tablolar, sunumlar, çizimler ve görüntülü görüşmedir.
 
 corecore ana sistemdir. Suite ayrı bir uygulama olarak onun yanına kurulur.
-Suite'in kodu bu depoda durmaz. Karar notu `docs/decisions/0049-suite-modules-trial.md` dosyasındadır.
+Suite'in kodu bu depoda durmaz. Karar notu `docs/decisions/0055-suite-modules-trial.md` dosyasındadır.
 
 ## Modül ne yapar?
 
@@ -23,8 +23,11 @@ Panel uçları `platform_core.api.app_modules.call` üzerinden çağırır. Mod�
 | İşlem | Kim çağırabilir? | Sonuç |
 | --- | --- | --- |
 | `list_products` | Girişli kişi | Suite rolü varsa açık ürünleri, yoksa boş liste döndürür. |
-| `set_product_state` | System Manager | Bir ürünü açar ya da kapatır. Ürünün verisi silinmez. |
-| `open_mailbox` | System Manager | Suite User rolü olan kişiye posta kutusu açar. |
+| `set_product_state` | Sistem ayarlarını değiştirebilen System Manager | Bir ürünü açar ya da kapatır. Ürünün verisi silinmez. |
+| `open_mailbox` | Kullanıcıyı ve posta isteğini düzenleyebilen System Manager | Suite User rolü olan kişiye posta kutusu açar. |
+
+Suite yalnız etkin Suite Admin hesabına ve Administrator hesabına posta kutusu açma izni verir.
+Bu işlem için ayrıca System Manager rolü gerekir.
 
 Kapalı ürünler sitenin `closed_suite_products` ayarındadır. Ayar bozuksa bütün ürünler kapanır.
 Drive kapanırsa belgeler, tablolar, sunumlar ve çizimler de kapanır. Posta kapanırsa takvim de kapanır.
@@ -42,7 +45,7 @@ Uygulamaları şu sırayla kurun. Sıra yanlışsa kurulum durur.
 Frappe gerektirmeyen testleri uygulama klasöründen çalıştırın:
 
 ```bash
-(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person)
+(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person suite_modules.tests.test_permissions)
 ```
 
 `test_people` gerçek bir sitede çalışır. Sitede Suite kurulu olmalıdır:

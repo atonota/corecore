@@ -43,6 +43,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-invoices.openapi.yaml` | platform-core-abonelik | Etkin |
+| `contracts/platform_core-billing.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-notification-deliveries.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -51,8 +52,10 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-work-calendar.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-closed-language.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-translation-review.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-party-address.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |

@@ -561,8 +561,6 @@ Deletion Date,Slettedato,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Slutten på oppbevaringsperioden. Stenging sletter ikke data.,PTR Organization Closure,needs_review
 Pending Backups,Ventende sikkerhetskopier,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,Nettsteder som venter på verifisering av sikkerhetskopi utenfor stedet.,PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Oppbevaring etter organisasjonsstenging (dager),Press Settings,needs_review
-Set a positive closure retention period.,Sett en positiv oppbevaringsperiode etter stenging.,press_tr,needs_review
 Team,Team,PTR Organization Closure,needs_review
 Press team of the closed organization.,Press-teamet til den stengte organisasjonen.,PTR Organization Closure,needs_review
 Organization ID,Organisasjons-ID,PTR Organization Closure,needs_review
@@ -633,11 +631,9 @@ Duplicate Of,Duplikat av,PTR Iyzico Payment Record,needs_review
 Enter the age of the payments in whole minutes.,Skriv inn alderen på betalingene i hele minutter.,press_tr,needs_review
 A second card payment came for payment {0}. Check payment {1} and refund it.,En andre kortbetaling kom for betaling {0}. Sjekk betaling {1} og refunder den.,press_tr,needs_review
 Compare the waiting card payments with iyzico.,Sammenlign ventende kortbetalinger med iyzico.,press_tr.openapi,needs_review
-"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","En System Manager starter dette. Ingen tidsplan kjører det. Press spør iyzico om hver ventende betaling som er eldre enn de oppgitte minuttene, og avgjør den på samme måte som et varsel. Et andre betalt skjema for samme betaling får sin egen post i Review, gir ingenting, og alle System Managers får en varsling. En andre kjøring endrer ingen post.",press_tr.openapi,needs_review
 Only payments older than this many minutes are asked.,Bare betalinger eldre enn så mange minutter etterspørres.,press_tr.openapi,needs_review
 "Payment record names of this run, in the settled, failed, pending and review lists.","Betalingspostnavn for denne kjøringen, i listene settled, failed, pending og review.",press_tr.openapi,needs_review
 The age is not a whole number of minutes.,Alderen er ikke et helt antall minutter.,press_tr.openapi,needs_review
-Start the card payment of one paid plan for your team.,Start kortbetalingen for ett betalt abonnement for teamet ditt.,press_tr.openapi,needs_review
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Navnet på et åpent, betalt selvbetjent Site Plan, for eksempel press-tr-starter.",press_tr.openapi,needs_review
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","Feltene for iyzico-kjøper, adresse og retur. Press beholder bare disse fire feltene. Returadressen må være en https-adresse på panelverten. Uten den bruker Press paneladressen.",press_tr.openapi,needs_review
 Ignored. Press always uses the price of the Site Plan record.,Ignoreres. Press bruker alltid prisen fra Site Plan-posten.,press_tr.openapi,needs_review
@@ -646,7 +642,6 @@ The name of the payment record. get_checkout_status reads it.,Navnet på betalin
 The iyzico form token.,iyzico-skjematokenet.,press_tr.openapi,needs_review
 The iyzico page that asks for the card.,iyzico-siden som ber om kortet.,press_tr.openapi,needs_review
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,En annen forespørsel med samme nummer ber iyzico om skjemaet nå. Send det samme nummeret på nytt litt senere.,press_tr.openapi,needs_review
-"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Abonnementet kan ikke betales på nett, returadressen er ikke på panelet, eller det samme nummeret ble sendt med et annet abonnement.",press_tr.openapi,needs_review
 The user reached the payment start limit. Press opened no payment.,Brukeren nådde grensen for betalingsstart. Press åpnet ingen betaling.,press_tr.openapi,needs_review
 Read the last state of one payment of your team.,Les siste tilstand for én betaling fra teamet ditt.,press_tr.openapi,needs_review
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Teameieren eller en teamadministrator leser den lagrede tilstanden for én betaling (CC-P173). Pending betyr at iyzico ikke har bekreftet betalingen ennå. SUCCESS betyr at betalingen er gjort opp. Failed betyr at iyzico avviste betalingen, så brukeren starter på nytt med en ny Idempotency-Key. Review betyr at iyzicos svar ikke samsvarte med betalingen, så teamet fikk ingenting og en operatør sjekker det. En betaling fra et annet team gir det samme 404-svaret som en ukjent betaling. Denne operasjonen endrer ingenting. Én bruker kan lese 600 tilstander i løpet av 3600 sekunder.",press_tr.openapi,needs_review
@@ -887,7 +882,6 @@ Name of the PTR Organization Closure record to erase.,Navnet på PTR Organizatio
 The erasure result. Erased is false and a reason is given when nothing was deleted.,Slettingsresultatet. Erased er false og en årsak oppgis når ingenting ble slettet.,press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Navnet på den signerte PTR Tenant Erasure-posten.,press_tr.openapi,needs_review
 Why nothing was deleted.,Hvorfor ingenting ble slettet.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Den som kaller er ikke en System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Stengingsnavnet mangler, stengingen finnes ikke, Keycloak-administratortjenestekontoen er ikke satt, eller Keycloak avviste en forespørsel.",press_tr.openapi,needs_review
 Your card payment did not go through,Kortbetalingen din gikk ikke gjennom,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Vi kunne ikke trekke {0} TRY fra det lagrede kortet ditt for faktura {1}. Vi prøver igjen. Du kan også betale fra faktureringssiden.,press_tr,needs_review

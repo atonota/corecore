@@ -276,7 +276,11 @@ class OrganizationClosureTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": framework,
-				"frappe.utils": stub("frappe.utils", now_datetime=lambda: self.press.clock_time),
+				"frappe.utils": stub(
+					"frappe.utils",
+					now_datetime=lambda: self.press.clock_time,
+					get_system_timezone=lambda: "Europe/Istanbul",
+				),
 				"frappe.query_builder": stub("frappe.query_builder"),
 				"frappe.query_builder.functions": stub("frappe.query_builder.functions", Cast=None),
 				"redis": stub("redis"),
@@ -318,6 +322,7 @@ class OrganizationClosureTest(unittest.TestCase):
 		)
 		modules.start()
 		self.addCleanup(modules.stop)
+		load("press_tr.press_identity.closure_periods", APP / "press_identity" / "closure_periods.py")
 		self.closure = load(
 			"press_tr.press_identity.organization_closure", APP / "press_identity" / "organization_closure.py"
 		)

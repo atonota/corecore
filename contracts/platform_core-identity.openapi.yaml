@@ -771,6 +771,9 @@ paths:
         After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
         row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
         the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
+        A background job that the request starts keeps the link, also after the support session ended.
+        Jobs that do the work of all users do not carry the link: waiting automations and scheduled jobs.
+        A deduplicated job that is already queued or running keeps the state of the request that queued it.
         The header gives no permission. A GET, HEAD or OPTIONS request ignores it.
       x-yikici: false
       x-site-settings: [support_press_url, support_session_user]
@@ -2646,16 +2649,22 @@ paths:
         A company site is `active`, `suspended` or `closed`. A site without a stored status is `active`.
         Suspension is a pause. Closing is a permanent decision.
 
-        - `active` reopens a suspended company. Then its members can request access again.
+        - With no pending closure, `active` without `withdraw: true` reopens a suspended company. Then its members can request access again.
+        - With no pending closure, `active` with `withdraw: true` returns the current `active` or `suspended` status unchanged. Retrying a withdrawal cannot cancel a suspension. A numeric `withdraw` returns 400.
         - `suspended` pauses the company. Members of a suspended company cannot use the site.
-        - `closed` closes the company permanently.
+        - `closed` stops access and starts the withdrawal period (CC-P762). `withdraw_until` is its end from Press in UTC. A missing, past or zoneless end returns 400, and access stays closed. The closing is still kept, so only a withdrawal opens the company. A later `closed` request of that closing also takes a past end, and then the company is closed.
+        - In the period only `active` with `withdraw: true` reopens the company. Another `active`, for example after a payment, returns 409 `CompanyClosed`.
+        - A company that was suspended before the closing, or that gets `suspended` in the period, stays suspended after the withdrawal. The answer then says `suspended`.
+        - When the period ends, the company is closed permanently.
+        - Token identities of a suspended or closed company (service key, mobile, API key) get 401. The identity-sync service token stays allowed.
         - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
 
         **This endpoint can close member sessions.** On a suspended or closed site the next member request
         ends the session with 401 `SessionExpired`.
 
         The status is kept only on this site. Another company's site does not change.
-        For the same request the endpoint returns the same body.
+        Repeating a request returns the same body unless the company status has changed in the meantime.
+        In that case a repeated withdrawal returns the current status.
       x-yikici: true
       security:
         - serviceToken: []
@@ -3471,17 +3480,19 @@ paths:
     get:
       tags: [terms]
       operationId: getCurrentTerms
-      summary: Returns the current terms of use version for the signed-in user (CC-P215).
+      summary: Returns the current terms of use version for the signed-in user (CC-P215, CC-P294).
       description: |
-        The current version is the newest published `PLT Terms Version` of the `terms-of-use` text.
+        The current version is the newest published `PLT Terms Version` of the `terms-of-use` text for the company's country.
+        The country comes only from the country on the company record; any country parameter from the client is ignored.
         The answer says whether the signed-in user accepted this version.
+        When `locale` is given, the server selects the text for the company's country in that language, its base language or `en-GB`, and includes `jurisdiction`, `locale`, `document_type`, `text` and `text_sha256` in the reply.
         The user comes only from the session. A `user` parameter is ignored.
 
         The panel gate does not hold this endpoint. The panel reads it when another call returns 403 and `TermsNotAccepted`.
         The gate works as follows:
 
         - It holds a user who has a Keycloak identity link with the site issuer.
-        - It holds the user only while a version is published and the user has not accepted it.
+        - It holds the user only while a version is published for the company's country and the user has not accepted it.
         - It answers panel pages (`/panel` and below) and every `/api/` call with 403 and `TermsNotAccepted`.
         - It does not hold these calls: `current_terms`, `accept_terms`, `logout`, `platform_core.api.auth.logout` and `platform_core.api.auth.get_csrf_token`.
         - `Administrator` and service accounts have no identity link, so the gate does not hold them.
@@ -3490,6 +3501,17 @@ paths:
       x-yikici: false
       security:
         - frappeSession: []
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Preferred language for selecting the current text (for example tr or en-GB). Falls back to the base language and then en-GB.
+          schema: {type: string}
+        - name: terms_id
+          in: query
+          required: false
+          description: Id of the binding text. Defaults to terms-of-use.
+          schema: {type: string, minLength: 1}
       responses:
         "200":
           description: The current version and the state of the signed-in user.
@@ -3509,6 +3531,11 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+        "422":
+          description: The company has no valid country, or no terms are published for that country. The `exc_type` value is `TermsAcceptanceRefused`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
 
@@ -3516,13 +3543,15 @@ paths:
     post:
       tags: [terms]
       operationId: acceptTerms
-      summary: Writes the terms acceptance of the signed-in user (CC-P215).
+      summary: Writes the terms acceptance of the signed-in user (CC-P215, CC-P294).
       description: |
         The client names the version it showed and the language of the shown text.
+        The server reads the country (`jurisdiction`) from the company record and ignores any country sent by the client.
         The server takes the Keycloak subject (`sub`) only from the session. It must match an identity link of the user.
         A `user` parameter is ignored.
 
-        The server writes one `PLT Terms Acceptance` record. The record is append-only.
+        The server checks that the version is published for the company's country and the shown language, and that the stored text still matches its SHA-256 digest.
+        The server writes one `PLT Terms Acceptance` record with `jurisdiction` and `text_sha256`. The record is append-only.
         The same user may accept the same version again. Then the server returns the first record and writes nothing.
         The server locks the published version row while it checks, so two parallel calls write one record.
         After the call the panel gate lets the user through, if the accepted version is the current one.
@@ -3563,7 +3592,9 @@ paths:
                       acceptance_id: "3f9c2a7d1b"
                       terms_id: terms-of-use
                       terms_version: "2026-12-01"
+                      jurisdiction: TR
                       shown_locale: tr
+                      text_sha256: "0000000000000000000000000000000000000000000000000000000000000001"
                       user: "00000000-0000-4000-8000-000000000215"
                       accepted_at: "2026-12-26T09:30:00Z"
                       accepted: true
@@ -3586,7 +3617,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "422":
-          description: The version is not published, or the language is not open. The `exc_type` value is `TermsAcceptanceRefused`.
+          description: The version is not published for the company's country and shown language, the stored text digest does not match, or the language is not open. The `exc_type` value is `TermsAcceptanceRefused`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -5269,11 +5300,17 @@ components:
 
     TermsStatus:
       type: object
-      description: The current terms of use version and the state of the signed-in user (CC-P215).
+      description: The current terms version and the state of the signed-in user (CC-P215, CC-P294).
+      additionalProperties: false
       required: [terms_id, terms_version, accepted, required]
       properties:
-        terms_id: {type: string, const: terms-of-use, description: Id of the binding text that the panel gate checks.}
-        terms_version: {type: [string, "null"], description: Newest published version. Null when no version is published.}
+        terms_id: {type: string, minLength: 1, description: Id of the binding text.}
+        terms_version: {type: [string, "null"], description: Newest published version for the company's country. Null when no version is published.}
+        jurisdiction: {type: string, pattern: "^[A-Z]{2}$", description: Country of the selected text, read from the company record.}
+        locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the selected text (or en-GB when the requested language has no text in the company's country).}
+        document_type: {type: string, enum: [terms_of_use, data_processing_agreement, imprint, accessibility_statement], description: Kind of binding text.}
+        text: {type: string, minLength: 1, description: Published plain text shown to the user.}
+        text_sha256: {type: string, pattern: "^[0-9a-f]{64}$", description: Lowercase hex SHA-256 digest of the UTF-8 bytes of the selected text.}
         accepted: {type: boolean, description: True when the user accepted the current version.}
         required: {type: boolean, description: True when the panel gate holds the user until the user accepts.}
 
@@ -5282,12 +5319,14 @@ components:
       description: |
         The fields of `contracts/terms_acceptance.schema.json`, and the fields of `TermsStatus` after the acceptance.
       additionalProperties: false
-      required: [acceptance_id, terms_id, terms_version, shown_locale, user, accepted_at, accepted, required]
+      required: [acceptance_id, terms_id, terms_version, jurisdiction, shown_locale, text_sha256, user, accepted_at, accepted, required]
       properties:
         acceptance_id: {type: string, minLength: 1, description: Unique id of the acceptance record.}
         terms_id: {type: string, minLength: 1, description: Id of the accepted text.}
         terms_version: {type: string, minLength: 1, description: Accepted version.}
+        jurisdiction: {type: string, pattern: "^[A-Z]{2}$", description: Country of the accepted text, read from the company record.}
         shown_locale: {type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: Language of the text the user saw.}
+        text_sha256: {type: string, pattern: "^[0-9a-f]{64}$", description: Lowercase hex SHA-256 digest of the UTF-8 bytes of the accepted text.}
         user: {type: string, minLength: 1, description: Keycloak subject (sub) of the session.}
         accepted_at: {type: string, format: date-time, description: Moment of the first acceptance in UTC.}
         accepted: {type: boolean, description: True when the user accepted the current version.}
@@ -5464,6 +5503,13 @@ components:
           type: string
           enum: [active, suspended, closed]
           description: The wanted status. Only a suspended company can become active again.
+        withdraw:
+          type: boolean
+          description: CC-P762. True only when the customer withdraws a pending closure.
+        withdraw_until:
+          type: string
+          format: date-time
+          description: CC-P762. With `closed`, the end of the withdrawal period from Press, in UTC with its zone (for example `2027-01-02T09:00:00+00:00`). A time without a zone returns 400. A repeated closing keeps the first end.
 
     SetCompanyStatusResult:
       type: object

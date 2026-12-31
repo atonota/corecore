@@ -50,6 +50,8 @@ PRESS_ALIASES = {
     "account.signed_out": "press_tr.api.keycloak_backchannel_logout",
     "email.feedback": "press_tr.outbound_email.feedback.receive",
     "billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+    # CC-P357: Paddle's signed payment notice.
+    "billing.paddle_notice": "press_tr.api.billing.paddle_webhook",
     # G-79 (AJA-5545): the trial pages post here. A new person asks for a trial as a guest, and a
     # signed-in person starts the trial or invites a team member.
     "trial.request": "press_tr.api.trial.request_signup",
@@ -75,6 +77,8 @@ PRESS_ALIASES = {
     "billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
     # CC-P209: a team admin reads the installment terms of a plan.
     "billing.installment_options": "press_tr.api.billing.get_installment_options",
+    # CC-P290: a team admin reads the open payment methods of a market.
+    "billing.payment_methods": "press_tr.api.billing.list_payment_methods",
     # CW-P40: a team owner lists the open support requests of the own teams.
     "support.list_access": "press_tr.api.support_requests.list_open_requests",
     # CW-P47: the panel band reads the service announcements.
@@ -280,7 +284,7 @@ class NoticeRuleTests(unittest.TestCase):
     (apps/press_tr/tests/test_press_access.py) opens each name in the real `before_request`.
     """
 
-    NOTICES = {"account.signed_out", "billing.payment_notice"}
+    NOTICES = {"account.signed_out", "billing.payment_notice", "billing.paddle_notice"}
 
     def test_each_notice_is_a_guest_method_with_every_api_prefix(self):
         # A guest method opens under every prefix in before_request, as its internal address did.

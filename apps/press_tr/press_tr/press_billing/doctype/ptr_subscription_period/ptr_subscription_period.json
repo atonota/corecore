@@ -9,7 +9,8 @@
   "payment_record",
   "payment_id",
   "period_start",
-  "period_end"
+  "period_end",
+  "site"
  ],
  "fields": [
   {
@@ -69,6 +70,15 @@
    "label": "Period End",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "description": "Trial site that this period moved to the paid plan. Empty until a site uses it (CC-P357).",
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "label": "Site",
+   "options": "Site",
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "module": "Press Billing",

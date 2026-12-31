@@ -1,5 +1,5 @@
 # The trial environment only: the tenant image plus Suite as modules of the core
-# (docs/decisions/0049-suite-modules-trial.md). deploy/bin/build-release never builds it, so no
+# (docs/decisions/0055-suite-modules-trial.md). deploy/bin/build-release never builds it, so no
 # release image carries Suite.
 #   docker build -f deploy/images/suite-trial.Dockerfile --build-arg TENANT_IMAGE=<tenant image> .
 ARG TENANT_IMAGE

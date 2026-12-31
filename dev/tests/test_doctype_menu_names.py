@@ -13,20 +13,21 @@ English catalog has no row, so the English names need rows too.
 import ast
 import csv
 import json
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
+# These tenant apps define no document type or role of their own, so they have no menu name to translate.
+MODULE_ONLY_APPS = ("hrms_bridge", "suite_modules")
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
-# These apps add no document type, role or menu module of their own.
-APPS_WITHOUT_RECORDS = ("suite_modules",)
 # Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and
-# "ERPNext Bridge" is a product name.
-UNLISTED_MODULES = {"ERPNext Bridge", "Mobile", "Reseller", "SDK"}
-TECHNICAL_PREFIXES = ("ERB ", "PLT ", "TRL ")
+# "ERPNext Bridge" and "HRMS Bridge" are product names.
+UNLISTED_MODULES = {"ERPNext Bridge", "HRMS Bridge", "Mobile", "Reseller", "SDK"}
+TECHNICAL_PREFIXES = ("ERB ", "HRB ", "PLT ", "TRL ")
 # ERPNext has its own document type with this name, so an app cannot use the bare name.
 TAKEN_ENGLISH_NAMES = {"Operation"}
 
@@ -35,22 +36,34 @@ TAKEN_ENGLISH_NAMES = {"Operation"}
 FRAMEWORK_NAMES = APPS / "platform_core/platform_core/translations/framework_menu_names.json"
 
 
-def doctype_names(app):
+def doctype_names(app, apps_dir=APPS):
     names = set()
-    for path in (APPS / app).glob("**/doctype/*/*.json"):
+    for path in (apps_dir / app).glob("**/doctype/*/*.json"):
         definition = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(definition, dict) and definition.get("doctype") == "DocType":
             names.add(definition["name"])
     return names
 
 
+def role_names(app, apps_dir=APPS):
+    """Roles that the app defines in its JSON files."""
+    names = set()
+    for path in (apps_dir / app).glob("**/*.json"):
+        if "tests" in path.relative_to(apps_dir / app).parts:
+            continue
+        records = json.loads(path.read_text(encoding="utf-8"))
+        entries = records if isinstance(records, list) else [records]
+        for record in entries:
+            if isinstance(record, dict) and record.get("doctype") == "Role":
+                name = record.get("name") or record.get("role_name")
+                if isinstance(name, str) and name:
+                    names.add(name)
+    return names
+
+
 def prefixed_roles(app):
     """Roles that the app creates with a technical prefix in the name."""
-    names = set()
-    for path in (APPS / app).glob("**/role.json"):
-        records = json.loads(path.read_text(encoding="utf-8"))
-        names.update(record["name"] for record in records if record.get("doctype") == "Role")
-    return {name for name in names if name.startswith(TECHNICAL_PREFIXES)}
+    return {name for name in role_names(app) if name.startswith(TECHNICAL_PREFIXES)}
 
 
 def is_turkish_name(source, text):
@@ -112,9 +125,23 @@ def english_names(app):
 class TestDoctypeMenuNames(unittest.TestCase):
     def test_every_app_is_listed(self):
         apps = {path.name for path in APPS.iterdir() if (path / path.name / "hooks.py").is_file()}
-        self.assertEqual(apps, {*TENANT_APPS, *CONTROL_PANEL_APPS + APPS_WITHOUT_RECORDS})
-        for app in APPS_WITHOUT_RECORDS:
-            self.assertEqual(doctype_names(app), set())
+        self.assertEqual(apps, {*TENANT_APPS, *MODULE_ONLY_APPS, *CONTROL_PANEL_APPS})
+
+    def test_module_only_apps_define_no_doctype_or_role(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            doctype_file = root / "sample_bridge/sample_bridge/hr/doctype/hrb_shift/hrb_shift.json"
+            doctype_file.parent.mkdir(parents=True)
+            doctype_file.write_text(json.dumps({"doctype": "DocType", "name": "HRB Shift"}), encoding="utf-8")
+            role_file = root / "sample_bridge/sample_bridge/fixtures/roles.json"
+            role_file.parent.mkdir(parents=True)
+            role_file.write_text(json.dumps([{"doctype": "Role", "role_name": "Shift Viewer"}]), encoding="utf-8")
+            self.assertEqual(doctype_names("sample_bridge", root), {"HRB Shift"})
+            self.assertEqual(role_names("sample_bridge", root), {"Shift Viewer"})
+        for app in MODULE_ONLY_APPS:
+            with self.subTest(app=app):
+                self.assertEqual(doctype_names(app), set())
+                self.assertEqual(role_names(app), set())
 
     def test_a_copy_or_a_technical_prefix_is_not_a_turkish_name(self):
         for text in ("", " ", "PLT New Thing", "New Thing", "PLT Yeni Kayıt"):
@@ -156,7 +183,7 @@ class TestDoctypeMenuNames(unittest.TestCase):
         self.assertEqual([name for name, count in names.items() if count > 1], [])
 
     def test_every_module_has_one_turkish_name(self):
-        for app in TENANT_APPS:
+        for app in (*TENANT_APPS, *MODULE_ONLY_APPS):
             with self.subTest(app=app):
                 modules = set((APPS / app / app / "modules.txt").read_text(encoding="utf-8").splitlines())
                 rows = Counter(csv_names(app) + po_names(app))

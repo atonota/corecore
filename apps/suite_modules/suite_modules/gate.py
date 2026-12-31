@@ -19,14 +19,19 @@ from suite_modules.products import (
 CLOSED_KEY = "closed_suite_products"
 
 
-def closed_products() -> frozenset[str]:
-	"""Read the closed products of this site. A malformed list closes every product."""
-	configured = frappe.conf.get(CLOSED_KEY)
+def _configured_closed(configured: object) -> set[str]:
+	"""Keep explicit choices separate from dependent products. Invalid settings fail closed."""
 	if configured is None:
-		return frozenset()
-	if not isinstance(configured, list):
-		return frozenset(BY_ID)
-	return closed_with_dependants(configured)
+		return set()
+	if not isinstance(configured, list) or any(
+		not isinstance(item, str) or item not in BY_ID for item in configured
+	):
+		return set(BY_ID)
+	return set(configured)
+
+
+def closed_products() -> frozenset[str]:
+	return closed_with_dependants(_configured_closed(frappe.conf.get(CLOSED_KEY)))
 
 
 def before_install() -> None:
@@ -75,6 +80,7 @@ def list_products() -> list[dict]:
 		return []
 	if not {"Suite User", "Suite Admin", "Suite Guest"}.intersection(frappe.get_roles()):
 		return []
+	frappe.get_doc("User", frappe.session.user).check_permission("read")
 	closed = closed_products()
 	return [{"id": p.id, "title": _(p.title), "path": p.path} for p in PRODUCTS if p.id not in closed]
 
@@ -83,6 +89,8 @@ def list_products() -> list[dict]:
 def set_product_state(product: str, enabled: bool) -> list[str]:
 	"""Open or close one product on this site. The product keeps its data."""
 	frappe.only_for("System Manager")
+	if not frappe.has_permission("System Settings", "write"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if product not in BY_ID:
 		frappe.throw(_("Unknown module."), frappe.ValidationError)
 	from frappe.installer import update_site_config
@@ -90,11 +98,7 @@ def set_product_state(product: str, enabled: bool) -> list[str]:
 
 	with filelock("suite_products", timeout=10):
 		stored = frappe.get_site_config(cached=False).get(CLOSED_KEY)
-		closed = (
-			{product_id for product_id in stored if product_id in BY_ID}
-			if isinstance(stored, list)
-			else set()
-		)
+		closed = _configured_closed(stored)
 		(closed.discard if frappe.utils.sbool(enabled) else closed.add)(product)
 		update_site_config(CLOSED_KEY, sorted(closed))
 	frappe.conf[CLOSED_KEY] = sorted(closed)

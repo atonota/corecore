@@ -34,9 +34,15 @@ GUEST_METHODS = (
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
+	# CC-P357: Paddle sends payment notifications without a session. The HMAC signature over the
+	# raw body is checked before any record is read or written. The method is rate limited.
+	"press_tr.api.billing.paddle_webhook",
 	# CC-P212: the operations site writes an e-invoice result over the private network. The HMAC
 	# signature over the timestamp and the raw body is checked before any record is read.
 	"press_tr.api.billing.record_e_invoice_result",
+	# CC-P359: a tenant site starts a credit payment. Press's SaaS site check proves the site, then
+	# the contract acceptance is checked and kept before the payment intent. The method is rate limited.
+	"press_tr.api.site_billing.start_credit_payment",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",
@@ -155,6 +161,8 @@ CUSTOMER_METHODS = (
 	"press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team owner or admin reads the installment terms of a plan.
 	"press_tr.api.billing.get_installment_options",
+	# CC-P290: a team owner or admin reads the open payment methods of a market.
+	"press_tr.api.billing.list_payment_methods",
 	# CW-P40: a team owner lists the pending and active support requests of the own teams.
 	"press_tr.api.support_requests.list_open_requests",
 	# CW-P47: a signed-in customer reads the service announcements for the panel band.
@@ -172,6 +180,7 @@ PUBLIC_NAMES = {
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
 	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+	"billing.paddle_notice": "press_tr.api.billing.paddle_webhook",
 	# G-79 (AJA-5545): the trial pages. The request is a guest method, the other two are in
 	# CUSTOMER_METHODS.
 	"trial.request": "press_tr.api.trial.request_signup",
@@ -197,6 +206,8 @@ PUBLIC_NAMES = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: in CUSTOMER_METHODS.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CC-P290: in CUSTOMER_METHODS.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 	# CW-P40 and CW-P47: both are in CUSTOMER_METHODS.
 	"support.list_access": "press_tr.api.support_requests.list_open_requests",
 	"service.announcements": "press_tr.api.announcements.list_service_announcements",

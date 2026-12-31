@@ -1,15 +1,20 @@
 """Public Python interface for the model gateway."""
 
+import frappe
+
 from platform_core import conversation
 from platform_core.model_gateway import (
 	gateway,
 	large_file,
+	ledger,
 	plan_quota,
 	policy,
+	responses_bridge,
 	routing,
 	spending_limit,
 	translation,
 )
+from platform_core.model_gateway.policy import Denied as Denied
 from platform_core.model_gateway.prompt_templates import (
 	InMemoryPromptTemplateStore as InMemoryPromptTemplateStore,
 )
@@ -26,6 +31,9 @@ from platform_core.model_gateway.prompt_templates import (
 	SiteUserLocaleReader as SiteUserLocaleReader,
 )
 from platform_core.model_gateway.prompt_templates import UserLocaleReader as UserLocaleReader
+from platform_core.model_gateway.responses_auth import (
+	authenticate_request as authenticate_responses_request,
+)
 from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
@@ -56,6 +64,7 @@ from platform_core.model_gateway.maintenance import purge_usage_logs as purge_us
 # `platform_core.conversation` (G-64).
 CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
 session_id = conversation.session_id
+ALLOWED_READ_TOOLS = responses_bridge.ALLOWED_READ_TOOLS
 
 
 def complete(
@@ -76,6 +85,7 @@ def complete(
 	translation_service=None,
 	speech_locale=None,
 	audio_output=False,
+	max_tools=None,
 ):
 	"""Complete a request on a configured route under the current user's permissions.
 
@@ -117,7 +127,28 @@ def complete(
 		template_options["template_service"] = template_service
 	if locale_reader is not None:
 		template_options["locale_reader"] = locale_reader
+	if max_tools is not None:
+		template_options["max_tools"] = max_tools
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
+
+
+def complete_responses(route, body, *, read_only=True, allowed_tools=None):
+	"""Complete a Responses-format request on a route and answer in the same format (CC-P377).
+
+	The request runs through `complete`, so the gateway checks and records it as usual.
+	In read-only mode only tools on the explicit allowlist are accepted before or after the model call.
+	"""
+	return responses_bridge.ResponsesTranslator(
+		complete,
+		read_only=read_only,
+		allowed_tools=allowed_tools,
+	).complete(route, body)
+
+
+def recorded_calls_since(since):
+	"""Return the current user's gateway records written at or after `since` (CC-P377)."""
+	policy.require_user()
+	return ledger.attempts_since(frappe.session.user, since)
 
 
 def translate(

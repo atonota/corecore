@@ -6,7 +6,7 @@ info:
   description: >-
     These endpoints run inside the separate suite_modules application, only on sites that install
     Suite. The panel calls them through platform_core.api.app_modules.call with the module name
-    suite_modules. Decision record 0049 describes the setup.
+    suite_modules. Decision record 0055 describes the setup.
 security:
   - frappeSession: []
 paths:
@@ -35,7 +35,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/Product"
         "403":
-          description: The caller is not signed in.
+          description: The caller is not signed in or cannot read their own User record.
     post:
       tags: [suite]
       operationId: listSuiteProductsByPost
@@ -60,15 +60,15 @@ paths:
                     items:
                       $ref: "#/components/schemas/Product"
         "403":
-          description: The caller is not signed in.
+          description: The caller is not signed in or cannot read their own User record.
   /api/method/suite_modules.gate.set_product_state:
     post:
       tags: [suite]
       operationId: setSuiteProductState
       summary: Opens or closes one Suite product on this site.
       description: >-
-        Requires the System Manager role. The product keeps its data. Products that need a closed
-        product are closed too.
+        Requires a System Manager who can edit System Settings. The product keeps its data.
+        Products that need a closed product are closed too.
       security:
         - frappeSession: []
       requestBody:
@@ -89,7 +89,7 @@ paths:
         "200":
           description: Every product that is closed after the change.
         "403":
-          description: The caller is not a System Manager.
+          description: The caller is not a System Manager or cannot edit System Settings.
         "417":
           description: The product name is unknown.
   /api/method/suite_modules.mailbox.open_mailbox:
@@ -98,8 +98,9 @@ paths:
       operationId: openSuiteMailbox
       summary: Opens a mailbox for an existing person.
       description: >-
-        Requires the System Manager role. The person must be enabled and must have the Suite User
-        role. No second person and no password is created.
+        Requires a System Manager authorized by Suite to administer mail accounts. The caller
+        must be allowed to edit the User and create and edit Mail Account Requests. Only enabled
+        people with the Suite User role qualify. No second person or password is created.
       security:
         - frappeSession: []
       requestBody:
@@ -122,7 +123,7 @@ paths:
         "200":
           description: The person and the opened address.
         "403":
-          description: The caller is not a System Manager.
+          description: The caller lacks administrative or document permissions.
         "417":
           description: The person has no Suite User role or already has a mailbox.
 components:

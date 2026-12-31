@@ -5,6 +5,7 @@ endpoint without a session, so the signature is the only proof of the caller.
 """
 
 import json
+import uuid
 
 
 class IyzicoWebhookAccessTests:
@@ -242,3 +243,64 @@ class PendingPaymentMetricsAccessTests:
 		for case, request in refused.items():
 			with self.subTest(case=case):
 				self.assertEqual(self.send(**request)[0], 403)
+
+
+class PaymentMethodsAccessTests:
+	"""CC-P290: access tests of the payment method list.
+
+	``tests/test_cc_p290.py`` runs these tests. Only a signed-in owner or admin of the team sees
+	the methods that the team may pay with.
+	"""
+
+	def test_list_payment_methods_guest_denied(self):
+		self.customer.signed_in = False
+
+		with self.assertRaises(PermissionError):
+			self.list_methods(market="TR")
+
+	def test_list_payment_methods_foreign_data_denied(self):
+		# A request that names another team is refused. The team comes only from the session.
+		with self.assertRaises(PermissionError):
+			self.list_methods(market="TR", team="team-b")
+
+
+class PaddleWebhookAccessTests:
+	"""CC-P357: access tests of the Paddle notification endpoint.
+
+	``tests/test_cc_p357.py`` runs these tests. Paddle calls the endpoint without a session, so
+	the ``Paddle-Signature`` header is the only proof of the caller.
+	"""
+
+	def test_paddle_webhook_guest_denied(self):
+		# A guest without Paddle's signature is refused before anything is read or written.
+		form = self.checkout()
+		self.fake.request.body = self.notification(form["conversation_id"])
+		self.fake.request.headers = {}
+
+		with self.assertRaises(self.iyzico.InvalidSignatureError):
+			self.billing.paddle_webhook()
+
+		self.assertEqual(self.payments()[form["conversation_id"]]["status"], "Pending")
+		self.assertEqual(self.periods(), {})
+
+	def test_paddle_webhook_foreign_data_denied(self):
+		# A signed notification of team A that names team B's payment changes nothing.
+		form = self.checkout()
+		self.fake.records["Team"]["team-b"] = {
+			"user": "other@example.test",
+			"billing_address": "address-b",
+			"country": "Germany",
+		}
+		self.fake.records["Address"]["address-b"] = {"country": "Germany"}
+		self.fake.commit()
+		self.customer.team = "team-b"
+		other = self.start(key=str(uuid.uuid4()), plan=self.PLAN, market="DE", method="card")
+		self.assertEqual(self.payments()[other["conversation_id"]]["team"], "team-b")
+		body = json.loads(self.notification(form["conversation_id"]))
+		body["data"]["custom_data"]["conversation_id"] = other["conversation_id"]
+
+		with self.assertRaises(self.iyzico.PaymentMismatchError):
+			self.post_webhook(json.dumps(body).encode())
+
+		self.assertEqual(self.periods(), {})
+		self.assertEqual(self.payments()[other["conversation_id"]]["status"], "Pending")

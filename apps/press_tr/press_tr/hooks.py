@@ -94,6 +94,8 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 	# CC-P218: the suspension and archival periods in "Press Settings".
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	# CC-P358: the isolation tier of each "Site".
+	"press_tr.isolation_tier.sync_site_fields",
 	# CC-P349: the customer credit accounting classes in "Press Settings" and "Balance Transaction".
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 ]
@@ -107,6 +109,7 @@ after_migrate = [
 	"press_tr.invoice_schema.sync_billing_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.lifecycle_periods.sync_settings_fields",
+	"press_tr.isolation_tier.sync_site_fields",
 	"press_tr.press_billing.credit_accounting.sync_credit_accounting_fields",
 	"press_tr.localization.register_localization",
 	"press_tr.fixture_cleanup.disable_cloud_defaults",
@@ -286,7 +289,12 @@ before_request = [
 	"press_tr.press_identity.share_links.guard_share_link",
 ]
 # CC-P218: a Press scheduled job reads its suspension and archival period from "Press Settings".
-before_job = ["press_tr.ansible_bridge.activate", "press_tr.lifecycle_periods.before_job"]
+before_job = [
+	"press_tr.ansible_bridge.activate",
+	"press_tr.lifecycle_periods.before_job",
+	# CC-P762: Press's archive job leaves the sites of a closing organization out.
+	"press_tr.press_identity.organization_closure.before_job",
+]
 
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
@@ -306,6 +314,8 @@ doc_events = {
 		"validate": [
 			"press_tr.lifecycle_periods.validate_settings",
 			"press_tr.press_billing.credit_accounting.validate_credit_accounting_settings",
+			# CC-P761: real tenant erasure stays off until its three parts work.
+			"press_tr.press_identity.tenant_erasure.validate_real_erasure_setting",
 		]
 	},
 	# CC-P349: every credit movement carries its accounting class from "Press Settings".
@@ -329,13 +339,21 @@ doc_events = {
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
 	# CC-P189: a saved Active site, or a saved settings job, ends the company site setup request.
 	"Site": {
-		"validate": "press_tr.backup_keys.validate_site_keys",
+		# CC-P358: a blank isolation tier is tier 1.
+		"validate": [
+			"press_tr.backup_keys.validate_site_keys",
+			"press_tr.isolation_tier.validate_site_tier",
+		],
 		"on_update": [
 			"press_tr.setup_wizard.start_setup_wizard",
 			"press_tr.site_setup.settle_site_setup",
 		],
 	},
-	"Agent Job": {"on_update": "press_tr.site_setup.settle_settings_job"},
+	"Agent Job": {
+		"on_update": "press_tr.site_setup.settle_settings_job",
+		# CC-P762: Press's suspended-site job and a manual archive leave a closing team's site alone.
+		"before_insert": "press_tr.press_identity.organization_closure.guard_archive_job",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# CC-P337: an invoice in another currency keeps the ECB rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
@@ -359,6 +377,8 @@ doc_events = {
 			"press_tr.team_limits.set_new_team_limits",
 		],
 		"validate": "press_tr.team_limits.convert_budget_alert_threshold",
+		# CC-P762: a withdrawal opens the team again and clears its closure.
+		"on_update": "press_tr.press_identity.organization_closure.on_team_update",
 	},
 	# CC-05: a ready trial site gets its first admin, the owner of its company.
 	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
@@ -383,6 +403,8 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+	# CC-P762: an account withdrawal must preserve independent site suspensions.
+	"press.api.account.reactivate_account": "press_tr.press_identity.organization_closure.reactivate_account",
 	"press.api.developer.marketplace.get_subscription_info": "press_tr.renewal.get_subscription_info",
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
@@ -396,6 +418,8 @@ override_whitelisted_methods = {
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
 	"email.feedback": "press_tr.outbound_email.feedback.receive",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+	# CC-P357: Paddle sends its signed payment notice here.
+	"billing.paddle_notice": "press_tr.api.billing.paddle_webhook",
 	# AJA-5545: the trial pages post to neutral names (G-79).
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
@@ -421,6 +445,8 @@ override_whitelisted_methods = {
 	"billing.delete_stored_card": "press_tr.api.billing.delete_stored_card",
 	# CC-P209: a team admin reads the installment terms of a plan for a card prefix.
 	"billing.installment_options": "press_tr.api.billing.get_installment_options",
+	# CC-P290: a team admin reads the open payment methods of a market.
+	"billing.payment_methods": "press_tr.api.billing.list_payment_methods",
 	# CW-P40: a team owner lists the open support requests of the own teams.
 	"support.list_access": "press_tr.api.support_requests.list_open_requests",
 	# CW-P47: the panel band reads the service announcements.
@@ -494,6 +520,10 @@ fixtures = [
 					"model_gateway_user_requests_per_minute",
 					"panel_manifest_path",
 					"plan_limit",
+					"platform_company_closing",
+					"platform_company_keep_suspended",
+					"platform_company_status",
+					"platform_company_withdraw_until",
 					"platform_panel_url",
 					"server_script_enabled",
 					"shell_mobile_doctypes",

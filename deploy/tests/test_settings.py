@@ -223,6 +223,14 @@ class ListFiles(unittest.TestCase):
         present = {path.name for path in SETTINGS.iterdir()}
         self.assertEqual(present, {target.list_file for target in settings.LISTS.values()})
 
+    def test_identity_sync_example_shows_an_address_the_service_accepts(self):
+        # identity-sync stops at start when Keycloak has a plain http address other than localhost.
+        entries = {entry.key: entry for entry in settings.parse_list(
+            DEPLOY / "settings/identity-sync.production.env.example")}
+        for key in ("IDENTITY_SYNC_KEYCLOAK_PUBLIC_URL", "IDENTITY_SYNC_KEYCLOAK_INTERNAL_URL"):
+            with self.subTest(key=key):
+                self.assertTrue(entries[key].value.strip("<>").startswith("https://"), entries[key].value)
+
     def test_keycloak_list_is_the_one_of_the_keycloak_folder(self):
         # One list only: the Keycloak tests read identity/keycloak/production.env.example too.
         link = SETTINGS / settings.LISTS["keycloak"].list_file
@@ -689,6 +697,7 @@ class SiteCheck(unittest.TestCase):
         self.assertEqual(fixed.get("server_script_enabled"), "0")
         self.assertEqual(fixed.get("allow_tests"), "0")
         self.assertEqual(fixed.get("mobile_allow_development_http"), "0")
+        self.assertEqual(fixed.get("assistant_core_read_gate"), "0")
 
     def test_site_value_that_differs_from_its_fixed_value_is_refused(self):
         report = self.complete(differs=["developer_mode"])
@@ -759,6 +768,20 @@ class SiteCheck(unittest.TestCase):
                 self.assertEqual(report[self.SITE]["differs"], ["server_script_enabled"])
         report = self.probe({"server_script_enabled": False}, {"server_script_enabled": 0})
         self.assertEqual(report[self.SITE]["differs"], [])
+
+    def test_assistant_core_gate_must_stay_closed_on_live_sites(self):
+        # CC-P400: any value but 0 or false is reported, also the text "0".
+        for gate_setting in (1, "1", True, "0", "true"):
+            with self.subTest(gate_setting=gate_setting):
+                report = self.probe({"assistant_core_read_gate": gate_setting})[self.SITE]
+                self.assertEqual(report["differs"], ["assistant_core_read_gate"])
+                problems = settings.check_sites(
+                    SETTINGS, {self.SITE: self.complete(differs=report["differs"])}, [self.SITE], "prod"
+                )
+                self.assertIn(f"site {self.SITE}, site_config.json: assistant_core_read_gate (must be 0)", problems)
+        for gate_setting in (0, False):
+            with self.subTest(gate_setting=gate_setting):
+                self.assertEqual(self.probe({"assistant_core_read_gate": gate_setting})[self.SITE]["differs"], [])
 
     def test_allow_tests_requires_numeric_zero_or_false(self):
         self.assertEqual(self.probe({"allow_tests": "0"})[self.SITE]["differs"], ["allow_tests"])

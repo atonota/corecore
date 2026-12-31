@@ -1,0 +1,21 @@
+{
+  "rows": {
+    "shopify": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "drupal": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "odoo": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "magento": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "espocrm": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "salesforce": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "sap_business_one": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "shopware": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "cs_cart": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "wordpress": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "jira": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "bigcommerce": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "joomla": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "typo3": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "obsidian": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "figma": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}},
+    "mattermost": {"evidence": {"main_flow": [], "unauthorized_role_denied": [], "second_tenant_denied": [], "error_or_retry": [], "upgrade_or_module_toggle": []}}
+  }
+}

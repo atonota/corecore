@@ -119,6 +119,10 @@
   code: plt_bulk_job_row
   doctype: PLT Bulk Job Row
   definition_tr: Bu kayıt toplu işteki bir satırın sonucunu saklar.
+- term_tr: Ödeme başlatma kaydı
+  code: plt_payment_start
+  doctype: PLT Payment Start
+  definition_tr: Bu kayıt panelden başlatılan ödemenin ilk yanıtını saklar.
 - term_tr: Yapay zekâ yöneticisi
   code: PLT AI Manager
   scope: platform_core role

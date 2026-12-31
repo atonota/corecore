@@ -561,8 +561,6 @@ Deletion Date,Poistopäivä,PTR Organization Closure,needs_review
 End of the retention period. Closure does not delete data.,Säilytysajan loppu. Sulkeminen ei poista tietoja.,PTR Organization Closure,needs_review
 Pending Backups,Odottavat varmuuskopiot,PTR Organization Closure,needs_review
 Sites awaiting offsite backup verification.,"Sivustot, jotka odottavat ulkoisen varmuuskopion vahvistusta.",PTR Organization Closure,needs_review
-Organization Closure Retention (Days),Organisaation sulkemisen säilytys (päivää),Press Settings,needs_review
-Set a positive closure retention period.,Aseta positiivinen sulkemisen säilytysaika.,press_tr,needs_review
 Team,Tiimi,PTR Organization Closure,needs_review
 Press team of the closed organization.,Suljetun organisaation Press-tiimi.,PTR Organization Closure,needs_review
 Organization ID,Organisaatiotunnus,PTR Organization Closure,needs_review
@@ -633,11 +631,9 @@ Duplicate Of,Kaksoiskappale,PTR Iyzico Payment Record,needs_review
 Enter the age of the payments in whole minutes.,Anna maksujen ikä kokonaisina minuutteina.,press_tr,needs_review
 A second card payment came for payment {0}. Check payment {1} and refund it.,Maksulle {0} tuli toinen korttimaksu. Tarkista maksu {1} ja hyvitä se.,press_tr,needs_review
 Compare the waiting card payments with iyzico.,Vertaa odottavia korttimaksuja iyzicoon.,press_tr.openapi,needs_review
-"A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.","System Manager käynnistää tämän. Mikään aikataulu ei aja sitä. Press kysyy iyzicolta jokaisesta odottavasta maksusta, joka on annettua minuuttimäärää vanhempi, ja ratkaisee sen samalla tavalla kuin ilmoituksen. Saman maksun toinen maksettu lomake saa oman Review-tietueen, ei anna mitään, ja jokainen System Manager saa hälytyksen. Toinen ajo ei muuta tietueita.",press_tr.openapi,needs_review
 Only payments older than this many minutes are asked.,"Kysytään vain maksuista, jotka ovat tätä minuuttimäärää vanhempia.",press_tr.openapi,needs_review
 "Payment record names of this run, in the settled, failed, pending and review lists.","Tämän ajon maksutietueiden nimet settled-, failed-, pending- ja review-luetteloissa.",press_tr.openapi,needs_review
 The age is not a whole number of minutes.,Ikä ei ole kokonaisluku minuutteja.,press_tr.openapi,needs_review
-Start the card payment of one paid plan for your team.,Aloita tiimisi yhden maksullisen paketin korttimaksu.,press_tr.openapi,needs_review
 "The name of an open, paid self service Site Plan, for example press-tr-starter.","Avoimen, maksullisen itsepalvelu-Site Planin nimi, esimerkiksi press-tr-starter.",press_tr.openapi,needs_review
 "The iyzico buyer, address and return fields. Press keeps only these four fields. The return address must be an https address on the panel host. Without it Press uses the panel address.","Iyzicon ostaja-, osoite- ja paluukentät. Press säilyttää vain nämä neljä kenttää. Paluuosoitteen on oltava https-osoite paneelin isännällä. Ilman sitä Press käyttää paneelin osoitetta.",press_tr.openapi,needs_review
 Ignored. Press always uses the price of the Site Plan record.,Ohitetaan. Press käyttää aina Site Plan -tietueen hintaa.,press_tr.openapi,needs_review
@@ -646,7 +642,6 @@ The name of the payment record. get_checkout_status reads it.,Maksutietueen nimi
 The iyzico form token.,Iyzicon lomakkeen token.,press_tr.openapi,needs_review
 The iyzico page that asks for the card.,"Iyzicon sivu, joka pyytää korttia.",press_tr.openapi,needs_review
 Another request with the same number is asking iyzico for the form now. Send the same number again a little later.,Toinen samalla numerolla tehty pyyntö pyytää parhaillaan iyzicolta lomaketta. Lähetä sama numero uudelleen hieman myöhemmin.,press_tr.openapi,needs_review
-"The plan cannot be paid online, the return address is not on the panel, or the same number was sent with another plan.","Pakettia ei voi maksaa verkossa, paluuosoite ei ole paneelissa tai sama numero lähetettiin eri paketilla.",press_tr.openapi,needs_review
 The user reached the payment start limit. Press opened no payment.,Käyttäjä saavutti maksun aloitusrajan. Press ei avannut maksua.,press_tr.openapi,needs_review
 Read the last state of one payment of your team.,Lue tiimisi yhden maksun viimeisin tila.,press_tr.openapi,needs_review
 "The team owner or a team admin reads the stored state of one payment (CC-P173). Pending means iyzico has not confirmed the payment yet. SUCCESS means the payment is settled. Failed means iyzico refused the payment, so the user starts again with a new Idempotency-Key. Review means iyzico's answer did not match the payment, so the team got nothing and an operator checks it. A payment of another team gets the same 404 answer as an unknown payment. This operation changes nothing. One user may read 600 states in 3600 seconds.","Tiimin omistaja tai tiimin ylläpitäjä lukee yhden maksun tallennetun tilan (CC-P173). Pending tarkoittaa, ettei iyzico ole vielä vahvistanut maksua. SUCCESS tarkoittaa, että maksu on suoritettu. Failed tarkoittaa, että iyzico hylkäsi maksun, joten käyttäjä aloittaa uudelleen uudella Idempotency-Keyllä. Review tarkoittaa, ettei iyzicon vastaus vastannut maksua, joten tiimi ei saanut mitään ja operaattori tarkistaa sen. Toisen tiimin maksu saa saman 404-vastauksen kuin tuntematon maksu. Tämä toiminto ei muuta mitään. Yksi käyttäjä voi lukea 600 tilaa 3600 sekunnissa.",press_tr.openapi,needs_review
@@ -887,7 +882,6 @@ Name of the PTR Organization Closure record to erase.,Poistettavan PTR Organizat
 The erasure result. Erased is false and a reason is given when nothing was deleted.,"Poiston tulos. Erased on false ja syy annetaan, kun mitään ei poistettu.",press_tr.openapi,needs_review
 Name of the signed PTR Tenant Erasure record.,Allekirjoitetun PTR Tenant Erasure -tietueen nimi.,press_tr.openapi,needs_review
 Why nothing was deleted.,Miksi mitään ei poistettu.,press_tr.openapi,needs_review
-The caller is not a System Manager.,Kutsuja ei ole System Manager.,press_tr.openapi,needs_review
 "The closure name is missing, the closure does not exist, the Keycloak admin service account is not set or Keycloak refused a request.","Sulkemisen nimi puuttuu, sulkemista ei ole, Keycloakin ylläpitäjän palvelutiliä ei ole asetettu tai Keycloak hylkäsi pyynnön.",press_tr.openapi,needs_review
 Your card payment did not go through,Korttimaksusi ei mennyt läpi,press_tr,needs_review
 We could not take {0} TRY from your saved card for invoice {1}. We will try again. You can also pay from the billing page.,Emme voineet veloittaa {0} TRY tallennetulta kortiltasi laskusta {1}. Yritämme uudelleen. Voit myös maksaa laskutussivulta.,press_tr,needs_review

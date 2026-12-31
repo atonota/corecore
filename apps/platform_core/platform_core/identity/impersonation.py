@@ -77,6 +77,8 @@ INTERNAL_AUDIT_DOCTYPES = frozenset(
 RESTRICTED_WRITE_DOCTYPES = support_access.RESTRICTED_DOCTYPES | frozenset(
 	{
 		"API Key",
+		# The only copy of what the session deleted. Frappe itself adds it without a document event.
+		"Deleted Document",
 		"PLT Service Key",
 		"PLT Role Change",
 		"PLT Organization Membership",
@@ -89,6 +91,10 @@ FORBIDDEN_IMPERSONATED_METHODS = frozenset(
 		"platform_core.api.access.create_api_key",
 		"platform_core.api.access.revoke_api_key",
 		"platform_core.api.ai.issue_agent_token",
+		# These three show user names and IP addresses. The operator has an own report without them.
+		"platform_core.api.access.list_ai_action_logs",
+		"platform_core.api.access.list_audit_records",
+		"platform_core.api.access.export_audit_records",
 		# The operator acts as the administrator here and must not decide on the operator's own access.
 		"platform_core.api.support_consent.allow_operator_audit_report",
 		"platform_core.api.support_consent.revoke_operator_audit_report",
@@ -629,6 +635,14 @@ class FrappeImpersonationSessionGateway:
 				return impersonator.strip()
 		return None
 
+	def kept_support_sid(self) -> str:
+		"""Return the support session id of this request or job, also after `frappe.set_user` cleared it."""
+		kept_sid = getattr(getattr(self._active_runtime(), "local", None), "plt_support_sid", None)
+		return kept_sid if isinstance(kept_sid, str) else ""
+
+	def keep_support_sid(self, sid: str) -> None:
+		self._active_runtime().local.plt_support_sid = sid
+
 	def has_authorization_header(self) -> bool:
 		active = self._active_runtime()
 		reader = getattr(active, "get_request_header", None)
@@ -643,7 +657,8 @@ class FrappeImpersonationSessionGateway:
 		raw_path = getattr(request, "path", "") or ""
 		for prefix in ("/api/method/", "/api/v1/method/", "/api/v2/method/"):
 			if raw_path.startswith(prefix):
-				called = raw_path[len(prefix) :].split("?", 1)[0].strip("/")
+				# Frappe runs the first part of the path and ignores the rest, so a tail opens nothing.
+				called = raw_path[len(prefix) :].split("?", 1)[0].lstrip("/").split("/", 1)[0]
 				if called in FORBIDDEN_IMPERSONATED_METHODS:
 					return True
 		form_fields = getattr(active, "form_dict", None)
@@ -953,6 +968,10 @@ class FrappeImpersonationSessionGateway:
 		"""Delete what a closed support or impersonation session leaves in the cache (CW-P42)."""
 		from platform_core.identity import support_session
 
+		if self.kept_support_sid() == sid:
+			# A run whose user was changed must not look like a normal session now.
+			in_job = getattr(self._active_runtime().local, "plt_support_job", False)
+			self.keep_support_sid("support-session-ended" if in_job else "")
 		cache = self._active_runtime().cache
 		support_key = support_session.CACHE_PREFIX + sid
 		support_binding = cache.get_value(support_key)
@@ -1591,6 +1610,8 @@ class SupportImpersonationService:
 			self._gateway.deny("The impersonation session has ended.")
 			return True
 
+		if hasattr(self._gateway, "keep_support_sid"):
+			self._gateway.keep_support_sid(sid)
 		return True
 
 	def _binding_for_write(self) -> ActiveImpersonationBinding | None:
@@ -1598,7 +1619,10 @@ class SupportImpersonationService:
 		sid = self._gateway.current_sid()
 		binding = self._gateway.get_impersonation_binding(sid)
 		if binding is None and self._gateway.current_impersonator() is None:
-			return None
+			sid = self._gateway.kept_support_sid() if hasattr(self._gateway, "kept_support_sid") else ""
+			if not sid:
+				return None
+			binding = self._gateway.get_impersonation_binding(sid)
 		if (
 			binding is None
 			or self._now() >= binding.ends_at

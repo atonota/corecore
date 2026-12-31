@@ -6,6 +6,7 @@
   ],
   "excluded_apps": {
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
+    "hrms_bridge": "It is installed only on a separate company site that runs ERPNext and Frappe HR. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
     "press_tr_finance": "It runs on the operations ERPNext site that receives paid Press invoices. The tenant image does not install it.",
     "suite_modules": "It runs only in the Suite trial image. The tenant image does not install it."
@@ -85,6 +86,33 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.apply_draft",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.draft_document",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.writer_assistant_api.open_document",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P399 Suite Writer link (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.access.create_api_key",
@@ -1266,6 +1294,15 @@
       "evidence": "Large file jobs (G-156); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.model.responses",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "integration",
+      "evidence": "CC-P372: Flow and other Responses clients call this base address with /responses appended."
+    },
+    {
       "route": "/api/method/platform_core.api.model.test_api",
       "methods": [
         "POST"
@@ -1300,6 +1337,24 @@
       "access": "guest",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.party_address.get_preferred_addresses",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-05 (CC-P593). Requires a session and the read permission on the party, then reads the preferred billing and shipping Address marks with frappe.get_list, so Address permissions apply. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.party_address.update_shipping_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-05 (CC-P593). Requires a session and the write permission on the party. Accepts only address fields, never the marks or links. Saves the Address without ignore_permissions and never edits the billing Address. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.data_protection.country_rule",
@@ -1916,6 +1971,69 @@
       "evidence": "System Manager only (CC-62). Merges the fields a module declares into business record types; a built-in field name is refused. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.billing.download_invoice_pdf",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator downloads an own team invoice PDF from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.get_credit",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator reads the team credit from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_invoices",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator lists the own team invoices from Press with the site service identity. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_payment_methods",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: a team administrator lists the team payment methods from Press, without card numbers. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.list_plans",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: an active member of the site company lists the plans Press offers to the site. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.purge_expired_payment_secrets",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P359). Removes the encrypted client secret of payment starts older than one day. No schedule runs it. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.billing.start_payment",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P359: only a team administrator starts a credit payment. Card data stays with the payment provider. In website_user_allowed_methods for the panel billing screens; no frontend call found yet. Contract: contracts/platform_core-billing.openapi.yaml."
+    },
+    {
       "route": "/api/method/platform_core.api.invoices.download_invoice",
       "methods": [
         "GET"
@@ -1968,6 +2086,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-P234). Verifies active site, company membership, ticket ownership and write permission, then enforces optimistic version checking via update_with_version (HTTP 409 on stale version). Contract: contracts/platform_core-support.openapi.yaml."
+    },
+    {
+      "route": "/api/method/platform_core.api.support_agent.get_agent_ticket",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "Helpdesk Agent or Agent Manager only (CC-P387). Returns HTTP 503 when Helpdesk is not installed. Checks HD Ticket read permission with frappe.has_permission and returns a closed list of ticket fields and the HD Customer name. No invoice field or amount is returned. Not in website_user_allowed_methods. Contract: contracts/platform_core-support.openapi.yaml."
     },
     {
       "route": "/api/method/platform_core.api.support.escalate_overdue_tickets",
@@ -2256,6 +2383,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (CC-72). The member switches to the company of this site. The membership is read again. Contract: contracts/platform_core-identity.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.translation_review_api.critical_review_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "CC-P429. Only a System Manager reads the counts of critical draft translations that wait for human review (contracts/platform_core-translation-review.openapi.yaml)."
     },
     {
       "route": "/api/method/platform_core.closed_language.retire_language",

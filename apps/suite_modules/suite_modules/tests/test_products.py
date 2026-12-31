@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0
 import unittest
+from dataclasses import FrozenInstanceError, replace
 
 from suite_modules import hooks
 from suite_modules.products import (
@@ -13,6 +14,13 @@ from suite_modules.products import (
 
 
 class TestProducts(unittest.TestCase):
+	def test_product_definitions_are_immutable_values(self):
+		product = PRODUCTS[0]
+		self.assertEqual(product, replace(product))
+		self.assertNotEqual(product, replace(product, path="/other"))
+		with self.assertRaises(FrozenInstanceError):
+			product.path = "/other"
+
 	def test_the_declared_screens_are_the_products(self):
 		screens = [{"id": product.id, "title": product.title} for product in PRODUCTS]
 		self.assertEqual(hooks.app_module_screens, screens)

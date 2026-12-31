@@ -416,6 +416,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/billing.delete_stored_card",
         # CC-P209: a team admin reads the installment terms of a plan.
         "/api/method/billing.installment_options",
+        # CC-P290: a team admin reads the open payment methods of a market.
+        "/api/method/billing.payment_methods",
         # CW-P40: a team owner lists the open support requests of the own teams.
         "/api/method/support.list_access",
         # CW-P47: the panel band reads the service announcements.
@@ -431,6 +433,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/trial.request",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/billing.payment_notice",
+        # CC-P357: Paddle is not on Tailscale. Its notification is signed and rate limited.
+        "/api/method/billing.paddle_notice",
         "/api/method/email.feedback",
     }
 

@@ -84,6 +84,10 @@ class Document(SimpleNamespace):
 		self._store.insert(self)
 		return self
 
+	def db_insert(self):
+		self._store.insert(self)
+		return self
+
 	def save(self, ignore_permissions=False):
 		self._store.records[self.doctype][self.name] = self._values()
 		return self
@@ -273,8 +277,11 @@ class FakeFrappe:
 		else:
 			self.jobs.append(job)
 
-	def log_error(self, title=None, message=None, **_kwargs):
+	def log_error(self, title=None, message=None, **fields):
 		self.errors.append(title)
+		# Frappe keeps the title in "method" and the message in "error".
+		rows = self.records.setdefault("Error Log", {})
+		rows[f"err-{len(rows) + 1:04d}"] = {"method": title, "error": message, **fields}
 
 	def only_for(self, roles, message=False):
 		roles = {roles} if isinstance(roles, str) else set(roles)
@@ -510,8 +517,14 @@ def load(test, fake, iyzico, *modules):
 	patcher = patch.dict(sys.modules, {"press_tr.api": api})
 	patcher.start()
 	test.addCleanup(patcher.stop)
-	# CC-P214: press_tr.iyzico imports press_tr.terms. A copy from another test holds another frappe.
-	for name in ("press_tr.terms", "press_tr.iyzico", *modules):
+	# CC-P214, CC-P290: press_tr.iyzico and payment_providers import press_tr.terms. A copy from another test holds another frappe.
+	for name in (
+		"press_tr.terms",
+		"press_tr.iyzico",
+		"press_tr.payment_providers",
+		"press_tr.fake_payment_provider",
+		*modules,
+	):
 		sys.modules.pop(name, None)
 		# `from press_tr import terms` reads the package attribute first. A stale one wins.
 		parent, _dot, child = name.rpartition(".")

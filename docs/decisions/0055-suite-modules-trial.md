@@ -1,4 +1,4 @@
-# Karar notu 0049: Suite ürünleri corecore'un modülleri olarak
+# Karar notu 0055: Suite ürünleri corecore'un modülleri olarak
 
 Not 29 Aralık 2026 Salı günü yazıldı. Proje sahibi lisansı ve M-4 istisnasını aynı gün karara bağladı.
 Proje sahibi Suite ürünlerinin corecore'un modülleri olmasını istedi.

@@ -47,7 +47,7 @@ class _Site:
 		def queue_tag(record: str, tag: str):
 			"""Module code: queue the add_tag action through the core."""
 			command = app_modules.ModuleCommand(MODULE, "add_tag", {"record": record, "tag": tag})
-			return app_modules.LocalModuleDispatcher().enqueue(command)
+			return app_modules.LocalModuleDispatcher(app_modules.MonotonicClock()).enqueue(command)
 
 		def queue_direct(record: str):
 			"""Module code: queue its own function directly with frappe.enqueue."""
@@ -222,7 +222,7 @@ class TestClosedModuleJobs(TestCase):
 		with ExitStack() as stack:
 			site._context(stack, "member@example.com")
 			with self.assertRaises(frappe.PermissionError):
-				app_modules.LocalModuleDispatcher().enqueue(
+				app_modules.LocalModuleDispatcher(app_modules.MonotonicClock()).enqueue(
 					app_modules.ModuleCommand(MODULE, "add_tag", {"record": "NOTE-0003", "tag": "x"})
 				)
 		self.assertEqual(site.queue, [])
