@@ -290,6 +290,7 @@ ai_write_closed_doctypes = [
 	"PLT Country Review",
 	# CC-P433: delivery results are written only by the notification channels.
 	"PLT Notification Delivery",
+	"PLT Party Organization",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -646,6 +647,7 @@ doc_events = {
 			"platform_core.sdk.links.check_links",
 			# CC-80: a number outside the min_value and max_value of its field is never saved.
 			"platform_core.shell.number_bounds.check_document",
+			"platform_core.party.validate_organization",
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
@@ -665,14 +667,17 @@ doc_events = {
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			"platform_core.party.guard_organization_rename",
 		],
 		"after_rename": [
 			"platform_core.identity.impersonation.audit_impersonated_rename",
 			"platform_core.identity.support_link.audit_rename",
+			"platform_core.party.rename_organization_reference",
 		],
 		"on_change": [
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
+			"platform_core.party.sync_organization_reference",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
@@ -683,6 +688,7 @@ doc_events = {
 			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
 			"platform_core.identity.support_link.audit_delete",
+			"platform_core.party.delete_organization_reference",
 		],
 	},
 	"User": {
