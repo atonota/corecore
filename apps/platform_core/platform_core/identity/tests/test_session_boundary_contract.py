@@ -15,6 +15,7 @@ from frappe.utils import get_datetime
 
 from platform_core.identity import provider_setup, session_policy
 from platform_core.identity.tests import helpers as h
+from platform_core.session_storage import stored_sid
 
 
 class TestSessionBoundaryContract(FrappeAPITestCase):
@@ -39,8 +40,10 @@ class TestSessionBoundaryContract(FrappeAPITestCase):
 		self.client = h.new_client()
 		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302)
-		self.sid = self.client.get_cookie("sid").value
-		self.activity_key = session_policy._session_key(self.sid)
+		cookie = self.client.get_cookie("sid", domain=frappe.local.site)
+		self.assertIsNotNone(cookie)
+		self.activity_key = session_policy._session_key(cookie.value)
+		self.sid = stored_sid(cookie.value)
 		h.refresh()
 		self.assertEqual(frappe.db.count("Sessions", {"sid": self.sid}), 1)
 
@@ -67,7 +70,9 @@ class TestSessionBoundaryContract(FrappeAPITestCase):
 		"""
 		frappe.cache.delete_value(self.activity_key)
 		self.assertIsNone(frappe.cache.get_value(self.activity_key, expires=True, use_local_cache=False))
-		created_at = get_datetime(frappe.cache.hget("session", self.sid)["data"]["creation"])
+		record = frappe.cache.hget("session", self.sid)
+		# Frappe 16.68 caches the session data directly, older releases wrap it.
+		created_at = get_datetime(record.get("data", record)["creation"])
 		at = created_at + timedelta(seconds=seconds)
 		return self.get_logged_user(time.time(), authorization=authorization, now_datetime=at)
 
