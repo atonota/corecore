@@ -45,7 +45,7 @@ Uygulamaları şu sırayla kurun. Sıra yanlışsa kurulum durur.
 Frappe gerektirmeyen testleri uygulama klasöründen çalıştırın:
 
 ```bash
-(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person suite_modules.tests.test_permissions)
+(cd apps/suite_modules && python3.14 -B -m unittest suite_modules.tests.test_products suite_modules.tests.test_person suite_modules.test_gate suite_modules.test_mailbox)
 ```
 
 `test_people` gerçek bir sitede çalışır. Sitede Suite kurulu olmalıdır:

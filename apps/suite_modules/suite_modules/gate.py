@@ -24,7 +24,7 @@ def _configured_closed(configured: object) -> set[str]:
 	if configured is None:
 		return set()
 	if not isinstance(configured, list) or any(
-		not isinstance(item, str) or item not in BY_ID for item in configured
+		not isinstance(product_id, str) or product_id not in BY_ID for product_id in configured
 	):
 		return set(BY_ID)
 	return set(configured)
