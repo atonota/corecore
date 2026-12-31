@@ -1,6 +1,6 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 257,
+  "total": 256,
   "files": {
     "apps/platform_core/platform_core/access/tests/test_role_reseller_assistant.py": 2,
     "apps/platform_core/platform_core/access/tests/test_role_tenant_admin.py": 1,
@@ -32,7 +32,6 @@
     "deploy/tests/test_jenkins_side.py": 2,
     "deploy/tests/test_press_image.py": 1,
     "deploy/tests/test_release.py": 1,
-    "deploy/tests/test_remote.py": 1,
     "deploy/tests/test_settings.py": 1,
     "dev/tests/test_login_reads_access.py": 1,
     "identity/keycloak/.env.example": 1
