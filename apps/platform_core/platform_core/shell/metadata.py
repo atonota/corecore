@@ -7,6 +7,7 @@ from frappe.model import NO_VALUE_FIELDS
 from frappe.permissions import has_permission, is_system_user
 
 from platform_core.label_fallbacks import LabelFallbacks
+from platform_core.shell import layout_preferences
 from platform_core.shell.cache import permission_version
 from platform_core.shell.catalog import CATALOG_VERSION, FIELD_COMPONENTS
 from platform_core.shell.field_purpose import (
@@ -112,7 +113,19 @@ def get_doctype(
 		"catalog_version": CATALOG_VERSION,
 		"mobile_cache_allowed": mobile,
 		"perm_version": digest([permission_version(), sorted(frappe.get_roles(user))]),
+		"layout": layout_preferences.resolve_layout(
+			schema["fields"], saved_layout(meta.name), schema_version(meta)
+		),
 	}
+
+
+def saved_layout(doctype: str):
+	"""The session user's saved form layout (CC-P750), from Frappe's own `User Settings` store."""
+	# Imported here: the bench-free tests replace `frappe` with a stub that has no `model.utils`.
+	from frappe.model.utils.user_settings import get_user_settings
+
+	settings = frappe.parse_json(get_user_settings(doctype) or "{}")
+	return settings.get(layout_preferences.SETTINGS_KEY) if isinstance(settings, dict) else None
 
 
 def shared_schema(payload: dict) -> dict:
