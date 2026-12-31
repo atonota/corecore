@@ -102,3 +102,18 @@ msgstr "Kaydı doğrulayan resmî kaynak adresi."
 
 msgid "Date when the operator verified the official source."
 msgstr "Yöneticinin resmî kaynağı doğruladığı tarih."
+
+msgid "E-Invoice Status"
+msgstr "E-fatura durumu"
+
+msgid "E-Invoice Rejection Reason"
+msgstr "E-fatura ret nedeni"
+
+msgid "Pending"
+msgstr "Bekliyor"
+
+msgid "Accepted"
+msgstr "Kabul edildi"
+
+msgid "Rejected"
+msgstr "Reddedildi"
