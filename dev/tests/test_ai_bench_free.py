@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364, CC-P365, CC-P367, CC-P368, CC-P377, CC-P429: bench-free CI tests.
+"""Bench-free CI tests for G-90, G-18, G-35, G-127, G-92, CC-P355, CC-P364, CC-P365,
+CC-P367, CC-P368, CC-P377, CC-P395, CC-P400 and CC-P429.
 
-The files are the privacy, model gateway, plan quota, support session and subscription tests.
+The files cover AI tools, privacy, model gateway, plan quota, support sessions and subscriptions.
 CC-P355 adds the check of the machine translation drafts. CC-P429 adds their human review.
 CC-P376 adds the router that takes a figure question to a report.
 """
@@ -18,8 +19,10 @@ BENCH_FREE_TESTS = (
     "ai/test_writer_assistant_api.py",
     "ai/tests/test_cc_p376.py",
     "ai/tests/test_cc_p377.py",
+    "ai/tests/test_cc_p395.py",
     "ai/tests/test_cc_p396.py",
     "ai/tests/test_cc_p399.py",
+    "ai/tests/test_cc_p400.py",
     "identity/tests/test_support_link.py",
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
