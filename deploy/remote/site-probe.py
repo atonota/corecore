@@ -43,7 +43,7 @@ def same(value, expected):
 
 
 def differs(key, expected, merged, common):
-    if key in ("developer_mode", "server_script_enabled", "allow_tests"):
+    if key in ("developer_mode", "server_script_enabled", "allow_tests", "assistant_core_read_gate"):
         # Frappe treats non-empty strings as enabled in some settings checks.
         # Server scripts also read bench config directly, ignoring the site override.
         configs = (common, merged) if key == "server_script_enabled" else (merged,)

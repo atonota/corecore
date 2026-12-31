@@ -133,6 +133,36 @@ paths:
           description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
+  /api/method/press_tr.press_identity.organization_closure.reactivate_account:
+    post:
+      operationId: reactivatePressAccount
+      x-frappe-original: [press.api.account.reactivate_account]
+      summary: Reactivate the signed-in owner's disabled Press account.
+      description: Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Press reactivated the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    description: Name of the reactivated team.
+        "403":
+          description: The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.
+        "417":
+          description: Press rejected the account change during validation.
   /api/method/press_tr.api.auth.get_login_url:
     post:
       x-frappe-original: [account.sign_in]
@@ -1111,7 +1141,7 @@ paths:
     post:
       operationId: closeOrganization
       summary: Stop access for a closed Keycloak organization.
-      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after verifying its offsite backup. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
+      description: CC-30. Disables the mapped team, refuses new sign-in for people whose every team is closed, and revokes their open Press sessions. A person who also belongs to another open team keeps that session, but the closed team stays refused. The team, its members and records are kept. Press archives each site only after the withdrawal period and after verifying its offsite backup. Other archive jobs skip the site meanwhile. The closure records the deletion date from Press settings and preserves any legal hold. No data is deleted. The result is stored once in a PTR Organization Closure record. A repeated event returns the same record and revokes only sessions that appeared since. A closure after a reopen updates that record. A team that Press disabled for another reason is not treated as closed.
       security:
         - identitySync: []
       requestBody:
@@ -1153,7 +1183,7 @@ paths:
                             const: false
                       - type: object
                         additionalProperties: false
-                        required: [team, closed, closure, revoked_sessions, kept_members, repeated]
+                        required: [team, closed, closure, revoked_sessions, kept_members, repeated, withdraw_until]
                         properties:
                           team:
                             type: string
@@ -1174,6 +1204,10 @@ paths:
                           repeated:
                             type: boolean
                             description: True when an earlier event already recorded this closure.
+                          withdraw_until:
+                            type: [string, "null"]
+                            format: date-time
+                            description: CC-P762. End of the withdrawal period from the Press setting, in UTC with its zone. identity-sync sends it to set_company_status. It is null when the setting is broken. Access still closes and the error is logged.
         "403":
           description: Service identity or organization identifier was rejected.
         "409":

@@ -4,7 +4,7 @@
 Each secret file on the server has one list in deploy/settings/<name>.production.env.example.
 A list line is KEY=<form of the value>. A comment line just above a key may carry a tag:
   # [isteğe bağlı] ...   the key may be absent (optional)
-  # [sabit] ...          the server value must equal the listed value (fixed)
+  # [sabit] or [fixed]   the server value must equal the listed value
 remote/apply runs "check-files" before it changes anything and "check-sites" before it stops the
 running release. The check prints file paths and key names, never a value.
 Design: docs/dagitim/ortamlar.md. Python 3.9+, standard library only.
@@ -101,7 +101,7 @@ def parse_list(path):
             continue
         if line.startswith("#"):
             optional = optional or "[optional]" in line or "[isteğe bağlı]" in line
-            fixed = fixed or "[sabit]" in line
+            fixed = fixed or "[sabit]" in line or "[fixed]" in line
             continue
         key, separator, value = line.partition("=")
         if not separator or not LIST_KEY.fullmatch(key):
