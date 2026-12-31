@@ -17,7 +17,21 @@ class Flags(dict):
 def fake_frappe(sent: list, logged: list):
 	frappe = types.ModuleType("frappe")
 	frappe.sendmail = lambda **mail: sent.append(mail)
-	frappe.whitelist = lambda: lambda function: function
+
+	def whitelist(*, methods=None, allow_guest=False):
+		def register(function):
+			function.allowed_methods = methods
+			function.allow_guest = allow_guest
+			return function
+
+		return register
+
+	frappe.whitelist = whitelist
+	frappe.session = types.SimpleNamespace(user="self@example.test")
+	frappe.PermissionError = PermissionError
+	frappe.throw = mock.Mock(side_effect=PermissionError)
+	frappe.only_for = mock.Mock()
+	frappe.has_permission = mock.Mock(return_value=True)
 	frappe.log_error = lambda title=None, message=None: logged.append(title)
 	frappe.utils = types.SimpleNamespace(cint=int)
 	frappe.get_system_settings = lambda name: 900
@@ -48,6 +62,85 @@ class TestAccountMail(unittest.TestCase):
 		sys.modules.pop("suite_modules.account_mail", None)
 		self.frappe, self.mail = modules["frappe"], importlib.import_module("suite_modules.account_mail")
 		self.addCleanup(sys.modules.pop, "suite_modules.account_mail", None)
+
+	def test_account_changes_only_accept_post(self):
+		invitation = self.mail.EnglishInvitation
+		for method in (invitation.cancel_invite, invitation.expire, self.mail.reset_otp_secret):
+			with self.subTest(method=method.__name__):
+				self.assertEqual(method.allowed_methods, ["POST"])
+
+	def test_EnglishInvitation_cancel_invite_guest_denied(self):
+		self.frappe.session.user = "Guest"
+		self.assertFalse(self.mail.EnglishInvitation.cancel_invite.allow_guest)
+		self._assert_invitation_requires_write("cancel_invite")
+
+	def test_EnglishInvitation_expire_guest_denied(self):
+		self.frappe.session.user = "Guest"
+		self.assertFalse(self.mail.EnglishInvitation.expire.allow_guest)
+		self._assert_invitation_requires_write("expire")
+
+	def test_reset_otp_secret_guest_denied(self):
+		self.assertFalse(self.mail.reset_otp_secret.allow_guest)
+		self.frappe.session.user = "Guest"
+		self.frappe.only_for.side_effect = PermissionError
+		original = mock.Mock()
+		with mock.patch.dict(
+			sys.modules, {"frappe.twofactor": types.SimpleNamespace(reset_otp_secret=original)}
+		):
+			with self.assertRaises(PermissionError):
+				self.mail.reset_otp_secret("other@example.test")
+		original.assert_not_called()
+
+	def test_EnglishInvitation_cancel_invite_foreign_data_denied(self):
+		self._assert_invitation_requires_write("cancel_invite")
+
+	def test_EnglishInvitation_expire_foreign_data_denied(self):
+		self._assert_invitation_requires_write("expire")
+
+	def _assert_invitation_requires_write(self, method):
+		original = mock.Mock(return_value="updated")
+		invitation_base = type("InvitationBase", (), {method: original})
+		document = type("Invitation", (self.mail.EnglishInvitation, invitation_base), {})()
+		document.check_permission = mock.Mock(side_effect=PermissionError)
+		with self.assertRaises(PermissionError):
+			getattr(document, method)()
+		document.check_permission.assert_called_once_with("write")
+		original.assert_not_called()
+		if self.frappe.session.user == "Guest":
+			return
+		document.check_permission.side_effect = None
+		self.assertEqual(getattr(document, method)(), "updated")
+		original.assert_called_once()
+
+	def test_own_reset_does_not_need_manager_access(self):
+		original = mock.Mock()
+		with mock.patch.dict(
+			sys.modules, {"frappe.twofactor": types.SimpleNamespace(reset_otp_secret=original)}
+		):
+			self.mail.reset_otp_secret(self.frappe.session.user)
+		self.frappe.only_for.assert_not_called()
+		original.assert_called_once_with(self.frappe.session.user)
+
+	def test_reset_otp_secret_foreign_data_denied(self):
+		target = "other@example.test"
+		original = mock.Mock()
+		with mock.patch.dict(
+			sys.modules, {"frappe.twofactor": types.SimpleNamespace(reset_otp_secret=original)}
+		):
+			self.frappe.only_for.side_effect = PermissionError
+			with self.assertRaises(PermissionError):
+				self.mail.reset_otp_secret(target)
+			self.frappe.only_for.assert_called_once_with("System Manager")
+			original.assert_not_called()
+			self.frappe.only_for.side_effect = None
+			self.frappe.has_permission.return_value = False
+			with self.assertRaises(PermissionError):
+				self.mail.reset_otp_secret(target)
+			self.frappe.has_permission.assert_called_once_with("User", "write", doc=target)
+			original.assert_not_called()
+			self.frappe.has_permission.return_value = True
+			self.mail.reset_otp_secret(target)
+			original.assert_called_once_with(target)
 
 	def test_a_wrapped_function_can_go_into_the_queue(self):
 		self.mail._wrap(self.frappe, "sendmail", self.mail._with_corecore_shell)

@@ -125,6 +125,72 @@ paths:
           description: The caller is not a System Manager.
         "417":
           description: The person has no Suite User role or already has a mailbox.
+  /api/method/run_doc_method:
+    post:
+      tags: [suite]
+      operationId: updateSuiteInvitation
+      summary: Cancel or expire a pending User Invitation.
+      description: >-
+        This API uses dt and dn so Frappe loads the current User Invitation from the database.
+        The caller must be able to read and edit the record.
+      x-frappe-document-methods:
+        - suite_modules.account_mail.EnglishInvitation.cancel_invite
+        - suite_modules.account_mail.EnglishInvitation.expire
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [method, dt, dn]
+              properties:
+                method:
+                  type: string
+                  enum: [cancel_invite, expire]
+                dt:
+                  const: User Invitation
+                dn:
+                  type: string
+                  minLength: 1
+                  description: Name of the existing User Invitation record.
+      responses:
+        "200":
+          description: >-
+            Frappe returns the document. Cancellation also returns whether the invitation was
+            pending. Expiry only changes a pending invitation.
+        "403":
+          description: The caller cannot read or edit this invitation.
+  /api/method/suite_modules.account_mail.reset_otp_secret:
+    post:
+      tags: [suite]
+      operationId: resetSuiteOtpSecret
+      x-frappe-original: [frappe.twofactor.reset_otp_secret]
+      summary: Reset the selected user's two-factor authentication through Frappe.
+      description: A person can reset their own account. A System Manager must have write access to reset another account.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user]
+              properties:
+                user:
+                  type: string
+                  description: Name of the User record.
+      responses:
+        "200":
+          description: Frappe requires setup again at the next sign-in.
+        "403":
+          description: The caller cannot reset this account.
+        "417":
+          description: Two-factor authentication is disabled.
 components:
   securitySchemes:
     frappeSession:

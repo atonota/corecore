@@ -129,6 +129,58 @@ class GateTests(unittest.TestCase):
         self.write_contract(function="missing")
         self.scan("endpoint", "endpoint")
 
+    def test_document_dispatch_checks_each_whitelisted_method(self):
+        self.write(
+            f"{APP}/api.py",
+            """
+            import frappe
+
+            class Invitation:
+                @frappe.whitelist(methods=["POST"])
+                def cancel(self):
+                    return True
+
+                @frappe.whitelist(methods=["POST"])
+                def expire(self):
+                    return True
+            """,
+        )
+        methods = ["sample_app.api.Invitation.cancel", "sample_app.api.Invitation.expire"]
+        contract = """
+            paths:
+              /api/method/run_doc_method:
+                post:
+                  summary: Update an invitation.
+                  description: Cancel or expire a pending invitation.
+                  x-frappe-document-methods:
+                    - sample_app.api.Invitation.cancel
+                    - sample_app.api.Invitation.expire
+        """
+        self.write(CONTRACT, contract)
+        self.scan()
+        self.write(CONTRACT, contract.replace(methods[1], "sample_app.api.Invitation.unknown"))
+        self.scan("endpoint", "endpoint")
+        self.write(CONTRACT, contract.replace("post:", "get:"))
+        self.scan("endpoint", distinct=True)
+        self.write(CONTRACT, contract.replace(methods[1], methods[0]))
+        self.scan("endpoint", distinct=True)
+        self.write(CONTRACT, contract.replace("run_doc_method", methods[0]))
+        self.scan("endpoint", distinct=True)
+        operation = {
+            "summary": "Update an invitation.",
+            "description": "Cancel or expire a pending invitation.",
+            "x-frappe-document-methods": methods,
+        }
+        document = {"paths": {"/api/method/run_doc_method": {"post": operation}}}
+        self.write(CONTRACT, json.dumps(document))
+        self.scan()
+        methods.pop()
+        self.write(CONTRACT, json.dumps(document))
+        self.scan("endpoint")
+        operation.pop("x-frappe-document-methods")
+        self.write(CONTRACT, json.dumps(document))
+        self.scan("endpoint", distinct=True)
+
     def test_contract_operation_needs_summary_and_description(self):
         self.write(
             f"{APP}/api.py",

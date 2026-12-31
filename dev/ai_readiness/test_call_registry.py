@@ -7,7 +7,16 @@ import unittest
 from pathlib import Path
 
 import test_gate as fixtures
-from contracts import HTTP_METHODS, ContractError, method_path, yaml_entries, yaml_text
+from contracts import (
+    DOCUMENT_METHODS,
+    HTTP_METHODS,
+    ContractError,
+    method_path,
+    operation_targets,
+    yaml_entries,
+    yaml_method_names,
+    yaml_text,
+)
 from gate import frappe_names, is_whitelist
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -394,8 +403,7 @@ class CallRegistryTests(unittest.TestCase):
                     continue
                 for method, operation in methods.items():
                     if method in HTTP_METHODS:
-                        yield (
-                            name,
+                        policy = (
                             method,
                             valid_security(operation.get("security", document.get("security"))),
                             [
@@ -405,6 +413,8 @@ class CallRegistryTests(unittest.TestCase):
                             ],
                             operation.get("security", document.get("security")) == [],
                         )
+                        for target in operation_targets(name, method, operation.get(DOCUMENT_METHODS), 1):
+                            yield target, *policy
             return
         document = {
             key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(yaml_lines(source))
@@ -418,8 +428,7 @@ class CallRegistryTests(unittest.TestCase):
                     continue
                 fields = {key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(properties)}
                 security = fields.get("security", document.get("security", ("null", 1, [])))
-                yield (
-                    name,
+                policy = (
                     method,
                     yaml_security(security[0], security[2]),
                     [
@@ -431,6 +440,12 @@ class CallRegistryTests(unittest.TestCase):
                     ],
                     security[0] == "[]" and not security[2],
                 )
+                declarations = None
+                if DOCUMENT_METHODS in fields:
+                    names, field_line, children = fields[DOCUMENT_METHODS]
+                    declarations = yaml_method_names(names, children, field_line, require_list=True)
+                for target in operation_targets(name, method, declarations, line):
+                    yield target, *policy
 
     def fixture(self):
         case = fixtures.GateTests()

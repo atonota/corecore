@@ -15,6 +15,8 @@ PUBLIC_METHOD = re.compile(r"(?:(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*|[a-z][a-z0-9]*(?
 METHOD_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/", "/method/")
 FIELDS = ("summary", "description")
 ORIGINAL = "x-frappe-original"
+DOCUMENT_METHODS = "x-frappe-document-methods"
+DOCUMENT_DISPATCH = "run_doc_method"
 YAML_ENTRY = re.compile(r"""("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s:]+):(?=\s|$)\s*(.*)""")
 BLOCK_SCALAR = re.compile(r"[|>](?:[+-][1-9]?|[1-9][+-]?)?$")
 NUMBER = re.compile(
@@ -32,6 +34,8 @@ class ContractError(ValueError):
 
 
 def method_path(route: str, line: int) -> str:
+    if route == f"/api/method/{DOCUMENT_DISPATCH}":
+        return DOCUMENT_DISPATCH
     for prefix in METHOD_PREFIXES:
         if route.startswith(prefix):
             target = route[len(prefix) :]
@@ -42,6 +46,24 @@ def method_path(route: str, line: int) -> str:
     if METHOD_PATH.fullmatch(target):
         return target
     return ""
+
+
+def operation_targets(target, method, declarations, line):
+    """A single document RPC dispatches to the listed controller methods."""
+    if target != DOCUMENT_DISPATCH:
+        if declarations is not None:
+            raise ContractError(line, f"{DOCUMENT_METHODS} requires the document dispatcher.")
+        return (target,)
+    if method != "post" or not isinstance(declarations, (list, tuple)) or not declarations:
+        raise ContractError(
+            line, f"{DOCUMENT_DISPATCH} requires POST and a nonempty {DOCUMENT_METHODS} list."
+        )
+    for name in declarations:
+        if not isinstance(name, str) or not METHOD_PATH.fullmatch(name) or name.count(".") < 2:
+            raise ContractError(line, f"{DOCUMENT_METHODS} entries must name a controller and its method.")
+    if len(set(declarations)) != len(declarations):
+        raise ContractError(line, f"{DOCUMENT_METHODS} entries must be unique.")
+    return tuple(declarations)
 
 
 def json_mapping(source: str, start: int) -> Iterator[tuple[str, int, int, object]]:
@@ -87,7 +109,8 @@ def json_operations(source: str, start: int) -> Iterator[tuple[str, int, tuple[s
                     raise ContractError(line, "Frappe operation must be an inline object.")
                 missing = tuple(field for field in FIELDS if not nonempty(operation.get(field)))
                 originals = original_methods(operation[ORIGINAL], line) if ORIGINAL in operation else ()
-                yield target, line, missing, originals
+                for name in operation_targets(target, method, operation.get(DOCUMENT_METHODS), line):
+                    yield name, line, missing, originals
 
 
 def original_methods(value, line):
@@ -97,24 +120,24 @@ def original_methods(value, line):
     return tuple(entries)
 
 
-def yaml_original_methods(value, children, line):
+def yaml_method_names(value, children, line, *, require_list=False):
     text = re.split(r"(?:^|\s)#", value, maxsplit=1)[0].strip()
     if children and not text:
         entries = []
         for child_line, child in children:
             child = child.strip()
             if not child.startswith("- "):
-                raise ContractError(child_line, "Expected a list of original Frappe methods.")
+                raise ContractError(child_line, "Expected a list of Frappe methods.")
             entries.append(re.split(r"(?:^|\s)#", child[2:], maxsplit=1)[0].strip())
     elif text.startswith("[") and text.endswith("]") and not children:
         entries = [entry.strip() for entry in text[1:-1].split(",")]
         if entries[-1] == "":
             entries.pop()
-    elif not children:
+    elif not children and not require_list:
         entries = [text]
     else:
-        raise ContractError(line, "Expected original Frappe methods.")
-    return original_methods([entry.strip("\"'") for entry in entries], line)
+        raise ContractError(line, "Expected Frappe methods.")
+    return [entry.strip("\"'") for entry in entries]
 
 
 def nonempty(value: object) -> bool:
@@ -204,14 +227,20 @@ def yaml_operations(source: str) -> Iterator[tuple[str, int, tuple[str, ...], tu
                 yaml_block(value, line)
                 found = set()
                 originals = ()
+                declarations = None
                 for field, value, field_line, children in yaml_entries(properties):
                     if field in {"$ref", "<<"}:
                         raise ContractError(field_line, "Referenced Frappe operations are unsupported.")
                     if field in FIELDS and yaml_text(value, children, field_line):
                         found.add(field)
                     if field == ORIGINAL:
-                        originals = yaml_original_methods(value, children, field_line)
-                yield target, line, tuple(field for field in FIELDS if field not in found), originals
+                        originals = original_methods(
+                            yaml_method_names(value, children, field_line), field_line
+                        )
+                    if field == DOCUMENT_METHODS:
+                        declarations = yaml_method_names(value, children, field_line, require_list=True)
+                for name in operation_targets(target, method, declarations, line):
+                    yield name, line, tuple(field for field in FIELDS if field not in found), originals
 
 
 def operations(path: Path) -> Iterator[tuple[str, int, tuple[str, ...], tuple[str, ...]]]:

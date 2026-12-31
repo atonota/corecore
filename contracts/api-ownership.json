@@ -4321,6 +4321,42 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.account_mail.EnglishInvitation.cancel_invite",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/account_mail.py",
+      "owner_team": "platform-core",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.account_mail.EnglishInvitation.expire",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/account_mail.py",
+      "owner_team": "platform-core",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.account_mail.reset_otp_secret",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/account_mail.py",
+      "owner_team": "platform-core",
+      "status": "upstream-patch",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
@@ -4746,6 +4782,14 @@
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "frappe.twofactor.reset_otp_secret",
+      "target": "suite_modules.account_mail.reset_otp_secret",
+      "app": "suite_modules",
+      "owner_team": "platform-core",
+      "status": "upstream-patch",
       "version": "0.1.0"
     }
   ]

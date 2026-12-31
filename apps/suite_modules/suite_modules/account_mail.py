@@ -76,13 +76,15 @@ class EnglishInvitation(Document):
 		with english():
 			return super().send_invitation_mail()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def cancel_invite(self):
+		self.check_permission("write")
 		with english():
 			return super().cancel_invite()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def expire(self):
+		self.check_permission("write")
 		with english():
 			return super().expire()
 
@@ -111,11 +113,15 @@ class EnglishExportNotice(Document):
 			return super()._notify_user(success)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reset_otp_secret(user: str):
-	"""Overrides the Frappe method, which checks the permission itself."""
+	"""Keep self-service; operators must be able to edit the requested account."""
 	from frappe.twofactor import reset_otp_secret as original
 
+	if user != frappe.session.user:
+		frappe.only_for("System Manager")
+		if not frappe.has_permission("User", "write", doc=user):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
 	with english():
 		return original(user)
 
@@ -289,26 +295,26 @@ def _personal_data(kwargs, args):
 	for long, short in SHORT_LINKS.items():
 		link = link.replace(long, short)
 	new["link"] = link
-	rest = {name: value for name, value in kwargs.items() if name != "header"}
+	rest = {name: option for name, option in kwargs.items() if name != "header"}
 	return {**rest, "subject": title, "template": "corecore_notice", "args": new, "wrapper": SHELL}
 
 
-def _export_notice(args, what, result):
+def _export_notice(args, what, outcome):
 	new = {**args, "title": f"Your {what} export is ready", "button": "Open export page"}
 	new["description"] = "Open the export page to download your file."
-	if result == "Failed":
+	if outcome == "Failed":
 		new["title"] = f"We couldn't export your {what}"
 		new["description"] = "Open the export page to see what went wrong, then try again."
 	return new
 
 
-def _reword(value):
-	if not isinstance(value, str):
-		return value
+def _reword(mail_text):
+	if not isinstance(mail_text, str):
+		return mail_text
 	for pattern, words in REWORDED:
-		if found := re.fullmatch(pattern, value):
+		if found := re.fullmatch(pattern, mail_text):
 			return found.expand(words)
-	return value
+	return mail_text
 
 
 def _with_corecore_shell(original):
@@ -336,7 +342,7 @@ def _corecore_mail(kwargs):
 	if template in PERSONAL_DATA:
 		return _personal_data(kwargs, args)
 	if template in SUITE_TEMPLATES:
-		args = {name: _reword(value) for name, value in args.items()}
+		args = {name: _reword(item_text) for name, item_text in args.items()}
 		new = {"template": SUITE_TEMPLATES[template], "wrapper": SHELL, "args": args}
 		new["subject"] = _reword(kwargs.get("subject"))
 		if template == "security_notice":
