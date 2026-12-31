@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: Turkey localization exchange import
-  version: 0.2.0
+  title: Turkey localization exchange import and e-invoice cancel
+  version: 0.3.0
 paths:
   /api/method/tr_localization.api.exchange.import_rates:
     post:
@@ -51,6 +51,57 @@ paths:
           description: Guest, missing role, missing create permission, failed CSRF check or method other than POST
         '417':
           description: Invalid, stale, conflicting or unavailable currency bulletin
+  /api/method/tr_localization.api.e_invoice.cancel_invoice:
+    post:
+      operationId: tr_localization.api.e_invoice.cancel_invoice
+      summary: Cancel a sent e-invoice at Nilvera and reverse it in ERPNext
+      description: >-
+        A user with cancel permission on the Sales Invoice record, including its company
+        restriction, cancels a submitted invoice that holds a Nilvera UUID. ERPNext's own
+        cancel runs inside a savepoint. It keeps the invoice and posts reverse ledger
+        entries; nothing is deleted. Nilvera's e-Archive cancel call runs after it.
+        When Nilvera refuses, for example after its cancel period, or the provider offers
+        no cancel, neither side changes. The answer then carries cancelled false, the
+        refusal message, Nilvera's reason and the advice to issue a return invoice.
+        No cancel deadline is set here; Nilvera's answer decides.
+      security:
+        - cookieAuth: []
+        - tokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice, reason]
+              properties:
+                invoice: {type: string, description: Sales Invoice name}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Cancel result wrapped in Frappe message
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [invoice, cancelled, status, message, guidance, provider_reason]
+                    properties:
+                      invoice: {type: string}
+                      cancelled: {type: boolean}
+                      status: {type: [string, 'null'], enum: [Cancelled, null]}
+                      message: {type: string, description: Translated refusal message or empty}
+                      guidance: {type: string, description: Translated return invoice advice or empty}
+                      provider_reason: {type: string, description: Nilvera's refusal text or empty}
+        '403':
+          description: Guest, missing cancel permission, failed CSRF check or method other than POST
+        '404':
+          description: Unknown Sales Invoice
+        '417':
+          description: Missing or too long cancel reason
 components:
   securitySchemes:
     cookieAuth:

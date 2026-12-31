@@ -17,8 +17,9 @@ DOCTYPE = "Sales Invoice"
 STATUS_FIELD = "custom_trl_einvoice_status"
 REASON_FIELD = "custom_trl_einvoice_rejection_reason"
 EVENT_KEY_FIELD = "custom_trl_einvoice_last_event_key"
-STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD)
-STATUSES = ("Pending", "Accepted", "Rejected")
+UUID_FIELD = "custom_trl_einvoice_uuid"
+STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD, UUID_FIELD)
+STATUSES = ("Pending", "Accepted", "Rejected", "Cancelled")
 NILVERA_STATUSES = {
     "waiting": "Pending",
     "pending": "Pending",
@@ -26,6 +27,8 @@ NILVERA_STATUSES = {
     "accepted": "Accepted",
     "succeed": "Accepted",
     "rejected": "Rejected",
+    "canceled": "Cancelled",
+    "cancelled": "Cancelled",
 }
 MAX_REASON_LENGTH = 1000
 
@@ -123,6 +126,14 @@ def status_field_definitions() -> list[dict]:
             "insert_after": REASON_FIELD,
             "hidden": 1,
             "description": "Key of the last stored status answer. A repeated answer is ignored.",
+            **common,
+        },
+        {
+            "fieldname": UUID_FIELD,
+            "label": "E-Invoice UUID",
+            "fieldtype": "Data",
+            "insert_after": EVENT_KEY_FIELD,
+            "description": "UUID of the document at Nilvera. A cancel request names this document.",
             **common,
         },
     ]

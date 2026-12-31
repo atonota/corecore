@@ -3782,6 +3782,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "tr_localization.api.e_invoice.cancel_invoice",
+      "app": "tr_localization",
+      "file": "apps/tr_localization/tr_localization/api/e_invoice.py",
+      "owner_team": "tr-localization",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "tr_localization.api.exchange.import_rates",
       "app": "tr_localization",
       "file": "apps/tr_localization/tr_localization/api/exchange.py",

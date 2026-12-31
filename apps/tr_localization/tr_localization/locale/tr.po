@@ -117,3 +117,36 @@ msgstr "Kabul edildi"
 
 msgid "Rejected"
 msgstr "Reddedildi"
+
+msgid "E-Invoice UUID"
+msgstr "E-fatura UUID"
+
+msgid "Cancelled"
+msgstr "İptal edildi"
+
+msgid "Sign in to cancel an e-invoice."
+msgstr "E-faturayı iptal etmek için oturum açın."
+
+msgid "The Sales Invoice does not exist."
+msgstr "Satış faturası bulunamadı."
+
+msgid "Sales Invoice cancel permission is required."
+msgstr "Satış faturası iptal yetkisi gerekir."
+
+msgid "Write a cancel reason of 1 to 500 characters."
+msgstr "1 ile 500 karakter arasında bir iptal nedeni yazın."
+
+msgid "Only a submitted Sales Invoice can be cancelled."
+msgstr "Yalnız gönderilmiş satış faturası iptal edilebilir."
+
+msgid "The invoice has no Nilvera UUID, so Nilvera holds no document to cancel."
+msgstr "Faturanın Nilvera UUID değeri yok. Nilvera'da iptal edilecek belge bulunmuyor."
+
+msgid "Nilvera cannot cancel this invoice."
+msgstr "Nilvera bu faturayı iptal edemez."
+
+msgid "Nilvera refused to cancel the invoice."
+msgstr "Nilvera faturayı iptal etmedi."
+
+msgid "The invoice and its ledger entries were not changed. Create a return invoice (Credit Note) against this invoice to reverse it."
+msgstr "Fatura ve muhasebe kayıtları değişmedi. Faturayı tersine çevirmek için bu faturaya bağlı bir iade faturası (Credit Note) oluşturun."
