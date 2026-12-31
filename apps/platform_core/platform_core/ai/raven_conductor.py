@@ -18,6 +18,7 @@ the public methods of the "Raven Bot" document. No Raven code is copied here.
 from __future__ import annotations
 
 import html
+import importlib
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -25,12 +26,16 @@ from typing import Any
 import frappe
 from frappe import _
 
-from platform_core.access import raven_access
-
 BOT_SETTING = "raven_conductor_bot"
 RAVEN_BOT = "Raven Bot"
 RAVEN_AI_PACKAGE = "raven.ai"
-CONTEXT = raven_access.CONTEXT
+CONTEXT = "platform_core.ai"
+ACCESS_API = "platform_core.access.api"
+
+
+def _access_api() -> Any:
+	"""The access engine's public functions, read when used."""
+	return importlib.import_module(ACCESS_API)
 
 
 def _site_bot_name() -> str | None:
@@ -45,7 +50,7 @@ def _gateway_route() -> str | None:
 
 
 def _raven_model_calls_on() -> bool:
-	return any(frappe.db.get_single_value(raven_access.RAVEN_SETTINGS, field) for field in raven_access.MODEL_SETTINGS)
+	return _access_api().raven_model_calls_on()
 
 
 def _human_session() -> bool:
@@ -102,7 +107,7 @@ class RavenConductorChannel:
 		if message.get("is_bot_message") or message.get("message_type") != "Text":
 			return None
 		sender = message.get("owner")
-		if sender != frappe.session.user or raven_access.membership_closed(sender):
+		if sender != frappe.session.user or _access_api().raven_membership_closed(sender):
 			return None
 		question = (message.get("content") or "").strip()
 		bot = self.open_bot() if question else None
@@ -144,6 +149,6 @@ def _raven_ai_running() -> bool:
 
 def guard_bot_write(doc, method: str | None = None) -> None:
 	"""`doc_events` entry for every type: Raven's own AI bots change no record outside Raven."""
-	if raven_access.is_raven_doctype(doc.doctype) or not _raven_ai_running():
+	if _access_api().is_raven_doctype(doc.doctype) or not _raven_ai_running():
 		return
 	frappe.throw(_("Raven bots cannot change records.", context=CONTEXT), frappe.PermissionError)

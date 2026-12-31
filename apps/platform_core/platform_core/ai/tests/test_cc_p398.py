@@ -33,6 +33,7 @@ if str(APP_ROOT) not in sys.path:
 from platform_core.tests import test_cc_p368 as records_base
 
 HOOKS = APP_ROOT / "platform_core" / "hooks.py"
+ACCESS_API = "platform_core.access.api"
 BOT = "cc-p398-conductor"
 BOT_USER = "cc-p398-conductor-bot"
 SHARED_CHANNEL = "cc-p398-general"
@@ -86,11 +87,12 @@ class RavenSite(records_base.CcP368TrialSite):
 		frappe = self.frappe
 		self._stack.enter_context(patch.object(frappe, "get_cached_doc", lambda doctype, name: (
 			self.bot if (doctype, name) == ("Raven Bot", BOT) else None), create=True))
-		self._stack.enter_context(patch.object(frappe.db, "get_single_value", lambda doctype, field: (
-			self.raven_settings.get(field) if doctype == "Raven Settings" else None), create=True))
-		# Both users hold an active membership of the site's company.
-		identity_api = importlib.import_module("platform_core.access.raven_access").identity_api
-		self._stack.enter_context(patch.object(identity_api, "is_site_member", lambda user: True, create=True))
+		# The access engine's public functions. Both users hold an active membership of the site's company.
+		access_api = types.ModuleType(ACCESS_API)
+		access_api.raven_membership_closed = lambda user: False
+		access_api.is_raven_doctype = lambda doctype: isinstance(doctype, str) and doctype.startswith("Raven ")
+		access_api.raven_model_calls_on = lambda: any(self.raven_settings.values())
+		self._stack.enter_context(patch.dict(sys.modules, {ACCESS_API: access_api}))
 		return self
 
 	def post(self, user: str, text: str, *, channel: str = SHARED_CHANNEL, mention: bool = True) -> dict:
@@ -166,7 +168,7 @@ class RavenConductorChannelTests(unittest.TestCase):
 
 	def test_answer_text_is_escaped(self) -> None:
 		with RavenSite():
-			module = importlib.import_module("platform_core.access.raven_conductor")
+			module = importlib.import_module("platform_core.ai.raven_conductor")
 			self.assertEqual(module._as_html("<img src=x onerror=alert(1)>\n\nok"), "<p>&lt;img src=x onerror=alert(1)&gt;</p><p>ok</p>")
 
 
