@@ -1,0 +1,41 @@
+{
+  "_note": "Made-up Paddle sandbox answers for CC-P357. The shape follows the Paddle Billing API v1. No value comes from a real account.",
+  "create_transaction": {
+    "data": {
+      "id": "txn_01jzzzzzzzzzzzzzzzzzzzzzz1",
+      "status": "ready",
+      "currency_code": "USD",
+      "collection_mode": "automatic",
+      "custom_data": {},
+      "checkout": {"url": "https://sandbox-pay.paddle.io/hsc_01jzzzzzzzzzzzzzzzzzzzzzz1?_ptxn=txn_01jzzzzzzzzzzzzzzzzzzzzzz1"},
+      "details": {"totals": {"subtotal": "0", "discount": "0", "tax": "0", "total": "0", "grand_total": "0"}}
+    },
+    "meta": {"request_id": "00000000-0000-4000-8000-000000000001"}
+  },
+  "get_transaction": {
+    "data": {
+      "id": "txn_01jzzzzzzzzzzzzzzzzzzzzzz1",
+      "status": "completed",
+      "currency_code": "USD",
+      "collection_mode": "automatic",
+      "custom_data": {},
+      "address": {"country_code": "DE"},
+      "details": {"totals": {"subtotal": "40000", "discount": "0", "tax": "7600", "total": "47600", "grand_total": "47600"}},
+      "payments": [{"status": "captured", "method_details": {"type": "card"}}]
+    },
+    "meta": {"request_id": "00000000-0000-4000-8000-000000000002"}
+  },
+  "notification": {
+    "event_id": "evt_01jzzzzzzzzzzzzzzzzzzzzzz1",
+    "event_type": "transaction.completed",
+    "occurred_at": "2026-11-30T14:00:00.000000Z",
+    "notification_id": "ntf_01jzzzzzzzzzzzzzzzzzzzzzz1",
+    "data": {
+      "id": "txn_01jzzzzzzzzzzzzzzzzzzzzzz1",
+      "status": "completed",
+      "currency_code": "USD",
+      "custom_data": {},
+      "details": {"totals": {"subtotal": "40000", "discount": "0", "tax": "7600", "total": "47600", "grand_total": "47600"}}
+    }
+  }
+}
