@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The sign-in theme loads its style sheets in a fixed order, and each sheet stays under the line limit."""
 
 from __future__ import annotations
