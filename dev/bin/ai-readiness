@@ -11,6 +11,7 @@ if [[ "${1:-}" == --self-test ]]; then
         echo 'ai-readiness requires Python 3.14 or newer.' >&2
         exit 2
     }
+    /bin/bash "$dev_dir/ai_readiness/test_default_root.sh"
     exec "$python" -B -m unittest discover -s "$dev_dir/ai_readiness"
 fi
 # LIMIT-CC: the line limit runs with every repository check. It reads the same --root.
