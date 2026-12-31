@@ -1,0 +1,130 @@
+"""Shared site and account fixtures for the anonymization API tests."""
+
+import hashlib
+import hmac
+
+import frappe
+from frappe.tests.test_api import FrappeAPITestCase
+
+from platform_core.identity import provider_setup
+from platform_core.identity.tests import helpers as h
+
+ANONYMIZE = "/api/method/platform_core.api.identity.anonymize_user"
+DELETED = "silinecek.musteri@example.test"
+NAMESAKE = "adas.musteri@example.test"
+SUBJECT = "sub-silinecek"
+FULL_NAME = "Ayse Ornekoglu"
+LINK = "PLT Identity Link"
+DELETION = "PLT Identity Deletion"
+
+
+def expected_hash() -> str:
+	key = h.TEST_SETTINGS["kimlik_deletion_hmac_key"].encode()
+	return hmac.new(key, f"{h.ISSUER}\n{SUBJECT}".encode(), hashlib.sha256).hexdigest()
+
+
+class AnonymizationCase(FrappeAPITestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.settings = h.SiteSettings().__enter__()
+		cls.addClassCleanup(cls.settings.__exit__, None, None, None)
+		cls.address_country = frappe.db.get_value("Country", {}, "name")
+		if not (
+			frappe.db.exists("Address Template", {"country": cls.address_country})
+			or frappe.db.exists("Address Template", {"is_default": 1})
+		):
+			template = frappe.get_doc(
+				{
+					"doctype": "Address Template",
+					"country": cls.address_country,
+					"template": "{{ address_line1 }}",
+				}
+			).insert()
+			cls.addClassCleanup(h.refresh)
+			cls.addClassCleanup(frappe.db.delete, "Address Template", {"name": template.name})
+		provider_setup.ensure_social_login_key()
+		h.refresh()
+		cls.key = h.key()
+		cls.patcher = h.jwks_patch(cls.key)
+		cls.patcher.start()
+		cls.addClassCleanup(cls.patcher.stop)
+
+	def setUp(self):
+		super().setUp()
+		h.clear_links(DELETED, NAMESAKE)
+		self._remove_test_people()
+		self.addCleanup(self._remove_test_people)
+		h.ensure_user(DELETED)
+		frappe.db.set_value("User", DELETED, {"first_name": "Ayse", "last_name": "Ornekoglu"})
+		# Another person with the same full name (review finding E3).
+		h.ensure_user(NAMESAKE)
+		frappe.db.set_value("User", NAMESAKE, {"first_name": "Ayse", "last_name": "Ornekoglu"})
+		for email in (DELETED, NAMESAKE):
+			frappe.db.set_value("User", email, "full_name", FULL_NAME)
+		self.link = h.make_link(SUBJECT, DELETED)
+		# Frappe creates one Contact for a new website user (User.after_insert). The test uses that record.
+		self.contact = frappe.db.get_value("Contact", {"email_id": DELETED}, "name")
+		self.assertTrue(self.contact)
+		frappe.db.set_value("Contact", self.contact, {"first_name": "Ayse", "last_name": "Ornekoglu"})
+		# A business record owned by the person. It must stay after anonymization.
+		self.todo = frappe.get_doc(
+			{"doctype": "ToDo", "description": "Ornek is kaydi", "allocated_to": DELETED}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("ToDo", self.todo.name, "owner", DELETED, update_modified=False)
+		self.namesake_comment = self._comment(NAMESAKE, f"{FULL_NAME} yazdi")
+		self.own_comment = self._comment(DELETED, f"Bana {DELETED} adresinden yazin")
+		frappe.db.commit()
+
+	def _comment(self, owner: str, content: str) -> frappe._dict:
+		doc = frappe.get_doc(
+			{
+				"doctype": "Comment",
+				"comment_type": "Comment",
+				"reference_doctype": "ToDo",
+				"reference_name": self.todo.name,
+				"content": content,
+				"comment_email": owner,
+				"comment_by": FULL_NAME,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
+		return doc
+
+	@classmethod
+	def _remove_test_people(cls):
+		"""Removes the sample people and what earlier runs anonymized. Only test data is touched."""
+		# The rows that such a job would update are deleted below, so the job has no work left.
+		for job in h.pending_owner_updates(expected_hash()):
+			job.delete()
+		for email in (DELETED, NAMESAKE):
+			for name in frappe.get_all("Contact Email", filters={"email_id": email}, pluck="parent"):
+				frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, ignore_missing=True)
+		for name in frappe.get_all("Contact", filters={"name": ("like", "deleted-user-%")}, pluck="name"):
+			frappe.delete_doc("Contact", name, force=True, ignore_permissions=True, ignore_missing=True)
+		frappe.db.delete("ToDo", {"description": "Ornek is kaydi"})
+		frappe.db.delete("Comment", {"reference_doctype": "ToDo", "content": ("like", "%yaz%")})
+		frappe.db.delete(DELETION, {"name": expected_hash()})
+		frappe.db.delete(LINK, {"subject": SUBJECT})
+		for name in frappe.get_all("User", filters={"name": ("like", "deleted-user-%")}, pluck="name"):
+			frappe.delete_doc("User", name, force=True, ignore_permissions=True, ignore_missing=True)
+		for email in (DELETED, NAMESAKE):
+			frappe.delete_doc("User", email, force=True, ignore_permissions=True, ignore_missing=True)
+		frappe.db.commit()
+
+	def call(self, path=ANONYMIZE, body=None, *, work=True, **token):
+		"""`work` stands for a worker: it runs the owner update while the request waits for it."""
+		with h.owner_update_worker() if work else h.no_worker():
+			return self._send(path, body, **token)
+
+	def _send(self, path, body, **token):
+		signed = self.key.sign(h.access_payload(**token))
+		return h.request(
+			h.new_client().post,
+			path,
+			json=body if body is not None else self.body(),
+			headers={"Authorization": f"Bearer {signed}"},
+		)
+
+	def body(self, **overrides):
+		return {"issuer": h.ISSUER, "subject": SUBJECT, **overrides}

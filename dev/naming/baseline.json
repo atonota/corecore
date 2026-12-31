@@ -139,7 +139,7 @@
 {"path": "apps/platform_core/platform_core/identity/tests/helpers.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/tests/helpers.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/tests/mobile_stub.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
-{"path": "apps/platform_core/platform_core/identity/tests/test_anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 3},
+{"path": "apps/platform_core/platform_core/identity/tests/test_anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/tests/test_anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/tests/test_anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 3},
 {"path": "apps/platform_core/platform_core/identity/tests/test_enterprise_rules.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 2},
