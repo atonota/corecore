@@ -40,7 +40,7 @@ import frappe
 
 from platform_core import conversation as conversation_correlation
 
-from . import access, injection, specialist_writes
+from . import access, injection, knowledge_specialist, specialist_writes
 from .conductor_budget import (
 	STOP_CODES,
 	STOP_COST,
@@ -900,10 +900,10 @@ class Conductor:
 			)
 			text = reply.get("answer")
 			if isinstance(text, str) and text.strip():
-				return text.strip()
+				return knowledge_specialist.cite(text.strip(), outcomes, language, self._t)
 		except Exception as model_error:
 			log_tool_error(CONDUCTOR_TOOL_NAME, model_error)
-		return self._summary(language, outcomes)
+		return knowledge_specialist.cite(self._summary(language, outcomes), outcomes, language, self._t)
 
 	def _summary(self, language: str, outcomes: list[TaskOutcome]) -> str:
 		"""List the finished results without a model call."""

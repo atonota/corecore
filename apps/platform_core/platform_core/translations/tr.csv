@@ -2567,3 +2567,6 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+I don't know.,Bilmiyorum.,platform_core.ai
+"Source: {0}, section {1}","Kaynak: {0}, bölüm {1}",platform_core.ai
+The knowledge base search is not available.,Bilgi tabanı araması şu anda kullanılamıyor.,platform_core.ai

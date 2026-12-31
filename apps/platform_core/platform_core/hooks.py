@@ -604,6 +604,8 @@ ai_tools = [
 	"platform_core.ai.writer_ai_tools.declare",
 	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
 	"platform_core.ai.assistant_core_adapter.declare",
+	# CC-P374: knowledge base answers from readable documents only, with their source.
+	"platform_core.ai.knowledge_specialist.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
