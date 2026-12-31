@@ -277,8 +277,11 @@ class FakeFrappe:
 		else:
 			self.jobs.append(job)
 
-	def log_error(self, title=None, message=None, **_kwargs):
+	def log_error(self, title=None, message=None, **fields):
 		self.errors.append(title)
+		# Frappe keeps the title in "method" and the message in "error".
+		rows = self.records.setdefault("Error Log", {})
+		rows[f"err-{len(rows) + 1:04d}"] = {"method": title, "error": message, **fields}
 
 	def only_for(self, roles, message=False):
 		roles = {roles} if isinstance(roles, str) else set(roles)

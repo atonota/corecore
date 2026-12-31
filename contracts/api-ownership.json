@@ -2090,6 +2090,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.billing.download_invoice_pdf",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.billing.get_address_format",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/billing.py",
@@ -2098,6 +2110,78 @@
       "version": "0.1.0",
       "methods": [
         "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.get_credit",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_invoices",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_payment_methods",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.list_plans",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.purge_expired_payment_secrets",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.billing.start_payment",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/billing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
       ],
       "access": "authenticated"
     },
@@ -2905,6 +2989,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.paddle_webhook",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "press_tr.api.billing.list_payment_methods",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -3407,6 +3503,18 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.site_billing.start_credit_payment",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
     },
     {
       "endpoint": "press_tr.api.site_setup.request_company_site",
@@ -4758,6 +4866,14 @@
     {
       "endpoint": "billing.payment_notice",
       "target": "press_tr.api.billing.iyzico_webhook",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.paddle_notice",
+      "target": "press_tr.api.billing.paddle_webhook",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

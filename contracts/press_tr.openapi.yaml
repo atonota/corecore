@@ -299,11 +299,85 @@ paths:
           description: Notification request limit reached.
         "503":
           description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
+  /api/method/press_tr.api.billing.paddle_webhook:
+    post:
+      x-frappe-original: [billing.paddle_notice]
+      operationId: receivePaddleNotification
+      summary: Receive one signed Paddle payment notification.
+      description: Paddle takes the payment in markets outside Turkey as the merchant of record (CC-P357). Paddle calls this endpoint without a session. Press checks the Paddle-Signature header first, HMAC-SHA256 with the notification secret over the time, a colon and the raw body. A wrong, missing or older than 300 seconds signature changes nothing. Press then asks Paddle for the transaction itself and applies only that answer. A payment that already ended is not processed again, so a repeated notification opens no second period and sends no second email. Press adds no tax of its own. Paddle works out and pays the tax and writes the invoice. One caller may send 600 notifications in 60 seconds.
+      parameters:
+        - name: Paddle-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^ts=[0-9]+;h1=[0-9a-f]{64}(;h1=[0-9a-f]{64})*$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, data]
+              properties:
+                event_id:
+                  type: string
+                event_type:
+                  type: string
+                  description: Press acts on transaction.paid, transaction.completed and transaction.canceled. adjustment.created and adjustment.updated (refund or chargeback) are logged and mailed to every System Manager; the plan right stays. Other events are answered without work.
+                data:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: string
+                      description: The Paddle transaction id that Press stored when the payment started. For an adjustment, the adjustment id.
+                    transaction_id:
+                      type: string
+                      description: Only in an adjustment. The Paddle transaction id of the refunded or charged back payment.
+                    custom_data:
+                      type: object
+                      required: [conversation_id]
+                      properties:
+                        conversation_id:
+                          type: string
+      security: []
+      responses:
+        "200":
+          description: Notification processed, including a repeated notification. replayed is true when the payment had already ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [processed, replayed]
+                    properties:
+                      processed:
+                        type: boolean
+                      replayed:
+                        type: boolean
+                      alerted:
+                        type: boolean
+                        description: True when a refund or chargeback was reported to the operators.
+                      status:
+                        type: string
+                        enum: [Pending, SUCCESS, Failed, Review]
+        "401":
+          description: The signature header is missing, malformed, old or wrong, or the body is not valid.
+        "422":
+          description: The notification does not match a Paddle payment of Press.
+        "429":
+          description: Notification request limit reached.
+        "503":
+          description: Paddle payment is not set up, the plan right could not be opened, or the Paddle transaction query is not available. Paddle sends the notification again.
   /api/method/press_tr.api.billing.reconcile_payments:
     post:
       operationId: reconcileIyzicoPayments
       summary: Compare the waiting card payments with iyzico.
-      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record.
+      description: A System Manager starts this. No schedule runs it. Press asks iyzico about every pending payment older than the given minutes and settles it the same way as a notification. A second paid form of the same payment gets its own record in Review, gives nothing, and every System Manager gets an alert. A second run changes no record. A payment of another provider, for example Paddle (CC-P357), is never sent to iyzico; its own provider answers.
       security:
         - deskSession: []
       requestBody:
@@ -412,10 +486,10 @@ paths:
                   description: Offer card storage on iyzico's checkout form (CC-P206). True by default. When the customer stores the card, Press saves cardUserKey and cardToken and sets Team payment_mode to Card.
                 market:
                   type: string
-                  description: The market code, for example TR. Send it together with method. Without both fields Press uses the TR market and the card method.
+                  description: The market code, for example TR. Send it together with method. It must be the ISO code of the team's country; a team without a country pays only in TR (CC-P357). Without both fields Press uses the team's market and the card method.
                 method:
                   type: string
-                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods.
+                  description: An open payment method of the market, for example card or installment. list_payment_methods returns the open methods. Outside TR and RU the card method goes to Paddle (CC-P357) only when the Paddle key, notification secret and address are set. Press then takes the US dollar price of the Site Plan record and returns the address of Paddle's own checkout page. Without these settings the team pays in TR with iyzico.
       responses:
         "200":
           description: The iyzico payment form of this request number.
@@ -452,7 +526,7 @@ paths:
         "417":
           description: The contract texts were not accepted, or the marketing answer is not valid. Press opened no payment.
         "422":
-          description: The plan cannot be paid online, the return address is not on the panel, the same number was sent with another plan, or the market or the method is closed. A closed market or method also returns payment_error with the code PaymentMarketClosed or PaymentMethodClosed.
+          description: The plan cannot be paid online, the return address is not on the panel, the same number was sent with another plan, the market or the method is closed, or the market is not the market of the team's country. These market and method refusals also return payment_error with the code PaymentMarketClosed, PaymentMethodClosed or PaymentMarketMismatch (CC-P357).
         "429":
           description: The user reached the payment start limit. Press opened no payment.
         "503":
@@ -516,6 +590,60 @@ paths:
           description: The team has no payment with this conversation_id.
         "429":
           description: The user reached the status read limit.
+  /api/method/press_tr.api.site_billing.start_credit_payment:
+    post:
+      operationId: startSiteCreditPayment
+      summary: Start a credit payment of the site team after the contract acceptance.
+      description: A tenant site calls this endpoint for its panel (CC-P359, platform_core.api.billing.start_payment). It is not on the customer edge and carries no user session. Press's own SaaS check proves the X-Site and X-Site-Token headers and makes the team user the session user. A wrong or missing token gets 401. Then the endpoint checks the ticked box of the distance sales contract, the preliminary information form and the privacy notice. It keeps their versions, the moment and the panel user's IP address on the team record. Only then does Press open the payment intent. Without the acceptance the answer is 417 and no intent opens. The direct press.saas.api.billing.create_payment_intent_for_buying_credits route is closed to sites. A team without a currency gets 503. Limited to 600 requests per 3600 seconds per address.
+      security: []
+      parameters:
+        - name: X-Site
+          in: header
+          required: true
+          schema: {type: string}
+        - name: X-Site-Token
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount, terms_accepted, client_ip]
+              properties:
+                amount: {type: number, exclusiveMinimum: 0}
+                terms_accepted: {type: boolean, const: true}
+                marketing_consent: {type: [boolean, "null"]}
+                client_ip:
+                  type: string
+                  description: The IP address of the panel user who ticked the box.
+      responses:
+        "200":
+          description: The payment intent in the team currency.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [client_secret, publishable_key, currency]
+                    properties:
+                      client_secret: {type: string}
+                      publishable_key: {type: string}
+                      currency: {type: string, pattern: "^[A-Z]{3}$"}
+        "401":
+          description: The site headers are missing or wrong.
+        "403":
+          description: The team user may not read the team.
+        "417":
+          description: The contract texts are not accepted, the address is missing or Press refused the amount.
+        "503":
+          description: The contract texts are not set up or the team has no currency.
   /api/method/press_tr.api.billing.record_e_invoice_result:
     post:
       operationId: recordEInvoiceResult
@@ -829,7 +957,7 @@ paths:
       x-frappe-original: [billing.payment_methods]
       operationId: listPaymentMethods
       summary: List the open payment methods of one market.
-      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. This operation changes nothing. One user may read 600 lists in 3600 seconds.
+      description: The team owner or a team admin reads the payment methods that are open in a market (CC-P290). The open methods come from the press_tr setting file config/payment_methods.json. Each method names the provider that serves it. The list keeps the order of the setting file. A market without open methods gets 422 with payment_error code PaymentMarketClosed. Another country code lists the Paddle card method only when Paddle is set up (CC-P357). This operation changes nothing. One user may read 600 lists in 3600 seconds.
       security:
         - pressSession: []
       parameters:
@@ -4045,9 +4173,6 @@ x-press-machine-routes:
     credential: saas
     description: Press SaaS wrapper validates a site secret or site access token before dispatch.
   /api/method/press.saas.api.billing.create_payment_intent_for_micro_debit:
-    credential: saas
-    description: Press SaaS wrapper validates a site secret or site access token before dispatch.
-  /api/method/press.saas.api.billing.create_payment_intent_for_buying_credits:
     credential: saas
     description: Press SaaS wrapper validates a site secret or site access token before dispatch.
   /api/method/press.saas.api.billing.create_razorpay_order:
