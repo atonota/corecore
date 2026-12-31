@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Sadece depo sahibinin iç dallarını sunucu testlerine yönlendir."""
+"""Route only the repository owner's internal branches to the test runners."""
 
 import re
 import unittest

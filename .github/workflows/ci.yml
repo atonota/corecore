@@ -374,7 +374,8 @@ jobs:
       - name: Theme tests
         env:
           PLAYWRIGHT_HTML_REPORT: playwright-report-tests
-        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+        # Limit concurrent screenshot comparisons on the shared runner. Keep both engines and viewports.
+        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --workers=2
       - name: Theme test scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
