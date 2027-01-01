@@ -222,7 +222,7 @@ def push_payload(message: PushMessage) -> bytes:
 
 
 class StandardWebPushProvider:
-	"""Send VAPID-signed, aes128gcm-encrypted messages to the browser's push service (CC-P432)."""
+	"""Sign messages with VAPID, encrypt them with aes128gcm and send them to the push service (CC-P432)."""
 
 	def __init__(self, private_scalar: bytes, subject: str, transport=None) -> None:
 		self._private_scalar = private_scalar
