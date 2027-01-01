@@ -7,7 +7,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-import json
 from typing import TYPE_CHECKING, Any
 
 import frappe
@@ -15,6 +14,7 @@ from frappe import _
 
 from platform_core.ai import policy
 from platform_core.ai.errors import CONTEXT, ToolDenied
+from platform_core.ai.source_reason import cited_reason
 from platform_core.privacy import masking
 
 if TYPE_CHECKING:
@@ -757,11 +757,17 @@ def _permitted(meta: "Meta", ptype: str, parenttype: str | None) -> set[str]:
 	return names
 
 
+def _masked(meta: "Meta", parenttype: str | None) -> set[str]:
+	"""Fields Frappe masks for the session user. The user's mask permission decides it per role."""
+	finder = getattr(meta, "get_masked_fields", None)
+	return {field.fieldname for field in (finder(parenttype) or ())} if callable(finder) else set()
+
+
 def readable(meta: "Meta", parenttype: str | None = None) -> set[str]:
-	"""Fields the user can read that are not secret and allow outbound AI transfer."""
+	"""Fields the user can read unmasked that are not secret and allow outbound AI transfer."""
 	service = field_policy_service()
 	doctype = getattr(meta, "name", "") or ""
-	permitted = _permitted(meta, "read", parenttype)
+	permitted = _permitted(meta, "read", parenttype) - _masked(meta, parenttype)
 	names = {
 		field.fieldname
 		for field in meta.fields
@@ -2119,7 +2125,7 @@ class FileValueExtractionService:
 
 MAX_SUGGESTION_SOURCES = 10
 MAX_SOURCE_LABEL = 140
-_SOURCE_KEYS = frozenset({"field", "doctype", "name", "label"})
+_SOURCE_KEYS = frozenset({"field", "doctype", "name", "label", "reason"})
 _REQUIRED_SOURCE_KEYS = ("field", "doctype", "name")
 
 
@@ -2225,12 +2231,8 @@ class SuggestionSourceVerifier:
 		label = self._label(meta, record, name)
 		if cited_label is not None and cited_label.strip() != label:
 			raise _source_denied()
-		return fieldname, {
-			"doctype": doctype,
-			"name": name,
-			"label": label,
-			"link": source_link(doctype, name),
-		}
+		shown = {"doctype": doctype, "name": name, "label": label, "link": source_link(doctype, name)}
+		return fieldname, shown | cited_reason(citation, _source_denied)
 
 	def _label(self, meta: "Meta", record, name: str) -> str:
 		"""The record title when the user may read it and it is not personal. Else the name."""
@@ -2296,15 +2298,9 @@ class FieldReadPermissionGuard:
 			or bool(getattr(source_meta, "istable", False))
 		):
 			return ()
-		read_names = _permitted(source_meta, "read", None)
+		read_names = _permitted(source_meta, "read", None) - _masked(source_meta, None)
 		can_write_doc = bool(frappe.has_permission(doctype, ptype="write", doc=doc))
 		write_names = _permitted(source_meta, "write", None) if can_write_doc else set()
-		masked_finder = getattr(source_meta, "get_masked_fields", None)
-		masked_names = (
-			{getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
-			if callable(masked_finder)
-			else set()
-		)
 		descriptors: list[PermittedFieldSchema] = []
 		for field in getattr(source_meta, "fields", ()):
 			fieldname = getattr(field, "fieldname", None)
@@ -2314,7 +2310,6 @@ class FieldReadPermissionGuard:
 				or fieldname not in read_names
 				or bool(getattr(field, "hidden", False))
 				or bool(getattr(field, "mask", False))
-				or fieldname in masked_names
 				or policy.is_secret_field(field)
 				or is_personal(field)
 			):
