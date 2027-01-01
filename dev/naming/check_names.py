@@ -17,6 +17,7 @@ import sys
 import unicodedata
 from dataclasses import asdict, dataclass
 from fnmatch import fnmatchcase
+from functools import lru_cache
 from pathlib import Path
 
 GIT_PATH = shutil.which("git")
@@ -181,12 +182,13 @@ def name_rules(entries: list[dict]) -> dict[str, list[dict]]:
     return names
 
 
-def name_words(spelling: str) -> set[str]:
+@lru_cache(maxsize=8192)
+def name_words(spelling: str) -> frozenset[str]:
     latin = unicodedata.normalize("NFKD", spelling.translate(str.maketrans({"ı": "i", "İ": "I"})))
     latin = "".join(letter for letter in latin if not unicodedata.combining(letter))
     latin = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", latin)
     latin = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", latin)
-    return set(re.findall(r"[a-z]+", latin.lower()))
+    return frozenset(re.findall(r"[a-z]+", latin.lower()))
 
 
 def turkish_roots(entries: list[dict], glossaries: list[Path]) -> set[str]:
@@ -237,8 +239,8 @@ def json_records(path: Path):
         )
 
 
-def python_bindings(tree):
-    for node in ast.walk(tree):
+def python_bindings(nodes):
+    for node in nodes:
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             yield node.id, node.lineno
         elif isinstance(node, ast.arg):
@@ -263,14 +265,16 @@ def check_python(path: Path, relative: str, avoid: set[str], names, roots, legac
     except SyntaxError as error:
         emit(path, "syntax", "Python source could not be parsed.", error.lineno or 1)
         return
-    bindings = set(python_bindings(tree))
-    attributes = {(node.attr, node.lineno) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    # All three checks inspect the same syntax tree in the same order.
+    nodes = list(ast.walk(tree))
+    bindings = set(python_bindings(nodes))
+    attributes = {(node.attr, node.lineno) for node in nodes if isinstance(node, ast.Attribute)}
     reserves_translation_name = relative.startswith("apps/") or any(
         isinstance(node, ast.ImportFrom)
         and (node.module or "").split(".")[0] == "frappe"
         or isinstance(node, ast.Import)
         and any(alias.name.split(".")[0] == "frappe" for alias in node.names)
-        for node in ast.walk(tree)
+        for node in nodes
     )
     for binding, line in sorted(bindings | attributes, key=lambda pair: (pair[1], pair[0])):
         attribute = (binding, line) not in bindings

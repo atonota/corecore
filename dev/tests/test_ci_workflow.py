@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
-THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
+THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS} --workers=2"
 LOGIN_SCREENS_COMMAND = "npx --no-install playwright test --project=chromium --project=webkit"
 # AJA-4507: the server trace test and the XSS tests gate the new login theme on the real server.
 NEW_THEME_GATE_COMMAND = (
