@@ -2569,3 +2569,20 @@ Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,pl
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
 "This public page address is already published in this language. Choose another address or language.",Bu herkese açık sayfa adresi bu dilde zaten yayında. Başka bir adres ya da dil seçin.,platform_core.shell.public_route
+Raven bots cannot change records.,Raven botları kayıt değiştiremez.,platform_core.ai
+PLT Party Organization,İş Ortağı Kuruluş,
+Organization ID,Kuruluş Kimliği,PLT Party Organization
+Provider Document Type,Sağlayıcı Belge Türü,PLT Party Organization
+CRM Organization,CRM Kuruluşu,PLT Party Organization
+Customer,Müşteri,PLT Party Organization
+Supplier,Tedarikçi,PLT Party Organization
+Provider Record,Sağlayıcı Kaydı,PLT Party Organization
+Enter the commercial name of the organization.,Kuruluşun ticari adını girin.,platform_core.party
+Only corporate counterparty providers are allowed.,Yalnız kurumsal karşı taraf sağlayıcılarına izin verilir.,platform_core.party
+The organization ID cannot be changed.,Kuruluş kimliği değiştirilemez.,platform_core.party
+Invalid organization ID.,Kuruluş kimliği geçersiz.,platform_core.party
+A mapped organization cannot be changed to an individual.,Eşlenmiş bir kuruluş birey kaydına çevrilemez.,platform_core.party
+Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
+Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
+Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
+A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai

@@ -274,6 +274,27 @@ def anonymize_ended_memberships(context):
 	click.echo(json.dumps(summary, sort_keys=True))
 
 
+@click.command("delete-expired-raven-messages")
+@pass_context
+def delete_expired_raven_messages(context):
+	"""Delete Raven messages whose company retention period is over (CC-P441).
+
+	The rules are in `platform_core.privacy.raven_retention`. A message under an active "PLT Legal
+	Hold" record stays and the output names the hold. The output carries no message text.
+	"""
+	from platform_core.privacy import raven_retention
+
+	frappe.init(site=get_site(context))
+	frappe.connect()
+	try:
+		frappe.set_user("Administrator")
+		summary = raven_retention.delete_expired_messages()
+		frappe.db.commit()
+	finally:
+		frappe.destroy()
+	click.echo(json.dumps(summary, sort_keys=True))
+
+
 commands = [
 	export_organization_memberships,
 	report_duplicate_memberships,
@@ -286,4 +307,5 @@ commands = [
 	recalculate_wall_clock_events,
 	check_data_region,
 	anonymize_ended_memberships,
+	delete_expired_raven_messages,
 ]
