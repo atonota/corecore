@@ -33,10 +33,16 @@ its location, its zone and the markets it may serve. The product owner changes o
 A tenant is placed only in a region that lists its market. A region in the tenant's own
 country comes first. Otherwise the first listed region wins, so the result does not change
 between calls. When no region lists the market, the registration stops with HTTP 422. The
-response carries `data_region_error` with the code `DataRegionUnavailableError`. Russia has no
-region on either provider, so a Russian tenant is refused this way.
+response carries `data_region_error` with the code `DataRegionUnavailableError`.
 
-No AWS account or server is created here. The module only chooses a region from the list.
+CC-P345: 152-FZ asks that the personal data of Russian citizens is first written to a database
+in Russia. The product owner chose Yandex Cloud on 26 December 2026. The list has one Russian
+region for the Russian market. Its entry names a `provider_setting`: the setting
+`russia_data_region` gives the provider name and the region ID, for example
+`{"provider_name": "Yandex Cloud", "provider_region": "ru-central1"}`. Until that setting is
+complete, a Russian tenant's registration stops with `reason` `region_not_set_up`.
+
+No AWS or Yandex Cloud account or server is created here. The module only chooses a region.
 """
 
 from __future__ import annotations
@@ -222,6 +228,28 @@ def read_setting() -> dict[str, Any]:
 	return json.loads(SETTING_FILE.read_text(encoding="utf-8"))
 
 
+RUSSIA_SETTING = "russia_data_region"
+MAX_PROVIDER_NAME = 64
+
+
+def read_provider_setting(key: str) -> object:
+	# Each key is read by its literal name, so the deployment settings scan can list it.
+	if key == RUSSIA_SETTING:
+		return frappe.conf.get("russia_data_region")
+	return None
+
+
+def _provider_setting(provider: object) -> tuple[str, str] | None:
+	"""Return the provider name and region ID of a complete setting, or None."""
+	if not isinstance(provider, dict):
+		return None
+	name = provider.get("provider_name")
+	region = normalize(provider.get("provider_region"))
+	if not isinstance(name, str) or not name.strip() or len(name.strip()) > MAX_PROVIDER_NAME:
+		return None
+	return (name.strip(), region) if region else None
+
+
 def _country(code: object) -> str | None:
 	"""Return an upper case two letter country code, or None."""
 	if not isinstance(code, str):
@@ -242,10 +270,30 @@ def _invalid(reason: str):
 class DataRegionCatalog:
 	"""The regions of the setting, checked once when they are read."""
 
-	def __init__(self, setting_reader: Callable[[], dict[str, Any]] | None = None):
-		if setting_reader is not None and not callable(setting_reader):
-			raise TypeError("DataRegionCatalog setting_reader must be callable.")
+	def __init__(
+		self,
+		setting_reader: Callable[[], dict[str, Any]] | None = None,
+		provider_reader: Callable[[str], object] | None = None,
+	):
+		for reader in (setting_reader, provider_reader):
+			if reader is not None and not callable(reader):
+				raise TypeError("DataRegionCatalog readers must be callable.")
 		self._read = setting_reader or read_setting
+		self._read_provider = provider_reader or read_provider_setting
+
+	def _from_setting(self, entry: dict[str, Any]) -> dict[str, Any]:
+		"""Fill the provider name, region ID and code of a region whose provider is set up later."""
+		key = entry.get("provider_setting")
+		if key is None:
+			return entry
+		if key != RUSSIA_SETTING:
+			_invalid(f"a region names the unknown setting {key}")
+		configured = _provider_setting(self._read_provider(key))
+		if configured is None:
+			return {**entry, "code": f"{entry.get('provider')}:{key}", "ready": False}
+		name, region = configured
+		code = f"{entry.get('provider')}:{region}"
+		return {**entry, "code": code, "provider_name": name, "provider_region": region}
 
 	def regions(self) -> list[dict[str, Any]]:
 		setting = self._read()
@@ -262,6 +310,7 @@ class DataRegionCatalog:
 		for entry in entries:
 			if not isinstance(entry, dict):
 				_invalid("a region is not an object")
+			entry = self._from_setting(entry)
 			code = entry.get("code")
 			if not isinstance(code, str) or not code.strip():
 				_invalid("a region has no code")
@@ -281,8 +330,10 @@ class DataRegionCatalog:
 				{
 					"code": code,
 					"provider": entry["provider"],
-					"provider_name": providers[entry["provider"]],
+					"provider_name": entry.get("provider_name") or providers[entry["provider"]],
 					"provider_region": entry.get("provider_region"),
+					"setting": entry.get("provider_setting"),
+					"ready": entry.get("ready", True),
 					"location": entry.get("location"),
 					"country": country,
 					"zone": entry.get("zone"),
@@ -299,34 +350,67 @@ class TenantPlacement:
 		self._catalog = catalog or DataRegionCatalog()
 
 	def candidates(self, market: str) -> list[dict[str, Any]]:
-		"""All regions that may serve the market. The market's own country comes first."""
+		"""All set-up regions that may serve the market. The market's own country comes first."""
 		code = _country(market)
 		if code is None:
 			return []
-		allowed = [region for region in self._catalog.regions() if code in region["markets"]]
+		return [region for region in self._serving(code, self._catalog.regions()) if region["ready"]]
+
+	@staticmethod
+	def _serving(code: str, regions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+		allowed = [region for region in regions if code in region["markets"]]
 		return sorted(allowed, key=lambda region: region["country"] != code)
 
 	def place(self, market: str) -> dict[str, Any]:
-		"""Return the region of the tenant. Stop the registration when no region may serve it."""
-		allowed = self.candidates(market)
+		"""Return the region of the tenant. Stop the registration when no region may serve it.
+
+		A region in the market's own country that is not set up yet stops the registration too,
+		so the data is never written first to a region in another country (CC-P345).
+		"""
+		code = _country(market)
+		serving = self._serving(code, self._catalog.regions()) if code else []
+		own = [region for region in serving if region["country"] == code]
+		if own and not any(region["ready"] for region in own):
+			self._stop(
+				code,
+				_(
+					"The data region for market {0} is not set up. The registration was stopped. "
+					"Set {1} with the provider name and the region ID.",
+					context="platform_core.data_region",
+				).format(code, own[0]["setting"]),
+				reason="region_not_set_up",
+				setting=own[0]["setting"],
+			)
+		allowed = [region for region in serving if region["ready"]]
 		if not allowed:
-			code = _country(market) or (market.strip() if isinstance(market, str) else None)
-			message = _(
-				"There is no data region for market {0}. The registration was stopped. "
-				"The tenant's data may not be stored outside the allowed regions.",
-				context="platform_core.data_region",
-			).format(code or "?")
-			frappe.local.response["data_region_error"] = {
-				"code": DataRegionUnavailableError.__name__,
-				"market": code,
-				"message": message,
-			}
-			frappe.throw(message, DataRegionUnavailableError)
+			shown = code or (market.strip() if isinstance(market, str) else None)
+			self._stop(
+				shown,
+				_(
+					"There is no data region for market {0}. The registration was stopped. "
+					"The tenant's data may not be stored outside the allowed regions.",
+					context="platform_core.data_region",
+				).format(shown or "?"),
+				reason="no_region",
+			)
 		region = allowed[0]
 		return {
-			"market": _country(market),
+			"market": code,
 			"data_region": region["code"],
 			"provider": region["provider"],
+			"provider_name": region["provider_name"],
+			"provider_region": region["provider_region"],
+			"country": region["country"],
 			"location": region["location"],
 			"zone": region["zone"],
 		}
+
+	@staticmethod
+	def _stop(market: str | None, message: str, **detail: str) -> None:
+		frappe.local.response["data_region_error"] = {
+			"code": DataRegionUnavailableError.__name__,
+			"market": market,
+			"message": message,
+			**detail,
+		}
+		frappe.throw(message, DataRegionUnavailableError)
