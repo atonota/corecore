@@ -150,3 +150,45 @@ class FakeTax(base.TaxProvider):
 
 		rules = frappe.conf.get("sample_tax_rules")
 		return rules if isinstance(rules, dict) and rules else None
+
+
+class FakeEInvoice(base.EInvoiceProvider):
+	"""Sample e-invoice provider (CC-P420). It offers neither cancel nor return.
+
+	A new provider object is built for every call, so the issued documents live on the class.
+	"""
+
+	documents: dict[str, dict] = {}
+
+	def find_invoice(self, invoice_key: str) -> dict | None:
+		for tracking_id, issued in self.documents.items():
+			if issued["provider"] == self.name and issued["invoice_key"] == invoice_key:
+				return {"tracking_id": tracking_id, "status": issued["status"]}
+		return None
+
+	def issue_invoice(self, *, invoice_key: str, document: dict) -> dict:
+		import json
+
+		tracking_id = f"sample-{self.name}-{len(self.documents) + 1}"
+		body = json.dumps(document, sort_keys=True)
+		self.documents[tracking_id] = {"provider": self.name, "invoice_key": invoice_key, "status": "sent", "body": body}
+		return {"tracking_id": tracking_id, "status": "sent"}
+
+	def invoice_status(self, tracking_id: str) -> dict:
+		return {"tracking_id": tracking_id, "status": self.documents[tracking_id]["status"]}
+
+	def download_invoice(self, tracking_id: str) -> dict:
+		from html import escape
+
+		content = f"<SampleInvoice>{escape(self.documents[tracking_id]['body'])}</SampleInvoice>"
+		return {"tracking_id": tracking_id, "content_type": "application/xml", "content": content.encode()}
+
+
+class FakeCancellingEInvoice(FakeEInvoice):
+	"""Sample e-invoice provider of a country whose provider can cancel a sent invoice."""
+
+	OPTIONAL_ACTIONS = frozenset({"cancel"})
+
+	def cancel(self, tracking_id: str, *, reason: str) -> dict:
+		self.documents[tracking_id]["status"] = "cancelled"
+		return self.invoice_status(tracking_id)
