@@ -246,7 +246,7 @@ def cmd_scaffold_app(args) -> int:
     _print(write_scaffold(args.dest, {"app_name": args.app_name, "app_title": args.title,
                                       "publisher": args.publisher, "email": args.email,
                                       "description": args.description, "license": args.license,
-                                      "target_frappe": args.target_frappe}))
+                                      "target_frappe": args.target_frappe, "sdk_module": args.sdk_module}))
     return 0
 
 
@@ -288,6 +288,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--description", required=True)
     p.add_argument("--license", required=True, help="SPDX identifier, for example MIT")
     p.add_argument("--target-frappe", choices=("v15", "v16"), default="v16")
+    p.add_argument("--sdk-module", action="store_true",
+                   help="also write a Corecore SDK module class, an example DocType, a screen declaration and tests")
     p = add("call", cmd_call, "call one tool locally through the same dispatcher (no approval bypass)")
     p.add_argument("tool")
     p.add_argument("--args", help="tool arguments as JSON")
