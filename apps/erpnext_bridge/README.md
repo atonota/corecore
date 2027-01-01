@@ -52,3 +52,7 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 - `get_party_account_summary`: Müşteri veya tedarikçi cari hesap özetini ERPNext yerleşik `Accounts Receivable Summary` ve `Accounts Payable Summary` raporlarından ayrı hesap yapmadan okur; para birimini ve dönemi yanıta yazar.
 - `list_invoices`: Şirket, cari ve belge yetkisini denetleyerek onaylı satış ve alış faturası özetlerini okur.
 - `list_payments`: Şirket, cari ve ödeme kaydı yetkisini denetleyerek onaylı ödeme kayıtlarını ve eşleşen faturaları okur.
+
+## Ekip doluluğu doğrulama ucu (CC-P443)
+
+- `verify_team_occupancy`: Şirketin iş takvimi (`PLT Work Calendar`), ERPNext `Project`, `Task`, `Task Depends On` ve onaylı `Timesheet` kayıtları ile kuruluysa Frappe HR izin ve vardiya kayıtlarını yetkiye göre okuyarak çalışanları puanlamadan ekip doluluğunu doğrular; süresi yazılmamış görevleri sıfır saymaz ve ayrı bildirir.
