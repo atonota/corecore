@@ -4716,6 +4716,43 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.gate.list_products",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/gate.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.gate.set_product_state",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/gate.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "suite_modules.mailbox.open_mailbox",
+      "app": "suite_modules",
+      "file": "apps/suite_modules/suite_modules/mailbox.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [

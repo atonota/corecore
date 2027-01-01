@@ -21,7 +21,7 @@ from pathlib import Path
 APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
 # These tenant apps define no document type or role of their own, so they have no menu name to translate.
-MODULE_ONLY_APPS = ("hrms_bridge",)
+MODULE_ONLY_APPS = ("hrms_bridge", "suite_modules")
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
 # Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and

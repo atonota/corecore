@@ -62,7 +62,7 @@ class TestPanelPage(IntegrationTestCase):
 		context = frappe._dict()
 		with (
 			patch.object(panel, "has_session_cookie", return_value=signed_in),
-			patch.object(panel, "get_csrf_token", return_value=self.token),
+			patch.object(panel, "session_csrf_token", return_value=self.token),
 		):
 			panel.get_context(context)
 		return context, dict(frappe.local.response_headers)

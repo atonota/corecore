@@ -1,0 +1,24 @@
+Use the newest file space of a person. A deleted and re-created person has an archived one too,
+and Suite then refused to disable the account.
+Drop this patch when Suite accepts more than one personal root.
+
+--- a/suite/drive/_core/roots.py
++++ b/suite/drive/_core/roots.py
+@@ -219,11 +219,14 @@
+     A Suite Guest without a My Drive has nothing to archive or restore: None.
+     """
+     _lock_identity(PERSONAL, user)
+-    roots = frappe.get_all("Drive Root", filters={"kind": PERSONAL, "user": user}, pluck="name")
++    # A deleted user leaves an Archived root behind. The newest root belongs to today's person.
++    roots = frappe.get_all(
++        "Drive Root", filters={"kind": PERSONAL, "user": user}, pluck="name", order_by="creation desc"
++    )
+     if not roots and is_suite_guest(user):
+         return None
+-    if len(roots) != 1:
+-        raise DriveConflict(_("The user must have exactly one retained Personal Root before changing access"))
++    if not roots:
++        raise DriveConflict(_("The user must have a retained Personal Root before changing access"))
+     pair = validate_root_pair(roots[0], for_update=True)
+     state = ACTIVE if active else "Archived"
+     if pair.root.state != state:

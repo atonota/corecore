@@ -45,6 +45,7 @@ NOT_IN_GITHUB_CI = {
     "apps/platform_core/platform_core/setup/tests": BENCH,
     "apps/platform_core/platform_core/shell/contract_tests": BENCH,
     "apps/platform_core/platform_core/tests": BENCH,
+    "apps/suite_modules/suite_modules/tests": BENCH + " contract runs the two files that need no site.",
     "apps/tr_localization/tests": BENCH,
     "apps/tr_localization/tr_localization/tests": BENCH,
     "apps/press_tr/tests": "Press bench tests. The contract job runs only test_translation_contract.py.",

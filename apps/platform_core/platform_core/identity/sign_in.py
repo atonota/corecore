@@ -39,6 +39,7 @@ from platform_core.identity.exceptions import (
 	KeycloakSettingsMissing,
 	PayloadTooLarge,
 )
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 from platform_core.locale_chain import is_open_language
 
 LINK_DOCTYPE = "PLT Identity Link"
@@ -366,7 +367,8 @@ def _lock_identity_for_sign_in(issuer: str, claims: dict, user: str) -> None:
 	"""
 	from platform_core.identity import anonymization
 
-	frappe.db.commit()
+	# `lock_identity` reads the link before it locks the user row. So the user row is locked here first.
+	take_sign_in_turn(user)
 	link, record = anonymization._lock_identity_with_retry(issuer, claims["sub"].strip(), require_key=False)
 	refused = record or not link or link.user != user
 	if not refused and not frappe.db.get_value("User", user, "enabled", for_update=True):

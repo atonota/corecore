@@ -4,8 +4,8 @@ import secrets
 from urllib.parse import quote
 
 import frappe
-from frappe.sessions import get_csrf_token
 
+from platform_core.identity.csrf_token import session_csrf_token
 from platform_core.shell import record_preview
 from platform_core.shell.headers import STRICT_CSP, panel_headers
 from platform_core.shell.http import has_session_cookie
@@ -68,7 +68,7 @@ def get_context(context):
 		frappe.local.flags.redirect_location = f"/login?redirect-to={path}"
 		raise frappe.Redirect(302)
 
-	context.panel_csrf_token = get_csrf_token()
+	context.panel_csrf_token = session_csrf_token()
 	context.panel_retry_url = _panel_retry_url()
 	context.panel_assets = current_panel_assets()
 	if context.panel_assets:

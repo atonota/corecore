@@ -16,6 +16,7 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.identity import helpers, site_settings
 from platform_core.identity.exceptions import InvalidInput
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 
 PORTAL_PATHS = ("/me", "/update-profile", "/update-password", "/third_party_apps", "/billing", "/portal")
 GUEST_LIMIT = 20
@@ -32,6 +33,18 @@ def before_login(login_manager=None) -> None:
 			),
 			frappe.AuthenticationError,
 		)
+
+
+def on_login(login_manager) -> None:
+	"""Every local sign-in: password, e-mail link and the sign-in pages of other apps.
+
+	The central sign-in and the support session take the lock themselves. A commit here would split
+	their open transaction. LDAP saves the user before this hook, so that earlier write stays unprotected.
+	"""
+	if frappe.flags.identity_sign_in_pending or frappe.flags.support_sign_in_pending:
+		return
+	if login_manager.user != "Guest":
+		take_sign_in_turn(login_manager.user)
 
 
 def before_request() -> None:

@@ -147,6 +147,13 @@ class _Database:
 	def __init__(self):
 		self.after_commit = _Callbacks()
 
+	def commit(self):
+		"""A sign-in starts a new transaction before it stores the session."""
+		self.after_commit.run()
+
+	def get_value(self, doctype, name, field, for_update=False):
+		return name
+
 	def get_single_value(self, doctype, field):
 		return None
 

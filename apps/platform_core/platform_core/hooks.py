@@ -8,6 +8,8 @@ app_license = "mit"
 # Identity: Keycloak sign-in, service tokens and the local sign-in gate (identity/README.md).
 # Other tasks append to the same list keys; do not replace them.
 before_login = ["platform_core.identity.login_policy.before_login"]
+# Keep this the first `on_login` hook: later hooks and apps then read under the row lock.
+on_login = ["platform_core.identity.login_policy.on_login"]
 before_request = [
 	# G-40: refuse System Console and test endpoints first, unless the site opts in.
 	"platform_core.development_access.guard_development_endpoints",

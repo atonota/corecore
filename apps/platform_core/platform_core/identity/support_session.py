@@ -37,6 +37,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import frappe
 from frappe import _
 
+from platform_core.identity.sign_in_turn import take_sign_in_turn
 from platform_core.identity.support_access import RESTRICTED_DOCTYPES
 from platform_core.session_storage import stored_sid
 from platform_core.shell.request_header import outbound_headers
@@ -561,6 +562,8 @@ class SupportSessionService:
 			deny()
 		started_moment = self._moment_clock(requested_at)
 		expires_moment = started_moment + timedelta(seconds=seconds)
+		# Every operator of the site shares this user. Nothing is written yet, so the commit stores nothing.
+		take_sign_in_turn(user)
 		record_name = self._session_store.record_start(
 			SupportSessionOpening(
 				consent=consent,
@@ -574,7 +577,12 @@ class SupportSessionService:
 				access_scope=access_scope,
 			)
 		)
-		frappe.local.login_manager.login_as(user)
+		# The record above and the session are stored together (login_policy.on_login).
+		frappe.flags.support_sign_in_pending = True
+		try:
+			frappe.local.login_manager.login_as(user)
+		finally:
+			frappe.flags.support_sign_in_pending = False
 		# Keep the deadline and record name after credential eviction, so expiry records ended_at.
 		frappe.cache.set_value(
 			DEADLINE_PREFIX + frappe.session.sid, ends_at, expires_in_sec=seconds + HISTORY_WINDOW

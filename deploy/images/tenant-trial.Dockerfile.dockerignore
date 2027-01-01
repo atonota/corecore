@@ -1,4 +1,15 @@
 **
-!deploy/
-!deploy/images/
 !deploy/images/tenant-trial-requirements.lock.txt
+!deploy/images/add_frappe_parts.py
+!apps/suite_modules/LICENSE
+!apps/suite_modules/README.md
+!apps/suite_modules/pyproject.toml
+!apps/suite_modules/suite-patches/*.patch
+!apps/suite_modules/suite_modules/*.py
+!apps/suite_modules/suite_modules/*.txt
+!apps/suite_modules/suite_modules/suite_modules/__init__.py
+!apps/suite_modules/suite_modules/public/*.js
+!apps/suite_modules/suite_modules/tests/*.py
+!apps/suite_modules/suite_modules/translations/*.csv
+**/.*
+**/__pycache__

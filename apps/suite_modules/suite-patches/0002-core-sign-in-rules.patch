@@ -1,0 +1,16 @@
+Keep the core's rules for sign-in links and passwords. Frappe uses the override of the app that
+was installed last, so Suite would replace them.
+Drop this patch when Suite no longer overrides these three methods.
+
+--- a/suite/hooks.py
++++ b/suite/hooks.py
+@@ -183,9 +183,6 @@
+ }
+ 
+ override_whitelisted_methods = {
+-    "frappe.www.login.login_via_key": "suite.composition.access.login_via_key",
+-    "frappe.www.login.send_login_link": "suite.composition.access.send_login_link",
+-    "frappe.core.doctype.user.user.update_password": "suite.mail.events.update_password",
+     "frappe.client.get_password": "suite.mail.framework.get_password",
+     "mail.api.auth.validate": "suite.mail.api.auth.validate",
+     "mail.api.outbound.upload_attachment": "suite.mail.api.outbound.upload_attachment",

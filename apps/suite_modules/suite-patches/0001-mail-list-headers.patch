@@ -1,0 +1,28 @@
+Read the mailing list headers in the raw form. Stalwart 1.3.2 refuses the text form for them,
+so Suite could not open a message.
+Drop this patch when Suite reads these headers with asRaw.
+
+--- a/suite/mail/utils/reaction.py
++++ b/suite/mail/utils/reaction.py
+@@ -40,7 +40,7 @@ MAILING_LIST_HEADERS = (
+     "X-Google-Group-Id",
+ )
+ MAILING_LIST_PRECEDENCES = ("list", "bulk")
+-MAILING_LIST_PROPERTIES = [f"header:{name}:asText" for name in (*MAILING_LIST_HEADERS, "Precedence")]
++MAILING_LIST_PROPERTIES = [f"header:{name}:asRaw" for name in (*MAILING_LIST_HEADERS, "Precedence")]
+ 
+ MAX_EMOJI_CODE_POINTS = 16
+ 
+@@ -141,10 +141,10 @@ def from_mailing_list(email: dict) -> bool:
+     """Whether an Email, in wire form with `MAILING_LIST_PROPERTIES` among its properties, came
+     through a list."""
+ 
+-    if any(email.get(f"header:{name}:asText") for name in MAILING_LIST_HEADERS):
++    if any(email.get(f"header:{name}:asRaw") for name in MAILING_LIST_HEADERS):
+         return True
+ 
+-    precedence = (email.get("header:Precedence:asText") or "").strip().lower()
++    precedence = (email.get("header:Precedence:asRaw") or "").strip().lower()
+     return precedence in MAILING_LIST_PRECEDENCES
+ 
+ 
