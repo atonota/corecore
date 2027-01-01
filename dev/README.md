@@ -227,6 +227,19 @@ Kiracı, kendi sitesi olan müşteridir. Company ise kiracının sitesindeki tü
 
 Testler üst uygulamanın kaydını örnek veri olarak açabilir.
 
+### On yedi referansın orta eşiği
+
+`dev/reference_maturity.py` 17 referans satırını ayrı ayrı denetler. Satırların testleri `dev/reference_maturity.json` dosyasındadır.
+Her satır beş ölçütün her biri için çalışan bir test ister. Ölçütler ana akış, yetkisiz rolün reddi, ikinci kiracının reddi, hata ya da tekrar deneme ve sürüm geçişi ya da modülün kapatılıp açılmasıdır.
+Sonuç yalnız gerçek deneme koşusunun JUnit dosyasından okunur. JUnit, test sonuçlarını yazan ortak XML biçimidir.
+Testi olmayan, atlanan ya da koşmayan satır `unverified` olur. Testi düşen satır `below_threshold` olur.
+Elle yazılan sonuç, Backlog notu, PR adresi ve yalnız sahte profilli koşu kanıt sayılmaz. Ortalama alınmaz.
+17 satırın hepsi `passed` değilse genel sonuç `not_met` olur ve komut 1 koduyla biter.
+
+```sh
+python3 dev/reference_maturity.py --junit sonuc.xml --tried-version "corecore 1.4.0 / frappe 16.2.0"
+```
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.
 
