@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: ERPNext bridge purchasing, accounting and project task endpoints
+  title: ERPNext bridge purchasing, accounting, project task and team occupancy endpoints
   version: 0.1.0
-  summary: Endpoints for purchasing conversion and authorized invoice, payment and party account reads on ERPNext sites.
+  summary: Endpoints for purchasing conversion, authorized accounting reads, project tasks and team occupancy verification on ERPNext sites.
   description: >-
     CC-P383 and CC-P384. These endpoints run inside the separate erpnext_bridge application on
     company sites where ERPNext 16 is installed. Purchasing endpoints use ERPNext built-in document
@@ -612,6 +612,68 @@ paths:
           description: Caller cannot see one of the tasks or may not write the first one.
         "417":
           description: The dependency would form a loop. The message names the chain.
+  /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
+    get:
+      tags: [occupancy]
+      operationId: verifyTeamOccupancy
+      summary: Verifies team occupancy from ERPNext tasks, timesheets, country work calendar and optional HR leave or shift records.
+      description: >-
+        CC-P443. Calculates the ratio of assigned task hours to available working hours per team
+        member using the company country work calendar (PLT Work Calendar), ERPNext Project, Task,
+        Task Depends On and submitted Timesheet records, and optional Frappe HR Leave Application
+        and Shift Assignment records when hrms is installed and readable. Tasks without expected_time
+        are listed separately as incomplete data and never counted as zero. Non-managers cannot read
+        another person's occupancy. Respects site employee_monitoring rules and never scores staff.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: true
+          description: ISO start date of the occupancy window.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: true
+          description: ISO end date of the occupancy window.
+          schema:
+            type: string
+            format: date
+        - name: employee
+          in: query
+          required: false
+          description: Optional Employee record name to check a single team member.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: project
+          in: query
+          required: false
+          description: Optional Project record name belonging to the company.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Team occupancy verification summary without employee scoring.
+        "403":
+          description: Caller is a guest, non-manager requesting another person, or lacks company or record permission.
+        "417":
+          description: Query parameters violate the occupancy verification contract or work calendar is missing.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:

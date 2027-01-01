@@ -50,3 +50,5 @@ The due date must be an ISO date such as 2027-01-15.,Son tarih 2027-01-15 gibi b
 {0} is not a member of project {1}. Add the person to the project first.,"{0}, {1} projesinin üyesi değil. Önce kişiyi projeye ekleyin.",
 Task {0} cannot wait for {1}: the tasks would wait for each other ({2}).,"{0} görevi {1} görevini bekleyemez: görevler birbirini bekler ({2}).",
 You do not have permission to use project tasks.,Proje görevlerini kullanma izniniz yok.,
+You do not have permission to verify team occupancy.,Ekip doluluğunu doğrulama izniniz yok.,
+"Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff.","ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın.",
