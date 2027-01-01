@@ -192,3 +192,49 @@ class FakeCancellingEInvoice(FakeEInvoice):
 	def cancel(self, tracking_id: str, *, reason: str) -> dict:
 		self.documents[tracking_id]["status"] = "cancelled"
 		return self.invoice_status(tracking_id)
+
+
+class FakeCart:
+	"""Sample webshop cart provider (CC-P785). It prices every line at a fixed server price.
+
+	A new provider object is built for every call, so carts and orders live on the class.
+	"""
+
+	PRICE = "10.00"
+	customers: dict[str, str] = {}
+	carts: dict[str, dict] = {}
+	orders: dict[str, dict] = {}
+	calls: list[tuple] = []
+
+	@classmethod
+	def reset(cls) -> None:
+		for store in (cls.customers, cls.carts, cls.orders, cls.calls):
+			store.clear()
+
+	def customer_for_user(self, user: str) -> str | None:
+		return self.customers.get(user)
+
+	def get_cart(self, cart_id: str):
+		from platform_core.sdk.cart import Cart, CartLine
+
+		cart = self.carts.get(cart_id)
+		if cart is None:
+			return None
+		lines = tuple(CartLine(code, qty, self.PRICE) for code, qty in sorted(cart["lines"].items()))
+		return Cart(cart_id, cart["customer"], lines)
+
+	def update_line(self, cart_id: str, item_code: str, qty: str):
+		self.calls.append(("update_line", cart_id, item_code, qty))
+		self.carts[cart_id]["lines"][item_code] = qty
+		return self.get_cart(cart_id)
+
+	def place_order(self, cart_id: str, idempotency_key: str):
+		from platform_core.sdk.cart import OrderReceipt
+
+		order = self.orders.get(idempotency_key)
+		if order is None:
+			self.calls.append(("place_order", cart_id, idempotency_key))
+			order = {"name": f"sample-order-{len(self.orders) + 1}", "cart_id": cart_id}
+			self.orders[idempotency_key] = order
+			return OrderReceipt(order["name"], cart_id, idempotency_key)
+		return OrderReceipt(order["name"], order["cart_id"], idempotency_key, replayed=True)
