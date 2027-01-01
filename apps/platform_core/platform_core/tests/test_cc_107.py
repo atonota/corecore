@@ -273,6 +273,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		throw=raise_frappe_error,
 	)
 
+	frappe_root.__path__ = []
 	api_pkg = _make_module("platform_core.api")
 	api_pkg.__path__ = [str(PACKAGE / "api")]
 
@@ -289,6 +290,14 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"frappe.model.document": frappe_document,
 			"frappe.utils": frappe_utils,
 			"frappe.utils.response": frappe_response,
+			"frappe.permissions": _make_module(
+				"frappe.permissions",
+				has_permission=lambda *_args, **_kwargs: False,
+				is_system_user=lambda *_args, **_kwargs: False,
+			),
+			"frappe.utils.password": _make_module(
+				"frappe.utils.password", get_encryption_key=lambda: "cc107-test-key"
+			),
 			"frappe.core": _make_module("frappe.core"),
 			"frappe.core.page": _make_module("frappe.core.page"),
 			"frappe.core.page.permission_manager": frappe_perm_page,
