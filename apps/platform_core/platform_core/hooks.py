@@ -500,6 +500,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.issue_agent_token",
 	# CC-P364: the end user talks to the conductor, the single AI assistant.
 	"platform_core.api.ai.ask_conductor",
+	# CC-P393: a panel account sees, corrects and deletes its own conductor memory.
+	"platform_core.api.ai.manage_memory",
 	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
 	"platform_core.ai.writer_assistant_api.open_document",
 	"platform_core.ai.writer_assistant_api.draft_document",
