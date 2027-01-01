@@ -9,7 +9,7 @@ import hmac
 import json
 from collections.abc import Callable
 
-FEATURES = frozenset({"calls_per_user"})
+FEATURES = frozenset({"calls_per_user", "team_occupancy"})
 
 
 class EmployeeMonitoring:

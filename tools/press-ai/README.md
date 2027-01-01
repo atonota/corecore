@@ -68,6 +68,14 @@ Komut şu dosyaları üretir:
 - `tests/` klasörü ve kurulum testi
 - `CHANGELOG.md`, `.gitignore`, `.pre-commit-config.yaml` ve `.github/workflows/ci.yml`
 
+`--sdk-module` seçeneği Corecore SDK modülü de üretir (CC-P407):
+
+- `module.py`: `platform_core.sdk.Module` sınıfından türeyen modül sınıfı, site portu ve Frappe bağdaştırıcısı
+- örnek kayıt türü (`<Ad> Item`) ve `hooks.py` içinde `sdk_modules` ile `app_module_screens` bildirimi
+- `tests/test_module.py`: kayıt, ekran ve izin testleri
+
+Seçenek verilmezse çıktı değişmez. Modül gerçek bir iş kuralı taşımaz.
+
 Kurulum kancası her adımda önce siteye bakar. Bu yüzden kanca ikinci kez çalışınca hata vermez.
 Hedef klasör varsa komut hiçbir dosya yazmaz.
 MCP önerisi (`app.scaffold`) gizli dosyaları yazamaz. Bu dosyaları yalnız bu komut yazar.

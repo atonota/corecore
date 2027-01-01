@@ -2,7 +2,7 @@
 """Country-specific service providers chosen by the company's data region (CC-P274).
 
 Some services differ by country: e-signature, shipping, accounting, messaging, national identity,
-maps, payment (CC-P419) and tax (CC-P421). An app registers each provider in its `hooks.py` under `locale_providers`:
+maps, payment (CC-P419), tax (CC-P421) and e-invoice (CC-P420). An app registers each provider in its `hooks.py` under `locale_providers`:
 
 ```python
 locale_providers = [
@@ -170,6 +170,74 @@ class TaxProvider(LocaleProvider):
 		)
 
 
+class UnsupportedActionError(NotImplementedError):
+	"""The provider does not offer this optional action in its country."""
+
+	def __init__(self, provider: str, action: str):
+		super().__init__(f"The e-invoice provider {provider} does not support {action}.")
+		self.provider = provider
+		self.action = action
+
+
+class EInvoiceProvider(LocaleProvider):
+	"""An e-invoice service for modules (CC-P420). A country plugs in its own subclass.
+
+	- `send_invoice` issues one document for `invoice_key`. When the provider already holds a
+	  document for the key, that document is answered with `replayed` set and none is made.
+	- `invoice_status` answers `tracking_id` and `status`. `download_invoice` answers the issued
+	  document as `content_type` and `content` bytes.
+	- Cancel and return differ by country. `OPTIONAL_ACTIONS` lists the ones the provider offers.
+	  A module asks `supports(action)` first. An action not offered raises `UnsupportedActionError`.
+	"""
+
+	kind = "e_invoice"
+	ACTIONS = frozenset({"cancel", "return"})
+	OPTIONAL_ACTIONS: frozenset[str] = frozenset()
+
+	def supports(self, action: str) -> bool:
+		if action not in self.ACTIONS:
+			raise ValueError(f"Unknown e-invoice action: {action!r}.")
+		return action in self.OPTIONAL_ACTIONS
+
+	def send_invoice(self, *, invoice_key: str, document: dict) -> dict:
+		if not isinstance(invoice_key, str) or not invoice_key.strip() or len(invoice_key) > 140:
+			raise ValueError("invoice_key must be a text of 1 to 140 characters.")
+		known = self.find_invoice(invoice_key)
+		if known is not None:
+			return {**known, "replayed": True}
+		return {**self.issue_invoice(invoice_key=invoice_key, document=dict(document)), "replayed": False}
+
+	def cancel_invoice(self, tracking_id: str, *, reason: str) -> dict:
+		self._require("cancel")
+		return self.cancel(tracking_id, reason=reason)
+
+	def return_invoice(self, tracking_id: str, *, lines: list[dict]) -> dict:
+		self._require("return")
+		return self.issue_return(tracking_id, lines=lines)
+
+	def _require(self, action: str) -> None:
+		if not self.supports(action):
+			raise UnsupportedActionError(self.name, action)
+
+	def find_invoice(self, invoice_key: str) -> dict | None:
+		raise NotImplementedError
+
+	def issue_invoice(self, *, invoice_key: str, document: dict) -> dict:
+		raise NotImplementedError
+
+	def invoice_status(self, tracking_id: str) -> dict:
+		raise NotImplementedError
+
+	def download_invoice(self, tracking_id: str) -> dict:
+		raise NotImplementedError
+
+	def cancel(self, tracking_id: str, *, reason: str) -> dict:
+		raise UnsupportedActionError(self.name, "cancel")
+
+	def issue_return(self, tracking_id: str, *, lines: list[dict]) -> dict:
+		raise UnsupportedActionError(self.name, "return")
+
+
 BASES: dict[str, type[LocaleProvider]] = {
 	base.kind: base
 	for base in (
@@ -181,6 +249,7 @@ BASES: dict[str, type[LocaleProvider]] = {
 		MapsProvider,
 		PaymentProvider,
 		TaxProvider,
+		EInvoiceProvider,
 	)
 }
 KINDS = frozenset(BASES)
