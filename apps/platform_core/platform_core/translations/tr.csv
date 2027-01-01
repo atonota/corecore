@@ -1986,6 +1986,7 @@ Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
 Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
 Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity
 "There is no data region for market {0}. The registration was stopped. The tenant's data may not be stored outside the allowed regions.","{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz.",platform_core.data_region
+"The data region for market {0} is not set up. The registration was stopped. Set {1} with the provider name and the region ID.","{0} pazarı için veri bölgesi kurulmamış. Kayıt durduruldu. {1} ayarına sağlayıcı adını ve bölge kimliğini yazın.",platform_core.data_region
 The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0},platform_core.data_region
 Market,Pazar,
 Data Region,Veri Bölgesi,
@@ -2582,3 +2583,4 @@ A mapped organization cannot be changed to an individual.,Eşlenmiş bir kurulu�
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
+A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai

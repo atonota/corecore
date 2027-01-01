@@ -304,9 +304,6 @@ class DocumentSchemaService:
 		from platform_core.identity.api import may_process_personal_data
 
 		readable_names = set(self.field_rules.readable(meta))
-		masked_finder = getattr(meta, "get_masked_fields", None)
-		if callable(masked_finder):
-			readable_names -= {getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
 		allowed_ai_fields = _ai_fields(kind) if may_process_personal_data(session_user) else frozenset()
 		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), allowed_ai_fields)
 		option_factory = getattr(self.field_rules, "select_option_service", None)

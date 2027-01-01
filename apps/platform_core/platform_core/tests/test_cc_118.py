@@ -186,6 +186,77 @@ class TestCC118SuggestionSource(unittest.TestCase):
 				self.assert_refused_without_trace(sandbox, reply, "CC118 Missing Type")
 
 
+SHORT_REASON = "Kaynak belgedeki teslim süresi 14 gün."
+HIDDEN_THOUGHT = "CC-P486 hidden model thought"
+
+
+class TestCCP486SourceReason(unittest.TestCase):
+	"""CC-P486: a verified source shows the short reason of the model. Nothing else is shown.
+
+	- CC-P486-A: a readable source with a short plain reason shows that reason next to the
+	  server's own label and link.
+	- CC-P486-B: a reason on a source the user may not read, a record of another company, or
+	  model reasoning in any other shape refuses the proposal and is never repeated.
+	"""
+
+	def _refused(self, sandbox: CC107Sandbox, reply: dict, *hidden: str) -> None:
+		TestCC118SuggestionSource.assert_refused_without_trace(self, sandbox, reply, *hidden)
+
+	def test_cc_p486_a_short_reason_is_shown_with_its_verified_source(self):
+		sandbox = _sandbox("ReasonA")
+		cited = {"field": "note", "doctype": sandbox.meta.name, "name": SOURCE, "reason": SHORT_REASON}
+
+		reply = _propose(sandbox, [cited])
+
+		self.assertFalse(reply["isError"], reply)
+		source = reply["structuredContent"]["preview"]["changes"][0]["sources"][0]
+		self.assertEqual(source["reason"], SHORT_REASON)
+		self.assertEqual(source["label"], SOURCE_TITLE)
+		self.assertEqual(source["link"], _expected_link(sandbox, SOURCE))
+		# The reason is shown to the human only. It never reaches the record or the action log.
+		self.assertFalse(sandbox.documents[TARGET].saved)
+		self.assertNotIn(SHORT_REASON, json.dumps(sandbox.action_logs, ensure_ascii=False))
+
+	def test_cc_p486_b_reason_on_a_source_the_role_may_not_read_is_not_shown(self):
+		sandbox = _sandbox("ReasonRole")
+		cited = {"field": "note", "doctype": sandbox.meta.name, "name": SOURCE, "reason": SHORT_REASON}
+
+		with patch.object(field_rules, "_may_read_record", lambda doctype, record: False):
+			reply = _propose(sandbox, [cited])
+
+		self._refused(sandbox, reply, SHORT_REASON, SOURCE_TITLE)
+
+	def test_cc_p486_b_reason_on_a_record_of_another_company_is_not_shown(self):
+		own, other = _sandbox("ReasonCompanyA"), _sandbox("ReasonCompanyB")
+		other.documents["CC118-OTHER-COMPANY"] = other.documents.pop(SOURCE)
+		cited = {
+			"field": "note",
+			"doctype": own.meta.name,
+			"name": "CC118-OTHER-COMPANY",
+			"reason": SHORT_REASON,
+		}
+
+		reply = _propose(own, [cited])
+
+		self._refused(own, reply, SHORT_REASON, "CC118-OTHER-COMPANY")
+
+	def test_cc_p486_b_model_reasoning_is_never_returned(self):
+		for case, extra in (
+			("Reasoning", {"reasoning": HIDDEN_THOUGHT}),
+			("Thinking", {"thinking": HIDDEN_THOUGHT}),
+			("Long", {"reason": f"{HIDDEN_THOUGHT} " * 20}),
+			("Lines", {"reason": f"{SHORT_REASON}\n{HIDDEN_THOUGHT}"}),
+			("Link", {"reason": f"{HIDDEN_THOUGHT} {FAKE_LINK}"}),
+			("Type", {"reason": {"text": HIDDEN_THOUGHT}}),
+			("Blank", {"reason": "   "}),
+		):
+			with self.subTest(case=case):
+				sandbox = _sandbox(f"Reason{case}")
+				cited = {"field": "note", "doctype": sandbox.meta.name, "name": SOURCE, **extra}
+				reply = _propose(sandbox, [cited])
+				self._refused(sandbox, reply, HIDDEN_THOUGHT, FAKE_LINK)
+
+
 class TestCC118SourceVerifier(unittest.TestCase):
 	"""The verifier takes its record reader and permission check through the constructor."""
 
