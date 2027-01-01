@@ -208,12 +208,13 @@ def propose_file(file: str) -> dict[str, Any]:
 	from platform_core.ai import access, injection
 	from platform_core.ai.conductor import GatewayConductorModel
 	from platform_core.ai.errors import CONTEXT
-	from platform_core.model_gateway import large_file
+	from platform_core.model_gateway import api as gateway
 
 	access.require_human("call", tool=TOOL)
-	source = (
-		frappe.get_doc("File", file) if isinstance(file, str) and frappe.db.exists("File", file) else None
-	)
+	try:
+		source = frappe.get_doc("File", file) if isinstance(file, str) and file else None
+	except frappe.DoesNotExistError:
+		source = None
 	if source is None or not frappe.has_permission("File", "read", doc=source):
 		raise frappe.PermissionError
 	content = source.get_content()
@@ -222,23 +223,22 @@ def propose_file(file: str) -> dict[str, Any]:
 	pages = PdfReader(io.BytesIO(content)).pages
 	if len(pages) > MAX_PAGES:
 		raise frappe.ValidationError(frappe._("Upload a PDF invoice.", context=CONTEXT))
-	texts = large_file.page_texts(pages, large_file._ocr_step(source.get_full_path()))
+	texts = gateway.pdf_page_texts(pages, source.get_full_path())
 	reader = InvoiceDraftReader(GatewayConductorModel(), lambda text: bool(injection.find_suspicious(text)))
 	return reader.propose(texts)
 
 
-def approve_values(values: Mapping[str, Any]) -> dict[str, Any]:
-	"""Open the approved draft through the app of the `ai_invoice_draft_maker` hook."""
+def approve_values(values: Mapping[str, Any], maker: Callable[[dict], Any] | None) -> dict[str, Any]:
+	"""Open the approved draft with `maker`, the app of the `ai_invoice_draft_maker` hook."""
 	import frappe
 
 	from platform_core.ai import access
 	from platform_core.ai.errors import CONTEXT
 
 	access.require_human("approve", tool=TOOL)
-	hooks = frappe.get_hooks(DRAFT_HOOK)
-	if not hooks:
+	if maker is None:
 		raise frappe.ValidationError(frappe._("No app opens invoice drafts on this site.", context=CONTEXT))
 	try:
-		return approve(values, frappe.get_attr(hooks[-1]))
+		return approve(values, maker)
 	except InvoiceDraftError:
 		raise frappe.ValidationError(frappe._("The invoice draft is incomplete.", context=CONTEXT)) from None

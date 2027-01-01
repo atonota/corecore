@@ -154,4 +154,7 @@ def propose_invoice_draft(file: str) -> dict:
 @frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def approve_invoice_draft(values: dict | str) -> dict:
 	"""Open an unsubmitted draft from the invoice values a human approved (CC-P375)."""
-	return invoice_draft.approve_values(frappe.parse_json(values))
+	# The hook path comes from the hooks.py of an installed app, not from the request.
+	hooks = frappe.get_hooks(invoice_draft.DRAFT_HOOK)
+	maker = frappe.get_attr(hooks[-1]) if hooks else None
+	return invoice_draft.approve_values(frappe.parse_json(values), maker)

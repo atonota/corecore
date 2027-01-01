@@ -220,3 +220,8 @@ def retry_file_chunk(file_job, chunk_index):
 def expire_file_jobs():
 	"""Fail file jobs and chunks that waited too long and remove their text. System Manager only."""
 	return large_file.expire_stale_jobs()
+
+
+def pdf_page_texts(pages, path):
+	"""One text per PDF page; a page without text goes to the site OCR hook (CC-P375)."""
+	return large_file.page_texts(pages, large_file._ocr_step(path))

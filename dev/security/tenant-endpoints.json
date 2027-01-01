@@ -267,6 +267,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.ai.approve_invoice_draft",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P375 invoice draft proposal (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.ai.approve_proposal",
       "methods": [
         "POST"
@@ -337,6 +346,15 @@
       "access": "guest",
       "source": "mcp",
       "evidence": "OAuth resource metadata that MCP clients read first (platform_core/ai/oauth.py)."
+    },
+    {
+      "route": "/api/method/platform_core.api.ai.propose_invoice_draft",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P375 invoice draft proposal (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.ai.propose_revert",
