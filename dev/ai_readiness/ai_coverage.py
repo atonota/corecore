@@ -14,8 +14,9 @@ import ast
 import copy
 import re
 
+from field_semantics import LAYOUT_FIELDS, custom_fields, needs_description
+
 KINDS = ("field", "function", "class")
-LAYOUT_FIELDS = {"Section Break", "Column Break", "Tab Break"}
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # Purpose of a function by the role an `ai_tools` declaration gives it. Anything else is closed.
 PURPOSES = {
@@ -101,8 +102,7 @@ class Coverage:
             if not isinstance(field, dict):
                 self.skip("field")
             elif field.get("fieldtype") not in LAYOUT_FIELDS:
-                description = field.get("description")
-                self.add("field", isinstance(description, str) and description.strip())
+                self.add("field", not needs_description(field))
 
     def module(self, tree, module=None, app=None):
         """Count public top-level classes, functions and methods of one module.
@@ -181,6 +181,9 @@ class Coverage:
             self.doctype(document)
         elif document is None and "doctype" in path.parts:
             self.skip("field")
+        for field in custom_fields(document):
+            if field.get("fieldtype") not in LAYOUT_FIELDS:
+                self.add("field", not needs_description(field))
 
     def unreadable(self, path, test_source=False):
         """Count a file the gate could not read as skipped analysis."""
