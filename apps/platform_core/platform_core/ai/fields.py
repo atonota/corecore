@@ -14,6 +14,7 @@ from frappe import _
 
 from platform_core.ai import policy
 from platform_core.ai.errors import CONTEXT, ToolDenied
+from platform_core.ai.source_reason import cited_reason
 from platform_core.privacy import masking
 
 if TYPE_CHECKING:
@@ -2124,7 +2125,7 @@ class FileValueExtractionService:
 
 MAX_SUGGESTION_SOURCES = 10
 MAX_SOURCE_LABEL = 140
-_SOURCE_KEYS = frozenset({"field", "doctype", "name", "label"})
+_SOURCE_KEYS = frozenset({"field", "doctype", "name", "label", "reason"})
 _REQUIRED_SOURCE_KEYS = ("field", "doctype", "name")
 
 
@@ -2230,12 +2231,8 @@ class SuggestionSourceVerifier:
 		label = self._label(meta, record, name)
 		if cited_label is not None and cited_label.strip() != label:
 			raise _source_denied()
-		return fieldname, {
-			"doctype": doctype,
-			"name": name,
-			"label": label,
-			"link": source_link(doctype, name),
-		}
+		shown = {"doctype": doctype, "name": name, "label": label, "link": source_link(doctype, name)}
+		return fieldname, shown | cited_reason(citation, _source_denied)
 
 	def _label(self, meta: "Meta", record, name: str) -> str:
 		"""The record title when the user may read it and it is not personal. Else the name."""
