@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Select options: the defined option list and the gateway option suggestion."""
 
 import json

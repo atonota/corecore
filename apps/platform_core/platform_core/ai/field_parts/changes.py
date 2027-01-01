@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Selective approval of model changes across several fields."""
 
 import re

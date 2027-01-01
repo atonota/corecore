@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Field value extraction with confidence thresholds and review separation."""
 
 import json

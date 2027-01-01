@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Field type rules and the per-field AI policy of each site."""
 
 from dataclasses import dataclass

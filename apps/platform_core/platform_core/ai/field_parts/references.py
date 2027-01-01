@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Reference suggestions for Link and Dynamic Link fields and table cells."""
 
 import json

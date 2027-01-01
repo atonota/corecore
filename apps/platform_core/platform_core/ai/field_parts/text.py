@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Free text help: field summaries, placeholder guard and cursor completion."""
 
 import re

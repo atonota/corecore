@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """DocType meta access: permitted and masked field names and the personal data test."""
 
 from typing import TYPE_CHECKING

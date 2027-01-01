@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Number drafts: locale-aware parsing and precision checks for numeric fields."""
 
 from collections.abc import Callable

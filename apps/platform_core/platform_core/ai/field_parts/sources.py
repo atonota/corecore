@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Attachment value suggestions, cited source verification and the field read guard."""
 
 import re

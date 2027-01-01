@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Field read and write permissions, personal data masking and response cleaning."""
 
 from typing import TYPE_CHECKING, Any
