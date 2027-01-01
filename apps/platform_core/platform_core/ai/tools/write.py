@@ -25,7 +25,8 @@ SOURCES_DESCRIPTION = (
 	"Optional. The records the proposal is based on (CC-118). Each item names the proposed field, "
 	"and the record by doctype and name, as the read tools returned it. It may add the label it saw. "
 	"The server checks each record and shows its own label and link. A source that cannot be "
-	"verified refuses the proposal. Do not send links."
+	"verified refuses the proposal. Do not send links. An item may add a short plain reason of at "
+	"most 200 characters on one line. Send no other reasoning."
 )
 
 
