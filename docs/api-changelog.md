@@ -53,6 +53,8 @@ Denetim geçince kararlı uç sayısını ve adlarını yazar. Kararlı bir ucun
 
 ### Yayımlanmamış
 
+`platform_core.api.meta.get_schema` ucunun her alanı iki yeni anahtar taşır (CC-P755). `reqd` alanın zorunlu olduğunu söyler. `read_only` kullanıcının alanı yazamadığını söyler. Değişiklik eklemedir. İmza ve eski anahtarlar aynı kalır.
+
 `platform_core.api.help.get_release_notes` ucu eklendi. Uç deneyseldir.
 
 Bu uç sürüm notlarını okurun dilinde verir. Sürüm notu, bir sürümde nelerin değiştiğini anlatan kısa metindir. Notlar “PLT Release Note” kaydında durur. Her kayıt bir sürümü, bir dili ve bir metni tutar.
