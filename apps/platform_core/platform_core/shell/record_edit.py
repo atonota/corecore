@@ -20,12 +20,15 @@ The form may also send the `schema_version` of the shared schema it was built fr
 server compares it with the current field definition before anything else. A form from an old
 definition saves nothing. The reply asks the member to refresh the form and returns the typed
 values, so the refreshed form loses no field.
+
+Child row planning lives in `record_child_rows` and the field rules live in `record_field_rules`
+(CC-P503). This module binds them to Frappe through `_FrappeRecordPort` and keeps every public
+name importable from here.
 """
 
 import inspect
 import json
 import re
-import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -36,8 +39,24 @@ from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 from platform_core import version_check as _version_check
 from platform_core.audit_history import refuse_audit_history_update
 from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length
-from platform_core.shell import number_bounds
+from platform_core.shell import number_bounds, record_child_rows, record_field_rules
 from platform_core.shell.error_response import ErrorResponseService, error_response_service
+from platform_core.shell.record_child_rows import (
+	TABLE_FIELDTYPES,
+	ChildRowAddition,
+	ChildRowDeletion,
+	ChildRowUpdate,
+	ChildTableApplier,
+	ChildTablePlan,
+	SubmittedChildRow,
+)
+from platform_core.shell.record_field_rules import (
+	COUNTRY_FIELDS,
+	PLAIN_ADDRESS_FIELDTYPES,
+	PROVINCE_DISTRICT_PAIRS,
+	TURKISH_COUNTRY_VALUES,
+	is_phone_field,
+)
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
 from platform_core.shell.text_normalization import RecordTextNormalizer
@@ -59,13 +78,8 @@ MAX_SCHEMA_VERSION_LENGTH = 64
 MAX_VALUES = 100
 MAX_CHILD_ROWS = 500
 MAX_VALUES_BYTES = 65_536
-TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
 CHILD_ROW_META_KEYS = frozenset({"name", "idx", "version"})
 SCALAR_TYPES = (str, int, float, bool, type(None))
-PROVINCE_DISTRICT_PAIRS = (("province", "district"), ("state", "custom_trl_district"))
-COUNTRY_FIELDS = ("country", "billing_country")
-TURKISH_COUNTRY_VALUES = frozenset({"Türkiye", "Turkey", "TR"})
-PLAIN_ADDRESS_FIELDTYPES = frozenset({"Data", "Select", "Autocomplete", "Link"})
 
 
 class InvalidSaveRequest(frappe.ValidationError):
@@ -248,14 +262,6 @@ def writable_fields(
 	return permitted - _masked_fieldnames(meta, parenttype, user=user, runtime=runtime)
 
 
-@dataclass(frozen=True, slots=True)
-class SubmittedChildRow:
-	"""One parsed child table row submitted with a record save request."""
-
-	row_name: str | None
-	row_version: str | None
-	fields: dict[str, Any]
-
 
 @dataclass(frozen=True, slots=True)
 class ParsedSaveRequest:
@@ -279,43 +285,6 @@ class AuthorizedValues:
 	plain_values: dict[str, Any]
 	table_rows: dict[str, tuple[SubmittedChildRow, ...]]
 
-
-@dataclass(frozen=True, slots=True)
-class ChildRowAddition:
-	"""Operation adding a brand-new child row at a 1-based position."""
-
-	position: int
-	fields: dict[str, Any]
-
-
-@dataclass(frozen=True, slots=True)
-class ChildRowUpdate:
-	"""Operation updating only the submitted writable fields of an owned child row."""
-
-	row_name: str
-	position: int
-	fields: dict[str, Any]
-	target_row: Any
-
-
-@dataclass(frozen=True, slots=True)
-class ChildRowDeletion:
-	"""Operation removing an owned child row omitted from the submitted table rows."""
-
-	row_name: str
-	target_row: Any
-
-
-@dataclass(frozen=True, slots=True)
-class ChildTablePlan:
-	"""Separated add, update and delete operations for one child table field."""
-
-	fieldname: str
-	child_doctype: str
-	additions: tuple[ChildRowAddition, ...]
-	updates: tuple[ChildRowUpdate, ...]
-	deletions: tuple[ChildRowDeletion, ...]
-	ordered_operations: tuple[ChildRowAddition | ChildRowUpdate, ...]
 
 
 def _parse_child_row(raw_row: Mapping[str, Any], *, creating: bool) -> SubmittedChildRow:
@@ -596,312 +565,58 @@ def check_writable(
 	)
 
 
-class ChildRowVersionGuard:
-	"""Check version conflicts across both the parent record and its child table rows."""
-
-	def __init__(self, *, runtime: Any | None = None) -> None:
-		self._runtime = runtime
-
-	def _active_runtime(self) -> Any:
-		return frappe if self._runtime is None else self._runtime
+class _FrappeRecordPort:
+	"""Resolve Frappe-bound helpers from this module at call time, so one patch point stays here."""
 
 	@staticmethod
-	def _collect_children(meta: Any, doc: Any) -> list[Any]:
-		get_children = getattr(doc, "get_all_children", None)
-		if callable(get_children):
-			return list(get_children() or ())
-		collected: list[Any] = []
-		doc_getter = getattr(doc, "get", None)
-		for field in getattr(meta, "fields", ()):
-			if getattr(field, "fieldtype", None) in TABLE_FIELDTYPES:
-				rows = (
-					doc_getter(field.fieldname)
-					if callable(doc_getter)
-					else getattr(doc, field.fieldname, None)
-				)
-				if rows:
-					collected.extend(rows)
-		return collected
-
-	def effective_version(self, meta: Any, doc: Any) -> str:
-		latest = str(doc.modified)
-		for child_row in self._collect_children(meta, doc):
-			row_modified = getattr(child_row, "modified", None)
-			if row_modified is not None:
-				row_stamp = str(row_modified)
-				if row_stamp > latest:
-					latest = row_stamp
-		return latest
-
-	def raise_conflict(self, doc: Any, current_version: str, message: str) -> None:
-		active_runtime = self._active_runtime()
-		local_ctx = getattr(active_runtime, "local", None)
-		response_map = getattr(local_ctx, "response", None)
-		if isinstance(response_map, dict):
-			response_map["conflict"] = {
-				"code": VersionConflictError.__name__,
-				"doctype": doc.doctype,
-				"name": doc.name,
-				"current_version": current_version,
-			}
-		active_runtime.throw(message, VersionConflictError)
-
-	def verify_document(self, meta: Any, doc: Any, sent_version: str, message: str) -> str:
-		current_version = self.effective_version(meta, doc)
-		if sent_version != current_version:
-			self.raise_conflict(doc, current_version, message)
-		return current_version
-
-	def verify_row(
-		self,
-		doc: Any,
-		existing_row: Any,
-		sent_row_version: str | None,
-		current_document_version: str,
-		message: str,
-	) -> None:
-		if sent_row_version is None:
-			return
-		row_modified = getattr(existing_row, "modified", None)
-		expected_row_version = str(doc.modified) if row_modified is None else str(row_modified)
-		if sent_row_version != expected_row_version:
-			conflict_version = max(current_document_version, expected_row_version)
-			self.raise_conflict(doc, conflict_version, message)
-
-
-class ChildTablePlanner:
-	"""Separate child table submissions into explicit row additions, updates and deletions."""
-
-	def __init__(self, *, version_guard: ChildRowVersionGuard | None = None) -> None:
-		self._version_guard = ChildRowVersionGuard() if version_guard is None else version_guard
-
-	def plan_for_create(
-		self,
-		meta: Any,
-		table_rows: Mapping[str, Sequence[SubmittedChildRow]],
-	) -> tuple[ChildTablePlan, ...]:
-		plans: list[ChildTablePlan] = []
-		for fieldname, submitted_rows in table_rows.items():
-			table_field = meta.get_field(fieldname)
-			child_doctype = getattr(table_field, "options", None) or table_field.get("options")
-			additions: list[ChildRowAddition] = []
-			for position, submitted_row in enumerate(submitted_rows, start=1):
-				if submitted_row.row_name is not None or submitted_row.row_version is not None:
-					invalid()
-				additions.append(
-					ChildRowAddition(position=position, fields=dict(submitted_row.fields))
-				)
-			ordered = tuple(additions)
-			plans.append(
-				ChildTablePlan(
-					fieldname=fieldname,
-					child_doctype=str(child_doctype),
-					additions=ordered,
-					updates=(),
-					deletions=(),
-					ordered_operations=ordered,
-				)
-			)
-		return tuple(plans)
+	def runtime() -> Any:
+		return frappe
 
 	@staticmethod
-	def _owned_rows_by_name(doc: Any, fieldname: str) -> dict[str, Any]:
-		doc_getter = getattr(doc, "get", None)
-		current_rows = list(
-			(doc_getter(fieldname) if callable(doc_getter) else getattr(doc, fieldname, None)) or ()
-		)
-		owned: dict[str, Any] = {}
-		for existing_row in current_rows:
-			existing_name = getattr(existing_row, "name", None)
-			if not isinstance(existing_name, str) or not existing_name:
-				invalid()
-			row_parent = getattr(existing_row, "parent", doc.name)
-			row_parenttype = getattr(existing_row, "parenttype", doc.doctype)
-			row_parentfield = getattr(existing_row, "parentfield", fieldname)
-			if (row_parent, row_parenttype, row_parentfield) != (doc.name, doc.doctype, fieldname):
-				invalid()
-			owned[existing_name] = existing_row
-		return owned
-
-	def plan_for_update(
-		self,
-		meta: Any,
-		doc: Any,
-		sent_version: str,
-		table_rows: Mapping[str, Sequence[SubmittedChildRow]],
-		conflict_message: str,
-	) -> tuple[ChildTablePlan, ...]:
-		current_version = self._version_guard.verify_document(meta, doc, sent_version, conflict_message)
-		plans: list[ChildTablePlan] = []
-		for fieldname, submitted_rows in table_rows.items():
-			table_field = meta.get_field(fieldname)
-			child_doctype = getattr(table_field, "options", None) or table_field.get("options")
-			owned_by_name = self._owned_rows_by_name(doc, fieldname)
-			additions: list[ChildRowAddition] = []
-			updates: list[ChildRowUpdate] = []
-			ordered_operations: list[ChildRowAddition | ChildRowUpdate] = []
-			retained_names: set[str] = set()
-
-			for position, submitted_row in enumerate(submitted_rows, start=1):
-				if submitted_row.row_name is None:
-					addition = ChildRowAddition(position=position, fields=dict(submitted_row.fields))
-					additions.append(addition)
-					ordered_operations.append(addition)
-					continue
-				if submitted_row.row_name in retained_names:
-					invalid()
-				existing_row = owned_by_name.get(submitted_row.row_name)
-				if existing_row is None:
-					invalid()
-				self._version_guard.verify_row(
-					doc,
-					existing_row,
-					submitted_row.row_version,
-					current_version,
-					conflict_message,
-				)
-				retained_names.add(submitted_row.row_name)
-				update_op = ChildRowUpdate(
-					row_name=submitted_row.row_name,
-					position=position,
-					fields=dict(submitted_row.fields),
-					target_row=existing_row,
-				)
-				updates.append(update_op)
-				ordered_operations.append(update_op)
-
-			deletions = tuple(
-				ChildRowDeletion(row_name=existing_name, target_row=existing_row)
-				for existing_name, existing_row in owned_by_name.items()
-				if existing_name not in retained_names
-			)
-			plans.append(
-				ChildTablePlan(
-					fieldname=fieldname,
-					child_doctype=str(child_doctype),
-					additions=tuple(additions),
-					updates=tuple(updates),
-					deletions=deletions,
-					ordered_operations=tuple(ordered_operations),
-				)
-			)
-		return tuple(plans)
-
-
-class _FallbackChildRow:
-	"""Minimal child row carrier used only when a test double omits `Document.append`."""
-
-	def __init__(
-		self,
-		doctype: str,
-		*,
-		parent: str | None,
-		parenttype: str | None,
-		parentfield: str,
-		fields: Mapping[str, Any],
-	) -> None:
-		self.doctype = doctype
-		self.name = None
-		self.parent = parent
-		self.parenttype = parenttype
-		self.parentfield = parentfield
-		self.idx = 0
-		self.__islocal = 1
-		for field_key, cell_entry in fields.items():
-			setattr(self, field_key, cell_entry)
-
-	def get(self, key: str, default=None):
-		if key == "__islocal":
-			return self.__islocal
-		return getattr(self, key, default)
-
-	def set(self, key: str, cell_entry: Any) -> None:
-		setattr(self, key, cell_entry)
-
-
-class ChildTableApplier:
-	"""Apply separated child row deletions, updates and additions in sequence."""
-
-	def __init__(self, *, length_guard: "RecordGraphemeLengthGuard | None" = None) -> None:
-		self._length_guard = length_guard
+	def reject() -> None:
+		invalid()
 
 	@staticmethod
-	def delete_rows(current_rows: Sequence[Any], deletions: Sequence[ChildRowDeletion]) -> list[Any]:
-		deleted_names = {deletion.row_name for deletion in deletions}
-		return [row for row in current_rows if getattr(row, "name", None) not in deleted_names]
-
-	def update_row(self, update_op: ChildRowUpdate) -> Any:
-		target_row = update_op.target_row
-		setter = getattr(target_row, "set", None)
-		for field_key, cell_entry in update_op.fields.items():
-			if callable(setter):
-				setter(field_key, cell_entry)
-			else:
-				setattr(target_row, field_key, cell_entry)
-		target_row.idx = update_op.position
-		if self._length_guard is not None:
-			self._length_guard.install(target_row)
-		return target_row
-
-	def add_row(
-		self,
-		doc: Any,
-		fieldname: str,
-		child_doctype: str,
-		addition: ChildRowAddition,
-	) -> Any:
-		row_payload = dict(addition.fields)
-		appender = getattr(doc, "append", None)
-		if callable(appender):
-			created_row = appender(fieldname, row_payload)
-		else:
-			created_row = _FallbackChildRow(
-				child_doctype,
-				parent=getattr(doc, "name", None),
-				parenttype=getattr(doc, "doctype", None),
-				parentfield=fieldname,
-				fields=row_payload,
-			)
-		created_row.idx = addition.position
-		if self._length_guard is not None:
-			self._length_guard.install(created_row)
-		return created_row
+	def conflict_error() -> type[BaseException]:
+		return VersionConflictError
 
 	@staticmethod
-	def _assign_table(doc: Any, fieldname: str, ordered_rows: list[Any]) -> None:
-		for position, child_row in enumerate(ordered_rows, start=1):
-			child_row.idx = position
-		setter = getattr(doc, "set", None)
-		if callable(setter):
-			setter(fieldname, ordered_rows)
-		else:
-			setattr(doc, fieldname, list(ordered_rows))
-		doc_getter = getattr(doc, "get", None)
-		stored_rows = (
-			doc_getter(fieldname) if callable(doc_getter) else getattr(doc, fieldname, ordered_rows)
-		)
-		for position, child_row in enumerate(stored_rows or (), start=1):
-			child_row.idx = position
+	def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
+		check_writable(doctype, user, values)
 
-	def apply(self, doc: Any, plans: Sequence[ChildTablePlan]) -> None:
-		doc_getter = getattr(doc, "get", None)
-		for plan in plans:
-			current_rows = list(
-				(doc_getter(plan.fieldname) if callable(doc_getter) else getattr(doc, plan.fieldname, None))
-				or ()
-			)
-			surviving_rows = self.delete_rows(current_rows, plan.deletions)
-			if plan.deletions:
-				self._assign_table(doc, plan.fieldname, surviving_rows)
-			ordered_rows: list[Any] = []
-			for operation in plan.ordered_operations:
-				if isinstance(operation, ChildRowUpdate):
-					ordered_rows.append(self.update_row(operation))
-				else:
-					ordered_rows.append(
-						self.add_row(doc, plan.fieldname, plan.child_doctype, operation)
-					)
-			self._assign_table(doc, plan.fieldname, ordered_rows)
+	@staticmethod
+	def version_guard() -> "ChildRowVersionGuard":
+		return ChildRowVersionGuard()
+
+
+class ChildRowVersionGuard(record_child_rows.ChildRowVersionGuard):
+	"""Version guard bound to this module's Frappe runtime and conflict error."""
+
+	_port = _FrappeRecordPort
+
+
+class ChildTablePlanner(record_child_rows.ChildTablePlanner):
+	"""Child table planner bound to this module's 400 refusal and version guard."""
+
+	_port = _FrappeRecordPort
+
+
+class RecordProvinceDistrictLinker(record_field_rules.RecordProvinceDistrictLinker):
+	"""Province and district linker bound to this module's refusal and field write check."""
+
+	_port = _FrappeRecordPort
+
+
+class RecordPhoneStandardizer(record_field_rules.RecordPhoneStandardizer):
+	"""Phone standardizer bound to this module's 400 refusal."""
+
+	_port = _FrappeRecordPort
+
+
+class RecordGraphemeLengthGuard(record_field_rules.RecordGraphemeLengthGuard):
+	"""Grapheme length guard bound to this module's Frappe runtime."""
+
+	_port = _FrappeRecordPort
 
 
 def unique_field(
@@ -934,256 +649,6 @@ def unique_field(
 	):
 		return fieldname
 	return None
-
-
-def _clean_optional_place(raw_place: object) -> str:
-	if raw_place is None:
-		return ""
-	if not isinstance(raw_place, str):
-		invalid()
-	return unicodedata.normalize("NFC", raw_place.strip())
-
-
-class RecordProvinceDistrictLinker:
-	"""Keep linked province and district fields consistent on versioned record saves (CC-161)."""
-
-	def __init__(self, district_selector=None) -> None:
-		if district_selector is not None and (
-			not callable(getattr(district_selector, "change_province", None))
-			or not callable(getattr(district_selector, "select_district", None))
-			or not callable(getattr(district_selector, "is_catalogue_active", None))
-		):
-			raise TypeError(
-				"RecordProvinceDistrictLinker needs a district_selector with change_province(), "
-				"select_district() and is_catalogue_active() methods."
-			)
-		self._district_selector = district_selector
-
-	def _selector(self):
-		if self._district_selector is None:
-			from platform_core.shell.session_locale import ProvinceDistrictSelector
-
-			self._district_selector = ProvinceDistrictSelector()
-		return self._district_selector
-
-	@staticmethod
-	def linked_pair(meta, field_values: Mapping[str, Any]) -> tuple[str, str] | None:
-		for province_field, district_field in PROVINCE_DISTRICT_PAIRS:
-			province_meta = meta.get_field(province_field)
-			district_meta = meta.get_field(district_field)
-			if (
-				province_meta
-				and district_meta
-				and getattr(province_meta, "fieldtype", None) in PLAIN_ADDRESS_FIELDTYPES
-				and getattr(district_meta, "fieldtype", None) in PLAIN_ADDRESS_FIELDTYPES
-			):
-				touched = {province_field, district_field, *COUNTRY_FIELDS}
-				if touched.intersection(field_values):
-					return province_field, district_field
-				return None
-		return None
-
-	def prepare(self, meta, doc, user: str, field_values: dict[str, Any]) -> dict[str, Any]:
-		pair = self.linked_pair(meta, field_values)
-		if pair is None:
-			return field_values
-		from platform_core.shell.session_locale import ProvinceDistrictState, fold_search_text
-
-		province_field, district_field = pair
-		for country_fieldname in COUNTRY_FIELDS:
-			if not meta.get_field(country_fieldname):
-				continue
-			raw_country = (
-				field_values[country_fieldname]
-				if country_fieldname in field_values
-				else getattr(doc, country_fieldname, None)
-			)
-			cleaned_country = raw_country.strip() if isinstance(raw_country, str) else ""
-			if cleaned_country and cleaned_country not in TURKISH_COUNTRY_VALUES:
-				return field_values
-			if province_field == "state" and cleaned_country not in TURKISH_COUNTRY_VALUES:
-				return field_values
-
-		province_in_request = province_field in field_values
-		district_in_request = district_field in field_values
-		previous_province = _clean_optional_place(getattr(doc, province_field, None))
-		previous_district = _clean_optional_place(getattr(doc, district_field, None))
-		next_province = (
-			_clean_optional_place(field_values[province_field]) if province_in_request else previous_province
-		)
-		province_changed = province_in_request and (
-			fold_search_text(previous_province, "tr-TR") != fold_search_text(next_province, "tr-TR")
-		)
-		prepared = dict(field_values)
-
-		if not next_province:
-			if district_in_request:
-				if _clean_optional_place(field_values[district_field]):
-					invalid()
-				prepared[district_field] = "" if field_values[district_field] is not None else None
-			elif province_changed and previous_district:
-				check_writable(meta.name, user, {district_field: ""})
-				prepared[district_field] = ""
-			if province_in_request:
-				prepared[province_field] = "" if field_values[province_field] is not None else None
-			return prepared
-
-		selector = self._selector()
-		if selector.is_catalogue_active():
-			previous_state = ProvinceDistrictState(
-				province=previous_province or None,
-				districts=(),
-				district=previous_district or None,
-			)
-			loaded_state = selector.change_province(next_province, previous=previous_state, user=user)
-			if not loaded_state.districts:
-				invalid()
-			if province_in_request:
-				prepared[province_field] = loaded_state.province
-			if district_in_request:
-				requested_district = _clean_optional_place(field_values[district_field])
-				if not requested_district:
-					prepared[district_field] = "" if field_values[district_field] is not None else None
-				else:
-					try:
-						selected_state = selector.select_district(
-							loaded_state, requested_district, user=user
-						)
-					except ValueError:
-						invalid()
-					prepared[district_field] = selected_state.district
-			elif province_changed and previous_district:
-				check_writable(meta.name, user, {district_field: ""})
-				prepared[district_field] = ""
-			return prepared
-
-		if province_in_request:
-			prepared[province_field] = next_province
-		if province_changed and not district_in_request and previous_district:
-			check_writable(meta.name, user, {district_field: ""})
-			prepared[district_field] = ""
-		return prepared
-
-
-def is_phone_field(field) -> bool:
-	"""True when the DocType field schema marks a phone number."""
-	fieldtype = getattr(field, "fieldtype", None)
-	options = getattr(field, "options", None)
-	return fieldtype == "Phone" or (fieldtype == "Data" and options == "Phone")
-
-
-class RecordPhoneStandardizer:
-	"""Standardize phone fields of a record save into canonical E.164 values (CC-162)."""
-
-	def __init__(self, phone_standardizer=None) -> None:
-		if phone_standardizer is not None and not callable(getattr(phone_standardizer, "for_storage", None)):
-			raise TypeError("RecordPhoneStandardizer needs a phone_standardizer with a for_storage() method.")
-		self._phone_standardizer = phone_standardizer
-
-	def _standardizer(self):
-		if self._phone_standardizer is None:
-			from platform_core.shell.session_locale import PhoneStandardizer
-
-			self._phone_standardizer = PhoneStandardizer()
-		return self._phone_standardizer
-
-	def prepare(self, meta, user: str, field_values: dict[str, Any]) -> dict[str, Any]:
-		prepared = dict(field_values)
-		for fieldname, raw_entry in field_values.items():
-			field = meta.get_field(fieldname)
-			if not field or not is_phone_field(field):
-				continue
-			if raw_entry is None:
-				continue
-			if isinstance(raw_entry, str) and not raw_entry.strip():
-				prepared[fieldname] = ""
-				continue
-			try:
-				prepared[fieldname] = self._standardizer().for_storage(raw_entry, user=user)
-			except ValueError:
-				invalid()
-		return prepared
-
-
-class RecordGraphemeLengthGuard:
-	"""Evaluate Document._validate_length on perceived grapheme counts for varchar fields (CC-P257)."""
-
-	def __init__(self, segmenter: GraphemeSegmenter | None = None) -> None:
-		if segmenter is not None and not callable(getattr(segmenter, "length", None)):
-			raise TypeError("RecordGraphemeLengthGuard requires a segmenter with length().")
-		self._segmenter = GraphemeSegmenter() if segmenter is None else segmenter
-
-	def needs_guard(
-		self,
-		submitted_values: Mapping[str, Any],
-		table_rows: Mapping[str, Sequence[SubmittedChildRow]] | None = None,
-	) -> bool:
-		for candidate in submitted_values.values():
-			if isinstance(candidate, str) and not candidate.isascii():
-				if len(candidate) != self._segmenter.length(candidate):
-					return True
-		for rows in (table_rows or {}).values():
-			for submitted_row in rows:
-				for candidate in submitted_row.fields.values():
-					if isinstance(candidate, str) and not candidate.isascii():
-						if len(candidate) != self._segmenter.length(candidate):
-							return True
-		return False
-
-	def install(self, doc) -> None:
-		original_validate = getattr(doc, "_validate_length", None)
-		get_valid_dict = getattr(doc, "get_valid_dict", None)
-		throw_exceeded = getattr(doc, "throw_length_exceeded_error", None)
-		doc_meta = getattr(doc, "meta", None)
-		if not (callable(original_validate) and callable(get_valid_dict) and callable(throw_exceeded) and doc_meta):
-			return
-
-		segmenter = self._segmenter
-
-		def _validate_grapheme_length() -> None:
-			flags = getattr(frappe, "flags", None)
-			if getattr(flags, "in_install", False) or getattr(doc_meta, "issingle", 0):
-				return
-			type_map = getattr(getattr(frappe, "db", None), "type_map", None)
-			if not isinstance(type_map, Mapping):
-				original_validate()
-				return
-			temporarily_cleared: dict[str, object] = {}
-			for fieldname, raw_entry in get_valid_dict(ignore_virtual=True).items():
-				field_def = doc_meta.get_field(fieldname)
-				if not field_def or getattr(field_def, "fieldtype", None) == "Check":
-					continue
-				column_spec = type_map.get(field_def.fieldtype)
-				column_kind = column_spec[0] if column_spec else None
-				if column_kind != "varchar":
-					continue
-				default_limit = int(column_spec[1] or 0) if len(column_spec) > 1 else 0
-				declared_raw = field_def.get("length")
-				declared_limit = (
-					int(declared_raw)
-					if isinstance(declared_raw, int | str) and str(declared_raw).isdigit()
-					else 0
-				)
-				max_graphemes = declared_limit or default_limit
-				if max_graphemes <= 0:
-					continue
-				text_entry = "" if raw_entry is None else str(raw_entry)
-				if segmenter.length(text_entry) > max_graphemes:
-					throw_exceeded(field_def, max_graphemes, raw_entry)
-				elif len(text_entry) > max_graphemes:
-					temporarily_cleared[fieldname] = getattr(doc, fieldname, raw_entry)
-			if not temporarily_cleared:
-				original_validate()
-				return
-			try:
-				for fieldname in temporarily_cleared:
-					setattr(doc, fieldname, "")
-				original_validate()
-			finally:
-				for fieldname, preserved in temporarily_cleared.items():
-					setattr(doc, fieldname, preserved)
-
-		doc._validate_length = _validate_grapheme_length
 
 
 class RecordSaveService:
