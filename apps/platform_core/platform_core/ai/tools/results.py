@@ -42,6 +42,10 @@ PREVIEW = {
 								"name": _STRING,
 								"label": _STRING,
 								"link": _STRING,
+								"reason": {
+									"type": "string",
+									"description": "Short plain reason the model gave for this source (CC-P486).",
+								},
 							},
 						},
 					},
