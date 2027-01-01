@@ -17,6 +17,8 @@ DOCTYPE = "Sales Invoice"
 STATUS_FIELD = "custom_trl_einvoice_status"
 REASON_FIELD = "custom_trl_einvoice_rejection_reason"
 EVENT_KEY_FIELD = "custom_trl_einvoice_last_event_key"
+# Nilvera's document UUID (ETTN). The sending step fills it; the status read needs it.
+UUID_FIELD = "custom_trl_einvoice_uuid"
 STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD)
 STATUSES = ("Pending", "Accepted", "Rejected")
 NILVERA_STATUSES = {
@@ -34,6 +36,10 @@ class StatusStore(Protocol):
     def read(self, invoice: str) -> Mapping | None: ...
 
     def write(self, invoice: str, values: dict) -> None: ...
+
+
+class StatusClient(Protocol):
+    def fetch_status(self, invoice: str) -> Mapping: ...
 
 
 def _text(raw) -> str:
@@ -74,6 +80,13 @@ class EInvoiceStatusService:
             return False
         self._store.write(invoice, {STATUS_FIELD: status, REASON_FIELD: reason, EVENT_KEY_FIELD: key})
         return True
+
+    def refresh(self, invoice: str, client: StatusClient) -> dict:
+        """Read the current answer from Nilvera on the user's request and store it."""
+        response = client.fetch_status(invoice)
+        changed = self.record(invoice, response)
+        status, reason = parse_status_response(response)
+        return {"invoice": invoice, "status": status, "rejection_reason": reason, "changed": changed}
 
 
 class FrappeSalesInvoiceStatusStore:
@@ -123,6 +136,14 @@ def status_field_definitions() -> list[dict]:
             "insert_after": REASON_FIELD,
             "hidden": 1,
             "description": "Key of the last stored status answer. A repeated answer is ignored.",
+            **common,
+        },
+        {
+            "fieldname": UUID_FIELD,
+            "label": "E-Invoice UUID",
+            "fieldtype": "Data",
+            "insert_after": EVENT_KEY_FIELD,
+            "description": "Nilvera document UUID (ETTN) used to read the e-invoice status.",
             **common,
         },
     ]
