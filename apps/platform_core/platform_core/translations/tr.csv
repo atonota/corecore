@@ -2568,3 +2568,6 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+Upload a PDF invoice.,PDF biçiminde bir fatura yükleyin.,platform_core.ai
+The invoice draft is incomplete.,Fatura taslağı eksik.,platform_core.ai
+No app opens invoice drafts on this site.,Bu sitede fatura taslağı açan bir uygulama yok.,platform_core.ai

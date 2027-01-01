@@ -15,6 +15,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import (
 	access,
 	agent_token,
+	invoice_draft,
 	oauth,
 	proposals,
 	registry,
@@ -139,3 +140,18 @@ def set_specialist_enabled(specialist: str, enabled: bool) -> dict:
 		target_name=specialist,
 		target_field="enabled" if enabled else "disabled",
 	)
+
+
+# Checked in `invoice_draft.propose_file`: `access.require_human` and read permission on the File.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=30, seconds=60, user_based=True)
+def propose_invoice_draft(file: str) -> dict:
+	"""Read an uploaded PDF invoice into a proposal that waits for human approval (CC-P375)."""
+	return invoice_draft.propose_file(file)
+
+
+# Checked in `invoice_draft.approve_values`: `access.require_human`; the hook app inserts as the session user.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def approve_invoice_draft(values: dict | str) -> dict:
+	"""Open an unsubmitted draft from the invoice values a human approved (CC-P375)."""
+	return invoice_draft.approve_values(frappe.parse_json(values))

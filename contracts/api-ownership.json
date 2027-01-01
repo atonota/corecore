@@ -431,6 +431,30 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.ai.propose_invoice_draft",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/ai.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.ai.approve_invoice_draft",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/ai.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.ai.get_proposal",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/ai.py",
