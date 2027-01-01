@@ -133,6 +133,7 @@ def shared_schema(payload: dict) -> dict:
 
 	Field order follows the DocType. Hidden fields, such as system fields, never appear.
 	`schema_version` names the stored field definition. The form sends it back with a save (CC-85).
+	`reqd` is the required flag, and `read_only` is true when the user may not write the field.
 	"""
 	schema = payload["schema"]
 	return {
@@ -143,6 +144,9 @@ def shared_schema(payload: dict) -> dict:
 				"fieldname": field["fieldname"],
 				"fieldtype": field["fieldtype"],
 				"label": field.get("label") or "",
+				# Validation and permission of the field for this user (CC-P755).
+				"reqd": bool(field.get("reqd")),
+				"read_only": bool(field.get("read_only")),
 			}
 			for field in schema["fields"]
 			if not field.get("hidden")
