@@ -306,7 +306,7 @@ Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasör�
 
 Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
 
-Kayıt sekiz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment` ve `tax`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+Kayıt dokuz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment`, `tax` ve `e_invoice`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
 
 Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
 
@@ -328,6 +328,12 @@ Sitenin kendi yapılandırması şirketin veri bölgesini `tenant_data_region` a
 Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yedeği olur. Bu yüzden seçim uygulamaların kurulum sırasına bağlı değildir. Kural dışı satır hata verir.
 
 Modül vergiyi `platform_core.sdk.tax.calculate_tax` ile hesaplar. Modül belgenin satırlarını gönderir. Sonuç her satırın vergisini ve toplamı taşır. Sonuç `contracts/tax_result.openapi.json` sözleşmesine uyar. Vergi kurallarını `TaxProvider` sağlayıcısı tutar. SDK vergi oranı tutmaz. Ülkenin kuralı yoksa satır “hesaplanamadı” olur. Sunucu bu satıra sıfır vergi yazmaz.
+
+Modül e-Faturayı `e_invoice` türüyle gönderir (CC-P420). Sağlayıcı `EInvoiceProvider` sınıfından türer. Yeni ülke yalnız eklentiyle gelir, çekirdek değişmez.
+
+- `send_invoice` faturayı gönderir ve takip numarasını (`tracking_id`) verir. Aynı `invoice_key` ikinci belge oluşturmaz. Yanıt ilk belgeyi `replayed` işaretiyle döndürür.
+- `invoice_status` durumu okur. `download_invoice` belgeyi indirir.
+- İptal ve iade her ülkede farklıdır. Modül önce `supports("cancel")` ya da `supports("return")` ile sorar. Desteklenmeyen işlem `UnsupportedActionError` verir ve sağlayıcıya gitmez.
 
 `platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
 
