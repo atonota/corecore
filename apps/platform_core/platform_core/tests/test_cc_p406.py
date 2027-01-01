@@ -22,7 +22,7 @@ from frappe import installer
 from platform_core import hooks
 from platform_core.sdk import SDK_VERSION
 from platform_core.sdk import compatibility
-from platform_core.sdk.compatibility import IncompatibleSdkError
+from platform_core.sdk.compatibility import LEGACY_SDK_RANGE, IncompatibleSdkError
 
 HOOK = "platform_core.sdk.compatibility.refuse_incompatible_sdk"
 CORE_VERSION = "16.56.0"
@@ -141,6 +141,59 @@ class TestCompatibleSdkRange(TestCase):
 				installer.install_app("legacy_notes")
 
 		self.assertEqual(bench.site_writes, ["module_defs:legacy_notes", "sync:legacy_notes"])
+
+
+# CC-P472: the exact edges of an SDK range and their nearest neighbours. Each row is
+# (case, SDK version of the site, range the module asks for, expected install result).
+SDK_EDGE_CASES = (
+	("lower edge is included", "1.4.0", ">=1.4.0,<2.0.0", True),
+	("upper edge is included", "1.4.0", ">=1.0.0,<=1.4.0", True),
+	("short form equals the full version", "1.4.0", ">=1.4,<2", True),
+	("lower neighbour above the site", "1.4.0", ">=1.4.1,<2.0.0", False),
+	("exclusive upper equals the site", "1.4.0", ">=1.0.0,<1.4.0", False),
+	("exclusive lower equals the site", "1.4.0", ">1.4.0", False),
+	("legacy range lowest version", "1.0.0", LEGACY_SDK_RANGE, True),
+	("legacy range last minor and patch", "1.99.99", LEGACY_SDK_RANGE, True),
+	("legacy range neighbour below", "0.9.9", LEGACY_SDK_RANGE, False),
+	("legacy range next major", "2.0.0", LEGACY_SDK_RANGE, False),
+	("prerelease of the next major", "2.0.0rc1", LEGACY_SDK_RANGE, False),
+	("prerelease of the lower edge", "1.0.0rc1", LEGACY_SDK_RANGE, False),
+	# The site runs Frappe 16.56.0, but a Frappe range written as an SDK range is still compared
+	# with the SDK version.
+	("Frappe range is not an SDK range", "1.4.0", ">=16.0.0,<17.0.0", False),
+)
+
+
+class TestSdkRangeEdges(TestCase):
+	"""CC-P472: the install accepts the edges of the SDK range and refuses their outside neighbours."""
+
+	def _install(self, sdk_version: str, sdk_range: str) -> _Bench:
+		bench = _Bench(self, "edge_notes", _pyproject("edge_notes", sdk_range))
+		with ExitStack() as stack:
+			bench.enter(stack)
+			stack.enter_context(patch.object(compatibility, "SDK_VERSION", sdk_version))
+			installer.install_app("edge_notes")
+		return bench
+
+	def test_cc_p472_a_install_refuses_the_outside_neighbours_of_the_sdk_range(self):
+		for case, sdk_version, sdk_range, _compatible in filter(lambda row: not row[3], SDK_EDGE_CASES):
+			with self.subTest(case, sdk_version=sdk_version, sdk_range=sdk_range):
+				with self.assertRaises(IncompatibleSdkError) as refused:
+					self._install(sdk_version, sdk_range)
+				self.assertIn(sdk_range, str(refused.exception))
+				self.assertIn(sdk_version, str(refused.exception))
+
+	def test_cc_p472_b_install_accepts_the_exact_edges_of_the_sdk_range(self):
+		for case, sdk_version, sdk_range, _compatible in filter(lambda row: row[3], SDK_EDGE_CASES):
+			with self.subTest(case, sdk_version=sdk_version, sdk_range=sdk_range):
+				with self.assertRaises(_SyncReachedError):
+					self._install(sdk_version, sdk_range)
+
+	def test_cc_p472_undeclared_range_follows_the_legacy_edges(self):
+		for sdk_version, compatible in (("1.0.0", True), ("1.99.99", True), ("2.0.0", False)):
+			with self.subTest(sdk_version=sdk_version):
+				service = compatibility.SdkCompatibility(sdk_version, lambda app: compatibility.NOT_DECLARED)
+				self.assertIs(service.check("old_app")["compatible"], compatible)
 
 
 class TestServiceObject(TestCase):
