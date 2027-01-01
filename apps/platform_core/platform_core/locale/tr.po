@@ -7214,6 +7214,10 @@ msgid "There is no data region for market {0}. The registration was stopped. The
 msgstr "{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz."
 
 msgctxt "platform_core.data_region"
+msgid "The data region for market {0} is not set up. The registration was stopped. Set {1} with the provider name and the region ID."
+msgstr "{0} pazarı için veri bölgesi kurulmamış. Kayıt durduruldu. {1} ayarına sağlayıcı adını ve bölge kimliğini yazın."
+
+msgctxt "platform_core.data_region"
 msgid "The data region list is not valid: {0}"
 msgstr "Veri bölgesi listesi geçerli değil: {0}"
 
