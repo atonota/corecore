@@ -40,6 +40,7 @@ except ModuleNotFoundError:  # Stand-in unit tests may import choose_locale with
 	frappe = None  # type: ignore[assignment]
 
 from platform_core import notification_deliveries
+from platform_core.notification_sms import SMS_CHANNEL, report_channel_failure, site_sms_channel, sms_enabled
 from platform_core.locale_chain import resolve_locale_chain
 from platform_core.quiet_hours import (
 	COMMERCIAL,
@@ -96,7 +97,7 @@ GENDER_NEUTRAL_KEY = "gender_neutral_language"
 IN_APP_CHANNEL = "in_app"
 EMAIL_CHANNEL = "email"
 WEB_PUSH_CHANNEL = "web_push"
-CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL, WEB_PUSH_CHANNEL)
+CHANNELS = (IN_APP_CHANNEL, EMAIL_CHANNEL, WEB_PUSH_CHANNEL, SMS_CHANNEL)
 MAX_SUBJECT_LENGTH = 140
 MAX_PREVIEW_LENGTH = 200
 
@@ -298,10 +299,11 @@ def _accepts_preview_keyword(deliver_callable) -> bool:
 class ChannelPreferences:
 	"""Read the channels a recipient enabled in Notification Settings or Web Push."""
 
-	def __init__(self, db, email_blocked=None, web_push_enabled=None):
+	def __init__(self, db, email_blocked=None, web_push_enabled=None, sms_enabled=None):
 		self._db = db
 		self._email_blocked = email_blocked
 		self._web_push_enabled = web_push_enabled
+		self._sms_enabled = sms_enabled  # CC-P430
 
 	def allowed_channels(self, recipient: str, event_type: str | None = None) -> tuple[str, ...]:
 		if not isinstance(recipient, str) or not recipient.strip() or recipient == "Guest":
@@ -317,6 +319,8 @@ class ChannelPreferences:
 			permitted.append(EMAIL_CHANNEL)
 		if self._web_push_enabled is not None and self._web_push_enabled(user):
 			permitted.append(WEB_PUSH_CHANNEL)
+		if self._sms_enabled is not None and self._sms_enabled(user):
+			permitted.append(SMS_CHANNEL)
 		return tuple(permitted)
 
 	def allows(self, recipient: str, channel: str, event_type: str | None = None) -> bool:
@@ -585,6 +589,7 @@ class NotificationDispatcher:
 		in_app_channel,
 		email_channel,
 		web_push_channel=None,
+		sms_channel=None,
 		access_policy: NotificationAccessPolicy | None = None,
 		job_queue: FrappeJobQueue | None = None,
 		locale_resolver=None,
@@ -605,9 +610,7 @@ class NotificationDispatcher:
 		self._quiet_hours = quiet_hours
 		self._preferences = preferences
 		self._queue_selector = queue_selector
-		self._in_app_channel = in_app_channel
-		self._email_channel = email_channel
-		self._web_push_channel = web_push_channel
+		self._sinks = (in_app_channel, email_channel, web_push_channel, sms_channel)  # In CHANNELS order.
 		self._access_policy = access_policy
 		self._job_queue = job_queue
 		self._locale_resolver = locale_resolver or recipient_locale
@@ -715,15 +718,7 @@ class NotificationDispatcher:
 			)  # fmt: skip
 
 		for channel in target_channels:
-			if channel == IN_APP_CHANNEL:
-				sink = self._in_app_channel
-			elif channel == EMAIL_CHANNEL:
-				sink = self._email_channel
-			elif channel == WEB_PUSH_CHANNEL:
-				sink = self._web_push_channel
-			else:
-				sink = None
-			if sink is None:
+			if (sink := dict(zip(CHANNELS, self._sinks, strict=True)).get(channel)) is None:
 				continue
 			sink_kwargs: dict[str, object] = {
 				"recipient": recipient,
@@ -735,11 +730,14 @@ class NotificationDispatcher:
 			}
 			if _accepts_preview_keyword(sink.deliver):
 				sink_kwargs["preview"] = rendered_preview
+			if channel == SMS_CHANNEL:  # The SMS text comes from its registered template, not from the HTML.
+				sink_kwargs.update(event_key=clean_key, template=notification.get("sms"), args=formatted_args)
 			try:
 				accepted = sink.deliver(**sink_kwargs)
-			except Exception:
+			except Exception as failure:  # CC-P430: one failing channel does not stop the others.
 				record_result(channel, notification_deliveries.UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
-				raise
+				report_channel_failure(frappe, channel, failure)
+				continue
 			if accepted:
 				delivered.append(channel)
 				# An in-app row is in the recipient's inbox. Other channels wait for a provider receipt.
@@ -892,16 +890,18 @@ def _default_dispatcher() -> NotificationDispatcher:
 		push_service = default_web_push_service()
 		push_channel = WebPushChannel(push_service)
 		push_enabled_fn = push_service.is_enabled
+	sms_channel = site_sms_channel(frappe)  # CC-P430: None when the site names no SMS provider.
 	# CC-P433: a site with a document store keeps the result of each channel.
 	delivery_log = None
 	if hasattr(frappe, "get_doc") and hasattr(frappe, "get_meta"):
 		delivery_log = notification_deliveries.site_delivery_log(frappe)
 	return NotificationDispatcher(
-		preferences=ChannelPreferences(frappe.db, _email_blocked, push_enabled_fn),
+		preferences=ChannelPreferences(frappe.db, _email_blocked, push_enabled_fn, sms_enabled(frappe.db, sms_channel)),
 		queue_selector=EventQueueSelector(),
 		in_app_channel=FrappeInAppChannel(frappe.db),
 		email_channel=FrappeEmailChannel(frappe.db, frappe.sendmail),
 		web_push_channel=push_channel,
+		sms_channel=sms_channel,
 		access_policy=NotificationAccessPolicy(frappe.db, site_conf, has_perm),
 		job_queue=FrappeJobQueue(enqueue_fn) if enqueue_fn is not None else None,
 		quiet_hours=QuietHoursGuard(),
