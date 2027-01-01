@@ -152,7 +152,7 @@ class MemoryRuleTests(unittest.TestCase):
 		texts = (
 			"My password is Blue-Harbor-42.",
 			"Benim şifrem mavi liman.",
-			"API key: QmFzZTY0c2VjcmV0dmFsdWVmb3J0ZXN0aW5nMTIz",
+			"API key: " + "Qm9" * 12,
 			"Pay to TR33 0006 1005 1978 6457 8413 26.",
 			"The user has diabetes, a health condition.",
 			"Kullanıcının dini inancı önemli.",
