@@ -9,7 +9,6 @@
   fails validation, while legitimate meaning differences across bounded contexts stay apart.
 """
 
-import csv
 import types
 import unittest
 from contextlib import contextmanager
@@ -17,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from platform_core import translation_review
 from platform_core.sdk import Registry
 from platform_core.sdk.domain_glossary import (
 	ConflictingDomainTermError,
@@ -29,7 +29,7 @@ from platform_core.sdk.domain_glossary import (
 )
 
 REPO = Path(__file__).resolve().parents[4]
-CORE_TRANSLATIONS = REPO / "apps/platform_core/platform_core/translations"
+CORE_APP = REPO / "apps/platform_core/platform_core"
 TRIAL_APP = "ddd05_trial"
 TRIAL_MODULE = "ddd05_trial.glossary"
 TRIAL_ACTION = "domain_glossary"
@@ -178,10 +178,10 @@ class TestUbiquitousLanguageSdkCatalogue(unittest.TestCase):
 		# Tenant A's site override never leaks into Tenant B.
 		self.assertEqual(by_uk[("crm", "customer")]["label"], "Customer")
 
-		with (CORE_TRANSLATIONS / "en-GB.csv").open(encoding="utf-8", newline="") as handle:
-			en_gb_rows = {(row[0], row[2]): row[1] for row in csv.reader(handle) if len(row) == 3}
-		self.assertEqual(en_gb_rows[("Organization", "PLT Organization Membership")], "Organisation")
-		self.assertEqual(en_gb_rows[("PLT Organization Membership", "")], "Organisation Membership")
+		# en-GB labels come from the SDK glossary; a published en-GB row still needs a human review.
+		self.assertEqual(by_uk[("identity", "organisation")]["label"], "Organisation")
+		unreviewed_en_gb = [line for line in translation_review.unreviewed_rows([CORE_APP]) if ": en-GB," in line]
+		self.assertEqual(unreviewed_en_gb, [])
 
 	def test_cc_p688_a_unpermitted_role_guest_and_incompatible_profile_are_refused(self):
 		unpermitted = trial_tenant("ddd05-tr.ornek.test", "tr", ["frappe", "platform_core", TRIAL_APP], roles=("Website User",))
