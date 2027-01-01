@@ -397,7 +397,10 @@
         "repository": {
           "evidence": [
             "dev/tests/test_boundaries.py::BoundaryTests::test_foreign_writes_are_rejected",
-            "dev/tests/test_boundaries.py::BoundaryTests::test_owned_writes_and_foreign_reads_are_allowed"
+            "dev/tests/test_boundaries.py::BoundaryTests::test_owned_writes_and_foreign_reads_are_allowed",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::SupplyOrderRepositoryContractChecks::test_cc_p695_a_service_loads_and_saves_versioned_aggregate",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::SupplyOrderRepositoryContractChecks::test_cc_p695_b_tenant_isolation_stale_version_missing_and_unpermitted_role",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::RepositoryBoundaryAndTrialProfileTest::test_cc_p695_b_domain_excludes_document_and_generic_crud"
           ]
         },
         "domain_event": {

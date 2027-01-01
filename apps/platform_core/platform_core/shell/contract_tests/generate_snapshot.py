@@ -18,6 +18,7 @@ PROJECTION_COMPONENTS = (
 	"Sensitivity",
 	"DocType",
 	"Meta",
+	"FormLayout",
 	"Error",
 	"Formatting",
 	"Language",

@@ -62,7 +62,7 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		self.assertEqual(schema["doctype"], DOCTYPE)
 		self.assertNotIn("private_note", [f["fieldname"] for f in schema["fields"]])
 		for field in schema["fields"]:
-			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
+			self.assertEqual(list(field), ["fieldname", "fieldtype", "label", "reqd", "read_only"])
 		self.assertEqual(headers["Cache-Control"], "private, no-store")
 		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid, doctype=PROTECTED_DOCTYPE)
 		self.assertEqual(status, 403)
@@ -392,6 +392,36 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		self.assertEqual(status, 200)
 		fields = {field["fieldname"]: field for field in json.loads(body)["message"]["schema"]["fields"]}
 		self.assertEqual(fields[fieldname]["label"], "Site note")
+
+	def test_cc_p750_user_layout_is_filtered_by_permission_and_kept(self):
+		"""CC-P750: a saved user layout never names an unreadable field and is never deleted."""
+		from frappe.model.utils.user_settings import get_user_settings, save
+
+		saved = {"schema_version": "old", "order": ["private_note", "title"], "hidden": ["title"]}
+		for user, sid, can_read_private in (
+			(READER, self.reader_sid, False),
+			(PRIVILEGED, self.privileged_sid, True),
+		):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				try:
+					save(DOCTYPE, json.dumps({"platform_form_layout": saved}))
+				finally:
+					frappe.set_user("Administrator")
+				status, _unused_headers, body = self.metadata(sid)
+				self.assertEqual(status, 200)
+				layout = json.loads(body)["message"]["layout"]
+				self.assertEqual(layout["source"], "user")
+				self.assertFalse(layout["current"])
+				self.assertEqual("private_note" in layout["order"], can_read_private)
+				self.assertEqual(layout["unavailable"], [] if can_read_private else ["private_note"])
+				self.assertEqual(layout["order"][0], "private_note" if can_read_private else "title")
+				frappe.set_user(user)
+				try:
+					stored = json.loads(get_user_settings(DOCTYPE))["platform_form_layout"]
+				finally:
+					frappe.set_user("Administrator")
+				self.assertEqual(stored, saved)
 
 	def delete_fixture(self, doc):
 		frappe.delete_doc(doc.doctype, doc.name)
