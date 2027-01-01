@@ -40,6 +40,7 @@ from platform_core.shell.core_compatibility import CoreCompatibility, core_compa
 from platform_core.shell.extension_slots import add_slot_parts
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
+from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
 
 
@@ -61,6 +62,11 @@ def market_gate() -> ModuleMarketGate:
 def manifest_service() -> AppManifestService:
 	"""Build the production manifest service with the real system clock and market gate."""
 	return AppManifestService(SystemClock(), market_gate())
+
+
+def title_service() -> ModuleTitleService:
+	"""Build the production title service. It reads the module translation files (CC-P417)."""
+	return ModuleTitleService()
 
 
 def write_idempotency_service() -> WriteIdempotencyService:
@@ -88,7 +94,7 @@ def get_manifest(version: str | int | None = None) -> dict:
 	require_session()
 	required_manifest_version(version)
 	# CC-P778: the server adds the slot parts the session user may see. The panel sends no access data.
-	manifest = add_slot_parts(manifest_service().read(app_tool_references()))
+	manifest = title_service().localize(add_slot_parts(manifest_service().read(app_tool_references())))
 	generated_at = manifest.pop("generated_at")
 	headers = getattr(frappe.local, "response_headers", None)
 	if headers is not None:
