@@ -485,15 +485,18 @@ class TestCCP250VatTemplates(unittest.TestCase):
         currency_step = Mock()
         address_step = Mock()
         tax_step = Mock()
+        status_step = Mock()
         app_installer = install_module.LocalizationInstaller(
             currency_installer=currency_step,
             address_field_installer=address_step,
             tax_installer=tax_step,
+            status_field_installer=status_step,
         )
         app_installer.after_install()
         currency_step.assert_called_once_with()
         address_step.assert_called_once_with(first_install=True)
         tax_step.install_for_existing_companies.assert_called_once_with()
+        status_step.assert_called_once_with()
 
     def test_erpnext_stays_optional_in_app_declarations(self):
         declarations = read_hooks()

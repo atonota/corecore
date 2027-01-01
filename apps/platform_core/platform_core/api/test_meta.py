@@ -62,7 +62,7 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		self.assertEqual(schema["doctype"], DOCTYPE)
 		self.assertNotIn("private_note", [f["fieldname"] for f in schema["fields"]])
 		for field in schema["fields"]:
-			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
+			self.assertEqual(list(field), ["fieldname", "fieldtype", "label", "reqd", "read_only"])
 		self.assertEqual(headers["Cache-Control"], "private, no-store")
 		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid, doctype=PROTECTED_DOCTYPE)
 		self.assertEqual(status, 403)

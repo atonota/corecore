@@ -139,3 +139,102 @@ class FakePayment(base.PaymentProvider):
 			returned = sum(Decimal(refunded) for refunded in payment["refunds"].values())
 			payment["status"] = "refunded" if returned >= Decimal(payment["amount"]) else "partially_refunded"
 		return {"payment_id": payment_id, "status": payment["status"]}
+
+
+class FakeTax(base.TaxProvider):
+	"""Sample tax provider (CC-P421). It holds no rate: the trial site's own config lists fictional
+	rules under `sample_tax_rules`. A site without that setting gets no rule table at all."""
+
+	def rules(self) -> dict | None:
+		import frappe
+
+		rules = frappe.conf.get("sample_tax_rules")
+		return rules if isinstance(rules, dict) and rules else None
+
+
+class FakeEInvoice(base.EInvoiceProvider):
+	"""Sample e-invoice provider (CC-P420). It offers neither cancel nor return.
+
+	A new provider object is built for every call, so the issued documents live on the class.
+	"""
+
+	documents: dict[str, dict] = {}
+
+	def find_invoice(self, invoice_key: str) -> dict | None:
+		for tracking_id, issued in self.documents.items():
+			if issued["provider"] == self.name and issued["invoice_key"] == invoice_key:
+				return {"tracking_id": tracking_id, "status": issued["status"]}
+		return None
+
+	def issue_invoice(self, *, invoice_key: str, document: dict) -> dict:
+		import json
+
+		tracking_id = f"sample-{self.name}-{len(self.documents) + 1}"
+		body = json.dumps(document, sort_keys=True)
+		self.documents[tracking_id] = {"provider": self.name, "invoice_key": invoice_key, "status": "sent", "body": body}
+		return {"tracking_id": tracking_id, "status": "sent"}
+
+	def invoice_status(self, tracking_id: str) -> dict:
+		return {"tracking_id": tracking_id, "status": self.documents[tracking_id]["status"]}
+
+	def download_invoice(self, tracking_id: str) -> dict:
+		from html import escape
+
+		content = f"<SampleInvoice>{escape(self.documents[tracking_id]['body'])}</SampleInvoice>"
+		return {"tracking_id": tracking_id, "content_type": "application/xml", "content": content.encode()}
+
+
+class FakeCancellingEInvoice(FakeEInvoice):
+	"""Sample e-invoice provider of a country whose provider can cancel a sent invoice."""
+
+	OPTIONAL_ACTIONS = frozenset({"cancel"})
+
+	def cancel(self, tracking_id: str, *, reason: str) -> dict:
+		self.documents[tracking_id]["status"] = "cancelled"
+		return self.invoice_status(tracking_id)
+
+
+class FakeCart:
+	"""Sample webshop cart provider (CC-P785). It prices every line at a fixed server price.
+
+	A new provider object is built for every call, so carts and orders live on the class.
+	"""
+
+	PRICE = "10.00"
+	customers: dict[str, str] = {}
+	carts: dict[str, dict] = {}
+	orders: dict[str, dict] = {}
+	calls: list[tuple] = []
+
+	@classmethod
+	def reset(cls) -> None:
+		for store in (cls.customers, cls.carts, cls.orders, cls.calls):
+			store.clear()
+
+	def customer_for_user(self, user: str) -> str | None:
+		return self.customers.get(user)
+
+	def get_cart(self, cart_id: str):
+		from platform_core.sdk.cart import Cart, CartLine
+
+		cart = self.carts.get(cart_id)
+		if cart is None:
+			return None
+		lines = tuple(CartLine(code, qty, self.PRICE) for code, qty in sorted(cart["lines"].items()))
+		return Cart(cart_id, cart["customer"], lines)
+
+	def update_line(self, cart_id: str, item_code: str, qty: str):
+		self.calls.append(("update_line", cart_id, item_code, qty))
+		self.carts[cart_id]["lines"][item_code] = qty
+		return self.get_cart(cart_id)
+
+	def place_order(self, cart_id: str, idempotency_key: str):
+		from platform_core.sdk.cart import OrderReceipt
+
+		order = self.orders.get(idempotency_key)
+		if order is None:
+			self.calls.append(("place_order", cart_id, idempotency_key))
+			order = {"name": f"sample-order-{len(self.orders) + 1}", "cart_id": cart_id}
+			self.orders[idempotency_key] = order
+			return OrderReceipt(order["name"], cart_id, idempotency_key)
+		return OrderReceipt(order["name"], order["cart_id"], idempotency_key, replayed=True)
