@@ -37,6 +37,11 @@ Denetim, tablonun dışında kalan ayarları değiştirmez veya reddetmez.
 Ayar boşsa ürün eskisi gibi çalışır.
 Ayar doluysa ürün başka bölgedeki hedefe yazmaz. Bölgesini bildirmeyen hedefe de yazmaz.
 `ai_data_regions` ayarı model bölgesini yalnız daraltabilir.
+
+Rusya pazarının kiracısı önce Rusya bölgesine yerleşir (CC-P345). Bölge Yandex Cloud'dadır.
+`russia_data_region` ayarı sağlayıcı adını ve bölge kimliğini verir.
+Örneğin `{"provider_name": "Yandex Cloud", "provider_region": "ru-central1"}` yazılır.
+Ayar eksikse Rus kiracının kaydı durur ve neden yazar.
 Bu liste veri bölgesini içermezse ürün hiçbir modeli çağırmaz.
 Ayar bölge kodu değilse ürün bütün yazmaları reddeder.
 
