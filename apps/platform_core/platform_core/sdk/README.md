@@ -85,6 +85,17 @@ Oturum açmış kullanıcı `platform_core.api.app_modules.call_action` ucunu PO
 
 Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler ve temel sınıfın yöntemleri de çağrılmaz. Örneğin `clear` yöntemi listede yoksa çağrı 403 hatası alır.
 
+## Modülü tek komutla sınama
+
+Modülünüzü PR açmadan önce şu komutla sınayın: `python -m platform_core.sdk.module_check <uygulama>`.
+Komut bildirimi, sürümü, izni, şirket ayrımını, kapatmayı ve çeviriyi denetler.
+Her hata ne yapmanız gerektiğini tek cümleyle söyler. Hata varsa komut 1 koduyla biter.
+Modül sınıfı test bağlamını `for_check(context)` sınıf yöntemiyle alır.
+Bağlam `has_permission(action)`, `company` ve iki şirketin kayıtlarını veren `records()` sunar.
+Argüman isteyen işlem için `check_arguments` sözlüğünü yazın.
+Komut çalışırken dış ağ kapalıdır. Gerçek sağlayıcılar çağrılmaz ve raporda `not_run` görünür.
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p414` çalıştırın.
+
 ## Alan önerisi
 
 `schema(doc)` sunucuda okunmuş belge için alanları sınıflandırır. Açıkça izin verilen alanlar site yapılandırmasında örneğin `"sdk_ai_fields": {"Example": ["title"]}` ile tanımlanır. Gizli, kişisel veya yasaklı alanlar şemaya girmez. Diğer alanların varsayılanı elle giriştir. Tanımda alan değerleri yoktur.
