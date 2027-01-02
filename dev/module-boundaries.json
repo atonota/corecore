@@ -208,6 +208,7 @@
       "platform_core.shell.approved_extensions.approved_extensions",
       "platform_core.shell.core_compatibility.CoreCompatibility",
       "platform_core.shell.core_compatibility.core_compatibility",
+      "platform_core.shell.extension_slots.add_slot_parts",
       "platform_core.shell.http.require_session",
       "platform_core.shell.manifest_version.required_manifest_version",
       "platform_core.shell.module_titles.ModuleTitleService"

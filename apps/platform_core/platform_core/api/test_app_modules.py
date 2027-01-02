@@ -71,6 +71,11 @@ class TestAppModules(TestCase):
 						},
 					],
 					"closed_apps": [],
+					"extension_slots": [
+						{"id": "action_menu", "version": 1},
+						{"id": "list_selection", "version": 1},
+						{"id": "record_detail", "version": 1},
+					],
 				},
 			)
 
