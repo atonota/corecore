@@ -356,6 +356,20 @@ class RepeatClaimTest(unittest.TestCase):
         self.now += 30.0
         self.assertEqual(store.claim_repeat("del-1", hold=1.0, max_attempts=2, min_interval=30.0), "limited")
 
+    def test_waiting_jobs_rotate_before_another_poll_of_the_same_three(self) -> None:
+        store = self.open()
+        for n in range(4):
+            job = Event(id=f"del-{n}", kind="request", type="ACCOUNT_DELETION", realm="platform",
+                        time=1, user_id=f"s-{n}")
+            store.add_dead_letter(job, "unknown", state="unknown")
+        self.now += 30
+        for letter in store.repeatable_jobs(limit=3, max_attempts=5, min_interval=30.0):
+            self.assertEqual(store.claim_repeat(letter.event.id, hold=1.0), "claimed")
+            store.add_dead_letter(letter.event, "pending", state="unknown", pending_owner_update=True)
+        self.now += 30
+        found = store.repeatable_jobs(limit=3, max_attempts=5, min_interval=30.0)
+        self.assertEqual(found[0].event.id, "del-3")
+
     def test_repeatable_jobs_reads_only_jobs_that_may_be_tried_now(self) -> None:
         store = self.open()
         for number in range(3000):

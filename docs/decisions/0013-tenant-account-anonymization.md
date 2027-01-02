@@ -30,12 +30,22 @@ Silme kaydı ortak adların özetini de tutar. Ortak ad, silinen kişinin başka
 
 `provision`, `set_enabled` ve `change_email` önce bu kaydı denetler. Silinmiş kimlik 410 alır. Giriş de aynı kaydı denetler ve 403 döner.
 
-### İki adım
+### Üç adım
 
 1. Birinci adım kimlik bağını ve silme kaydını kilitler. Hesabı kapatır. API anahtarını, API gizlisini ve parolayı siler. Kaydı “Disabled” durumunda yazar ve commit eder. Sonra oturumları 100'lük sayfalarla kapatır.
-2. İkinci adım aynı satırları yeniden kilitler. Kişisel veriyi anonim yapar. Kullanıcının adını `deleted-user-<16 onaltılık karakter>@deleted.invalid` yapar. Kimlik bağını siler, böylece ham `sub` gider. Kaydı “Anonymized” yapar.
+2. İkinci adım aynı satırları yeniden kilitler. Kişisel veriyi anonim yapar. Kullanıcının adını `deleted-user-<16 onaltılık karakter>@deleted.invalid` yapar. Kimlik bağını siler, böylece ham `sub` gider. Aynı işlemde kaydın durumunu “Renamed” yapar.
+3. Arka plandaki görev, kayıtların `owner` ve `modified_by` alanlarındaki eski adresi değiştirir.
+   Görev bitince eski adresi silme kaydından da kaldırır. Kaydın durumunu “Anonymized” yapar.
 
-İki adım da tekrar güvenlidir. İkinci adım yarıda keserse değişiklikleri geri alınır. Kayıt “Disabled” kalır ve yeni istek işi bitirir.
+İkinci adım yarıda kalırsa sistem değişiklikleri geri alır. Kayıt “Disabled” durumunda kalır.
+İkinci adım bittiyse yeni istek yalnız üçüncü adımı tekrarlar.
+Sistem adımı silme kaydından okur. Böylece aynı adresi alan yeni kişinin hesabına dokunmaz.
+Sistem kayıtlar güncellenene kadar eski adresi başka bir hesaba vermez.
+Görev sürüyorsa site yarım saniye sonra HTTP 409 ve `AnonymizationPending` döner.
+Görev başarısız olursa ilk istek kuyruktaki hata kaydını temizler ve HTTP 500 döner.
+Sonraki istek görevi yeniden başlatır.
+Frappe 16.56 ile 16.61 arasında bu güncelleme ad değişirken biter.
+Bu sürümlerde ayrı görev gerekmez.
 
 ### Kilit sırası
 

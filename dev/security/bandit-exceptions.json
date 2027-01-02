@@ -2930,15 +2930,6 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B608",
-    "file": "identity/identity_sync/identity_sync/store.py",
-    "code": "f\"\"\"",
-    "statementSha256": "86714ae5288231353a68946f343ec637261ce7cdd772a4ea8a1e431a4158a9eb",
-    "reason": "Only a fixed count of question-mark placeholders is interpolated. All data values are passed as query parameters.",
-    "owner": "identity-sync",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
     "rule": "B603",
     "file": "dev/tests/test_environment.py",
     "code": "result = subprocess.run([str(dev / \"bin/test\"), app], env=self.env, capture_output=True, text=True)",
