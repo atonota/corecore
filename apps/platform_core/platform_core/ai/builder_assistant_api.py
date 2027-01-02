@@ -20,6 +20,7 @@ AI_SETTINGS = "PLT AI Settings"
 ROUTE_SETTING = "builder_assistant_route"
 # Key of the page release rows in Frappe "Version" data (CC-P438).
 RELEASE_KEY = "platform_core_builder_release"
+LINKS_SAVEPOINT = "builder_language_links"
 
 
 class SitePages:
@@ -63,7 +64,7 @@ class SitePages:
 		rows = frappe.get_list(
 			PAGE_DOCTYPE,
 			filters={"route": ["like", f"%/{slug}"]},
-			fields=["name", "route", "language", "published"],
+			fields=["name", "route", "published"],
 		)
 		return [row for row in rows if assistant.slug_of(row["route"]) == slug]
 
@@ -72,11 +73,39 @@ class SitePages:
 
 	def set_live_blocks(self, name, blocks):
 		page = frappe.get_doc(PAGE_DOCTYPE, name)
-		page.blocks, page.published = blocks, 1
+		# The same fields as Builder's own publish, which would put the draft blocks live instead.
+		page.blocks, page.published, page.staging, page.published_at = blocks, 1, 0, now()
 		page.save()
 		return page.route
 
 	def set_language_links(self, name, links):
+		"""Renew the links of one page. A page that cannot be saved keeps its old links.
+
+		The user may have no write right on another language page, or someone may have just saved it.
+		That must not undo the approved publish, so the error is logged and the publish goes on.
+		"""
+		messages = list(getattr(frappe.local, "message_log", None) or [])
+		frappe.db.savepoint(LINKS_SAVEPOINT)
+		queued = len(frappe.db.after_commit)
+		try:
+			self._save_language_links(name, links)
+		except frappe.QueryDeadlockError:
+			# MariaDB already dropped the transaction, and the publish with it.
+			raise
+		except Exception as failure:
+			# A rollback to a savepoint keeps the queued notices of the failed save.
+			frappe.db.after_commit.truncate(queued)
+			frappe.db.rollback(save_point=LINKS_SAVEPOINT)
+			frappe.local.message_log = messages
+			frappe.log_error(
+				title=_("The language links of a page could not be renewed.", context=CONTEXT),
+				message=type(failure).__name__,
+				reference_doctype=PAGE_DOCTYPE,
+				reference_name=name,
+			)
+		frappe.db.release_savepoint(LINKS_SAVEPOINT)
+
+	def _save_language_links(self, name, links):
 		page = frappe.get_doc(PAGE_DOCTYPE, name)
 		if not page.meta.has_field("head_html"):
 			return
@@ -197,8 +226,7 @@ def publish_page(page):
 	if found is None:
 		frappe.throw(_("You cannot publish this page.", context=CONTEXT), frappe.PermissionError)
 	found.check_permission("write")
-	route = service().publish(found.name, approved_by_human=True, can_publish=True, actor=frappe.session.user)
-	return {"route": route}
+	return service().publish(found.name, approved_by_human=True, can_publish=True, actor=frappe.session.user)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -210,9 +238,8 @@ def restore_page(page, version):
 		frappe.throw(_("You cannot publish this page.", context=CONTEXT), frappe.PermissionError)
 	found.check_permission("write")
 	try:
-		route = service().restore(
+		return service().restore(
 			found.name, version, approved_by_human=True, can_publish=True, actor=frappe.session.user
 		)
 	except assistant.InvalidDraftError:
 		frappe.throw(_("This page has no such published version.", context=CONTEXT), frappe.ValidationError)
-	return {"route": route}

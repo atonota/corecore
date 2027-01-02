@@ -588,8 +588,11 @@ paths:
         Only a human session with write rights on the Builder Page may publish. Builder's own `publish`
         moves the draft blocks live, and visitors can open the page. Other language pages stay drafts.
         Publishing works while Bob is closed. Pages with the same slug are language versions of one page
-        (CC-P438). A release row records the person and the time, and every published version gets
-        `hreflang` links to the published versions only.
+        (CC-P438). A release row records the person, the time and the live blocks. Live blocks that no
+        release holds, such as a publish from the Builder screen, get their own row before they are
+        replaced. Every published version gets `hreflang` links to the published versions only. The
+        language comes from the route. If another language page cannot be saved, for example without
+        write rights, it keeps its old links, the error is logged and this publish goes on.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -604,7 +607,7 @@ paths:
       responses:
         "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
         "200":
-          description: The published route.
+          description: The published route and the release rows.
           content:
             application/json:
               schema:
@@ -613,9 +616,13 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [route]
+                    required: [route, version, previous_version]
                     properties:
                       route: {type: string}
+                      version: {type: string, description: Release row of this action. `restore_page` accepts it later.}
+                      previous_version:
+                        type: [string, "null"]
+                        description: Release row of the live blocks that were replaced. Null if the page had no live blocks. Send it to `restore_page` to undo this action.
         "403": {description: "Not a human session, no write right, or the page does not exist."}
 
   /platform_core.ai.builder_assistant_api.restore_page:
@@ -625,8 +632,11 @@ paths:
       summary: Brings an earlier published version of one language page back live (CC-P438).
       description: |
         Only a human session with write rights on the Builder Page may restore. `version` is a release row
-        of this page. The live blocks of that release come back, and a new release row records the person,
-        the time and the restored row. The `hreflang` links of the published language versions are renewed.
+        of this page. Only the live blocks of that release come back. The title, route, draft blocks,
+        scripts, styles and other settings of the page stay as they are now. The page is published,
+        leaves staging and gets a new publish time. Live blocks that no release holds get their own row
+        first. A new release row records the person, the time and the restored row. The `hreflang` links
+        are renewed as in `publish_page`.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -638,11 +648,11 @@ paths:
               required: [page, version]
               properties:
                 page: {type: string, description: Name of the Builder Page.}
-                version: {type: string, description: Name of an earlier release row (Frappe Version) of this page.}
+                version: {type: string, description: "Earlier release row (Frappe Version) of this page: `version` or `previous_version` of an earlier answer."}
       responses:
         "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
         "200":
-          description: The restored route.
+          description: The restored route and the release rows.
           content:
             application/json:
               schema:
@@ -651,9 +661,13 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [route]
+                    required: [route, version, previous_version]
                     properties:
                       route: {type: string}
+                      version: {type: string, description: Release row of this action. `restore_page` accepts it later.}
+                      previous_version:
+                        type: [string, "null"]
+                        description: Release row of the live blocks that were replaced. Null if the page had no live blocks. Send it to `restore_page` to undo this action.
         "403": {description: "Not a human session, no write right, or the page does not exist."}
         "417": {description: The version is not a release of this page. Nothing changes.}
 
