@@ -107,11 +107,11 @@ class FakeSite:
 			)
 		return FakeDoc(self, self.state[doctype][name])
 
-	def get_all(self, doctype, filters=None, pluck=None):
+	def get_all(self, doctype, *, filters, pluck, order_by, limit_start, limit_page_length):
 		rows = [
 			row for row in self.state[doctype].values() if all(row.get(k) == v for k, v in filters.items())
 		]
-		return [row[pluck] for row in rows]
+		return [row[pluck] for row in rows[limit_start : limit_start + limit_page_length]]
 
 	def get_meta(self, doctype):
 		return types.SimpleNamespace(allow_rename=self.allow_rename)
@@ -168,7 +168,7 @@ class TestParty11(unittest.TestCase):
 			address="ADDR-1",
 			links=[{"link_doctype": "Customer", "link_name": "CUST-2"}],
 			email_ids=[{"email_id": "ada.old@party11.test"}, {"email_id": "ada@party11.test"}],
-			phone_nos=[{"phone": "+90 555 000 11 02"}],
+			phone_nos=[{"phone": "TEST-PHONE-A"}],
 		)
 		self.site.add_contact(
 			"Ada Demir",
@@ -191,6 +191,13 @@ class TestParty11(unittest.TestCase):
 		with on_site(site or self.site):
 			return sdk.merge_parties("Ada Demir-2", "Ada Demir", token)
 
+	def test_preview_includes_roles_beyond_the_first_page(self):
+		roles = self.site.state["PLT Party Role"]
+		for number in range(101):
+			roles[f"test-{number}"] = {"contact": "Ada Demir-2", "role": f"test-{number}"}
+		kept = {value for kind, value in self.preview().kept if kind == "roles"}
+		self.assertEqual(kept, {"Customer", *(f"test-{n}" for n in range(101))})
+
 	def test_open_relations_are_kept(self):
 		before = copy.deepcopy(self.site.state)
 		preview = self.preview()
@@ -200,7 +207,7 @@ class TestParty11(unittest.TestCase):
 			{
 				("links", "Customer/CUST-2"),
 				("email_ids", "ada.old@party11.test"),
-				("phone_nos", "+90 555 000 11 02"),
+				("phone_nos", "TEST-PHONE-A"),
 				("fields", "address"),
 				("roles", "Customer"),
 			},
@@ -217,7 +224,7 @@ class TestParty11(unittest.TestCase):
 			[row["email_id"] for row in target["email_ids"]], ["ada@party11.test", "ada.old@party11.test"]
 		)
 		self.assertEqual(
-			(target["phone_nos"][0]["phone"], target["address"]), ("+90 555 000 11 02", "ADDR-1")
+			(target["phone_nos"][0]["phone"], target["address"]), ("TEST-PHONE-A", "ADDR-1")
 		)
 		self.assertEqual(
 			self.site.state["PLT Party Role"],

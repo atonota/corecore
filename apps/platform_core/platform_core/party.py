@@ -540,11 +540,27 @@ def _kept_relations(source_doc, target_doc, roles) -> list[tuple[str, str, objec
 	return kept + [("roles", role, role) for role in sorted(roles)]
 
 
+def _source_roles(source: str) -> list[str]:
+	"""Read every role in a stable order so a page boundary cannot truncate the preview."""
+	roles = []
+	page_size = 100
+	while True:
+		page = frappe.get_all(
+			ROLE_DOCTYPE,
+			filters={"contact": source},
+			pluck="role",
+			order_by="name asc",
+			limit_start=len(roles),
+			limit_page_length=page_size,
+		)
+		roles.extend(page)
+		if len(page) < page_size:
+			return roles
+
+
 def _merge_plan(source: str, target: str):
 	source_doc, target_doc = frappe.get_doc("Contact", source), frappe.get_doc("Contact", target)
-	kept = _kept_relations(
-		source_doc, target_doc, frappe.get_all(ROLE_DOCTYPE, filters={"contact": source}, pluck="role")
-	)
+	kept = _kept_relations(source_doc, target_doc, _source_roles(source))
 	state = [source, target, str(source_doc.get("modified")), str(target_doc.get("modified")), kept]
 	token = hashlib.sha256(json.dumps(state, sort_keys=True, default=str).encode()).hexdigest()
 	return (
