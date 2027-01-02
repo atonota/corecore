@@ -149,10 +149,10 @@ class CcP714BuilderDataCase(unittest.TestCase):
 				"api_secret": "hidden", "internal": "hidden", "margin": 99, "contact": "hidden",
 			}),
 		):
-			data = self._page_data(self.harness.alpha, query={"code": "ALP-1"})["erp_products"]
-			for item in (data["items"][0], data["item"]):
-				self.assertEqual(item["code"], "ALP-1")
-				self.assertFalse({"label", "info", "net", "detail"}.intersection(item))
+			products = self._page_data(self.harness.alpha, query={"code": "ALP-1"})["erp_products"]
+			for product in (products["items"][0], products["item"]):
+				self.assertEqual(product["code"], "ALP-1")
+				self.assertFalse({"label", "info", "net", "detail"}.intersection(product))
 
 	def test_disabled_provider_is_not_read(self) -> None:
 		with (

@@ -58,8 +58,8 @@ class StudioDraftsApiCase(unittest.TestCase):
 		site.db = SimpleNamespace(
 			set_default=lambda key, saved, parent: defaults.__setitem__((parent, key), saved),
 			get_default=lambda key, parent: defaults.get((parent, key)),
-			get_defaults=lambda parent: {name: value for (scope, name), value in defaults.items() if scope == parent},
-			escape=lambda value: "'" + value.replace("'", "''") + "'",
+			get_defaults=lambda parent: {name: grant for (scope, name), grant in defaults.items() if scope == parent},
+			escape=lambda literal: "'" + literal.replace("'", "''") + "'",
 		)
 		self.site = site
 		self.roles = {"boss@example.test": ["System Manager"]}
