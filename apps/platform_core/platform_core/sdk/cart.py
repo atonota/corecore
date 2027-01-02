@@ -19,6 +19,8 @@ names its provider class in its own `hooks.py`:
   pays for two carts.
 - Shipping (CC-P786): the provider lists the shipping rules for the region of the cart. A client
   picks one by name only; a rule outside that list and any client amount are refused.
+- Order (CC-P787): the receipt carries the order total. A provider refuses an order whose total
+  differs from the cart quotation with `OrderTotalMismatchError` and keeps no order.
 """
 
 from __future__ import annotations
@@ -77,6 +79,11 @@ class ShippingRuleUnavailableError(CartError):
 	reason = "shipping_rule_unavailable"
 
 
+class OrderTotalMismatchError(CartError):
+	http_status_code = 409
+	reason = "order_total_mismatch"
+
+
 class CartBackendUnavailableError(CartError):
 	http_status_code = 503
 	reason = "backend_not_installed"
@@ -115,6 +122,7 @@ class OrderReceipt:
 	cart_id: str
 	idempotency_key: str
 	replayed: bool = False
+	grand_total: str = ""
 
 
 class CartProvider(Protocol):

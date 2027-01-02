@@ -15,6 +15,51 @@ info:
 security:
   - frappeSession: []
 paths:
+  /api/method/erpnext_bridge.api.webshop.place_order:
+    post:
+      tags: [webshop]
+      operationId: placeWebshopOrder
+      summary: Turns the session customer's Webshop cart quotation into one Sales Order per idempotency key.
+      description: >-
+        CC-P787. Requires a signed-in customer session. Accepts only the customer's current Webshop
+        cart; another customer's cart, an older cart and an already ordered cart give 403. Calls
+        Webshop's own place_order, so ERPNext deducts stock and the coupon once. The order total
+        must equal the cart quotation total, otherwise the order is rolled back with 409. A repeated
+        call with the same key returns the same order with replayed true and calls Webshop again
+        never. Accepts a lowercase UUID 4 in idempotency_key or the Idempotency-Key header. No
+        price field is accepted.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cart_id]
+              properties:
+                cart_id:
+                  type: string
+                  description: Name of the session customer's Shopping Cart Quotation.
+                idempotency_key:
+                  type: string
+                  description: Lowercase UUID 4 idempotency key when the Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: >-
+            The order receipt in message with order, cart_id, idempotency_key, replayed and
+            grand_total as decimal text.
+        "403":
+          description: The cart does not belong to the session customer or is no longer the open cart.
+        "409":
+          description: The order total differs from the cart quotation; no order was kept.
+        "417":
+          description: The key is missing or not a lowercase UUID 4, or the request includes an unsupported field such as a price.
+        "422":
+          description: The idempotency key was used for another cart or request.
+        "503":
+          description: Webshop is not installed on this site.
   /api/method/erpnext_bridge.api.purchasing.create_request_for_quotation:
     post:
       tags: [purchasing]
