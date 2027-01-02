@@ -35,6 +35,37 @@ terms:
   - source: [Customer]
     approved:
       tr: [müşteri]
+      en-GB: [customer]
+  - source: [Tenant]
+    approved:
+      tr: [kiracı, site, şirket]
+      en-GB: [tenant]
+    rejected:
+      tr: [tenant]
+  - source: [Company, Companies]
+    approved:
+      tr: [şirket, kurum]
+      en-GB: [company, companies]
+  - source: [Organisation, Organization]
+    approved:
+      tr: [kuruluş, kurum]
+      en-GB: [organisation]
+    rejected:
+      en-GB: [organization]
+  - source: [Employee]
+    approved:
+      tr: [çalışan, personel]
+      en-GB: [employee]
+  - source: [Contact]
+    approved:
+      tr: [iletişim, kişi, irtibat, ulaş, destek]
+      en-GB: [contact]
+    rejected:
+      tr: [contact]
+  - source: [Party account, Current account]
+    approved:
+      tr: [cari hesap, cari hesab]
+      en-GB: [party account, current account]
   - source: [Currency, Currencies]
     approved:
       tr: [para birim, kur]
@@ -68,3 +99,20 @@ do_not_translate:
     kind: standard
   - name: bench
     kind: command
+
+context_conflicts:
+  - contexts: [tenant, PLT Tenant Settings, PLT Tenant Branding]
+    source: [Tenant]
+    conflicting:
+      tr: [şirket]
+      en-GB: [company]
+  - contexts: [accounting, Company]
+    source: [Company]
+    conflicting:
+      tr: [kiracı]
+      en-GB: [tenant]
+  - contexts: [crm, Customer]
+    source: [Customer]
+    conflicting:
+      tr: [kiracı]
+      en-GB: [tenant]

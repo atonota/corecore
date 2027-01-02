@@ -50,7 +50,7 @@ from platform_core.quiet_hours import (
 	require_message_class,
 )
 from platform_core.sdk import idn
-from platform_core.text_direction import with_root_direction
+from platform_core.text_direction import isolate_values, with_root_direction
 
 from platform_core.sdk.message_format import format_message
 
@@ -614,9 +614,7 @@ class NotificationDispatcher:
 		self._access_policy = access_policy
 		self._job_queue = job_queue
 		self._locale_resolver = locale_resolver or recipient_locale
-		self._translate = translate or (
-			frappe._ if frappe is not None else (lambda message, **_kwargs: message)
-		)
+		self._translate = translate or (frappe._ if frappe else (lambda message, **_kwargs: message))
 		self._escape_html = escape_html or (
 			frappe.utils.escape_html if frappe is not None else html.escape
 		)
@@ -686,15 +684,16 @@ class NotificationDispatcher:
 		formatted_args = {
 			key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
 		}
+		text_args = isolate_values(formatted_args, locale, *notification.values())  # CC-P427 (not SMS)
 		subject_template = self._translate(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 		message_template = self._translate(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
 		neutral = self._gender_neutral() is True
-		raw_subject = format_message(subject_template, formatted_args, locale, gender_neutral=neutral)
-		raw_message = format_message(message_template, formatted_args, locale, gender_neutral=neutral)
+		raw_subject = format_message(subject_template, text_args, locale, gender_neutral=neutral)
+		raw_message = format_message(message_template, text_args, locale, gender_neutral=neutral)
 		preview_source = notification.get("preview")
 		if isinstance(preview_source, str) and preview_source:
 			preview_template = self._translate(preview_source, lang=locale, context=TRANSLATION_CONTEXT)
-			raw_preview = format_message(preview_template, formatted_args, locale, gender_neutral=neutral)
+			raw_preview = format_message(preview_template, text_args, locale, gender_neutral=neutral)
 		else:
 			raw_preview = raw_message
 		rendered_subject = self._text_formatter.format_subject(raw_subject)

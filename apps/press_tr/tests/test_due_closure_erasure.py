@@ -21,6 +21,7 @@ import test_cc_30 as closure_base
 import test_cc_p224 as archive_base
 import test_cc_p225 as erasure_base
 
+from press_tr.press_identity.test_closure_download import ClosureDownloadAccessTests
 from press_tr.press_identity.test_organization_closure import ReactivationAccessTests
 
 SETTINGS = Path(__file__).resolve().parents[1] / "press_tr/press_identity/custom/press_settings.json"
@@ -742,7 +743,7 @@ class ArchiveDeletionDateTest(unittest.TestCase):
 		self.framework.log_error.assert_called()
 
 
-class ClosureDownloadTest(unittest.TestCase):
+class ClosureDownloadTest(ClosureDownloadAccessTests, unittest.TestCase):
 	"""CC-P764: in the withdrawal period only the owner of the closed company gets its site backup."""
 
 	setUp = closure_base.OrganizationClosureTest.setUp

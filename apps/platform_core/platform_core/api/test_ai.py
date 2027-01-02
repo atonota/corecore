@@ -199,6 +199,28 @@ class TestAiEndpoints(AiTestCase):
 	def test_ask_conductor_guest_denied(self):
 		self.assertEqual(self.guest("POST", "ask_conductor", body={"message": "List my records."}), 403)
 
+	def test_manage_memory_guest_denied(self):
+		self.assertEqual(self.guest("POST", "manage_memory", body={"action": "list"}), 403)
+
+	def test_manage_memory_foreign_data_denied(self):
+		"""User B neither sees nor deletes the memory of user A (CC-P393-B)."""
+		client_a = self.login(USER_A)
+		self.human(client_a, "POST", "manage_memory", body={"action": "enable"})
+		saved = self.human(
+			client_a, "POST", "manage_memory", body={"action": "save", "text": "Prefer the north warehouse."}
+		)
+		fact_id = saved.json["message"]["facts"][0]["id"]
+		client_b = self.login(USER_B)
+
+		listed = self.human(client_b, "POST", "manage_memory", body={"action": "list"})
+		deleted = self.human(client_b, "POST", "manage_memory", body={"action": "delete", "fact_id": fact_id})
+
+		self.assertEqual(listed.status_code, 200)
+		self.assertNotIn("north warehouse", listed.get_data(as_text=True))
+		self.assertEqual(deleted.status_code, 417)
+		own = self.human(client_a, "POST", "manage_memory", body={"action": "list"})
+		self.assertIn("north warehouse", own.get_data(as_text=True))
+
 	def test_ask_conductor_foreign_data_denied(self):
 		"""The conductor answers as the session user. It never returns another user's record."""
 		name = self.make_record(USER_A, title="Private to A")

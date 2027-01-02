@@ -303,6 +303,7 @@ EXPECTED = {
     "platform_core.api.ai.issue_agent_token": PANEL,
     # CC-P364: the end user talks to the conductor, the single AI assistant.
     "platform_core.api.ai.ask_conductor": PANEL,
+    "platform_core.api.ai.manage_memory": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
     "platform_core.api.ai.get_proposal": PANEL,

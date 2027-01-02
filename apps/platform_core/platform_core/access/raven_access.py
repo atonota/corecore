@@ -65,6 +65,11 @@ def membership_closed(user: str | None) -> bool:
 	return not identity_api.is_site_member(user)
 
 
+def model_calls_on() -> bool:
+	"""True when any of Raven's own model settings is on. The conductor's channel stays closed then."""
+	return any(frappe.db.get_single_value(RAVEN_SETTINGS, field) for field in MODEL_SETTINGS)
+
+
 def record_closed(doctype: object, user: str | None) -> bool:
 	"""The record hooks close every Raven record to a user without an active membership."""
 	return is_raven_doctype(doctype) and membership_closed(user)

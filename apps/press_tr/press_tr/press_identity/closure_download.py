@@ -114,8 +114,8 @@ class ClosedSiteBackup:
 @frappe.whitelist(methods=["POST"])
 def get_backup_links(site: str) -> dict:
 	"""Expiring links to the database, private and public files of one site of a closed company."""
-	requested_backup = ClosedSiteBackup(site)
-	closure = requested_backup.check_permission()
+	closed_site = ClosedSiteBackup(site)
+	closure = closed_site.check_permission()
 	backup = backup_to_download(site)
 	if backup is None:
 		frappe.throw(

@@ -53,15 +53,17 @@ MAX_LINES = 500
 # Field rules per kind: (required fields, optional fields). Line items are a separate field.
 _PARTY_FIELDS = {"tax_id"}
 _DOCUMENT_FIELDS = {"company", "currency"}
+# ERPNext decides the discount of a coupon; the contract only forwards the code (CC-P702).
+_SALES_FIELDS = _DOCUMENT_FIELDS | {"coupon_code"}
 KIND_FIELDS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
 	CUSTOMER: (frozenset({"party_name"}), frozenset(_PARTY_FIELDS | {"party_type"})),
 	SUPPLIER: (frozenset({"party_name"}), frozenset(_PARTY_FIELDS)),
-	QUOTATION: (frozenset({"customer", "items"}), frozenset(_DOCUMENT_FIELDS | {"valid_until"})),
-	SALES_ORDER: (frozenset({"customer", "items", "delivery_date"}), frozenset(_DOCUMENT_FIELDS)),
+	QUOTATION: (frozenset({"customer", "items"}), frozenset(_SALES_FIELDS | {"valid_until"})),
+	SALES_ORDER: (frozenset({"customer", "items", "delivery_date"}), frozenset(_SALES_FIELDS)),
 	PURCHASE_ORDER: (frozenset({"supplier", "items", "schedule_date"}), frozenset(_DOCUMENT_FIELDS)),
 	SALES_INVOICE: (
 		frozenset({"customer", "items"}),
-		frozenset(_DOCUMENT_FIELDS | {"due_date", "posting_date", "remarks"}),
+		frozenset(_SALES_FIELDS | {"due_date", "posting_date", "remarks"}),
 	),
 	PURCHASE_INVOICE: (
 		frozenset({"supplier", "items"}),
