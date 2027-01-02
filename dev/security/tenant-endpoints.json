@@ -150,6 +150,15 @@
       "evidence": "CC-P280 record activity (contracts/platform_core-access.openapi.yaml). No frontend caller yet."
     },
     {
+      "route": "/api/method/platform_core.approval_transition.apply_approval",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P409 server approval step through Frappe apply_workflow (contracts/platform_core-approvals.openapi.yaml). No frontend caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"
