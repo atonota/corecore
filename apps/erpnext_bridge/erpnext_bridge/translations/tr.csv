@@ -59,3 +59,6 @@ Pick list contains a duplicate serial number.,Toplama listesinde yinelenen seri 
 Pick list serialized row quantity does not match selected serial numbers.,Toplama listesi seri takipli satır miktarı seçilen seri numaralarıyla eşleşmiyor.,
 "Read an ERPNext Pick List with real Warehouse, Batch and Serial No traces per row.","Her satır için gerçek depo, parti ve seri numarası izleriyle ERPNext toplama listesini okuyun.",
 Propose completing a draft ERPNext Pick List after verifying warehouse serial traces.,Depo seri izlerini doğruladıktan sonra taslak ERPNext toplama listesini tamamlamayı önerin.,
+"No {0}/{1} exchange rate for {2}. Add a Currency Exchange record first.","{2} için {0}/{1} kuru yok. Önce bir Currency Exchange kaydı ekleyin.",
+You do not have permission to read consolidated group financial statements.,Konsolide grup mali tablolarını okuma izniniz yok.,
+Read permitted group company totals from ERPNext Consolidated Financial Statement without mixing inaccessible companies.,Erişilmeyen şirketleri karıştırmadan ERPNext Consolidated Financial Statement raporundan izinli grup şirketi toplamlarını okuyun.,

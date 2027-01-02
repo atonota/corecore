@@ -37,6 +37,7 @@ from decimal import Decimal, InvalidOperation
 import frappe
 from frappe import _
 
+from platform_core.shell.metadata import user_writable_fieldnames
 from platform_core.shell.session_locale import fold_search_text, parse_locale_number
 from platform_core.shell.table_text import (
 	DetectedText,
@@ -320,14 +321,15 @@ class TablePreview:
 
 
 def doctype_fields(doctype: str, user: str) -> list[ImportField]:
-	"""Fields of the document type that the user may write and that a table cell can fill."""
+	"""Fields of the document type that the user may write and that a table cell can fill.
+
+	The writable set comes from the shell metadata, the one permitted field source (CC-P756).
+	"""
 	meta = frappe.get_meta(doctype)
-	levels = set(meta.get_permlevel_access("write", user=user))
+	writable = user_writable_fieldnames(meta, user)
 	fields = []
 	for docfield in meta.fields:
-		if docfield.fieldtype not in IMPORTABLE_TYPES or docfield.get("read_only"):
-			continue
-		if (docfield.get("permlevel") or 0) not in levels:
+		if docfield.fieldtype not in IMPORTABLE_TYPES or docfield.fieldname not in writable:
 			continue
 		label = docfield.label or docfield.fieldname
 		translated = _(label)
