@@ -18,6 +18,7 @@ Insufficient leave balance to approve this Leave Application.,Bu izin başvurusu
 Only an Approved Leave Application at the expected version can be cancelled.,Yalnız beklenen sürümdeki onaylı bir izin başvurusu iptal edilebilir.,hrms_bridge.leave_approval
 An employee record cannot create a sign-in account. Provision sign-in access through IDPass.,Çalışan kaydı giriş hesabı açamaz. Giriş yetkisini IDPass üzerinden tanımlayın.,
 An employee record can link only to an existing IDPass user of this organisation.,Çalışan kaydı yalnız bu kuruluşun mevcut IDPass kullanıcısına bağlanabilir.,
+Shift Type {0} does not exist.,{0} vardiya türü yok.,
 The check-in log type must be IN or OUT.,Giriş kaydının türü IN ya da OUT olmalıdır.,
 Shift Type {0} must read IN and OUT strictly from the log type.,{0} vardiya türü IN ve OUT değerini yalnız kayıt türünden okumalıdır.,
 Auto Attendance is off for Shift Type {0}.,{0} vardiya türünde otomatik puantaj kapalıdır.,

@@ -248,10 +248,21 @@ def _request_fields() -> Mapping[str, object]:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, payroll, onboarding and department history."""
+	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, payroll, onboarding and department history.
 
-	actions = ("hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding", "employee_department")
+	`assign_shift` (CC-P669) also needs the listed `shift_assignment` capability and the "create" right.
+	"""
+
+	actions = (
+		"hr_capabilities",
+		"payroll_summary",
+		"employee_onboarding_steps",
+		"start_employee_onboarding",
+		"employee_department",
+		"assign_shift",
+	)
 	check_arguments = {
+		"assign_shift": {"employee": "REC-A", "shift_type": "Day", "start_date": "2027-01-02"},
 		"employee_department": {"employee": "REC-A"},
 		"employee_onboarding_steps": {"onboarding": "REC-A"},
 		"start_employee_onboarding": {
@@ -271,6 +282,7 @@ class HrProfileModule(Module):
 		onboarding=None,
 		transfers: DepartmentTransfers | None = None,
 		payroll=None,
+		shift_desk=None,
 		permission_override: Callable[[str], bool] | None = None,
 	) -> None:
 		self._profile = profile
@@ -278,15 +290,17 @@ class HrProfileModule(Module):
 		self._onboarding = onboarding
 		self._transfers = transfers
 		self._payroll = payroll
+		self._shift_desk = shift_desk
 		self._permission_override = permission_override
 
 	@classmethod
 	def for_check(cls, context) -> HrProfileModule:
 		"""Build an offline check instance for `python -m platform_core.sdk.module_check hrms_bridge`."""
-		from datetime import date
+		from datetime import date, timedelta
 
 		from hrms_bridge.onboarding import OnboardingRecord, OnboardingService, OnboardingStep
 		from hrms_bridge.payroll import PayrollSummary
+		from hrms_bridge.shift import ShiftDesk
 
 		def own_employees(user):
 			if user != context.user:
@@ -302,9 +316,7 @@ class HrProfileModule(Module):
 			def can_start(self) -> bool:
 				return bool(context.has_permission("start_employee_onboarding"))
 
-			def find_onboarding(self, *, onboarding=None,
-		transfers: DepartmentTransfers | None = None,
-		payroll=None, job_offer=None, employee=None, company=None):
+			def find_onboarding(self, *, onboarding=None, job_offer=None, employee=None, company=None):
 				for row in context.records():
 					if row["company"] == context.company and onboarding == row["name"]:
 						return OnboardingRecord(
@@ -368,6 +380,13 @@ class HrProfileModule(Module):
 				lambda employee: "Operations",
 				lambda: date(2027, 1, 2),
 			),
+			shift_desk=ShiftDesk(
+				lambda employee: next((row["company"] for row in context.records() if row["name"] == employee), None),
+				lambda: [context.company],
+				lambda shift: (timedelta(hours=8), timedelta(hours=16)),
+				lambda values: None,
+				lambda values: "SHIFT-CHECK-1",
+			),
 			permission_override=context.has_permission,
 		)
 
@@ -398,6 +417,11 @@ class HrProfileModule(Module):
 			return self._onboarding_service().can_read()
 		if action == "start_employee_onboarding":
 			return self._onboarding_service().can_start()
+		if action == "assign_shift":
+			import frappe
+
+			listed = {entry["id"] for entry in self.hr_capabilities()["capabilities"]}
+			return "shift_assignment" in listed and bool(frappe.has_permission("Shift Assignment", "create"))
 		return False
 
 	def hr_capabilities(self) -> dict:
@@ -463,3 +487,8 @@ class HrProfileModule(Module):
 			import frappe
 
 			frappe.throw(frappe._("The date must be an ISO date such as 2027-01-02."), frappe.ValidationError)
+
+	def assign_shift(self, employee: str, shift_type: str, start_date: str, end_date: str | None = None) -> dict:
+		from hrms_bridge.shift import site_desk
+
+		return (self._shift_desk or site_desk()).assign(employee, shift_type, start_date, end_date)

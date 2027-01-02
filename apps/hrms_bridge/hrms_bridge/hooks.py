@@ -16,7 +16,14 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding", "employee_department"],
+		"actions": [
+			"hr_capabilities",
+			"payroll_summary",
+			"employee_onboarding_steps",
+			"start_employee_onboarding",
+			"employee_department",
+			"assign_shift",
+		],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	},
 	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.

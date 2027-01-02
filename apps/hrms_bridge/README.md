@@ -76,6 +76,17 @@ Adaptör onaydan önce 1. düzey `status` yazma iznini, kendi iznini onaylama ya
 Yalnız onaylı ve tarihi gelmiş aktarım departmanı değiştirir. Taslak ya da ileri tarihli aktarım bugünkü yanıtı değiştirmez.
 Yanıttaki `history` eski atamaları korur. Kullanıcı Employee kaydını okuyamıyorsa istek reddedilir.
 
+## Vardiya atama
+
+`assign_shift` eylemi Frappe HR üzerinden bir vardiya atar (CC-P669).
+Parametreler `employee`, `shift_type`, `start_date` ve isteğe bağlı `end_date` olur.
+
+- Kullanıcının `shift_assignment` yeteneği listelenmeli ve `Shift Assignment` oluşturma izni olmalıdır.
+- Çalışan, kullanıcının şirketlerinden birine bağlı olmalıdır. Başka şirketin çalışanı reddedilir.
+- Gece vardiyası tek kayıtla atanır. Yanıttaki `shift_end` ertesi günü gösterir.
+- Aynı istek ikinci kez gelirse mevcut kayıt döner ve `created` değeri `false` olur.
+- Çakışan atamayı HRMS reddeder. Karar HR Settings içindeki `allow_multiple_shift_assignments` ayarına göre verilir.
+
 ## Giriş çıkıştan puantaj
 
 Puantajı HRMS hesaplar (CC-P670). Köprü `hrms_bridge.attendance` modülünü bildirir. Modülün iki eylemi vardır:
@@ -90,7 +101,7 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p672 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 platform_core.tests.test_cc_p675 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p669 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p672 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 platform_core.tests.test_cc_p675 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
