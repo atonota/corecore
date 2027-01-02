@@ -9,6 +9,11 @@ removes the stored subscription so no push notification is sent.
 Outbound push delivery runs exclusively through the `WebPushProvider` protocol. Tests use
 `FakeWebPushProvider` (`web_push_provider = "fake"` or constructor injection) without making any
 external network call.
+
+CC-P432: `web_push_provider = "standard"` selects `StandardWebPushProvider`. It encrypts every
+message with aes128gcm (RFC 8291) and signs the request with VAPID (RFC 8292). The signing key is
+`web_push_vapid_private_key` (base64url P-256 private scalar) and the contact is
+`web_push_vapid_subject` (`mailto:` or `https:`) in the site config. Without both, push stays off.
 """
 
 from __future__ import annotations
@@ -17,7 +22,10 @@ import base64
 import binascii
 import hashlib
 import html
+import json
+import os
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from ipaddress import IPv6Address, ip_address, ip_network
@@ -36,6 +44,12 @@ AUTH_PATTERN = re.compile(r"^[A-Za-z0-9+/=_-]{12,128}\Z")
 UNSAFE_URL_CHARACTERS = re.compile(r"[\x00-\x20\x7f\\]")
 GLOBAL_IPV6_NETWORK = ip_network("2000::/3")
 FORBIDDEN_HOST_SUFFIXES = (".localhost", ".local", ".internal")
+STANDARD_PROVIDER = "standard"
+PUSH_TTL_SECONDS = 86400
+PUSH_TIMEOUT_SECONDS = 10
+VAPID_LIFETIME_SECONDS = 12 * 3600
+RECORD_SIZE = 4096
+MAX_PAYLOAD_BYTES = 3993
 
 SIGN_IN_REQUIRED = "Sign in to manage push notifications."
 OWN_PUSH_ONLY = "You can manage only your own push notifications."
@@ -141,6 +155,159 @@ class FakeWebPushProvider:
 		return PushSendResult(delivered=True, status_code=201, expired=False)
 
 
+def _b64url(raw: bytes) -> str:
+	return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _safe_push_post(url: str, headers: Mapping[str, str], body: bytes, timeout: float) -> int:
+	"""POST one encrypted message through the guarded egress client and return the HTTP status."""
+	from platform_core.net import safe_fetch
+
+	try:
+		response = safe_fetch.request(
+			"POST", url, timeout=timeout, max_bytes=65536, headers=dict(headers), body=body
+		)
+	except safe_fetch.FetchError:
+		return 0
+	return int(response.status_code)
+
+
+# Transport used by `StandardWebPushProvider`; tests point it at a local fake push server.
+PUSH_HTTP_POST: Callable[[str, Mapping[str, str], bytes, float], int] = _safe_push_post
+
+
+def read_vapid_private_key(raw_key: object) -> bytes | None:
+	"""Return the 32-byte VAPID private scalar from site config, or None when it is unusable."""
+	if not isinstance(raw_key, str) or not raw_key.strip():
+		return None
+	decoded = _decode_base64_token(raw_key.strip())
+	return decoded if len(decoded) == 32 else None
+
+
+def vapid_public_key_for(private_scalar: bytes) -> str:
+	"""Return the base64url uncompressed P-256 public key of a VAPID private scalar."""
+	from cryptography.hazmat.primitives import serialization
+	from cryptography.hazmat.primitives.asymmetric import ec
+
+	key = ec.derive_private_key(int.from_bytes(private_scalar, "big"), ec.SECP256R1())
+	return _b64url(
+		key.public_key().public_bytes(
+			serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+		)
+	)
+
+
+def push_payload(message: PushMessage) -> bytes:
+	"""Serialize `message` as the JSON payload the service worker shows, within the size limit."""
+	body_text = message.body
+	while True:
+		encoded = json.dumps(
+			{
+				"title": message.title,
+				"body": body_text,
+				"tag": message.tag,
+				"lang": message.locale,
+				"data": {
+					"delivery_id": message.delivery_id,
+					"record_type": message.record_type,
+					"record_name": message.record_name,
+				},
+			},
+			ensure_ascii=False,
+			separators=(",", ":"),
+		).encode("utf-8")
+		if len(encoded) <= MAX_PAYLOAD_BYTES or not body_text:
+			return encoded
+		body_text = body_text[: max(0, len(body_text) - (len(encoded) - MAX_PAYLOAD_BYTES) - 1)]
+
+
+class StandardWebPushProvider:
+	"""Sign messages with VAPID, encrypt them with aes128gcm and send them to the push service (CC-P432)."""
+
+	def __init__(self, private_scalar: bytes, subject: str, transport=None) -> None:
+		self._private_scalar = private_scalar
+		self._subject = subject
+		self._transport = transport
+
+	def _vapid_header(self, endpoint: str) -> str:
+		from cryptography.hazmat.primitives import hashes
+		from cryptography.hazmat.primitives.asymmetric import ec
+		from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+		key = ec.derive_private_key(int.from_bytes(self._private_scalar, "big"), ec.SECP256R1())
+		parts = urlsplit(endpoint)
+		claims = {
+			"aud": f"{parts.scheme}://{parts.netloc}",
+			"exp": int(time.time()) + VAPID_LIFETIME_SECONDS,
+			"sub": self._subject,
+		}
+		signing_input = ".".join(
+			_b64url(json.dumps(part, separators=(",", ":")).encode("utf-8"))
+			for part in ({"typ": "JWT", "alg": "ES256"}, claims)
+		)
+		r_value, s_value = decode_dss_signature(
+			key.sign(signing_input.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+		)
+		token = f"{signing_input}.{_b64url(r_value.to_bytes(32, 'big') + s_value.to_bytes(32, 'big'))}"
+		return f"vapid t={token}, k={vapid_public_key_for(self._private_scalar)}"
+
+	@staticmethod
+	def encrypt(subscription: StoredPushSubscription, payload: bytes) -> bytes:
+		"""Encrypt `payload` for `subscription` as one aes128gcm record (RFC 8188 and RFC 8291)."""
+		from cryptography.hazmat.primitives import hashes, serialization
+		from cryptography.hazmat.primitives.asymmetric import ec
+		from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+		from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+		ua_public = _decode_base64_token(subscription.p256dh)
+		auth_secret = _decode_base64_token(subscription.auth)
+		ua_key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), ua_public)
+		sender_key = ec.generate_private_key(ec.SECP256R1())
+		sender_public = sender_key.public_key().public_bytes(
+			serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+		)
+		shared = sender_key.exchange(ec.ECDH(), ua_key)
+		key_info = b"WebPush: info\x00" + ua_public + sender_public
+		ikm = HKDF(hashes.SHA256(), 32, auth_secret, key_info).derive(shared)
+		salt = os.urandom(16)
+		cek = HKDF(hashes.SHA256(), 16, salt, b"Content-Encoding: aes128gcm\x00").derive(ikm)
+		nonce = HKDF(hashes.SHA256(), 12, salt, b"Content-Encoding: nonce\x00").derive(ikm)
+		ciphertext = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
+		header = salt + RECORD_SIZE.to_bytes(4, "big") + bytes([len(sender_public)]) + sender_public
+		return header + ciphertext
+
+	def send(self, subscription: StoredPushSubscription, message: PushMessage) -> PushSendResult:
+		try:
+			body = self.encrypt(subscription, push_payload(message))
+		except ValueError:
+			# A browser key that is not a P-256 point cannot receive an encrypted message.
+			return PushSendResult(delivered=False, status_code=0, expired=False)
+		headers = {
+			"Authorization": self._vapid_header(subscription.endpoint),
+			"Content-Encoding": "aes128gcm",
+			"Content-Type": "application/octet-stream",
+			"TTL": str(PUSH_TTL_SECONDS),
+			"Urgency": "normal",
+		}
+		transport = self._transport or PUSH_HTTP_POST
+		status_code = transport(subscription.endpoint, headers, body, PUSH_TIMEOUT_SECONDS)
+		return PushSendResult(
+			delivered=200 <= status_code < 300,
+			status_code=status_code,
+			expired=status_code in (404, 410),
+		)
+
+
+def standard_provider_from_conf(conf: Mapping[str, object]) -> WebPushProvider:
+	"""Build `StandardWebPushProvider` from site config, or keep push off without a signing key."""
+	private_scalar = read_vapid_private_key(conf.get("web_push_vapid_private_key"))
+	raw_subject = conf.get("web_push_vapid_subject")
+	subject = raw_subject.strip() if isinstance(raw_subject, str) else ""
+	if private_scalar is None or not subject.startswith(("mailto:", "https://")):
+		return DisabledWebPushProvider()
+	return StandardWebPushProvider(private_scalar, subject)
+
+
 _FAKE_PROVIDERS_BY_SITE: dict[str, FakeWebPushProvider] = {}
 
 
@@ -177,6 +344,8 @@ def resolve_web_push_provider(
 	if not isinstance(raw_setting, str) or not raw_setting.strip():
 		return DisabledWebPushProvider()
 	provider_path = raw_setting.strip()
+	if provider_path == STANDARD_PROVIDER:
+		return standard_provider_from_conf(conf)
 	if provider_path == "fake":
 		chosen_site = site_reader() if site_reader is not None else _current_site_name()
 		return fake_provider(chosen_site)
@@ -544,6 +713,10 @@ class WebPushService:
 
 	def _vapid_public_key(self) -> str | None:
 		conf = self._conf_reader() or {}
+		private_scalar = read_vapid_private_key(conf.get("web_push_vapid_private_key"))
+		if private_scalar is not None:
+			# The browser must subscribe with the public half of the key that signs each push.
+			return vapid_public_key_for(private_scalar)
 		raw_vapid = conf.get("web_push_vapid_public_key")
 		if isinstance(raw_vapid, str) and raw_vapid.strip():
 			return raw_vapid.strip()
@@ -551,6 +724,8 @@ class WebPushService:
 
 	def is_enabled(self, user: str) -> bool:
 		if not isinstance(user, str) or not user.strip() or user == "Guest":
+			return False
+		if isinstance(self._provider_factory(), DisabledWebPushProvider):
 			return False
 		return self._store.has_active(user.strip())
 

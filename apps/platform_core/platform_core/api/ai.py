@@ -16,6 +16,7 @@ from platform_core.ai import (
 	access,
 	agent_token,
 	invoice_draft,
+	memory,
 	oauth,
 	proposals,
 	registry,
@@ -158,3 +159,11 @@ def approve_invoice_draft(values: dict | str) -> dict:
 	hooks = frappe.get_hooks(invoice_draft.DRAFT_HOOK)
 	maker = frappe.get_attr(hooks[-1]) if hooks else None
 	return invoice_draft.approve_values(frappe.parse_json(values), maker)
+
+
+# Checked in `access.require_human`. The memory belongs to the session user and company.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def manage_memory(action: str = "list", fact_id: str | None = None, text: str | None = None) -> dict:
+	"""List, turn on or off, save or delete the conductor's memory of the session user (CC-P393)."""
+	access.require_human("call", tool="ai_conductor_memory")
+	return memory.conductor_memory().run(action, fact_id, text)

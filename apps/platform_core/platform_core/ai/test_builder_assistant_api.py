@@ -53,8 +53,11 @@ class BuilderAssistantRefusalTests(unittest.TestCase):
 		gateway_api = ModuleType("platform_core.model_gateway.api")
 		gateway_api.complete = self.model
 		self.bob = Mock()
+		site_utils = ModuleType("frappe.utils")
+		site_utils.get_url, site_utils.now = Mock(return_value="https://cc-p438.test"), Mock()
 		self.modules = {
 			"frappe": site,
+			"frappe.utils": site_utils,
 			"platform_core.ai.access": access,
 			"platform_core.ai.errors": errors,
 			"platform_core.ai.store": ModuleType("platform_core.ai.store"),
@@ -120,6 +123,22 @@ class BuilderAssistantRefusalTests(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.call("publish_page", "page-of-another-company")
 		page.check_permission.assert_called_once_with("write")
+		self.assert_nothing_sent_or_written()
+
+	def test_restore_page_guest_denied(self):
+		with self.assertRaises(PermissionError):
+			self.call("restore_page", "page-1", "version-1")
+		self.site.get_doc.assert_not_called()
+		self.assert_nothing_sent_or_written()
+
+	def test_restore_page_foreign_data_denied(self):
+		self.site.session.user = "other@example.test"
+		page = self.site.get_doc.return_value
+		page.check_permission.side_effect = PermissionError
+		with self.assertRaises(PermissionError):
+			self.call("restore_page", "page-of-another-company", "version-1")
+		page.check_permission.assert_called_once_with("write")
+		page.save.assert_not_called()
 		self.assert_nothing_sent_or_written()
 
 

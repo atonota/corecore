@@ -19,7 +19,11 @@ from .test_server import EVENT, EXECUTE_TOKEN, OPERATOR_TOKEN, PREVIEW_TOKEN, Se
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 CONTRACT = load_yaml((ROOT / "contracts" / "identity_sync.openapi.yaml").read_text(encoding="utf-8"))
-SERVER_SOURCE = (ROOT / "identity" / "identity_sync" / "identity_sync" / "server.py").read_text(encoding="utf-8")
+# The endpoint logic is split over `server.py` and its `server_*.py` parts (CC-P530).
+SERVER_SOURCE = "\n".join(
+    path.read_text(encoding="utf-8")
+    for path in sorted((ROOT / "identity" / "identity_sync" / "identity_sync").glob("server*.py"))
+)
 METHODS = ("get", "post", "put", "delete", "patch")
 
 
