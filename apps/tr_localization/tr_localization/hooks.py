@@ -9,6 +9,9 @@ required_apps = ["frappe"]
 after_install = "tr_localization.install.after_install"
 after_migrate = "tr_localization.install.after_migrate"
 
+# CC-P431: the SMS provider of this app. The site setting "sms_provider" chooses it.
+sms_providers = {"http_json": "tr_localization.sms_gateway.HttpSmsProvider"}
+
 doc_events = {
     "Company": {"on_update": "tr_localization.company.install_tax_templates"},
     "Address": {"validate": "tr_localization.address.validate_address"},
