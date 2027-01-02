@@ -206,6 +206,8 @@ after_migrate = [
 	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
+	# CC-P409: module approval declarations become Frappe Workflows.
+	"platform_core.sdk.approval.install_workflows",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -290,6 +292,7 @@ ai_write_closed_doctypes = [
 	"PLT Country Review",
 	# CC-P433: delivery results are written only by the notification channels.
 	"PLT Notification Delivery",
+	"PLT Party Organization",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -637,6 +640,8 @@ doc_events = {
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			# CC-P693: a child row changes only through its aggregate root.
+			"platform_core.sdk.aggregates.guard_document",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -646,6 +651,7 @@ doc_events = {
 			"platform_core.sdk.links.check_links",
 			# CC-80: a number outside the min_value and max_value of its field is never saved.
 			"platform_core.shell.number_bounds.check_document",
+			"platform_core.party.validate_organization",
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
@@ -665,24 +671,29 @@ doc_events = {
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			"platform_core.party.guard_organization_rename",
 		],
 		"after_rename": [
 			"platform_core.identity.impersonation.audit_impersonated_rename",
 			"platform_core.identity.support_link.audit_rename",
+			"platform_core.party.rename_organization_reference",
 		],
 		"on_change": [
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
+			"platform_core.party.sync_organization_reference",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.ai.assistant_core_adapter.guard_document",
+			"platform_core.sdk.aggregates.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
 			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
 			"platform_core.identity.support_link.audit_delete",
+			"platform_core.party.delete_organization_reference",
 		],
 	},
 	"User": {
