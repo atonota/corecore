@@ -189,14 +189,16 @@ class _Site:
 			enter(patch.object(installer, "get_app_owned_modules", return_value=modules))
 			enter(patch.object(installer, "_delete_modules", side_effect=delete_modules))
 			for step in (
-				"_delete_app_sidebars",
 				"_delete_doctypes",
 				"_delete_module_defs",
 				"release_custom_module_placements",
-				"release_site_sidebars",
 				"remove_from_installed_apps",
 			):
 				enter(patch.object(installer, step))
+			# Frappe 16.56 has no separate sidebar cleanup steps.
+			for step in ("_delete_app_sidebars", "release_site_sidebars"):
+				if hasattr(installer, step):
+					enter(patch.object(installer, step))
 			enter(patch.object(installer.click, "secho"))
 			enter(patch("builtins.print"))
 			installer.remove_app(app, yes=True, no_backup=True)
