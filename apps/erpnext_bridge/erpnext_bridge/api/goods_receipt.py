@@ -21,9 +21,12 @@ def record_partial_purchase_receipt(
 	session_user = getattr(getattr(frappe, "session", None), "user", None)
 	if not isinstance(session_user, str) or session_user in ("", "Guest"):
 		raise frappe.PermissionError
-	if not frappe.has_permission(PURCHASE_RECEIPT_DOCTYPE, "create") or not frappe.has_permission(
-		PURCHASE_RECEIPT_DOCTYPE, "submit"
-	):
+	if not frappe.has_permission(PURCHASE_RECEIPT_DOCTYPE, "create"):
+		frappe.throw(
+			frappe._("You do not have permission to record a purchase receipt."),
+			frappe.PermissionError,
+		)
+	if not frappe.has_permission(PURCHASE_RECEIPT_DOCTYPE, "submit"):
 		frappe.throw(
 			frappe._("You do not have permission to record a purchase receipt."),
 			frappe.PermissionError,
