@@ -8,6 +8,7 @@ updates:
 
   - package-ecosystem: "pip"
     directories:
+      - "/apps/customer_profiles"
       - "/apps/erpnext_bridge"
       - "/apps/hrms_bridge"
       - "/apps/platform_core"
