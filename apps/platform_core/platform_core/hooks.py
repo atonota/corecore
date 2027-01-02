@@ -929,6 +929,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
 # White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
 page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
+# CC-P714: Frappe Builder reads permitted Corecore source data under `platform_core.<source_key>`.
+builder_page_data = ["platform_core.shell.builder_data.builder_page_data"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
