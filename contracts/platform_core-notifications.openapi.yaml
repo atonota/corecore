@@ -17,6 +17,12 @@ info:
     Enabling push saves the signed-in member's browser subscription, and
     disabling push deletes it so no further push notification is sent. Push
     delivery runs behind a configurable provider interface (`web_push_provider`).
+    CC-P432 adds the `standard` provider. It encrypts each message with
+    aes128gcm (RFC 8291) and signs the request with VAPID (RFC 8292). The
+    signing key is `web_push_vapid_private_key` and the contact is
+    `web_push_vapid_subject` in the site config. Without a usable signing key
+    web push stays off and the other channels still deliver. A push service
+    answer of 404 or 410 deletes the ended subscription.
 x-implementation-status: implemented
 security:
   - session: []
@@ -378,7 +384,7 @@ components:
           description: True when at least one subscription is stored for the member.
         vapid_public_key:
           type: [string, 'null']
-          description: Optional VAPID application server public key configured for this site.
+          description: Optional VAPID application server public key of this site. When the site has a VAPID signing key, this is the public half of that key.
         subscriptions:
           type: array
           maxItems: 10
