@@ -27,7 +27,9 @@ TYPE_FIELD = "custom_trl_einvoice_type"
 STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD, UUID_FIELD, TYPE_FIELD)
 CANCELLED = "Cancelled"
 CANCEL_PENDING = "Cancel Pending"
-STATUSES = ("Pending", "Accepted", "Rejected", CANCEL_PENDING, CANCELLED)
+# Nilvera gave no answer to the send (CC-P422). Its later status answer replaces this one.
+UNKNOWN = "Unknown"
+STATUSES = ("Pending", "Accepted", "Rejected", CANCEL_PENDING, CANCELLED, UNKNOWN)
 E_ARCHIVE = "E-Archive"
 DOCUMENT_TYPES = ("E-Invoice", E_ARCHIVE)
 NILVERA_STATUSES = {

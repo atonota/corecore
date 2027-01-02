@@ -9,6 +9,8 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
+# CC-P786: platform_core.sdk.cart.current_cart reads this hook. Without Webshop the cart answers 503.
+cart_provider = "erpnext_bridge.webshop_cart.WebshopCartProvider"
 
 # CC-P389: turn on the Deal closure of Frappe CRM when the site also has CRM.
 after_install = "erpnext_bridge.crm_deals.after_install"
@@ -27,13 +29,13 @@ app_module_actions = {
 	"create_task": "erpnext_bridge.api.projects.create_task",
 	"list_project_tasks": "erpnext_bridge.api.projects.list_project_tasks",
 	"add_task_dependency": "erpnext_bridge.api.projects.add_task_dependency",
+	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 }
 
 # CC-P442: a project task opens only for project members; a dependency loop is refused.
 has_permission = {"Task": "erpnext_bridge.projects.task_has_permission"}
 permission_query_conditions = {"Task": "erpnext_bridge.projects.task_query_conditions"}
-doc_events = {"Task": {"validate": "erpnext_bridge.projects.validate_task"}}
 
 website_user_allowed_methods = [
 	"erpnext_bridge.api.purchasing.create_request_for_quotation",
@@ -48,6 +50,7 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.projects.create_task",
 	"erpnext_bridge.api.projects.list_project_tasks",
 	"erpnext_bridge.api.projects.add_task_dependency",
+	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 ]
 
@@ -55,5 +58,12 @@ ai_tools = [
 	"erpnext_bridge.ai_tools.declarations",
 	"erpnext_bridge.accounting_ai_tools.declarations",
 	"erpnext_bridge.projects_ai_tools.declarations",
+	"erpnext_bridge.consolidation_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
 ]
+
+doc_events = {
+	"Task": {"validate": "erpnext_bridge.projects.validate_task"},
+	# CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
+	"Exchange Rate Revaluation": {"validate": ["erpnext_bridge.revaluation.validate_revaluation"]},
+}

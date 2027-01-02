@@ -49,6 +49,8 @@ class NotificationLocaleCopyTest(unittest.TestCase):
         chain = code_constants(CHAIN_CODE)
         self.assertEqual(list(chain["OPEN_LANGUAGES"]), self.contract["open_languages"])
         self.assertEqual(chain["DEFAULT_LANGUAGE_TAG"], self.contract["default_locale"])
+        # CC-P427: the trial languages open only on a trial site.
+        self.assertEqual(list(chain["TRIAL_LANGUAGES"]), self.contract["trial_languages"])
 
     def test_order(self):
         self.assertEqual(list(self.code["LOCALE_ORDER"]), self.contract["notification_locale_order"])
