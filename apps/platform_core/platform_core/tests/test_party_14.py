@@ -27,7 +27,7 @@ SHIPPING = {
 	"address_line1": "9 Dock Road",
 	"city": "Mersin",
 	"country": "Turkey",
-	"phone": "+90 555 014 1414",
+	"phone": "+90 555 000 0014",
 	"email_id": "dock.party14@example.test",
 }
 
