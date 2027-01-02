@@ -25,7 +25,6 @@
     "dev/ai_readiness/test_gate.py": 1959,
     "e2e/stack": 1440,
     "identity/identity_sync/identity_sync/server.py": 1259,
-    "identity/identity_sync/tests/test_pipeline.py": 1742,
     "identity/identity_sync/tests/test_server.py": 1779,
     "identity/keycloak/themes/identity/account/resources/css/identity-account.css": 1138
   }
