@@ -441,7 +441,6 @@
 {"path": "identity/identity_sync/identity_sync/reconcile.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "identity/identity_sync/identity_sync/server.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 3},
 {"path": "identity/identity_sync/identity_sync/server.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 5},
-{"path": "identity/identity_sync/identity_sync/server.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "identity/identity_sync/identity_sync/sites.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 1},
 {"path": "identity/identity_sync/identity_sync/sites.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "identity/identity_sync/identity_sync/store.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
