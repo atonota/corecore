@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
-"""Site adapters, endpoint and permission hooks of the Studio drafts (CC-P394-A).
+"""Site adapters, endpoints and permission hooks of the Studio drafts (CC-P394-A and -B).
 
 The service is `platform_core.ai.studio_drafts`. Studio is part of Frappe; no Frappe file changes.
 """
 
+import json
 from uuid import uuid4
 
 import frappe
@@ -19,6 +20,13 @@ APP_DOCTYPE = "Studio App"
 PAGE_FIELDS = ["studio_app", "published", "owner"]
 # Site setting that names the PLT AI Route of the Studio drafts. Without it only the AI step waits.
 ROUTE_SETTING = "studio_drafts_route"
+# Default Value parent that keeps the viewer roles of each published screen. Only publish_screen writes it.
+AUDIENCE_PARENT = "platform_core.studio_audience"
+# Studio methods that serve a page or an app to its viewers, with or without a `/v2` prefix.
+VIEW_METHODS = {
+	"frappe.studio.doctype.studio_page.studio_page.get_page": "page",
+	"frappe.studio.api.get_island_app": "app",
+}
 
 
 class SitePages:
@@ -43,6 +51,26 @@ class SitePages:
 			published=0,
 		).insert()
 		return page.name
+
+
+class SiteAudiences:
+	"""The roles that may view a published screen, as a Default Value outside every user's defaults."""
+
+	def save(self, name, roles):
+		frappe.db.set_default(name, json.dumps(roles), parent=AUDIENCE_PARENT)
+
+	def get(self, name):
+		saved = frappe.db.get_default(name, parent=AUDIENCE_PARENT)
+		return json.loads(saved) if saved else None
+
+
+class PublishPages:
+	def get(self, name):
+		return store.stored_fields(PAGE_DOCTYPE, name, PAGE_FIELDS)
+
+	def publish(self, name):
+		# Studio's own publish: draft blocks become the page blocks. The save checks the write right.
+		frappe.get_doc(PAGE_DOCTYPE, name).publish()
 
 
 def gateway_model(route):
@@ -88,6 +116,58 @@ def draft_screen(description):
 		)
 	except drafts.InvalidDraftError:
 		frappe.throw(_("The screen draft is not valid.", context=CONTEXT), frappe.ValidationError)
+
+
+@frappe.whitelist(methods=["POST"])
+def publish_screen(page, roles, confirm=None):
+	"""Publish a Corecore draft on a publisher's explicit request. Only the given roles view it."""
+	access.require_human("studio_publish")
+	denied = _("You cannot publish this page.", context=CONTEXT)
+	if not isinstance(page, str) or not page:
+		frappe.throw(denied, frappe.PermissionError)
+	if not frappe.has_permission(PAGE_DOCTYPE, "write", page):
+		frappe.throw(denied, frappe.PermissionError)
+	service = drafts.StudioPublishService(
+		pages=PublishPages(),
+		audiences=SiteAudiences(),
+		role_exists=lambda role: store.document_exists("Role", role),
+	)
+	try:
+		if isinstance(roles, str):
+			roles = json.loads(roles)
+		return service.publish_screen(
+			page, roles, confirm=confirm in (True, "true"), user_roles=frappe.get_roles(frappe.session.user)
+		)
+	except drafts.PublishRefusedError:
+		frappe.throw(denied, frappe.PermissionError)
+	except (drafts.InvalidDraftError, ValueError):
+		frappe.throw(_("Choose the roles that may view the screen.", context=CONTEXT), frappe.ValidationError)
+
+
+def guard_screen_views():
+	"""before_request: Studio serves every published page to any signed-in user. A Corecore screen
+	opens only to the roles saved by publish_screen. Other users get Studio's own "not found"."""
+	request = getattr(frappe.local, "request", None)
+	path = (request.path if request is not None else "").replace("/api/v2/method/", "/api/method/", 1)
+	kind = VIEW_METHODS.get(path.removeprefix("/api/method/")) if path.startswith("/api/method/") else None
+	user = frappe.session.user
+	if kind is None or user == "Administrator":
+		return
+	roles = frappe.get_roles(user)
+	form = frappe.form_dict or {}
+	if kind == "app":
+		app = str(form.get("app_name") or "")
+		saved = store.stored_fields(APP_DOCTYPE, app, ["name"]) if app else None
+		# The island lists every published page of the app, so only publishers open the Corecore one.
+		if (saved["name"] if saved else app.strip().casefold()) == drafts.STUDIO_APP and not (
+			drafts.PUBLISH_ROLES & set(roles)
+		):
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		return
+	name = form.get("page_name")
+	page = store.stored_fields(PAGE_DOCTYPE, name, PAGE_FIELDS) if isinstance(name, str) and name else None
+	if page and not drafts.can_view_screen(page, user, roles=roles, audience=SiteAudiences().get(name)):
+		frappe.throw(_("Page not found"), frappe.DoesNotExistError)
 
 
 def has_permission(doc, ptype=None, user=None, debug=False):
