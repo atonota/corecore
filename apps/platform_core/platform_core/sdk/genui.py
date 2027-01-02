@@ -5,10 +5,19 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from platform_core.sdk import schema, sdk_message
+from platform_core.sdk import ai_pending, schema, sdk_message
 
 # Model gateway error codes that mean no answer came from the model.
 UNREACHABLE_GATEWAY_CODES = frozenset({"timeout", "connect_failed", "endpoint_unavailable", "not_sent"})
+
+
+def _outage_reason(error: Exception) -> str | None:
+	"""The reason the model could not answer, or None when the failure is not an outage."""
+	if isinstance(error, TimeoutError):
+		return "timeout"
+	if _model_unreachable(error):
+		return getattr(error, "code", None) or "connect_failed"
+	return None
 
 
 def _model_unreachable(error: Exception) -> bool:
@@ -147,12 +156,17 @@ class GenUiSchemaService:
 			response = provider(suggestable_names)
 		except Exception as error:
 			# When the model cannot be reached, the base schema comes back with suggestions off.
-			if not _model_unreachable(error):
+			# The record goes on. Only its AI job waits, once per record (CC-P487).
+			reason = _outage_reason(error)
+			if reason is None:
 				raise
+			ai_pending.hold(doc, suggestable_names, reason)
 			refreshed_nodes = {node["field"]: node for node in self.schema_reader(doc)}
 			return self.base_schema(refreshed_nodes)
 		# Recheck access after the provider call.
-		return self.components(doc, response)
+		validated = self.components(doc, response)
+		ai_pending.release(doc)
+		return validated
 
 
 def genui_schema_service(
