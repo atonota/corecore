@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared fixture of the anonymization tests.
 
 The test modules `test_anonymization*` use these sample people, constants and helpers.

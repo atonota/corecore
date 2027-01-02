@@ -65,7 +65,7 @@
    "read_only": 1
   },
   {
-   "description": "Server provider of the data region: hetzner or aws.",
+   "description": "Server provider of the data region: hetzner, aws or yandex.",
    "fieldname": "data_provider",
    "fieldtype": "Data",
    "label": "Data Provider",

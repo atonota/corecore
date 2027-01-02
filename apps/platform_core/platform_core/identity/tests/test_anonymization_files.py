@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Tests of the files and configured data fields that `anonymize_user` clears (O-27)."""
 
 from pathlib import Path

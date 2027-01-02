@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Tests of the version history that `anonymize_user` scrubs (O-27)."""
 
 import json

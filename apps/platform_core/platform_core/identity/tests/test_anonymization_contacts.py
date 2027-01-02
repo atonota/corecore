@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Tests of the e-mail, contact and address rows that `anonymize_user` changes (O-27)."""
 
 import frappe

@@ -305,7 +305,7 @@
 {"path": "dev/ai_readiness/gate.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'helper'.", "count": 1},
 {"path": "dev/ai_readiness/gate.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 21},
 {"path": "dev/ai_readiness/gate.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 1},
-{"path": "dev/ai_readiness/gate.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 12},
+{"path": "dev/ai_readiness/gate.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 11},
 {"path": "dev/ai_readiness/interfaces.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 3},
 {"path": "dev/ai_readiness/interfaces.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 4},
 {"path": "dev/ai_readiness/shellcheck_step.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 1},

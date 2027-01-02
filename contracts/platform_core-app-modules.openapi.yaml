@@ -27,6 +27,10 @@ paths:
         Screens come from the `app_module_screens` hook of each app.
         Help topics come from the `app_module_help_topics` hook of each app.
         The server returns only the `id` and `title` of each entry. Other keys in a hook entry are dropped.
+        A module declares each title in en-GB (CC-P417). The server returns it in the reader's language.
+        The translation comes from the module's own translation files. The tags of the reader's locale chain are tried in order.
+        An empty or missing translation is skipped. The en-GB title is the last step, so a title is never empty.
+        The translated list is built for each request. Catalogs are cached by app and language only, so no user gets another user's titles.
         A screen entry may also be versioned (CC-P404). It then declares `route`, `file`, `version` and `sha256`, and may declare `permission`.
         The server returns these five fields. A screen with only `id` and `title` keeps the old form.
         `file` must be a `.js` or `.mjs` file in the declaring app's own public folder, written as `/assets/<app>/<path>`.
