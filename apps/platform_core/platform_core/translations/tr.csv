@@ -2604,3 +2604,6 @@ The request changed after you opened it. Reload it and try again.,Talep siz açt
 The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
 The assignee is not a user of this site.,Atanan kişi bu sitenin kullanıcısı değil.,platform_core.sdk.field_request
 A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır.,platform_core.sdk.field_request
+The tool runs only for the signed-in owner of the Flow session.,Araç yalnız Flow oturumunun giriş yapmış sahibi için çalışır.,platform_core.ai
+Use corecore_read only with a Corecore read tool.,corecore_read aracını yalnız bir Corecore okuma aracıyla kullanın.,platform_core.ai
+Use corecore_propose only with a Corecore write tool.,corecore_propose aracını yalnız bir Corecore yazma aracıyla kullanın.,platform_core.ai

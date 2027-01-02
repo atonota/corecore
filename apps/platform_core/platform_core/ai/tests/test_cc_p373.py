@@ -328,5 +328,127 @@ class TestCcP373B(unittest.TestCase):
 		)
 
 
+class FakeFlowTool:
+	"""`frappe.flow.lib.tool.Tool`: a tool must take `ctx`; the flow server calls it with it."""
+
+	def __init__(self, func):
+		if "ctx" not in func.__code__.co_varnames[: func.__code__.co_argcount + func.__code__.co_kwonlyargcount]:
+			raise TypeError(f"Tool {func.__name__} must take `*, ctx: ToolContext`.")
+		self.func, self.name = func, func.__name__
+
+	def __call__(self, **kwargs):
+		return self.func(**kwargs)
+
+
+class FakeRegistry:
+	"""`registry.call_tool` as `RegisteredToolRunner.run` routes it: a read runs the handler as the
+	signed-in user, a write only opens a proposal. `records` is the site data, readable per user."""
+
+	def __init__(self, frappe):
+		self.frappe = frappe
+		self.records = {"Customer/C-1": {"owner": "ayse@a.test", "customer_name": "Aslan Ltd"}}
+		self.proposals = []
+		self.handlers_run = []
+		self.tools = {"read_record": "read", "update_record": "write"}
+
+	def find(self, name):
+		kind = self.tools.get(name)
+		return kind and types.SimpleNamespace(name=name, kind=kind)
+
+	def definitions(self):
+		return [{"name": name, "kind": kind} for name, kind in self.tools.items()]
+
+	def call_tool(self, name, arguments):
+		from platform_core.ai.errors import ToolDenied
+
+		user = self.frappe.session.user
+		if self.tools[name] == "write":
+			self.proposals.append({"tool": name, "owner": user, "arguments": arguments})
+			return {"proposal_id": f"P-{len(self.proposals)}", "status": "Pending"}
+		self.handlers_run.append((name, user))
+		record = self.records.get(f"{arguments['doctype']}/{arguments['name']}")
+		if record is None or record["owner"] != user:
+			raise ToolDenied("permission", "You do not have permission for this action.")
+		return {"customer_name": record["customer_name"]}
+
+
+class TestCcP373Bridge(unittest.TestCase):
+	"""The `flow_tools` hook gives Flow the Corecore bridge: reads with the user's rights, writes as proposals."""
+
+	def setUp(self):
+		frappe = fake_frappe()
+		frappe.session = types.SimpleNamespace(user="ayse@a.test")
+		tool_module = types.ModuleType("frappe.flow.lib.tool")
+		tool_module.tool = FakeFlowTool
+		self.registry = FakeRegistry(frappe)
+		ai_package = importlib.import_module("platform_core.ai")
+		for patcher in (
+			patch.dict(sys.modules, {
+				"frappe": frappe, "frappe.flow": types.ModuleType("frappe.flow"),
+				"frappe.flow.lib": types.ModuleType("frappe.flow.lib"), "frappe.flow.lib.tool": tool_module,
+				"platform_core.ai.registry": self.registry,
+			}),
+			patch.object(ai_package, "registry", self.registry, create=True),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
+		sys.modules.pop("platform_core.ai.flow_tools", None)
+		hooks = importlib.import_module("platform_core.hooks")
+		self.tools = {}
+		for path in hooks.flow_tools:
+			module, name = path.rsplit(".", 1)
+			self.tools[name] = getattr(importlib.import_module(module), name)
+		self.ctx = types.SimpleNamespace(user="ayse@a.test", session_id="session-1")
+
+	def call(self, name, **arguments):
+		return self.tools[name](**arguments, ctx=self.ctx)
+
+	def test_cc_p373_bridge_write_call_opens_proposal_and_creates_no_record(self):
+		before = {key: dict(record) for key, record in self.registry.records.items()}
+		answer = self.call(
+			"corecore_propose", tool="update_record",
+			arguments={"doctype": "Customer", "name": "C-1", "changes": {"customer_name": "Kaplan"}},
+		)
+		self.assertEqual(answer, {"proposal_id": "P-1", "status": "Pending"})
+		self.assertEqual(self.registry.records, before)
+		self.assertEqual(self.registry.handlers_run, [])
+		self.assertEqual([row["owner"] for row in self.registry.proposals], ["ayse@a.test"])
+
+	def test_cc_p373_bridge_read_runs_with_the_user_rights(self):
+		answer = self.call("corecore_read", tool="read_record", arguments={"doctype": "Customer", "name": "C-1"})
+		self.assertEqual(answer, {"customer_name": "Aslan Ltd"})
+		self.registry.records["Customer/C-2"] = {"owner": "mehmet@b.test", "customer_name": "Gizli AŞ"}
+		denied = self.call("corecore_read", tool="read_record", arguments={"doctype": "Customer", "name": "C-2"})
+		self.assertEqual(denied["denied"], "permission")
+		self.assertNotIn("Gizli", str(denied))
+		self.assertEqual(self.registry.handlers_run, [("read_record", "ayse@a.test")] * 2)
+
+	def test_cc_p373_bridge_keeps_read_and_write_apart(self):
+		denied = self.call("corecore_read", tool="update_record", arguments={"doctype": "Customer", "name": "C-1"})
+		self.assertEqual(denied["denied"], "wrong_kind")
+		self.assertEqual(self.call("corecore_propose", tool="read_record", arguments={})["denied"], "wrong_kind")
+		self.assertEqual(self.call("corecore_read", tool="execute", arguments={})["denied"], "unknown_tool")
+		self.assertEqual((self.registry.proposals, self.registry.handlers_run), ([], []))
+
+	def test_cc_p373_bridge_refuses_a_caller_other_than_the_session_owner(self):
+		for user in ("mehmet@b.test", "Guest"):
+			with self.subTest(user=user):
+				self.ctx.user = user
+				self.registry.frappe.session.user = "Guest" if user == "Guest" else "ayse@a.test"
+				answer = self.call("corecore_propose", tool="update_record", arguments={})
+				self.assertEqual(answer["denied"], "session_user")
+		self.assertEqual((self.registry.proposals, self.registry.handlers_run), ([], []))
+
+	def test_cc_p373_bridge_lists_only_corecore_tools_and_passes_the_tool_guard(self):
+		self.assertEqual([row["name"] for row in self.call("corecore_tools")], ["read_record", "update_record"])
+		from platform_core.ai.flow_tool_guard import FlowToolPolicy
+
+		hooks = importlib.import_module("platform_core.hooks")
+		policy = FlowToolPolicy(hooks.flow_tools)
+		for path in hooks.flow_tools:
+			row = Row(name=f"platform_core/{path.rsplit('.', 1)[1]}", type="Imported", import_path=path, is_system_generated=1)
+			self.assertTrue(policy.allows(row), path)
+
+
 if __name__ == "__main__":
 	unittest.main()

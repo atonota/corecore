@@ -590,6 +590,13 @@ website_user_allowed_methods = [
 ]
 
 
+# CC-P373: the only tools a Flow agent may use. Reads run with the user's rights; writes open proposals.
+flow_tools = [
+	"platform_core.ai.flow_tools.corecore_tools",
+	"platform_core.ai.flow_tools.corecore_read",
+	"platform_core.ai.flow_tools.corecore_propose",
+]
+
 ai_tools = [
 	"platform_core.model_gateway.management_tools.declare",
 	"platform_core.mobile.ai_tools.declarations",
