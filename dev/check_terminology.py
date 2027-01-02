@@ -24,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 GLOSSARY = ROOT / "apps/platform_core/docs/translation-glossary.yaml"
 BRAND_FILE = ROOT / "brand.env"
 WORD = r"\w"
+CODE_EXPRESSION = re.compile(r"\$?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+TECHNICAL_RECORD = re.compile(r"\b(?:PLT|PTR|ERB|HRB|PTF|TRL)(?:\s+[A-Z][A-Za-z0-9-]*)+")
+QUOTED_TEXT = re.compile(r'“[^”]*”|"[^"]*"')
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,7 @@ class Entry:
     language: str
     source: str
     translation: str
+    context: str = ""
 
 
 @dataclass(frozen=True)
@@ -43,9 +47,17 @@ class Term:
 
 
 @dataclass(frozen=True)
+class ContextConflict:
+    contexts: tuple[str, ...]
+    sources: tuple[str, ...]
+    conflicting: dict[str, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
 class Glossary:
     terms: tuple[Term, ...]
     protected: tuple[str, ...]
+    context_conflicts: tuple[ContextConflict, ...] = ()
 
 
 def turkish_lower(text: str) -> str:
@@ -99,7 +111,17 @@ def load_glossary(path: Path = GLOSSARY, brand_file: Path = BRAND_FILE) -> Gloss
             raise ValueError(f"{path.name} do_not_translate[{number}] needs a name and a kind.")
         protected.append(name)
     protected.extend(name for name in brand_names(brand_file) if name not in protected)
-    return Glossary(tuple(terms), tuple(protected))
+    conflicts = []
+    for number, rule in enumerate(glossary.get("context_conflicts") or [], 1):
+        where = f"{path.name} context_conflicts[{number}]"
+        contexts = rule.get("contexts") if isinstance(rule, dict) else None
+        sources = rule.get("source") if isinstance(rule, dict) else None
+        if not isinstance(contexts, list) or not contexts or not isinstance(sources, list) or not sources:
+            raise ValueError(f"{where} needs non-empty contexts and source lists.")
+        conflicts.append(
+            ContextConflict(tuple(str(c) for c in contexts), tuple(str(s) for s in sources), _forms(rule.get("conflicting"), f"{where}.conflicting"))
+        )
+    return Glossary(tuple(terms), tuple(protected), tuple(conflicts))
 
 
 def read_csv(path: Path) -> list[Entry]:
@@ -109,7 +131,8 @@ def read_csv(path: Path) -> list[Entry]:
         reader = csv.reader(handle)
         for row in reader:
             if len(row) >= 2 and row[0] and row[1]:
-                entries.append(Entry(path, reader.line_num, language, row[0], row[1]))
+                context = row[2].strip() if len(row) >= 3 else ""
+                entries.append(Entry(path, reader.line_num, language, row[0], row[1], context))
     return entries
 
 
@@ -127,7 +150,7 @@ def read_po(path: Path) -> list[Entry]:
     def flush():
         source, translation = values.get("msgid", ""), values.get("msgstr", "")
         if source and translation:
-            entries.append(Entry(path, start, language, source, translation))
+            entries.append(Entry(path, start, language, source, translation, values.get("msgctxt", "")))
 
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.strip()
@@ -175,10 +198,20 @@ def _exact(name: str) -> re.Pattern:
     return re.compile(rf"(?<!{WORD}){re.escape(name)}(?!{WORD})")
 
 
+def _prose_source(source: str, translation: str) -> str:
+    cleaned = CODE_EXPRESSION.sub(" ", source)
+    for match in TECHNICAL_RECORD.findall(cleaned):
+        if match.strip() in translation:
+            cleaned = cleaned.replace(match.strip(), " ")
+    return cleaned
+
+
 def entry_problems(entry: Entry, glossary: Glossary) -> list[str]:
     problems = []
+    prose_source = _prose_source(entry.source, entry.translation)
+    unquoted_translation = QUOTED_TEXT.sub(" ", entry.translation)
     for term in glossary.terms:
-        if not any(_source_pattern(word).search(entry.source) for word in term.sources):
+        if not any(_source_pattern(word).search(prose_source) for word in term.sources):
             continue
         approved = term.approved.get(entry.language)
         if approved and not any(_starts_word(form, entry.translation) for form in approved):
@@ -186,8 +219,15 @@ def entry_problems(entry: Entry, glossary: Glossary) -> list[str]:
                 f"term {term.sources[0]!r} needs an approved {entry.language} form: {', '.join(approved)}"
             )
         for form in term.rejected.get(entry.language, ()):
-            if _starts_word(form, entry.translation):
+            if _starts_word(form, unquoted_translation):
                 problems.append(f"term {term.sources[0]!r} uses the rejected form {form!r}")
+    for rule in glossary.context_conflicts:
+        if entry.context in rule.contexts and any(_source_pattern(word).search(prose_source) for word in rule.sources):
+            for form in rule.conflicting.get(entry.language, ()):
+                if _starts_word(form, unquoted_translation):
+                    problems.append(
+                        f"context {entry.context!r} term {rule.sources[0]!r} uses conflicting form {form!r}"
+                    )
     for name in glossary.protected:
         pattern = _exact(name)
         if pattern.search(entry.source) and not pattern.search(entry.translation):

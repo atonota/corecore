@@ -18,7 +18,14 @@ sdk_modules = [
 		"version": "1.0.0",
 		"actions": ["hr_capabilities", "payroll_summary"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
-	}
+	},
+	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.
+	{
+		"name": "attendance",
+		"version": "1.0.0",
+		"actions": ["record_checkin", "mark_shift_attendance"],
+		"module_class": "hrms_bridge.attendance.AttendanceModule",
+	},
 ]
 
 # CC-P674: payroll records change only in HRMS, never through a generic AI write.
