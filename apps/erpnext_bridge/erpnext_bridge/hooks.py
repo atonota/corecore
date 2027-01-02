@@ -25,6 +25,7 @@ app_module_actions = {
 	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",
 }
 
 website_user_allowed_methods = [
@@ -38,6 +39,7 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.list_invoices",
 	"erpnext_bridge.api.accounting.list_payments",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"erpnext_bridge.api.manufacturing.complete_work_order",
 ]
 
 ai_tools = [
