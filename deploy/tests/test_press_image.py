@@ -437,6 +437,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/billing.payment_notice",
         # CC-P357: Paddle is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/billing.paddle_notice",
+        # CC-P344: YooKassa is not on Tailscale. Its notice is signed and rate limited.
+        "/api/method/billing.yookassa_notice",
         "/api/method/email.feedback",
     }
 
