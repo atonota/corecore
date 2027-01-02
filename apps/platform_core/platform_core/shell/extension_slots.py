@@ -155,6 +155,9 @@ def action_part(app, part_id, record) -> dict:
 	site = app_modules.frappe
 	if not all(isinstance(given, str) and given for given in (app, part_id, record)):
 		_deny()
+	# An app that this site does not install has no parts here, even when its code is importable.
+	if app not in site.get_installed_apps():
+		_deny()
 	entry_id = normalize_entry_id(part_id)
 	extensions, _rejected = ExtensionCatalog(site).read(app)
 	matches = (part for part in extensions if part["id"] == entry_id and part["slot"] == "action_menu")

@@ -111,7 +111,7 @@ class _Site:
 			session = frappe._dict(user=USER, sid="sid", data=frappe._dict())
 			enter(patch.object(frappe.local, "session", session))
 			enter(patch.object(frappe.local, "request", SimpleNamespace(method="POST"), create=True))
-			enter(patch.object(frappe.local, "db", SimpleNamespace(exists=self.exists), create=True))
+			enter(patch.object(frappe.local, "db", SimpleNamespace(exists=self.exists)))
 			enter(patch.object(frappe, "allowed_http_methods_for_whitelisted_func", {self.handler: ["POST"]}))
 			enter(patch.object(frappe, "whitelisted", {self.handler}))
 			enter(patch.object(frappe, "get_installed_apps", return_value=["frappe", "platform_core", APP]))

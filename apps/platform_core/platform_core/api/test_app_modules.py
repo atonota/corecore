@@ -21,6 +21,7 @@ from platform_core.api.app_modules import (
 	preview_market_closures,
 	preview_module_removal,
 	register_module_fields,
+	run_extension_action,
 	run_module_setup,
 	run_module_upgrade,
 	set_module_setting,
@@ -157,6 +158,26 @@ class TestAppModules(TestCase):
 
 	def test_call_guest_denied(self):
 		self._guest_denied(call, "own_app", "list_notes")
+
+	def test_run_extension_action_guest_denied(self):
+		with patch("platform_core.api.app_modules.module_dispatcher") as dispatcher:
+			self._guest_denied(run_extension_action, "own_app", "approve", "ORD-1")
+		dispatcher.assert_not_called()
+
+	def test_run_extension_action_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.api.app_modules.membership_ended", return_value=False),
+			patch("platform_core.shell.app_modules._", lambda message, **kwargs: message),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch.object(frappe, "get_hooks") as get_hooks,
+			patch("platform_core.api.app_modules.module_dispatcher") as dispatcher,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(run_extension_action)("foreign_app", "approve", "ORD-1", {"doctype": "User"})
+		get_hooks.assert_not_called()
+		dispatcher.assert_not_called()
 
 	def test_set_module_state_guest_denied(self):
 		self._guest_denied(set_module_state, "own_app", True)

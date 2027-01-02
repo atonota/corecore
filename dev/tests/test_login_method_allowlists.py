@@ -343,6 +343,9 @@ EXPECTED = {
     # The module class checks the user and the record. It is not on the Website User list.
     "platform_core.api.app_modules.call_action": ADMIN,
     "platform_core.api.app_modules.call": PANEL,
+    # CC-P779 action menu part. A signed-in panel account runs it on one record. The server
+    # checks the membership, the part's role and the record again and ignores the panel's access data.
+    "platform_core.api.app_modules.run_extension_action": PANEL,
     "platform_core.api.app_modules.set_module_state": ADMIN,
     # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
     "platform_core.api.app_modules.check_module_install": ADMIN,
