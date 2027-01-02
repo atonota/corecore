@@ -138,22 +138,50 @@ class TestSupportAutomation(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Role", CREATED_ROLE))
 		self.assertFalse(self.audit_details())
 
+	def drain_shared_change(self, support_first):
+		if not support_first:
+			self.change_contact()
+		self.open_support_session()
+		self.change_contact()
+		self.leave_support_session()
+		if support_first:
+			self.change_contact()
+		self.assertEqual(frappe.db.count(QUEUE, {"ref_name": self.contact}), 1)
+		self.drain()
+
 	def test_a_shared_row_keeps_the_support_session_in_both_orders(self):
 		# One row stands for both changes, and its run reads the operator's values.
 		for support_first in (True, False):
 			with self.subTest(support_first=support_first):
 				frappe.db.savepoint("shared_row")
-				self.add_flow("Role", {"role_name": CREATED_ROLE})
-				if not support_first:
-					self.change_contact()
-				self.open_support_session()
-				self.change_contact()
-				self.leave_support_session()
-				if support_first:
-					self.change_contact()
-				self.assertEqual(frappe.db.count(QUEUE, {"ref_name": self.contact}), 1)
-				self.drain()
+				flow = self.add_flow("Role", {"role_name": CREATED_ROLE})
+				self.drain_shared_change(support_first)
 				self.assertFalse(frappe.db.exists("Role", CREATED_ROLE))
+				self.assertEqual(self.runs(flow), ["Failed"])
+
+				# A later customer change starts a new run without the previous restrictions.
+				self.change_contact()
+				self.drain()
+				self.assertTrue(frappe.db.exists("Role", CREATED_ROLE))
+				self.assertCountEqual(self.runs(flow), ["Failed", "Success"])
+				frappe.db.rollback(save_point="shared_row")
+
+	def test_a_shared_row_performs_an_allowed_action_once_in_both_orders(self):
+		for support_first in (True, False):
+			with self.subTest(support_first=support_first):
+				frappe.db.savepoint("shared_row")
+				flow = self.add_flow("ToDo", {"description": CREATED_TODO})
+				self.drain_shared_change(support_first)
+				self.assertEqual(self.runs(flow), ["Success"])
+				tasks = frappe.get_all("ToDo", filters={"description": CREATED_TODO}, pluck="name")
+				self.assertEqual(len(tasks), 1)
+				self.assertIn(
+					("ToDo", tasks[0], write_hooks.OPERATOR_SUBJECT),
+					[
+						(row["reference_doctype"], row["reference_name"], row["operator_subject"])
+						for row in self.audit_details()
+					],
+				)
 				frappe.db.rollback(save_point="shared_row")
 
 	def test_a_shared_row_keeps_the_link(self):
