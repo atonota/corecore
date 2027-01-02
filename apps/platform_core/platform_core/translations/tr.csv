@@ -2588,6 +2588,9 @@ Only corporate counterparty providers are allowed.,Yalnız kurumsal karşı tara
 The organization ID cannot be changed.,Kuruluş kimliği değiştirilemez.,platform_core.party
 Invalid organization ID.,Kuruluş kimliği geçersiz.,platform_core.party
 A mapped organization cannot be changed to an individual.,Eşlenmiş bir kuruluş birey kaydına çevrilemez.,platform_core.party
+Enter the contact.,Kişiyi girin.,platform_core.party
+Is Customer,Müşteri,
+This person has the customer role. It stays set without the sales app. With ERPNext the person is also linked to one Customer.,"Bu kişi müşteri rolündedir. Rol, satış uygulaması olmadan da kalır. ERPNext varsa kişi bir müşteri kaydına da bağlanır.",
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party

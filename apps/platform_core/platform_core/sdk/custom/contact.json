@@ -1,0 +1,22 @@
+{
+ "custom_fields": [
+  {
+   "default": "0",
+   "description": "This person has the customer role. It stays set without the sales app. With ERPNext the person is also linked to one Customer.",
+   "dt": "Contact",
+   "fieldname": "custom_plt_is_customer",
+   "fieldtype": "Check",
+   "insert_after": "is_primary_contact",
+   "is_system_generated": 0,
+   "label": "Is Customer",
+   "module": "SDK",
+   "name": "Contact-custom_plt_is_customer",
+   "no_copy": 1
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Contact",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
