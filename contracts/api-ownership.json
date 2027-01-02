@@ -4718,6 +4718,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.projects.add_task_dependency",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/projects.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.projects.create_task",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/projects.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.projects.list_project_tasks",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/projects.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.purchasing.create_request_for_quotation",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
