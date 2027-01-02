@@ -4,7 +4,9 @@ CC-P373-B: a record event that fires a Flow Trigger opens no Flow Session.
 
 `FlowAgentBase` repeats `FlowAgent._enabled_tool_docs` and `client_tools`, and `dispatch` repeats the
 tool lookup of `frappe/flow/daemon/callback.py` `_dispatch` (Frappe 16.68.0). The agent class is mixed
-from `platform_core.hooks.extend_doctype_class` as `frappe/model/document.py` does.
+from `platform_core.hooks.extend_doctype_class` as `frappe/model/document.py` does. `FlowModelBase`
+repeats `FlowModel.after_insert`, which writes the assistant on the first model (`lib/agent.py`
+`Agent.sync`). `stored` is the database copy Frappe loads in `check_if_latest`, never a client value.
 
 `FakeFlow` repeats the steps of Flow's `new_session` and `triggers.fire` (Frappe 16.68.0,
 `frappe/flow/lib/session.py` and `frappe/flow/triggers/triggers.py`): the row is inserted, then the
@@ -40,7 +42,10 @@ def fake_frappe():
 		raise exc(message)
 
 	module.throw = throw
-	module.flags = types.SimpleNamespace(in_migrate=False, in_install=False, in_patch=False)
+	module.flags = types.SimpleNamespace(
+		in_migrate=False, in_install=False, in_patch=False, in_uninstall=False
+	)
+	module.get_hooks = lambda name: ["platform_core.ai.tools.read_record"] if name == "flow_tools" else []
 	module.get_doc = lambda doctype, name: TOOL_ROWS[name]
 	return module
 
@@ -83,6 +88,9 @@ class FlowAgentBase:
 	def get(self, key, default=None):
 		return self.__dict__.get(key, default)
 
+	def get_doc_before_save(self):
+		return self.__dict__.get("stored")
+
 	def validate(self):
 		pass
 
@@ -97,6 +105,16 @@ class FlowAgentBase:
 
 class FlowToolBase(FlowAgentBase):
 	pass
+
+
+class FlowModelBase:
+	"""Flow's controller: the first enabled model writes the assistant with Flow's own tools."""
+
+	def __init__(self, write_assistant):
+		self.write_assistant = write_assistant
+
+	def after_insert(self):
+		self.write_assistant()
 
 
 def extended(doctype, base):
@@ -159,11 +177,12 @@ class TestCcP373A(unittest.TestCase):
 
 	def test_cc_p373_a_agent_calls_execute_gets_unknown_tool_and_no_code_runs(self):
 		agent = self.agent("frappe/execute", "run_code", "platform_core/read_record")
-		answer = dispatch(agent, "execute", {"code": "frappe.db.sql('drop table tabUser')", "description": "x"})
+		answer = dispatch(agent, "execute", {"code": "frappe.db.sql('drop table tabUser')"})
 		self.assertEqual(answer, {"content": "Unknown tool execute.", "is_error": True})
 		self.assertEqual(dispatch(agent, "run_code", {})["content"], "Unknown tool run_code.")
 		self.assertEqual(CODE_RUNS, [])
-		self.assertEqual(dispatch(agent, "platform_core/read_record", {}), {"content": "ran", "is_error": False})
+		answer = dispatch(agent, "platform_core/read_record", {})
+		self.assertEqual(answer, {"content": "ran", "is_error": False})
 
 	def test_cc_p373_a_agent_validation_refuses_builtin_script_and_server_tools(self):
 		for tool in ("frappe/execute", "run_code", "web_tool"):
@@ -187,6 +206,98 @@ class TestCcP373A(unittest.TestCase):
 		agent = self.agent("frappe/execute")
 		agent.validate()
 		self.assertEqual(agent.client_tools(), [])
+
+	def assistant(self, *tools, stored=("frappe/execute",), stored_flag=1, **values):
+		"""Flow's assistant as a request or `Agent.sync` saves it over its database copy."""
+		rows = [Row(tool=tool) for tool in stored]
+		stored_row = Row(name="frappe/Flow", is_system_generated=stored_flag, enabled=1, tools=rows)
+		values = {"is_system_generated": 1, "enabled": 1, **values}
+		return self.agent_class(
+			name="frappe/Flow", tools=[Row(tool=tool) for tool in tools], stored=stored_row, **values
+		)
+
+	def stored_tool(self, name, **changes):
+		return self.tool_class(**{**TOOL_ROWS[name], **changes}, stored=TOOL_ROWS[name])
+
+	def test_cc_p373_a_first_flow_model_writes_the_assistant_without_builtin_tools_at_run_time(self):
+		written = []
+
+		def write_assistant():
+			self.tool_class(**TOOL_ROWS["frappe/execute"]).validate()
+			agent = self.agent_class(
+				name="frappe/Flow", is_system_generated=1, app="frappe", tools=[Row(tool="frappe/execute")]
+			)
+			agent.validate()
+			written.append(agent)
+
+		extended("Flow Model", FlowModelBase)(write_assistant).after_insert()
+		self.assertEqual(dispatch(written[0], "execute", {})["content"], "Unknown tool execute.")
+		self.assertEqual(CODE_RUNS, [])
+		with self.assertRaises(FakePermissionError):
+			write_assistant()
+
+	def test_cc_p373_a_guard_is_back_after_a_failed_flow_model_insert(self):
+		def fail():
+			raise ValueError("sync failed")
+
+		with self.assertRaises(ValueError):
+			extended("Flow Model", FlowModelBase)(fail).after_insert()
+		with self.assertRaises(FakePermissionError):
+			self.agent("frappe/execute").validate()
+
+	def test_cc_p373_a_app_uninstall_syncs_the_assistant(self):
+		sys.modules["frappe"].flags.in_uninstall = True
+		agent = self.assistant("frappe/execute", stored=())
+		agent.validate()
+		self.assertEqual(agent.client_tools(), [])
+
+	def test_cc_p373_a_client_sent_system_flag_is_not_enough(self):
+		new = self.agent_class(
+			name="frappe/Flow", is_system_generated=1, app="frappe", tools=[Row(tool="frappe/execute")]
+		)
+		with self.assertRaises(FakePermissionError):
+			new.validate()
+		for enabled in (0, 1):
+			with self.subTest(enabled=enabled), self.assertRaises(FakePermissionError):
+				self.assistant("frappe/execute", stored_flag=0, enabled=enabled).validate()
+		# the site's own agent with an old tool can only be switched off
+		self.assistant("frappe/execute", stored_flag=0, is_system_generated=0, enabled=0).validate()
+
+	def test_cc_p373_a_admin_switches_off_the_assistant_but_adds_no_tool(self):
+		agent = self.assistant("frappe/execute", enabled=0)
+		agent.validate()
+		self.assertEqual(agent.client_tools(), [])
+		self.assistant("frappe/execute", model="other-model").validate()
+		for enabled in (0, 1):
+			for added in ("frappe/execute", "run_code", "web_tool"):
+				with self.subTest(added=added, enabled=enabled), self.assertRaises(FakePermissionError):
+					self.assistant("platform_core/read_record", added, stored=(), enabled=enabled).validate()
+
+	def test_cc_p373_a_admin_switches_off_a_tool_but_changes_nothing_else(self):
+		for name in ("frappe/execute", "run_code", "web_tool"):
+			with self.subTest(tool=name):
+				self.stored_tool(name, enabled=0).validate()
+				with self.assertRaises(FakePermissionError):
+					self.stored_tool(name, enabled=1).validate()
+		for change in ({"code": "def main():\n\treturn 1"}, {"is_system_generated": 1}, {"type": "Server"}):
+			with self.subTest(change=change), self.assertRaises(FakePermissionError):
+				self.stored_tool("run_code", enabled=0, **change).validate()
+		with self.assertRaises(FakePermissionError):
+			self.tool_class(**{**TOOL_ROWS["run_code"], "enabled": 0}).validate()
+
+	def test_cc_p373_a_tool_needs_the_platform_core_name_and_a_listed_function(self):
+		tool = TOOL_ROWS["platform_core/read_record"]
+		for change in (
+			{"name": "read_record"},
+			{"name": "frappe/read_record"},
+			{"import_path": "platform_core.ai.store.insert_log"},
+		):
+			with self.subTest(change=change), self.assertRaises(FakePermissionError):
+				self.tool_class(**{**tool, **change}).validate()
+			with self.subTest(change=change, at="run time"):
+				row = Row(tool, **change)
+				with patch.dict(TOOL_ROWS, {row.name: row}):
+					self.assertEqual(self.agent(row.name).client_tools(), [])
 
 
 class TestCcP373B(unittest.TestCase):
