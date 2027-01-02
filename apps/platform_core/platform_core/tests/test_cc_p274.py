@@ -116,7 +116,8 @@ class TestCCP274ProviderByRegion(unittest.TestCase):
 		}
 		# The payment kind keeps a payment ledger and answers no receipt. test_cc_p419 covers it.
 		# The tax kind answers a tax result. test_cc_p421 covers it.
-		self.assertEqual(set(calls) | {"payment", "tax"}, locale_providers.KINDS)
+		# The e-invoice kind answers a tracking number. test_cc_p420 covers it.
+		self.assertEqual(set(calls) | {"payment", "tax", "e_invoice"}, locale_providers.KINDS)
 		for kind, (provider_class, call) in calls.items():
 			with self.subTest(kind=kind):
 				provider = self.provider("TR", [entry(kind, f"sample_{kind}", ["TR"], provider_class)], kind)

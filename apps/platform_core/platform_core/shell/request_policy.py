@@ -43,6 +43,15 @@ class PublicPageQuery(BootstrapQuery):
 	language: object = Field(default=None, description="Optional open BCP 47 language tag.")
 
 
+class PublicPageListingQuery(BootstrapQuery):
+	"""CC-P619: the public Listing Page accepts only a parent route, a language and a window."""
+
+	prefix: object = Field(default="", description="Optional parent route whose child pages are listed.")
+	language: object = Field(default=None, description="Optional open BCP 47 language tag.")
+	start: object = Field(default=0, description="Zero-based index of the first summary.")
+	page_length: object = Field(default=20, description="Number of summaries, from 1 to 50.")
+
+
 def validate_query(schema: type[BootstrapQuery]) -> None:
 	query = {key: value for key, value in frappe.form_dict.items() if key not in FRAMEWORK_PARAMETERS}
 	try:

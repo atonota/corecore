@@ -10,6 +10,7 @@ from platform_core.access import (
 	files,
 	link_search,
 	panel_reports,
+	raven_access,
 	reports,
 	tenant_customizations,
 	term_overrides,
@@ -21,6 +22,11 @@ ASSISTANT_CORE_APP = assistant_core_records.FAC_APP
 ASSISTANT_CORE_RUN_FLAG = assistant_core_records.GATE_RUN_FLAG
 assistant_core_doctypes = assistant_core_records.assistant_core_doctypes
 assistant_core_record_closed = assistant_core_records.record_closed
+
+# CC-P398: the Raven rules the conductor's Raven channel in the AI layer reads.
+is_raven_doctype = raven_access.is_raven_doctype
+raven_membership_closed = raven_access.membership_closed
+raven_model_calls_on = raven_access.model_calls_on
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
