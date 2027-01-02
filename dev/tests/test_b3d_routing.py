@@ -48,6 +48,7 @@ class RoutingTests(unittest.TestCase):
     def test_the_clean_machine_gets_docker_and_java_before_they_are_used(self):
         for name, tool, first_use in (
             ("dev-tests", "Make sure Docker runs", "Prepare Docker context for Compose tests"),
+            ("deploy-tests", "Make sure Docker runs", "Deploy tests"),
             ("login-screens", "Install JDK 21 and Maven on the own machine", "Build the theme archive"),
         ):
             with self.subTest(job=name):

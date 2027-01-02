@@ -199,6 +199,15 @@ jobs:
           python-version: '3.14'
       # The custom domain test runs the real domain check, which imports idna.
       - run: python3.14 -m pip install --require-hashes -r dev/requirements-deploy-tests.txt
+      # Docker already runs on the GitHub image. The own machine starts it here.
+      - name: Make sure Docker runs
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
       - name: Tenant outbound network test
