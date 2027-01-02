@@ -1594,6 +1594,15 @@ Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
 - Kapalı modülün dinleyicisi olay almaz.
 - Bir dinleyici hata verirse sunucu hatayı kaydeder. Sonra sıradaki dinleyiciye geçer.
 
+Modül kendi kayıt türünün değişimini bir olaya bağlayabilir (FLOW-09).
+Örneğin `module_record_events = {"Flow Note": "note_changed"}` yazılır.
+Otomasyon kuralı bu olayı `module_event_listeners` ile dinler.
+
+- Çekirdek olayı Frappe `on_change` kancasından yayınlar. İşlev `platform_core.sdk.automation.publish_record_change` işlevidir.
+- Bir kayıt bir işlemde en çok bir olay yayınlar. Aynı kaydı ikinci kez kaydetmek kuralı ikinci kez çalıştırmaz.
+- Kural çalışırken değiştirdiği kayıtlar olay yayınlamaz. Böylece kural döngü başlatmaz.
+- Olay verisi yalnız `doctype`, `name` ve varsa `company` değerini taşır. Kural alanları kendi izniyle okur.
+
 ## 13. Dil ve bildirim
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.

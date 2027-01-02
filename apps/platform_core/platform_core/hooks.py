@@ -675,6 +675,8 @@ doc_events = {
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
 			"platform_core.party.sync_organization_reference",
+			# FLOW-09: a module record change runs its automation rules once after the commit.
+			"platform_core.sdk.automation.publish_record_change",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
