@@ -644,6 +644,8 @@ doc_events = {
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			# CC-P693: a child row changes only through its aggregate root.
 			"platform_core.sdk.aggregates.guard_document",
+			# CC-P740: an event consumer writes only its own projection, never the producer's source table.
+			"platform_core.sdk.frappe_events.guard_source_write",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -693,6 +695,7 @@ doc_events = {
 			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.sdk.aggregates.guard_document",
+			"platform_core.sdk.frappe_events.guard_source_write",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
