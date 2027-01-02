@@ -19,9 +19,12 @@ from platform_core.sdk.organization_party import (
 from platform_core.sdk.party_duplicates import DuplicateCandidate, find_possible_duplicates
 from platform_core.sdk.party_role import (
 	CustomerRole,
+	OrganizationSupplierRole,
 	SupplierRole,
 	mark_as_customer,
 	mark_as_supplier,
+	mark_organization_as_supplier,
+	remove_customer_role,
 	remove_supplier_role,
 )
 from platform_core.sdk.person_name import PersonName as PersonName
