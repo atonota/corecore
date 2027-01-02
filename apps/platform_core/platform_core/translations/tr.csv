@@ -2617,3 +2617,6 @@ A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır
 Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
 Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
 The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
+Removing this module deletes its {0} records. Close the module instead to keep them.,Bu modülü kaldırmak {0} kaydını siler. Kayıtları korumak için modülü kapatın.,platform_core.shell
+Confirm the record count from the removal preview to approve the deletion.,Silmeyi onaylamak için kaldırma önizlemesindeki kayıt sayısını doğrulayın.,platform_core.shell
+Removing {0} would delete {1} records. Approve the data deletion after the removal preview first.,{0} modülünü kaldırmak {1} kaydı siler. Önce kaldırma önizlemesinden sonra veri silmeyi onaylayın.,platform_core.shell

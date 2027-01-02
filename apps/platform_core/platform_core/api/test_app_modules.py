@@ -10,6 +10,7 @@ import frappe
 
 from platform_core import hooks
 from platform_core.api.app_modules import (
+	approve_module_data_deletion,
 	call,
 	call_action,
 	check_module_approval,
@@ -191,6 +192,24 @@ class TestAppModules(TestCase):
 		):
 			unwrap(preview_module_removal)("foreign_app")
 		preview.assert_not_called()
+
+	def test_approve_module_data_deletion_guest_denied(self):
+		with patch("platform_core.api.app_modules.approve_data_deletion") as approve:
+			self._guest_denied(approve_module_data_deletion, "own_app", 3)
+		approve.assert_not_called()
+
+	def test_approve_module_data_deletion_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.shell.app_modules.frappe.only_for"),
+			patch("platform_core.shell.app_modules._", lambda message, **kwargs: message),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.approve_data_deletion") as approve,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(approve_module_data_deletion)("foreign_app", 3)
+		approve.assert_not_called()
 
 	def test_preview_market_closures_guest_denied(self):
 		with patch("platform_core.api.app_modules.market_closure_preview") as preview:
