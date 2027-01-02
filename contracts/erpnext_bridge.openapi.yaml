@@ -580,6 +580,44 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.bom.get_bill_of_materials:
+    get:
+      tags: [manufacturing]
+      operationId: getBillOfMaterials
+      summary: Reads the active ERPNext bill of materials tree of an item with quantities and units.
+      description: >-
+        CC-P685. Reads the BOM document and its BOM Item rows through Frappe document permissions
+        and returns every level with ERPNext quantities, units, stock quantities and conversion
+        factors without rescaling or storing a copy. Without `bom` the active submitted default BOM
+        of the item is used. An inactive or draft BOM is refused with reason `inactive_bom`; an
+        inactive child BOM is reported in `inactive_bom` and is not expanded.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company that owns the BOM on the current tenant site.
+          schema: {type: string, minLength: 1, maxLength: 140}
+        - name: item_code
+          in: query
+          required: true
+          description: Item code whose bill of materials is read.
+          schema: {type: string, minLength: 1, maxLength: 140}
+        - name: bom
+          in: query
+          required: false
+          description: Optional BOM name of the item; it must be active and submitted.
+          schema: {type: string, minLength: 1, maxLength: 140}
+      responses:
+        "200":
+          description: BOM tree with quantity, uom and components per level.
+        "403":
+          description: Caller is a guest or lacks Company or BOM read permission, or the BOM belongs to another company or item.
+        "417":
+          description: Parameters violate the contract, the BOM is inactive, or the tree refers to itself.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:
