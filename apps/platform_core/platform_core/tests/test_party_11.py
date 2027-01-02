@@ -203,11 +203,11 @@ class TestParty11(unittest.TestCase):
 		with on_site(self.site):
 			affiliation = importlib.import_module("platform_core.party_affiliation")
 		details = (affiliation.ROLE, affiliation.VALID_FROM, affiliation.VALID_TO)
-		buyer, manager = (
+		buyer, manager_link = (
 			{"link_doctype": "Supplier", "link_name": "SUP-1", **dict(zip(details, values, strict=True))}
 			for values in (("Buyer", "2024-01-01", "2024-12-31"), ("Manager", "2025-02-01", None))
 		)
-		self.site.state["Contact"]["Ada Demir-2"]["links"] = [buyer, manager]
+		self.site.state["Contact"]["Ada Demir-2"]["links"] = [buyer, manager_link]
 		preview = self.preview()
 		self.assertEqual(
 			[label for kind, label in preview.kept if kind == "links"],
@@ -218,7 +218,7 @@ class TestParty11(unittest.TestCase):
 		self.assertEqual(links[0], {"link_doctype": "Supplier", "link_name": "SUP-1"})
 		self.assertEqual(
 			[{k: v for k, v in row.items() if v} for row in links[1:]],
-			[{k: v for k, v in row.items() if v} for row in (buyer, manager)],
+			[{k: v for k, v in row.items() if v} for row in (buyer, manager_link)],
 		)
 
 	def test_open_relations_are_kept(self):
