@@ -65,6 +65,7 @@ class FrappeProfileGateway:
 
         # Custom rows replace the standard rows. Every right on them becomes zero.
         setup_custom_perms(doctype)
+        # list-limit: one DocType holds only a few permission rows.
         for name in frappe.get_all("Custom DocPerm", filters={"parent": doctype}, pluck="name"):
             update_custom_docperm(name, dict.fromkeys(RIGHTS, 0))
 
