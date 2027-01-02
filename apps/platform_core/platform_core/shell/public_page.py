@@ -37,6 +37,9 @@ from platform_core.shell.public_html import (
 	sanitize_public_url,
 	snake_name,
 )
+from platform_core.shell.public_sources import PUBLIC_PAGE_PROVIDER_HOOK as PUBLIC_PAGE_PROVIDER_HOOK
+from platform_core.shell.public_sources import SOURCE_KEY_SHAPE
+from platform_core.shell.public_sources import registered_public_sources as _resolve_hooked_providers
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
 TRANSLATION_CONTEXT = "platform_core.shell.public_page"
@@ -52,7 +55,6 @@ SYSTEM_SETTINGS_DOCTYPE = "System Settings"
 WEBSITE_SETTINGS_DOCTYPE = "Website Settings"
 
 PUBLIC_PAGE_SOURCE_CONFIG_KEY = "public_page_source"
-PUBLIC_PAGE_PROVIDER_HOOK = "public_page_providers"
 SITE_ORGANIZATION_KEY = "keycloak_organization_id"
 KEYCLOAK_ONLY_KEY = "identity_keycloak_only"
 OTHER_ISSUER_KEY = "identity_oidc_issuer"
@@ -72,7 +74,6 @@ MAX_ROUTE_LENGTH = 255
 MAX_BLOCK_ID_LENGTH = 140
 MAX_ROUTE_CANDIDATES = 50
 ROUTE_SEGMENT_SHAPE = re.compile(r"[A-Za-z0-9._~-]+")
-SOURCE_KEY_SHAPE = re.compile(r"[a-z][a-z0-9_]{1,63}")
 BLOCK_IDENTIFIER_SHAPE = re.compile(r"[A-Za-z0-9_.:-]{1,140}")
 BLOCK_PROPERTY_NAME_SHAPE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 
@@ -517,29 +518,6 @@ class FrappePublicPageSiteGateway:
 		frappe.throw(frappe._(message, context=TRANSLATION_CONTEXT), frappe.ValidationError)
 
 
-def _resolve_hooked_providers() -> dict[str, object]:
-	"""Load optional site-installed `public_page_providers` factories without mandatory app dependencies."""
-	configured = frappe.get_hooks(PUBLIC_PAGE_PROVIDER_HOOK)
-	resolved: dict[str, object] = {}
-	if isinstance(configured, Mapping):
-		for source_key, target_spec in configured.items():
-			if not isinstance(source_key, str) or not SOURCE_KEY_SHAPE.fullmatch(source_key):
-				continue
-			path_list = [target_spec] if isinstance(target_spec, str) else list(target_spec or ())
-			if path_list and isinstance(path_list[-1], str):
-				factory = frappe.get_attr(path_list[-1])
-				resolved[source_key] = factory() if callable(factory) else factory
-	elif isinstance(configured, list | tuple):
-		for dotted_path in configured:
-			if isinstance(dotted_path, str):
-				factory = frappe.get_attr(dotted_path)
-				provider = factory() if callable(factory) else factory
-				key = getattr(provider, "source_key", None)
-				if isinstance(key, str) and SOURCE_KEY_SHAPE.fullmatch(key):
-					resolved[key] = provider
-	return resolved
-
-
 def _is_public_published_record(
 	record: Mapping[str, object], *, normalized_route: str, now_utc: datetime, active_org: str
 ) -> bool:
@@ -549,7 +527,8 @@ def _is_public_published_record(
 	if record.get("docstatus") == 2:
 		return False
 	record_org = record.get("organization")
-	if isinstance(record_org, str) and record_org.strip() and active_org and record_org.strip() != active_org:
+	# A company record opens only on the site bound to that company; an unbound site cannot prove ownership.
+	if isinstance(record_org, str) and record_org.strip() and record_org.strip() != (active_org or "").strip():
 		return False
 	if any(_truthy_flag(record.get(flag)) for flag in PRIVATE_RECORD_FLAGS):
 		return False

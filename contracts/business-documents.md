@@ -19,14 +19,16 @@ Kod `apps/platform_core/platform_core/sdk/business_documents.py` dosyasındadır
 | --- | --- | --- |
 | `customer` | `party_name` | `party_type` (`company`, `individual`), `tax_id` |
 | `supplier` | `party_name` | `tax_id` |
-| `quotation` | `customer`, `items` | `company`, `currency`, `valid_until` |
-| `sales_order` | `customer`, `items`, `delivery_date` | `company`, `currency` |
+| `quotation` | `customer`, `items` | `company`, `currency`, `coupon_code`, `valid_until` |
+| `sales_order` | `customer`, `items`, `delivery_date` | `company`, `currency`, `coupon_code` |
 | `purchase_order` | `supplier`, `items`, `schedule_date` | `company`, `currency` |
-| `sales_invoice` | `customer`, `items` | `company`, `currency`, `due_date`, `posting_date`, `remarks` |
+| `sales_invoice` | `customer`, `items` | `company`, `currency`, `coupon_code`, `due_date`, `posting_date`, `remarks` |
 | `purchase_invoice` | `supplier`, `items` | `company`, `currency`, `due_date`, `posting_date`, `bill_no`, `remarks` |
 | `payment` | `direction` (`receive`, `pay`), `party_kind` (`customer`, `supplier`), `party`, `amount`, `account` | `company`, `reference`, `posting_date`, `remarks` |
 
 Kalem satırı `item_code` ve `qty` alanlarını taşır. `rate` ve `description` seçimlidir.
+`coupon_code` alanı kupon kodunu iş uygulamasına iletir (CC-P702).
+İndirimi iş uygulaması hesaplar. Modül indirim oranı ya da fiyat kuralı gönderemez.
 Tutar ve miktar ondalık sayı metnidir. Tarih `2026-12-28` biçimindedir.
 
 ## Yanıt
