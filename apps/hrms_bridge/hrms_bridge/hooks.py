@@ -16,7 +16,10 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities"],
+		"actions": ["hr_capabilities", "payroll_summary"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	}
 ]
+
+# CC-P674: payroll records change only in HRMS, never through a generic AI write.
+ai_write_closed_doctypes = ["Salary Slip", "Payroll Entry", "Salary Structure", "Salary Structure Assignment"]
