@@ -55,6 +55,8 @@ ai_tools = [
 ]
 
 # CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
+# CC-P690: two orders cannot reserve the same last stock unit.
 doc_events = {
 	"Exchange Rate Revaluation": {"validate": ["erpnext_bridge.revaluation.validate_revaluation"]},
+	"Stock Reservation Entry": {"validate": ["erpnext_bridge.stock_reservation.serialize_reservation"]},
 }
