@@ -42,3 +42,5 @@ You do not have permission to read company payments.,Şirket ödemelerini okuma 
 Read a customer or supplier current account summary from ERPNext built-in reports.,ERPNext yerleşik raporlarından müşteri veya tedarikçi cari hesap özetini okuyun.,
 Read submitted Sales Invoice or Purchase Invoice summaries of an authorized company.,Yetkili şirketin onaylı satış veya alış faturası özetlerini okuyun.,
 Read submitted Payment Entry summaries of an authorized company.,Yetkili şirketin onaylı ödeme kaydı özetlerini okuyun.,
+You do not have permission to verify team occupancy.,Ekip doluluğunu doğrulama izniniz yok.,
+"Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff.","ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın.",
