@@ -8,6 +8,7 @@ updates:
 
   - package-ecosystem: "pip"
     directories:
+      - "/apps/corecore_suite"
       - "/apps/customer_onboarding"
       - "/apps/customer_profiles"
       - "/apps/erpnext_bridge"

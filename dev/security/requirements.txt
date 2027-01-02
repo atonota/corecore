@@ -1,5 +1,5 @@
 # Regenerate with dev/security/compile-lock.
-# Manifest SHA256: b2e9ab0ddf67e74a95ab73895d8cd0963c6c316d03e1b894f5cb35a4002eba4b
+# Manifest SHA256: 68f57ad996e535f6893c5294d298552b084759eda0dcf80f7fc2f3d4ee880be4
 annotated-types==0.8.0
 certifi==2026.11.20
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
