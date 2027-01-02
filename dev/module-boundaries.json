@@ -56,6 +56,7 @@
       "platform_core.shell"
     ],
     "erpnext_bridge.erpnext_bridge.doctype": [],
+    "customer_profiles.customer_profiles.doctype": [],
     "platform_core.privacy": [],
     "platform_core.sdk.doctype": [],
     "press_tr.press_billing.doctype": [],
@@ -170,14 +171,38 @@
     "ollama"
   ],
   "separated_imports": {
-    "platform_core.api.auth": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.identity_provider": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.keycloak_session": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.oidc_endpoints": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.session_policy": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.sign_in": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.sign_out": ["platform_core.identity.console", "platform_core.api.identity_console"],
-    "platform_core.identity.site_settings": ["platform_core.identity.console", "platform_core.api.identity_console"]
+    "platform_core.api.auth": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.identity_provider": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.keycloak_session": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.oidc_endpoints": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.session_policy": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.sign_in": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.sign_out": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ],
+    "platform_core.identity.site_settings": [
+      "platform_core.identity.console",
+      "platform_core.api.identity_console"
+    ]
   },
   "scoped_imports": {
     "platform_core.api.app_modules": [
@@ -225,7 +250,10 @@
   "domains": {
     "identity": {
       "term": "Identity: the idpass-verified sign-in account of a user, its link to the site User and its membership in a Company of the tenant.",
-      "terms": ["identity", "organisation"],
+      "terms": [
+        "identity",
+        "organisation"
+      ],
       "writer": "platform_core.identity",
       "doctypes": [
         "PLT Identity Link",
@@ -249,7 +277,9 @@
     },
     "tenant": {
       "term": "Tenant: the customer that owns one site. A tenant may hold several Company records. A Company is never a tenant.",
-      "terms": ["tenant"],
+      "terms": [
+        "tenant"
+      ],
       "writer": "platform_core.shell",
       "doctypes": [
         "PLT Tenant Settings",
@@ -266,7 +296,9 @@
     },
     "person": {
       "term": "Person: a natural person known to the tenant, recorded as a Contact. A person may have no sign-in identity.",
-      "terms": ["contact"],
+      "terms": [
+        "contact"
+      ],
       "writer": "frappe",
       "erasure_adapters": [
         "platform_core.identity",
@@ -287,7 +319,9 @@
     },
     "workforce": {
       "term": "Workforce: a natural person employed by a Company on the tenant site, recorded as an Employee.",
-      "terms": ["employee"],
+      "terms": [
+        "employee"
+      ],
       "writer": "erpnext",
       "doctypes": [
         "Employee"
@@ -303,7 +337,9 @@
     },
     "crm": {
       "term": "Customer relationship: a Lead, an Opportunity and the Customer a Company sells to. Other domains link to the Customer and keep their own fields.",
-      "terms": ["customer"],
+      "terms": [
+        "customer"
+      ],
       "writer": "erpnext",
       "doctypes": [
         "Customer",
@@ -325,7 +361,9 @@
     },
     "reseller": {
       "term": "Reseller customer: a tenant site referred and managed by a reseller on the SaaS platform, distinct from an ERPNext CRM Customer.",
-      "terms": ["customer"],
+      "terms": [
+        "customer"
+      ],
       "writer": "platform_core.reseller",
       "doctypes": [
         "PLT Reseller Customer Link",
@@ -344,7 +382,9 @@
     },
     "collection": {
       "term": "Collection: money a Company receives from a Customer against an invoice. A collection record links to the Customer and never adds fields to it.",
-      "terms": ["party_account"],
+      "terms": [
+        "party_account"
+      ],
       "writer": "erpnext",
       "doctypes": [
         "Payment Entry",
@@ -364,7 +404,10 @@
     },
     "accounting": {
       "term": "Accounting: the books of one Company, the legal entity inside a tenant site. Each Company keeps its own accounts and ledger.",
-      "terms": ["company", "party_account"],
+      "terms": [
+        "company",
+        "party_account"
+      ],
       "writer": "erpnext",
       "doctypes": [
         "Company",
@@ -765,6 +808,44 @@
           "evidence": [
             "libs/oidc_verify/tests/test_oidc_verify.py::AccessTokenTest::test_wrong_signature",
             "libs/oidc_verify/tests/test_oidc_verify.py::FrappeIndependenceTest::test_source_has_no_frappe"
+          ]
+        }
+      },
+      "customer_profiles": {
+        "entity": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_events_of_two_modules_appear_in_one_profile_in_order"
+          ]
+        },
+        "value_object": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_contract_module_and_company_are_checked"
+          ]
+        },
+        "aggregate": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestTwoModulesFillOneProfile::test_cc_p436_a_exact_identifier_merges_and_split_undoes_it"
+          ]
+        },
+        "aggregate_root": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestSameNameStaysApart::test_cc_p436_b_same_name_keeps_two_profiles_and_refuses_merge"
+          ]
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestErasureDeletesProfile::test_cc_p436_c_erasure_deletes_profile_and_events"
+          ]
+        },
+        "repository": {
+          "not_applicable": "FrappeEventStore wraps the Frappe Document API; the app adds no repository layer of its own."
+        },
+        "domain_event": {
+          "not_applicable": "Module events arrive through the record_event action; the app registers no document event."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p436.py::TestErasureDeletesProfile::test_cc_p436_c_erasure_needs_delete_permission"
           ]
         }
       }

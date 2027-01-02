@@ -1,0 +1,8 @@
+- term_tr: Müşteri profilleri
+  code: customer_profiles
+  scope: Frappe app
+  definition_tr: Bu uygulama bir müşterinin modül olaylarını şirket içinde tek profilde toplar.
+- term_tr: Müşteri olayı
+  code: cpf_customer_event
+  doctype: CPF Customer Event
+  definition_tr: Bu kayıt bir modülün bir müşteri için gönderdiği tek olaydır.
