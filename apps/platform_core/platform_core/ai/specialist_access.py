@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
@@ -26,6 +27,9 @@ COMPANY_DOCTYPE = "Company"
 COMPANY_KEY = "company"
 # Users that no specialist may act as: a shared administrator or nobody at all.
 SHARED_ACCOUNTS = frozenset({"Administrator", "Guest"})
+# CC-P397: words of an identity mode that acts as an administrator, not as the user.
+# FlowAgent, for example, runs webhook and scheduled work as Administrator.
+ADMIN_IDENTITY_WORDS = frozenset({"administrator", "admin", "root", "superuser", "sudo", "system"})
 HIDDEN_RECORD_CODE = "not_found"
 IDENTITY_CHANGED_CODE = "identity_changed"
 MAX_WALK_DEPTH = 32
@@ -84,6 +88,16 @@ def hidden_record() -> ToolDenied:
 def is_shared_account(user: Any) -> bool:
 	"""Return true when the user cannot stand for one real person."""
 	return not isinstance(user, str) or not user.strip() or user in SHARED_ACCOUNTS
+
+
+def refuse_admin_identity(full_name: str, raw_identity: Any) -> None:
+	"""Refuse a specialist declaration whose identity mode runs with administrator rights."""
+	identity_text = raw_identity.casefold() if isinstance(raw_identity, str) else ""
+	if set(re.split(r"[^0-9a-z]+", identity_text)) & ADMIN_IDENTITY_WORDS:
+		raise ValueError(
+			f"{full_name}: identity_propagation {raw_identity!r} runs with administrator rights. "
+			"A specialist must act as the signed-in user, so it is not registered."
+		)
 
 
 class SpecialistAccessGuard:
@@ -188,5 +202,6 @@ __all__ = [
 	"SpecialistAccessGuard",
 	"hidden_record",
 	"is_shared_account",
+	"refuse_admin_identity",
 	"site_permission_checker",
 ]
