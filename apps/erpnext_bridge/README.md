@@ -53,6 +53,7 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 - `list_invoices`: Şirket, cari ve belge yetkisini denetleyerek onaylı satış ve alış faturası özetlerini okur.
 - `list_payments`: Şirket, cari ve ödeme kaydı yetkisini denetleyerek onaylı ödeme kayıtlarını ve eşleşen faturaları okur.
 - `match_bank_transaction` (CC-P683): Banka hareketini ERPNext banka mutabakat aracıyla tek ödeme kaydına bağlar. Aynı şirkette tek ödeme tutarı tutarsa hareket kapanır. Birden çok aday ya da başka şirketin hesabı hareketi açık bırakır. Tekrar çağrı aynı sonucu döndürür.
+- `get_consolidated_financial_statement`: ERPNext `Consolidated Financial Statement` raporunu grup şirketinde sütunları birleştirmeden (`accumulated_in_group_company = 0`) çalıştırır, yalnız izinli bağlı şirketlerin toplamını hesaplar ve eksik bağlı şirket yetkisinde yanıltıcı grup toplamı üretmez (CC-P677).
 
 ## Ekip doluluğu doğrulama ucu (CC-P443)
 

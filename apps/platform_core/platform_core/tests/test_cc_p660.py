@@ -194,7 +194,7 @@ class TestHrProfileListsShiftAssignment(unittest.TestCase):
 			catalog = Registry.current().catalog()
 			choice = provider_for(PROFILE_ACTION, ">=1.0.0,<2.0.0")
 			generic = provider_for("capabilities", ">=1.0.0,<2.0.0")
-		self.assertEqual([f"{entry.app}.{entry.name}" for entry in catalog], [PROFILE_MODULE])
+		self.assertEqual([f"{entry.app}.{entry.name}" for entry in catalog], ["hrms_bridge.attendance", PROFILE_MODULE])
 		self.assertEqual(choice.module, PROFILE_MODULE)
 		self.assertEqual(generic.reason, NO_PROVIDER)
 		with self.assertRaises(PermissionError):
