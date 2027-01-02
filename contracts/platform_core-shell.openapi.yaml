@@ -1471,7 +1471,7 @@
       "get": {
         "operationId": "getSharedSchema",
         "summary": "Read the shared schema of a DocType",
-        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype, label, reqd and read_only. A field the user may not read is left out with its name and its value (CC-P755). Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -1566,7 +1566,9 @@
                             "required": [
                               "fieldname",
                               "fieldtype",
-                              "label"
+                              "label",
+                              "reqd",
+                              "read_only"
                             ],
                             "additionalProperties": false,
                             "properties": {
@@ -1581,6 +1583,14 @@
                               "label": {
                                 "type": "string",
                                 "description": "Translated label. Empty when the field has no label."
+                              },
+                              "reqd": {
+                                "type": "boolean",
+                                "description": "True when the DocType definition requires a value."
+                              },
+                              "read_only": {
+                                "type": "boolean",
+                                "description": "True when the field is read-only or the user may not write it."
                               }
                             }
                           }
@@ -1598,12 +1608,16 @@
                       {
                         "fieldname": "title",
                         "fieldtype": "Data",
-                        "label": "Title"
+                        "label": "Title",
+                        "reqd": true,
+                        "read_only": false
                       },
                       {
                         "fieldname": "amount",
                         "fieldtype": "Currency",
-                        "label": "Amount"
+                        "label": "Amount",
+                        "reqd": false,
+                        "read_only": false
                       }
                     ]
                   }
