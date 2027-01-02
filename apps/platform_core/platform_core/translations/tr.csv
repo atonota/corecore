@@ -2569,6 +2569,14 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+The memory action is not known.,Bellek işlemi bilinmiyor.,platform_core.ai
+The memory fact was not found.,Bellekteki bilgi bulunamadı.,platform_core.ai
+Turn the memory on before you save a fact.,Bilgi kaydetmeden önce belleği açın.,platform_core.ai
+A memory fact has 1 to {0} characters.,Bellekteki bilgi 1 ile {0} karakter arasında olur.,platform_core.ai
+"Passwords, keys and sensitive personal data are not stored in memory.","Parola, anahtar ve hassas kişisel veri belleğe kaydedilmez.",platform_core.ai
+The memory holds at most {0} facts.,Bellek en çok {0} bilgi tutar.,platform_core.ai
+"This public page address is already published in this language. Choose another address or language.",Bu herkese açık sayfa adresi bu dilde zaten yayında. Başka bir adres ya da dil seçin.,platform_core.shell.public_route
+Raven bots cannot change records.,Raven botları kayıt değiştiremez.,platform_core.ai
 PLT Party Organization,İş Ortağı Kuruluş,
 Organization ID,Kuruluş Kimliği,PLT Party Organization
 Provider Document Type,Sağlayıcı Belge Türü,PLT Party Organization
@@ -2585,3 +2593,7 @@ Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuru
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
 A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
+The request changed after you opened it. Reload it and try again.,Talep siz açtıktan sonra değişti. Talebi yeniden yükleyip tekrar deneyin.,platform_core.sdk.field_request
+The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
+The assignee is not a user of this site.,Atanan kişi bu sitenin kullanıcısı değil.,platform_core.sdk.field_request
+A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır.,platform_core.sdk.field_request
