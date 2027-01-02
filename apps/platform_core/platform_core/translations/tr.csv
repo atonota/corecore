@@ -2579,6 +2579,9 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+Unknown contact channel: {0},Bilinmeyen iletişim kanalı: {0},platform_core.party
+Enter a valid email address.,Geçerli bir e-posta adresi girin.,platform_core.party
+Enter a valid phone number.,Geçerli bir telefon numarası girin.,platform_core.party
 This module needs a capability that no open app on this site provides.,Bu modülün gerektirdiği bir yeteneği bu sitedeki açık uygulamaların hiçbiri sağlamıyor.,platform_core.module_requirements
 The required capabilities of these modules depend on each other in a cycle.,Bu modüllerin zorunlu yetenekleri birbirine döngüyle bağlı.,platform_core.module_requirements
 The memory action is not known.,Bellek işlemi bilinmiyor.,platform_core.ai

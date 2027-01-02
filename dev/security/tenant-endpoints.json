@@ -1383,6 +1383,15 @@
       "evidence": "PARTY-05 (CC-P593). Requires a session and the write permission on the party. Accepts only address fields, never the marks or links. Saves the Address without ignore_permissions and never edits the billing Address. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
     },
     {
+      "route": "/api/method/platform_core.api.party_channels.add_contact_channel",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-04 (CC-P592). Requires a session and the write permission on the Contact. Checks the email or phone value, adds a Contact Email or Contact Phone row, moves only the primary mark and keeps the other rows. Saves without ignore_permissions. Contract: contracts/platform_core-party-channels.openapi.yaml. No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.data_protection.country_rule",
       "methods": [
         "GET"
