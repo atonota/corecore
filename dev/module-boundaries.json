@@ -556,6 +556,16 @@
           ]
         }
       },
+      "corecore_suite": {
+        "entity": {"not_applicable": "The connector stores no record of its own."},
+        "value_object": {"not_applicable": "The connector reports the Suite version string as it is and defines no value type."},
+        "aggregate": {"not_applicable": "Suite aggregates belong to Frappe Suite; the connector reads none."},
+        "aggregate_root": {"not_applicable": "Suite aggregates belong to Frappe Suite; the connector reads none."},
+        "domain_service": {"evidence": ["apps/corecore_suite/tests/test_su_03.py::TestSu03WithoutSuite::test_su_03_b_core_starts_and_connector_says_unavailable"]},
+        "repository": {"not_applicable": "The connector reads no table; the installed app list and app version are its only source."},
+        "domain_event": {"not_applicable": "The connector registers no document event."},
+        "anti_corruption_layer": {"evidence": ["apps/corecore_suite/tests/test_su_03.py::TestSu03InstallAndUninstall::test_su_03_a_the_app_needs_only_the_core"]}
+      },
       "hrms_bridge": {
         "entity": {
           "not_applicable": "Shift Assignment is an HRMS entity; the bridge stores no record of its own."

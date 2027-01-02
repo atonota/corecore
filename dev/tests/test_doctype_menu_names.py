@@ -21,12 +21,12 @@ from pathlib import Path
 APPS = Path(__file__).resolve().parents[2] / "apps"
 TENANT_APPS = ("erpnext_bridge", "platform_core", "tr_localization")
 # These tenant apps define no document type or role of their own, so they have no menu name to translate.
-MODULE_ONLY_APPS = ("hrms_bridge",)
+MODULE_ONLY_APPS = ("corecore_suite", "hrms_bridge")
 # These apps run on the hosting control panel, so the tenant menu never shows their document types.
 CONTROL_PANEL_APPS = ("press_tr", "press_tr_finance")
 # Frappe translates "Mobile" and ERPNext translates "Reseller". "SDK" stays an abbreviation and
-# "ERPNext Bridge" and "HRMS Bridge" are product names.
-UNLISTED_MODULES = {"ERPNext Bridge", "HRMS Bridge", "Mobile", "Reseller", "SDK"}
+# "Corecore Suite", "ERPNext Bridge" and "HRMS Bridge" are product names.
+UNLISTED_MODULES = {"Corecore Suite", "ERPNext Bridge", "HRMS Bridge", "Mobile", "Reseller", "SDK"}
 TECHNICAL_PREFIXES = ("ERB ", "HRB ", "PLT ", "TRL ")
 # ERPNext has its own document type with this name, so an app cannot use the bare name.
 TAKEN_ENGLISH_NAMES = {"Operation"}
