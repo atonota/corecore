@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 import frappe
 from frappe import _
 
-from platform_core.text_direction import with_root_direction
+from platform_core.text_direction import with_joined_letters, with_root_direction
 
 MESSAGE = "This document loads a file from an address that is not allowed, so the PDF was not created."
 _INLINE_SCHEMES = frozenset({"data", "about"})
@@ -164,12 +164,14 @@ def _with_print_direction(args: tuple, kwargs: dict, position: int) -> tuple[tup
 	"""Write the direction of the print language to the root of the document (CC-P275).
 
 	Frappe sets frappe.local.lang to the print language before it renders the document.
+	Arabic letters stay joined, whatever letter spacing the print style sets (CC-P427).
 	"""
 	in_args = len(args) > position
 	html = args[position] if in_args else kwargs.get("html")
 	if not isinstance(html, str):
 		return args, kwargs
-	html = with_root_direction(html, getattr(getattr(frappe, "local", None), "lang", None))
+	language = getattr(getattr(frappe, "local", None), "lang", None)
+	html = with_joined_letters(with_root_direction(html, language), language)
 	if in_args:
 		return (*args[:position], html, *args[position + 1 :]), kwargs
 	return args, {**kwargs, "html": html}

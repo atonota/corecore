@@ -5,6 +5,7 @@
     "tr_localization"
   ],
   "excluded_apps": {
+    "customer_onboarding": "It is installed only on tenant sites that track customer onboarding. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
     "hrms_bridge": "It is installed only on a separate company site that runs ERPNext and Frappe HR. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",
@@ -148,6 +149,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-P280 record activity (contracts/platform_core-access.openapi.yaml). No frontend caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.approval_transition.apply_approval",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P409 server approval step through Frappe apply_workflow (contracts/platform_core-approvals.openapi.yaml). No frontend caller yet."
     },
     {
       "route": "/api/method/platform_core.api.access.create_record_link",
@@ -418,6 +428,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "CC-51 module action call path; only the contract lists it (contracts/platform_core-app-modules.openapi.yaml). No frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.run_extension_action",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P779 action menu part run; in website_user_allowed_methods and contracts/platform_core-app-modules.openapi.yaml. No frontend call yet."
     },
     {
       "route": "/api/method/platform_core.api.app_modules.get_manifest",
@@ -814,6 +833,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "G-140 activation report for the System Manager; frappe.only_for guards it; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.setup.suite_mail.get_mail_dependencies",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "SU-14 Suite mail dependency check for the System Manager; frappe.only_for and the System Settings read right guard it; no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.discovery.list_suggestions",
@@ -1381,6 +1409,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "PARTY-05 (CC-P593). Requires a session and the write permission on the party. Accepts only address fields, never the marks or links. Saves the Address without ignore_permissions and never edits the billing Address. Contract: contracts/platform_core-party-address.openapi.yaml. No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.party_channels.add_contact_channel",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "PARTY-04 (CC-P592). Requires a session and the write permission on the Contact. Checks the email or phone value, adds a Contact Email or Contact Phone row, moves only the primary mark and keeps the other rows. Saves without ignore_permissions. Contract: contracts/platform_core-party-channels.openapi.yaml. No panel caller yet."
     },
     {
       "route": "/api/method/platform_core.api.data_protection.country_rule",

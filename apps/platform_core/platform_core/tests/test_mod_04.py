@@ -53,10 +53,12 @@ HOOKS = {
 class Mod04Site:
 	"""One isolated company site with its own config, roles and installed apps."""
 
-	def __init__(self, name: str, enabled_apps=(PROVIDER,), roles=("System Manager",), hooks=None):
+	def __init__(
+		self, name: str, enabled_apps=(PROVIDER,), roles=("System Manager",), hooks=None,
+		closed=(CONSUMER, OPTIONAL_CONSUMER),
+	):
 		self.name = name
-		closed = [CONSUMER, OPTIONAL_CONSUMER]
-		self.config = _AttrDict(sdk_enabled_apps=list(enabled_apps), closed_app_modules=closed)
+		self.config = _AttrDict(sdk_enabled_apps=list(enabled_apps), closed_app_modules=list(closed))
 		self.roles = list(roles)
 		self.hooks_read: list[tuple[str, str]] = []
 		self.writes: list[str] = []
@@ -82,7 +84,7 @@ class Mod04Site:
 		runtime = SimpleNamespace(
 			conf=self.config,
 			local=SimpleNamespace(site=self.name, conf=self.config, response=self.response),
-			get_installed_apps=lambda **_kw: ["frappe", "platform_core", *HOOKS],
+			get_installed_apps=lambda **_kw: ["frappe", "platform_core", *self.hook_values],
 			get_hooks=self.get_hooks,
 			get_attr=lambda path: None,
 			get_site_config=lambda **_kw: _AttrDict(self.config),
