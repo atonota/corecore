@@ -30,6 +30,8 @@ from platform_core.sdk.party_role import PortalAccess
 INVITATION_ROLE = "Portal Invitation"
 IDENTITY_LINK = "PLT Identity Link"
 WEBSITE_USER = "Website User"
+# Contacts that share one e-mail address; more than this is a data problem, not a portal case.
+CONTACT_SCAN_LIMIT = 20
 
 
 def invite_to_portal(contact: str, dry_run: object = True, preview_digest: object = None) -> dict:
@@ -69,7 +71,9 @@ def accept_portal_invitation(login_manager=None) -> PortalAccess | None:
 		IDENTITY_LINK, {"user": user}
 	):
 		return None
-	contacts = frappe.get_all("Contact", filters={"email_id": user}, fields=["name", "user"])
+	contacts = frappe.get_all(
+		"Contact", filters={"email_id": user}, fields=["name", "user"], limit=CONTACT_SCAN_LIMIT
+	)
 	linked = next((row["name"] for row in contacts if row.get("user") == user), None)
 	if linked is not None:
 		return PortalAccess(linked, user)
