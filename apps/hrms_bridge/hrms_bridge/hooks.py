@@ -18,5 +18,12 @@ sdk_modules = [
 		"version": "1.0.0",
 		"actions": ["hr_capabilities"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
-	}
+	},
+	# CC-P673: approved separations list idpass revocation requests of the site's organisation.
+	{
+		"name": "separation",
+		"version": "1.0.0",
+		"actions": ["separation_revocations"],
+		"module_class": "hrms_bridge.separation.SeparationModule",
+	},
 ]
