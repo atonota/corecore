@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=https://docs.propr.dev/schemas/repository-workflow.schema.json
 # Format source: ProPR 0.9.3 documentation, features/repository-workflow.md, "Auto-merge policy".
-# The project owner decided on 12 December 2026 that ProPR merges a labelled pull request by itself.
-# ProPR merges only a pull request that passes CI and contains the latest main commit.
-# GitHub auto-merge stays off. With require_up_to_date ProPR never arms it.
+# The project owner decided on 2 January 2027 that the packager on the build server merges.
+# ProPR opens and repairs pull requests. It does not merge them, so "enabled" is false.
+# The label "auto-merge" stays. It allows the packager to take the pull request.
+# GitHub auto-merge stays off.
 # A pull request that changes a protected path waits for the project owner.
 # Lane rules are appended to every implementation and follow-up prompt.
 instructions: .propr/instructions.md
@@ -12,7 +13,7 @@ on_blocker: report
 limits:
   max_parallel_tasks: 3
 auto_merge:
-  enabled: true
+  enabled: false
   method: merge
   require_up_to_date: true
   max_branch_updates_per_hour: 3

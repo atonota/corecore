@@ -1,8 +1,9 @@
-"""ProPR merges a labelled pull request by itself, only when it is green and up to date.
+"""ProPR opens and repairs pull requests. The packager on the build server merges them.
 
-The project owner decided this on 12 December 2026. It replaces the rule of 8 December 2026
-(AJA-7367), where a merge agent merged with a decision script. GitHub auto-merge stays off:
-with ``require_up_to_date`` ProPR never arms it. The protected paths wait for the owner.
+The project owner decided on 2 January 2027 that one tool owns merging. It replaces the decision
+of 12 December 2026, where ProPR merged one pull request at a time. Every such merge made the
+other branches outdated and repeated their tests. The packager merges the green pull requests
+on one branch and tests that branch once. The protected paths still wait for the owner.
 """
 
 import re
@@ -45,11 +46,12 @@ class ProprWorkflowTest(unittest.TestCase):
     def setting(self, key):
         return [line.strip() for line in self.block if re.match(rf"\s+{key}\s*:", line)]
 
-    def test_auto_merge_is_enabled(self):
-        self.assertEqual(self.setting("enabled"), ["enabled: true"])
+    def test_propr_does_not_merge(self):
+        # Two tools that merge undo the work of each other. The packager is the only one.
+        self.assertEqual(self.setting("enabled"), ["enabled: false"])
 
     def test_merge_waits_for_an_up_to_date_branch(self):
-        # Without this ProPR would arm GitHub auto-merge and merge a branch that is behind main.
+        # This matters again if the owner turns ProPR merging back on.
         self.assertEqual(self.setting("require_up_to_date"), ["require_up_to_date: true"])
 
     def test_merge_keeps_the_commits_of_the_branch(self):
@@ -63,7 +65,7 @@ class ProprWorkflowTest(unittest.TestCase):
 
     def test_comments_name_the_decision(self):
         comments = "\n".join(line for line in self.text.splitlines() if line.lstrip().startswith("#"))
-        self.assertIn("decided on 12 December 2026", comments)
+        self.assertIn("decided on 2 January 2027", comments)
         self.assertIn("GitHub auto-merge stays off.", comments)
         self.assertIn("waits for the project owner", comments)
         self.assertNotIn("The Committer merges with the decision script.", comments)
