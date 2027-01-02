@@ -7,7 +7,8 @@ The first layer with a language wins: the session (`_lang` of the request), the 
 `locale_layer_resolvers` hook. The core declares no entry, so the layer stays empty.
 
 A language counts only when it is open. A closed language is skipped in every layer and the next
-layer is used, so a user who picked a language before it closed sees the company language. The
+layer is used, so a user who picked a language before it closed sees the company language. A
+trial language, such as Arabic, is open only on a trial site (CC-P427). The
 chosen tag, its CLDR parent locales and en-GB form the fallback chain. Example: tr-TR gives
 tr-TR, tr and en-GB.
 
@@ -26,6 +27,12 @@ DEFAULT_LANGUAGE_TAG = "en-GB"
 # Copy of open_languages in contracts/locales.json. The app is installed without that folder.
 # contracts/tests/test_notification_locale_copy.py fails when the copy differs.
 OPEN_LANGUAGES = ("en", "tr")
+# Copy of trial_languages in contracts/locales.json (CC-P427). They open only on a trial site, to
+# try right-to-left text end to end. They are not for sale, so a live site never opens them.
+TRIAL_LANGUAGES = ("ar",)
+# Key of the site environment in the site configuration. Without it the site is live.
+SITE_ENVIRONMENT_CONFIG_KEY = "site_environment"
+LIVE_ENVIRONMENTS = frozenset({"", "live", "prod", "production"})
 # Apps add the department layer with this hook. Each entry is a function path. The function
 # takes the user and returns a language tag or None. The core declares no entry (CC-P268).
 LOCALE_LAYER_HOOK = "locale_layer_resolvers"
@@ -126,7 +133,7 @@ class LocaleChainResolver:
 		layers.extend(("department", resolver) for resolver in _department_resolvers(site))
 		layers.append(("tenant", lambda _user: site.db.get_single_value("System Settings", "language")))
 		layers.append(("system", lambda _user: _site_config(site).get(SYSTEM_LANGUAGE_CONFIG_KEY)))
-		return cls(layers)
+		return cls(layers, open_languages=site_open_languages(site))
 
 
 def resolve_locale_chain(user: str, *, site=None, with_session: bool = True) -> LocaleChain:
@@ -138,10 +145,30 @@ def resolve_locale_chain(user: str, *, site=None, with_session: bool = True) -> 
 	return LocaleChainResolver.for_site(site, with_session=with_session).resolve(user)
 
 
-def is_open_language(raw_tag) -> bool:
-	"""True when the language of the tag is open. Example: en-US is open, de-CH is closed."""
+def is_trial_site(site=None) -> bool:
+	"""True when the site config names a trial environment, such as "alpha" (CC-P427).
+
+	A site without the setting, or outside a site context, counts as live.
+	"""
+	try:
+		environment = _site_config(site or frappe).get(SITE_ENVIRONMENT_CONFIG_KEY)
+	except (AttributeError, RuntimeError):
+		return False
+	return str(environment or "").strip().lower() not in LIVE_ENVIRONMENTS
+
+
+def site_open_languages(site=None) -> tuple[str, ...]:
+	"""Open languages of the site: the contract list, plus the trial languages on a trial site."""
+	return OPEN_LANGUAGES + TRIAL_LANGUAGES if is_trial_site(site) else OPEN_LANGUAGES
+
+
+def is_open_language(raw_tag, site=None) -> bool:
+	"""True when the language of the tag is open. Example: en-US is open, de-CH is closed.
+
+	Arabic is open only on a trial site (CC-P427).
+	"""
 	parsed = parse_language_tag(raw_tag)
-	return parsed is not None and parsed[1] in OPEN_LANGUAGES
+	return parsed is not None and parsed[1] in site_open_languages(site)
 
 
 def fallback_chain(language_tag: str) -> list[str]:

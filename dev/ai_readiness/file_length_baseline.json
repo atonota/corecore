@@ -3,7 +3,7 @@
   "files": {
     "apps/platform_core/platform_core/ai/conductor.py": 1031,
     "apps/platform_core/platform_core/ai/specialists.py": 1004,
-    "apps/platform_core/platform_core/notification_email.py": 1030,
+    "apps/platform_core/platform_core/notification_email.py": 1029,
     "apps/platform_core/platform_core/shell/app_modules.py": 1247,
     "apps/platform_core/platform_core/subscription.py": 2855,
     "apps/platform_core/platform_core/tests/test_cc_p230.py": 1280,
