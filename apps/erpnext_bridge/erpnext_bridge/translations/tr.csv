@@ -45,3 +45,7 @@ Read submitted Payment Entry summaries of an authorized company.,Yetkili şirket
 CRM Deal closure could not be turned on,CRM fırsat kapatma açılamadı,
 You do not have permission to verify team occupancy.,Ekip doluluğunu doğrulama izniniz yok.,
 "Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff.","ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın.",
+You do not have permission to use item variants.,Ürün varyantlarını kullanma yetkiniz yok.,
+The attributes field must map each attribute to one value.,attributes alanı her özniteliğe bir değer vermelidir.,
+The template item does not allow variants.,Şablon ürün varyanta izin vermiyor.,
+Give one value for every attribute of the template item and no other.,Şablon ürünün her özniteliğine bir değer verin. Başka öznitelik eklemeyin.,
