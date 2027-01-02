@@ -14,3 +14,7 @@
   code: leave_application
   scope: hrms_bridge capability
   definition_tr: Frappe HR uygulamasının Leave Application kayıt türüdür.
+- term_tr: İşe başlangıç süreci
+  code: employee_onboarding
+  scope: hrms_bridge capability
+  definition_tr: Frappe HR uygulamasının Employee Onboarding kayıt türünden sunulan işe başlangıç adımlarıdır.

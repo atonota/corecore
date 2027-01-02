@@ -15,6 +15,8 @@ The profile checks four facts before it lists a capability:
 The bridge reads only public Frappe APIs. It copies no HRMS code and reads no HRMS table.
 """
 
+from __future__ import annotations
+
 import inspect
 import operator
 import re
@@ -41,11 +43,12 @@ class Capability:
 	app: str
 
 
-# Shift Assignment, Leave Allocation and Leave Application in `hrms/hr/doctype/`, module "HR".
+# HRMS capabilities are available only for installed and readable document types.
 CAPABILITIES = (
 	Capability("shift_assignment", "Shift Assignment", "hrms"),
 	Capability("leave_allocation", "Leave Allocation", "hrms"),
 	Capability("leave_application", "Leave Application", "hrms"),
+	Capability("employee_onboarding", "Employee Onboarding", "hrms"),
 )
 
 
@@ -229,15 +232,121 @@ def refuse_incompatible_profile() -> None:
 		)
 
 
+def _request_fields() -> Mapping[str, object]:
+	try:
+		import frappe
+	except ImportError:
+		return {}
+
+	local_state = getattr(frappe, "local", None)
+	local_form = getattr(local_state, "form_dict", None) if local_state is not None else None
+	if isinstance(local_form, Mapping):
+		return local_form
+	top_form = getattr(frappe, "form_dict", None)
+	return top_form if isinstance(top_form, Mapping) else {}
+
+
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile, its capabilities
-	and their own payroll summary (CC-P674)."""
+	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, payroll and employee onboarding."""
 
-	actions = ("hr_capabilities", "payroll_summary")
+	actions = ("hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding")
+	check_arguments = {
+		"employee_onboarding_steps": {"onboarding": "REC-A"},
+		"start_employee_onboarding": {
+			"job_offer": "OFF-CHECK-1",
+			"employee_onboarding_template": "TMPL-CHECK-1",
+			"company": "Check Company A",
+			"employee_name": "Sample Employee",
+			"date_of_joining": "2027-01-15",
+			"boarding_begins_on": "2027-01-10",
+		},
+	}
 
-	def __init__(self, profile: HrmsProfile | None = None, session_user: Callable[[], str] | None = None) -> None:
+	def __init__(
+		self,
+		profile: HrmsProfile | None = None,
+		session_user: Callable[[], str] | None = None,
+		onboarding=None,
+		permission_override: Callable[[str], bool] | None = None,
+	) -> None:
 		self._profile = profile
 		self._session_user = session_user
+		self._onboarding = onboarding
+		self._permission_override = permission_override
+
+	@classmethod
+	def for_check(cls, context) -> HrProfileModule:
+		"""Build an offline check instance for `python -m platform_core.sdk.module_check hrms_bridge`."""
+		from hrms_bridge.onboarding import OnboardingRecord, OnboardingService, OnboardingStep
+
+		step = OnboardingStep(activity_name="Prepare workstation", task="TASK-CHECK-1")
+
+		class _CheckPort:
+			def can_read(self) -> bool:
+				return bool(context.has_permission("employee_onboarding_steps"))
+
+			def can_start(self) -> bool:
+				return bool(context.has_permission("start_employee_onboarding"))
+
+			def find_onboarding(self, *, onboarding=None, job_offer=None, employee=None, company=None):
+				for row in context.records():
+					if row["company"] == context.company and onboarding == row["name"]:
+						return OnboardingRecord(
+							name=row["name"],
+							company=context.company,
+							job_offer="OFF-CHECK-1",
+							employee_name="Sample Employee",
+							date_of_joining="2027-01-15",
+							boarding_begins_on="2027-01-10",
+							boarding_status="Pending",
+							steps=(step,),
+						)
+				return None
+
+			def template_steps(self, template: str, company: str):
+				return (step,)
+
+			def create_from_template(
+				self,
+				*,
+				job_offer,
+				template,
+				company,
+				employee_name,
+				date_of_joining,
+				boarding_begins_on,
+				steps,
+				holiday_list=None,
+				employee=None,
+			):
+				return OnboardingRecord(
+					name="REC-A",
+					company=context.company,
+					job_offer=job_offer,
+					employee_name=employee_name,
+					date_of_joining=date_of_joining,
+					boarding_begins_on=boarding_begins_on,
+					boarding_status="Pending",
+					employee_onboarding_template=template,
+					project="PROJ-CHECK-1",
+					steps=steps,
+				)
+
+			def submit_existing_draft(self, record, steps):
+				return record
+
+		check_profile = HrmsProfile(
+			lambda _app: "16.62.0",
+			lambda _app: EXPECTED_LICENSE,
+			lambda _doctype: True,
+			lambda _doctype: bool(context.has_permission("hr_capabilities")),
+		)
+		return cls(
+			profile=check_profile,
+			session_user=lambda: context.user,
+			onboarding=OnboardingService(_CheckPort()),
+			permission_override=context.has_permission,
+		)
 
 	def _user(self) -> str:
 		if self._session_user is not None:
@@ -246,14 +355,79 @@ class HrProfileModule(Module):
 
 		return frappe.session.user
 
+	def _onboarding_service(self):
+		if self._onboarding is not None:
+			return self._onboarding
+		from hrms_bridge.onboarding_frappe import site_onboarding
+
+		return site_onboarding()
+
 	def permitted(self, action: str) -> bool:
+		"""Verify session user and action-level HR permissions before running a module method."""
 		user = self._user()
-		return isinstance(user, str) and bool(user) and user != "Guest"
+		if not (isinstance(user, str) and bool(user) and user != "Guest"):
+			return False
+		if self._permission_override is not None:
+			return bool(self._permission_override(action))
+		if action in ("hr_capabilities", "payroll_summary"):
+			return True
+		if action == "employee_onboarding_steps":
+			return self._onboarding_service().can_read()
+		if action == "start_employee_onboarding":
+			return self._onboarding_service().can_start()
+		return False
 
 	def hr_capabilities(self) -> dict:
+		"""Return installed HR profile compatibility and readable HR capabilities."""
 		return (self._profile or site_profile()).hr_capabilities()
 
 	def payroll_summary(self) -> dict:
 		from hrms_bridge.payroll import site_summary
 
 		return site_summary(self._profile or site_profile(), self._user).summary()
+
+	def employee_onboarding_steps(
+		self,
+		onboarding: str | None = None,
+		job_offer: str | None = None,
+		employee: str | None = None,
+		company: str | None = None,
+	) -> dict:
+		"""Serve onboarding steps and task statuses from an HRMS Employee Onboarding record."""
+		fields = _request_fields()
+		return self._onboarding_service().steps(
+			onboarding=onboarding if onboarding is not None else fields.get("onboarding"),
+			job_offer=job_offer if job_offer is not None else fields.get("job_offer"),
+			employee=employee if employee is not None else fields.get("employee"),
+			company=company if company is not None else fields.get("company"),
+		)
+
+	def start_employee_onboarding(
+		self,
+		job_offer: str | None = None,
+		employee_onboarding_template: str | None = None,
+		company: str | None = None,
+		employee_name: str | None = None,
+		date_of_joining: str | None = None,
+		boarding_begins_on: str | None = None,
+		holiday_list: str | None = None,
+		employee: str | None = None,
+	) -> dict:
+		"""Create onboarding tasks from an HRMS template at most once and serve its steps."""
+		fields = _request_fields()
+		return self._onboarding_service().start(
+			job_offer=job_offer if job_offer is not None else fields.get("job_offer"),
+			employee_onboarding_template=(
+				employee_onboarding_template
+				if employee_onboarding_template is not None
+				else fields.get("employee_onboarding_template")
+			),
+			company=company if company is not None else fields.get("company"),
+			employee_name=employee_name if employee_name is not None else fields.get("employee_name"),
+			date_of_joining=date_of_joining if date_of_joining is not None else fields.get("date_of_joining"),
+			boarding_begins_on=(
+				boarding_begins_on if boarding_begins_on is not None else fields.get("boarding_begins_on")
+			),
+			holiday_list=holiday_list if holiday_list is not None else fields.get("holiday_list"),
+			employee=employee if employee is not None else fields.get("employee"),
+		)

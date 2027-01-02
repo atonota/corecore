@@ -16,7 +16,7 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities", "payroll_summary"],
+		"actions": ["hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	},
 	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.
@@ -37,3 +37,11 @@ sdk_modules = [
 
 # CC-P674: payroll records change only in HRMS, never through a generic AI write.
 ai_write_closed_doctypes = ["Salary Slip", "Payroll Entry", "Salary Structure", "Salary Structure Assignment"]
+
+# CC-P672: an Employee record never creates a User or grants sign-in access without IDPass.
+doc_events = {
+	"Employee": {
+		"before_insert": "hrms_bridge.onboarding_frappe.guard_employee_sign_in",
+		"validate": "hrms_bridge.onboarding_frappe.guard_employee_sign_in",
+	}
+}

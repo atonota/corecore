@@ -27,19 +27,27 @@ Sürüm aralık dışındaysa ya da lisans farklıysa kurulum durur.
 Köprü SDK modülünü `sdk_modules` kancasıyla bildirir:
 
 ```python
-sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["hr_capabilities", "payroll_summary"],
-	"module_class": "hrms_bridge.profile.HrProfileModule"}]
+sdk_modules = [
+	{
+		"name": "hr_profile",
+		"version": "1.0.0",
+		"actions": ["hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding"],
+		"module_class": "hrms_bridge.profile.HrProfileModule",
+	}
+]
 ```
 
 Site, `hrms_bridge` uygulamasını `sdk_enabled_apps` listesine ekler.
 `platform_core.api.app_modules.call_action` ucu bugün yalnız oturum açmış masa kullanıcısına (`System User`) açıktır.
 Panel kullanıcısına (`Website User`) açma işi CW-P163 vardiya ekranının parçasıdır ve bu pakette açılmaz.
-Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profile`, `action` değerine `hr_capabilities` verir.
+Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profile`, `action` değerine `hr_capabilities`, `payroll_summary`, `employee_onboarding_steps` ya da `start_employee_onboarding` verir.
 
 Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 `hrms` modülü ya da aboneliği sitede kapalıysa yetenek listelenmez.
-Uygulama açıksa, ilgili kayıt türü sitede varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment`, `leave_allocation` ve `leave_application` yetenekleri listelenir.
-İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
+Uygulama açıksa, ilgili kayıt türü sitede varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment`, `leave_allocation`, `leave_application` ve `employee_onboarding` yetenekleri listelenir.
+`start_employee_onboarding` şablondan çalışan görevlerini tek kez oluşturur ve mevcut IDPass bağlantısını korur.
+`Employee` kaydı tek başına giriş hesabı açmaz ve giriş yetkisi vermez (CC-P672).
+İzni olmayan kullanıcı boş liste alır ya da reddedilir. Misafir kullanıcı reddedilir.
 
 ## Bordro özeti
 
@@ -75,7 +83,7 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p672 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.

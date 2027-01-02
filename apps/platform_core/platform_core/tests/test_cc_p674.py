@@ -112,8 +112,11 @@ class TestOtherPayrollStaysHidden(unittest.TestCase):
 
 	def test_cc_p674_b_no_search_function_or_ai_tool_and_ai_cannot_write_payroll(self):
 		hooks = importlib.import_module("hrms_bridge.hooks")
-		for name in ("standard_queries", "ai_tools", "doc_events", "override_whitelisted_methods"):
+		for name in ("standard_queries", "ai_tools", "override_whitelisted_methods"):
 			self.assertIsNone(getattr(hooks, name, None), name)
+		# CC-P672 guards Employee sign-in only. A payroll or wildcard event must still fail.
+		guard = "hrms_bridge.onboarding_frappe.guard_employee_sign_in"
+		self.assertEqual(hooks.doc_events, {"Employee": {"before_insert": guard, "validate": guard}})
 		self.assertEqual(
 			hooks.ai_write_closed_doctypes,
 			["Salary Slip", "Payroll Entry", "Salary Structure", "Salary Structure Assignment"],
