@@ -1,0 +1,48 @@
+{
+ "autoname": "field:company",
+ "description": "Each company's own Nilvera e-invoice account for the test environment.",
+ "doctype": "DocType",
+ "field_order": [
+  "company",
+  "api_key"
+ ],
+ "fields": [
+  {
+   "description": "The company that owns this Nilvera account.",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "description": "API key of this company's own Nilvera test account. Stored encrypted.",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key",
+   "no_copy": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Turkey Localization",
+ "name": "TRL Nilvera Account",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  }
+ ],
+ "track_changes": 1
+}

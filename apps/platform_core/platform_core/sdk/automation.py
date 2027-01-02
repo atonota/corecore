@@ -14,6 +14,7 @@ A module names the event of its own record type in its hooks.py, for example
   This covers the process of the rule only. A rule that queues a job guards the job itself.
 - The payload names the record and its company only. A rule reads field values with its own permissions.
   It runs as the session user and calls `check_permission` itself.
+- After the rules, `raven_events.forward` posts the event to its Raven channel, if one is set (CC-P753).
 """
 
 from functools import partial
@@ -23,6 +24,7 @@ from frappe import _
 from frappe.utils import CallbackManager
 
 from platform_core import subscription
+from platform_core.sdk import raven_events
 from platform_core.shell.app_modules import (
 	ALWAYS_OPEN,
 	EVENT_NAME,
@@ -74,6 +76,8 @@ def _deliver(event: ModuleEvent) -> None:
 	_settle(quota_failed, subscription.record_module_event, event)
 	for listener in _settle(failed, bus.listeners, event) or ():
 		_settle(failed, listener, event)
+	channel_failed = _("Module event channel failed: {0}", context="platform_core.shell").format(event.key)
+	_settle(channel_failed, raven_events.forward, event)
 
 
 def _run_rules() -> None:
