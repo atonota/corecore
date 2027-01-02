@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Authorization regression checks for the Nilvera status read; real HTTP checks remain a separate site gate."""
 
 import unittest
