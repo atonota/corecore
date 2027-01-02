@@ -47,3 +47,8 @@ ai_tools = [
 	"erpnext_bridge.accounting_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
 ]
+
+# CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
+doc_events = {
+	"Exchange Rate Revaluation": {"validate": ["erpnext_bridge.revaluation.validate_revaluation"]},
+}
