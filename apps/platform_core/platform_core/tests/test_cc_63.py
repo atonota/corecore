@@ -229,6 +229,8 @@ class TestModuleRemovalPreview(TestCase):
 					"deletion_approved": False,
 					"message": "Removing this module deletes its 7 records. Close the module instead to keep them.",
 				},
+				# MOD-07: no open module requires a capability of "kitap".
+				"dependent_capabilities": [],
 			},
 		)
 		# The preview only reads. It writes nothing in the database or in the site config.

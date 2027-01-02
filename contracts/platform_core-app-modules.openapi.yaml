@@ -1108,7 +1108,7 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [module, enabled, read_only, doctype_count, record_count, doctypes, data_loss]
+                    required: [module, enabled, read_only, doctype_count, record_count, doctypes, data_loss, dependent_capabilities]
                     properties:
                       module: {type: string}
                       enabled: {type: boolean, description: False when the site has closed the module.}
@@ -1134,6 +1134,22 @@ paths:
                           properties:
                             doctype: {type: string}
                             records: {type: integer, minimum: 0}
+                      dependent_capabilities:
+                        type: array
+                        description: >-
+                          MOD-07. Required capabilities of other open modules whose chosen provider is this
+                          module. Each one has no provider once the module closes. A capability served by
+                          another open provider is not listed.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [module, capability, version, provider, reason]
+                          properties:
+                            module: {type: string, description: Open module that requires the capability.}
+                            capability: {type: string, description: Required action name.}
+                            version: {type: string, description: Version range the module requires.}
+                            provider: {type: string, description: Registry key of the provider that closes.}
+                            reason: {type: string, enum: [no_provider, no_compatible_version, provider_not_chosen, chosen_provider_unavailable]}
               examples:
                 notes:
                   value:
@@ -1150,6 +1166,7 @@ paths:
                         records: 7
                         deletion_approved: false
                         message: Removing this module deletes its 7 records. Close the module instead to keep them.
+                      dependent_capabilities: []
         "403":
           description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
           content:

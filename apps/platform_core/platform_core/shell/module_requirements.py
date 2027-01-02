@@ -18,7 +18,8 @@ offers the required action in range, open or not. The response names the whole c
 
 import frappe
 
-from platform_core.sdk.capabilities import _in_range, parse_range, provider_for
+from platform_core.sdk import Registry
+from platform_core.sdk.capabilities import _in_range, choose_provider, parse_range, provider_for
 
 HOOK = "app_module_required_capabilities"
 INVALID_REQUIREMENT = "invalid_requirement"
@@ -58,6 +59,43 @@ def missing_capabilities(app: str) -> list[dict[str, object]]:
 			version = version_range if isinstance(version_range, str) else None
 			missing.append({"capability": action, "version": version, "reason": reason})
 	return missing
+
+
+class _RegistryWithout:
+	"""The site's provider catalogue as it would be once `app` closes. Nothing is written."""
+
+	def __init__(self, registry: Registry, app: str) -> None:
+		self._registry = registry
+		self._app = app
+
+	def catalog(self) -> tuple:
+		return tuple(entry for entry in self._registry.catalog() if entry.app != self._app)
+
+
+def dependent_capabilities(app: str, open_apps: set[str]) -> list[dict[str, object]]:
+	"""MOD-07: list what other open modules require from `app` and lose when it closes. Read only."""
+	import frappe
+
+	required = {consumer: required_capabilities(consumer) for consumer in sorted(open_apps - {app})}
+	if not any(required.values()):
+		return []
+	registry = Registry.current()
+	without = _RegistryWithout(registry, app)
+	settings = frappe.conf.get("sdk_providers")  # capabilities.SETTING
+	dependents = []
+	for consumer, capabilities in required.items():
+		for action, version_range in capabilities.items():
+			setting = settings.get(action) if isinstance(settings, dict) else None
+			try:
+				before = choose_provider(registry, action, version_range, setting)
+				after = choose_provider(without, action, version_range, setting)
+			except ValueError:
+				continue
+			if before.provider is None or before.provider.app != app or after.provider is not None:
+				continue
+			dependents.append({"module": consumer, "capability": action, "version": version_range,
+				"provider": before.module, "reason": after.reason})
+	return dependents
 
 
 def _offers(app: str) -> list[tuple[str, tuple[str, ...]]]:
