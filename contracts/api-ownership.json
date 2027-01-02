@@ -4610,6 +4610,30 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.bom.get_bill_of_materials",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/bom.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "erpnext_bridge.api.accounting.get_cash_flow",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/accounting.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.accounting.get_party_account_summary",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/accounting.py",
@@ -4635,30 +4659,6 @@
     },
     {
       "endpoint": "erpnext_bridge.api.accounting.list_payments",
-      "app": "erpnext_bridge",
-      "file": "apps/erpnext_bridge/erpnext_bridge/api/accounting.py",
-      "owner_team": "platform-core",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "erpnext_bridge.api.bom.get_bill_of_materials",
-      "app": "erpnext_bridge",
-      "file": "apps/erpnext_bridge/erpnext_bridge/api/bom.py",
-      "owner_team": "platform-core",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "erpnext_bridge.api.accounting.get_cash_flow",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/accounting.py",
       "owner_team": "platform-core",

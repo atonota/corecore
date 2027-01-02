@@ -45,6 +45,16 @@ Uygulama tedarikçi teklif isteğinden alış faturasına giden uçları `erpnex
 - `create_purchase_invoice_from_order`: Onaylı alış siparişini ERPNext `make_purchase_invoice` işleviyle `update_stock = 0` olarak alış faturası taslağına çevirir. Stok miktarı değişmez ve mal kabul belgesi açılmaz.
 - `submit_purchasing_document`: Yalnız tedarikçi teklifi, alış siparişi ve stoksuz alış faturasını onaylar.
 
+## Ürün reçetesi okuma ucu (CC-P685)
+
+- `get_bill_of_materials`: Ürünün etkin ERPNext ürün reçetesini (`BOM`) bütün seviyeleriyle yetkiye göre okur. Miktarı ve birimi ERPNext'teki gibi döndürür. Reçeteyi kopyalamaz. Pasif reçeteyi reddeder. Pasif alt reçeteyi açmaz ve `inactive_bom` alanında bildirir.
+
+## Nakit akışı okuma ucu (CC-P680)
+
+- `get_cash_flow`: Şirketin nakit akışını ERPNext yerleşik `Cash Flow` raporundan dönem dönem okur. Gerçekleşen tutarlar raporun bölüm toplamlarından ayrı hesap yapılmadan alınır ve `basis: realized` taşır.
+- Tahsil edilmemiş fatura gerçekleşen nakde girmez. Açık faturaların vadeleri ayrı `forecast` listesinde `basis: forecast` ile döner.
+- Kod `erpnext_bridge/cash_flow.py` dosyasında, test `platform_core/tests/test_cc_p680.py` dosyasındadır.
+
 ## Fatura, ödeme ve cari hesap okuma uçları (CC-P384)
 
 Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap özetlerini `erpnext_bridge.api.accounting` modülünde yetkiye göre okur:
@@ -66,16 +76,6 @@ Köprü bu ayarı kurulumda ve güncellemede siteye bir kez yazar. İlk Won ve L
 Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse ya da ERPNext başka sitedeyse köprü ayara dokunmaz.
 Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
 Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.
-
-## Ürün reçetesi okuma ucu (CC-P685)
-
-- `get_bill_of_materials`: Ürünün etkin ERPNext ürün reçetesini (`BOM`) bütün seviyeleriyle yetkiye göre okur. Miktarı ve birimi ERPNext'teki gibi döndürür. Reçeteyi kopyalamaz. Pasif reçeteyi reddeder. Pasif alt reçeteyi açmaz ve `inactive_bom` alanında bildirir.
-
-## Nakit akışı okuma ucu (CC-P680)
-
-- `get_cash_flow`: Şirketin nakit akışını ERPNext yerleşik `Cash Flow` raporundan dönem dönem okur. Gerçekleşen tutarlar raporun bölüm toplamlarından ayrı hesap yapılmadan alınır ve `basis: realized` taşır.
-- Tahsil edilmemiş fatura gerçekleşen nakde girmez. Açık faturaların vadeleri ayrı `forecast` listesinde `basis: forecast` ile döner.
-- Kod `erpnext_bridge/cash_flow.py` dosyasında, test `platform_core/tests/test_cc_p680.py` dosyasındadır.
 
 ## Kupon ve kampanya önceliği (CC-P702)
 
