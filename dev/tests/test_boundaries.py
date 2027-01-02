@@ -538,6 +538,113 @@ frappe.get_doc({"doctype": "Customer", "customer_name": "Demo"}).insert()""",
         )
         self.assertTrue(any("WRITE" in e for e in self.errors()), self.errors())
 
+    def add_app(self, app, hooks, frappe_dependencies=""):
+        folder = self.root / "apps" / app
+        (folder / app).mkdir(parents=True, exist_ok=True)
+        (folder / app / "hooks.py").write_text(hooks)
+        (folder / "pyproject.toml").write_text(
+            f'[project]\nname = "{app}"\n\n[tool.bench.frappe-dependencies]\n{frappe_dependencies}'
+        )
+
+    def test_context_map_shows_identity_crm_and_accounting_links(self):
+        # CC-P696 criterion A: the map comes from the module, domain and API ownership files.
+        self.add_domains()
+        self.policy["domains"]["accounting"] = {
+            "term": "Accounting: the ledger of a company.",
+            "writer": "erpnext",
+            "doctypes": ["Sales Invoice"],
+            "commands": ["POST /api/resource/Sales Invoice"],
+            "events": ["Sales Invoice.on_submit"],
+        }
+        (self.root / "contracts").mkdir()
+        (self.root / "contracts/api-ownership.json").write_text(
+            json.dumps(
+                {
+                    "endpoints": [
+                        {"endpoint": "platform_core.identity.api.provision", "version": "1.2.0"},
+                        {"endpoint": "platform_core.identity.api.resolve", "version": "1.10.0"},
+                    ]
+                }
+            )
+        )
+        self.write("ai/agent.py", "from platform_core.identity.api import resolve\n")
+        self.add_app(
+            "finance",
+            'required_apps = ["frappe", "erpnext"]\n'
+            'doc_events = {"Sales Invoice": {"on_submit": "finance.e_document.send"}}\n',
+            'erpnext = ">=16.0.0,<17.0.0"\n',
+        )
+        self.add_app(
+            "localization",
+            'required_apps = ["frappe"]\n'
+            'doc_events = {\n    "Customer": {"after_insert": "localization.party.tax_id"},\n}\n',
+        )
+        rows = CHECKER.context_map(self.root, self.policy)
+        links = {(row["producer"], row["consumer"]): row for row in rows}
+
+        identity = links[("platform_core.identity", "platform_core.ai")]
+        self.assertEqual(identity["direction"], "consumer_calls_producer")
+        self.assertEqual(identity["contract_version"], "1.10.0")
+        self.assertFalse(identity["optional"])
+        self.assertEqual(identity["translation"], ["apps/platform_core/platform_core/ai/agent.py"])
+        self.assertEqual(identity["source"], "dev/module-boundaries.json")
+        unused = links[("platform_core.model_gateway", "platform_core.ai")]
+        self.assertEqual((unused["contract_version"], unused["translation"]), (None, []))
+
+        crm = links[("erpnext", "localization")]
+        self.assertEqual(crm["domain"], "crm")
+        self.assertEqual(crm["direction"], "producer_notifies_consumer")
+        self.assertTrue(crm["optional"])
+        self.assertIsNone(crm["contract_version"])
+        self.assertEqual(crm["translation"], ["localization.party.tax_id"])
+        self.assertEqual(crm["source"], "apps/localization/localization/hooks.py:3")
+
+        accounting = links[("erpnext", "finance")]
+        self.assertEqual(accounting["domain"], "accounting")
+        self.assertFalse(accounting["optional"])
+        self.assertEqual(accounting["contract_version"], ">=16.0.0,<17.0.0")
+        self.assertEqual(accounting["translation"], ["finance.e_document.send"])
+
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            policy = self.root / "policy.json"
+            policy.write_text(json.dumps(self.policy))
+            code = CHECKER.main(["--root", str(self.root), "--policy", str(policy), "--context-map"])
+        self.assertEqual(code, 0)
+        self.assertIn(accounting, json.loads(stdout.getvalue())["links"])
+
+    def test_undeclared_access_reverse_dependency_and_owner_conflict_show_their_location(self):
+        # CC-P696 criterion B: every finding names the file and the line.
+        self.write("shell/api.py", "\nimport platform_core.identity.api\n")
+        self.assertIn(
+            "apps/platform_core/platform_core/shell/api.py:2 IMPORT "
+            "platform_core.shell cannot depend on platform_core.identity",
+            self.errors(),
+        )
+
+        self.policy["modules"]["platform_core.identity"] = ["platform_core.shell"]
+        self.policy["modules"]["platform_core.shell"] = ["platform_core.identity"]
+        self.policy["public_paths"]["platform_core.shell"] = ["platform_core.shell.api"]
+        self.write("identity/api.py", "import platform_core.shell.api")
+        self.assertIn(
+            "apps/platform_core/platform_core/shell/api.py:2 CYCLE "
+            "platform_core.identity -> platform_core.shell -> platform_core.identity",
+            self.errors(),
+        )
+
+        self.add_domains()
+        self.policy["domains"]["tenant"] = {
+            "term": "Tenant: the customer that owns one site.",
+            "writer": "platform_core.shell",
+            "doctypes": ["Customer"],
+            "commands": [],
+            "events": [],
+        }
+        self.assertIn(
+            "dev/module-boundaries.json:1 OWNER Customer has conflicting writers in domains crm, tenant",
+            self.errors(),
+        )
+
 
 
 CRITERIA = (
