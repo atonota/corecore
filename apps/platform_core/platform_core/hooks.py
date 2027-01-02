@@ -628,6 +628,8 @@ doc_events = {
 	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
+	# CC-P662: only a publisher role publishes a Webshop Website Item; Stock User may only hide it.
+	"Website Item": {"validate": ["platform_core.access.webshop_publication.validate_website_item"]},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -944,6 +946,10 @@ has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
 	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
+}
+# CC-P662: an unpublished Website Item stays out of the shop, also behind a cached route.
+has_website_permission = {
+	"Website Item": ["platform_core.access.webshop_publication.has_website_permission"],
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
