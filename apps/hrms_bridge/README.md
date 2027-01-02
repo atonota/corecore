@@ -38,7 +38,7 @@ Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profil
 
 Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 `hrms` modülü ya da aboneliği sitede kapalıysa yetenek listelenmez.
-Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
+Uygulama açıksa, ilgili kayıt türü sitede varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment`, `leave_allocation` ve `leave_application` yetenekleri listelenir.
 İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
 
 ## Bordro özeti
@@ -52,6 +52,14 @@ Köprü ücret hesaplamaz. Gönderilmiş son 12 bordronun tutarlarını değişt
 - Başka çalışanın bordrosu yanıta girmez. Bütün bordroları okuyabilen İK kullanıcısı da yalnız kendisininkini görür.
 - `Salary Slip` okuma izni olmayan kullanıcı `permission` nedeniyle boş yanıt alır.
 - Köprü arama işlevi ve yapay zekâ aracı eklemez. Bordro kayıt türleri yapay zekânın genel yazma araçlarına kapalıdır.
+
+## İzin bakiyesi ve onay akışı
+
+`hrms_bridge.leave_approval` modülü izin bakiyesini Frappe HR onay akışına bağlar (CC-P671).
+Bakiye okuması hazır `get_leave_details` ve `get_leave_balance_on` işlevlerini kullanır.
+Adaptör onaydan önce 1. düzey `status` yazma iznini, kendi iznini onaylama yasağını, atanmış onaylayıcıyı, sürüm bilgisini ve kalan bakiyeyi doğrular.
+İptal edilen onaylı başvuru bakiyeyi geri getirir. Yetersiz bakiyede ve yetkisiz onayda kayıt değişmez.
+`suggest_leave_decision` modele kişisel veri göndermez ve kayıt yazmaz.
 
 ## Giriş çıkıştan puantaj
 
@@ -67,7 +75,7 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p674 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
