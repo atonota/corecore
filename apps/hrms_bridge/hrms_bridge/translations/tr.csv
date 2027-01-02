@@ -1,4 +1,25 @@
 The HR profile cannot be installed on this site: {0},İK profili bu siteye kurulamaz: {0},
+The HR04 leave profile requires an open HRMS app and Leave Allocation/Application DocTypes.,HR04 izin profili açık bir İK uygulaması ile İzin Tahsisi ve İzin Başvurusu kayıt türlerini ister.,hrms_bridge.leave_approval
+The hr04 trial profile cannot be enabled on a production site.,hr04 deneme profili üretim sitesinde etkinleştirilemez.,hrms_bridge.leave_approval
+Tenant does not match the active site scope.,Kiracı etkin site kapsamıyla eşleşmiyor.,hrms_bridge.leave_approval
+Sign-in is required for leave operations.,İzin işlemleri için oturum açmanız gerekir.,hrms_bridge.leave_approval
+A human session is required to change leave records.,İzin kayıtlarını değiştirmek için insan oturumu gerekir.,hrms_bridge.leave_approval
+You do not have permission to read this Leave Application.,Bu izin başvurusunu okuma izniniz yok.,hrms_bridge.leave_approval
+You do not have permission to read leave balances.,İzin bakiyelerini okuma izniniz yok.,hrms_bridge.leave_approval
+You do not have permission to allocate leaves.,İzin tahsis etme izniniz yok.,hrms_bridge.leave_approval
+You do not have permission to create a Leave Application.,İzin başvurusu oluşturma izniniz yok.,hrms_bridge.leave_approval
+Only an authorized leave approver may change approval state.,Onay durumunu yalnız yetkili izin onaylayıcısı değiştirebilir.,hrms_bridge.leave_approval
+Missing document permission for leave approval change.,İzin onayı değişikliği için belge izni eksik.,hrms_bridge.leave_approval
+Missing level-1 write permission on Leave Application status.,İzin başvurusu durumu üzerinde 1. düzey yazma izni eksik.,hrms_bridge.leave_approval
+Self-approval for leaves is not allowed.,Kendi izninizi onaylamanıza izin verilmez.,hrms_bridge.leave_approval
+Only the assigned leave approver or HR Manager may approve.,Yalnız atanmış izin onaylayıcısı veya İK yöneticisi onaylayabilir.,hrms_bridge.leave_approval
+The Leave Application changed after it was opened.,İzin başvurusu açıldıktan sonra değişti.,hrms_bridge.leave_approval
+Insufficient leave balance to approve this Leave Application.,Bu izin başvurusunu onaylamak için izin bakiyesi yetersiz.,hrms_bridge.leave_approval
+Only an Approved Leave Application at the expected version can be cancelled.,Yalnız beklenen sürümdeki onaylı bir izin başvurusu iptal edilebilir.,hrms_bridge.leave_approval
+An employee record cannot create a sign-in account. Provision sign-in access through IDPass.,Çalışan kaydı giriş hesabı açamaz. Giriş yetkisini IDPass üzerinden tanımlayın.,
+An employee record can link only to an existing IDPass user of this organisation.,Çalışan kaydı yalnız bu kuruluşun mevcut IDPass kullanıcısına bağlanabilir.,
+Shift Type {0} does not exist.,{0} vardiya türü yok.,
 The check-in log type must be IN or OUT.,Giriş kaydının türü IN ya da OUT olmalıdır.,
 Shift Type {0} must read IN and OUT strictly from the log type.,{0} vardiya türü IN ve OUT değerini yalnız kayıt türünden okumalıdır.,
 Auto Attendance is off for Shift Type {0}.,{0} vardiya türünde otomatik puantaj kapalıdır.,
+The date must be an ISO date such as 2027-01-02.,Tarih 2027-01-02 gibi ISO biçiminde olmalıdır.,
