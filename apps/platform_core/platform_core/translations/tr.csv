@@ -2571,3 +2571,4 @@ The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform
 Upload a PDF invoice.,PDF biçiminde bir fatura yükleyin.,platform_core.ai
 The invoice draft is incomplete.,Fatura taslağı eksik.,platform_core.ai
 No app opens invoice drafts on this site.,Bu sitede fatura taslağı açan bir uygulama yok.,platform_core.ai
+A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
