@@ -98,9 +98,7 @@ def fake_frappe():
 	module.whitelist = lambda **kwargs: (lambda fn: fn)
 
 	def has_permission(doctype, ptype, throw=False):
-		if module.site.role != ALLOWED:
-			raise PermissionError_(f"{ptype} {doctype}")
-		return True
+		return module.site.role == ALLOWED
 
 	def throw(message, exc=ValidationError):
 		raise exc(message)
