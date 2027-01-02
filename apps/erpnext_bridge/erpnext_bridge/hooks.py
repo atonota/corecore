@@ -26,9 +26,16 @@ app_module_actions = {
 	"get_party_account_summary": "erpnext_bridge.api.accounting.get_party_account_summary",
 	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
+	"create_task": "erpnext_bridge.api.projects.create_task",
+	"list_project_tasks": "erpnext_bridge.api.projects.list_project_tasks",
+	"add_task_dependency": "erpnext_bridge.api.projects.add_task_dependency",
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 }
+
+# CC-P442: a project task opens only for project members; a dependency loop is refused.
+has_permission = {"Task": "erpnext_bridge.projects.task_has_permission"}
+permission_query_conditions = {"Task": "erpnext_bridge.projects.task_query_conditions"}
 
 website_user_allowed_methods = [
 	"erpnext_bridge.api.purchasing.create_request_for_quotation",
@@ -40,6 +47,9 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.get_party_account_summary",
 	"erpnext_bridge.api.accounting.list_invoices",
 	"erpnext_bridge.api.accounting.list_payments",
+	"erpnext_bridge.api.projects.create_task",
+	"erpnext_bridge.api.projects.list_project_tasks",
+	"erpnext_bridge.api.projects.add_task_dependency",
 	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 ]
@@ -47,11 +57,13 @@ website_user_allowed_methods = [
 ai_tools = [
 	"erpnext_bridge.ai_tools.declarations",
 	"erpnext_bridge.accounting_ai_tools.declarations",
+	"erpnext_bridge.projects_ai_tools.declarations",
 	"erpnext_bridge.consolidation_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
 ]
 
-# CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
 doc_events = {
+	"Task": {"validate": "erpnext_bridge.projects.validate_task"},
+	# CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
 	"Exchange Rate Revaluation": {"validate": ["erpnext_bridge.revaluation.validate_revaluation"]},
 }
