@@ -58,6 +58,10 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 
 - `verify_team_occupancy`: Şirketin iş takvimi (`PLT Work Calendar`), ERPNext `Project`, `Task`, `Task Depends On` ve onaylı `Timesheet` kayıtları ile kuruluysa Frappe HR izin ve vardiya kayıtlarını yetkiye göre okuyarak çalışanları puanlamadan ekip doluluğunu doğrular; süresi yazılmamış görevleri sıfır saymaz ve ayrı bildirir.
 
+## İş istasyonu kapasitesi doğrulama ucu (CC-P687)
+
+- `verify_workstation_capacity`: İş istasyonunun (`Workstation`) tatil listesini, açık çalışma saatlerini ve `production_capacity` değerini okur. İş emri operasyonlarını bu takvimle karşılaştırır. Aynı anda kapasiteden fazla operasyon varsa çakışan iş emirlerini yanıtta listeler. Proje personel doluluğunu okumaz.
+
 ## CRM fırsatının kazanılması (CC-P389)
 
 Frappe CRM 16.11, fırsattan açılan teklif siparişe çevrilip kesinleşince fırsatı kazanılmış yapar.
