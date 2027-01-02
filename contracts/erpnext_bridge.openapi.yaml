@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: ERPNext bridge purchasing, accounting and team occupancy endpoints
+  title: ERPNext bridge purchasing, accounting, project task and team occupancy endpoints
   version: 0.1.0
-  summary: Endpoints for purchasing conversion, authorized accounting reads and team occupancy verification on ERPNext sites.
+  summary: Endpoints for purchasing conversion, authorized accounting reads, project tasks and team occupancy verification on ERPNext sites.
   description: >-
     CC-P383 and CC-P384. These endpoints run inside the separate erpnext_bridge application on
     company sites where ERPNext 16 is installed. Purchasing endpoints use ERPNext built-in document
@@ -518,6 +518,100 @@ paths:
           description: Query parameters violate the accounting read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.projects.create_task:
+    post:
+      tags: [projects]
+      operationId: createProjectTask
+      summary: Opens an ERPNext Task in a project, assigns it to a project member and notifies that member.
+      description: >-
+        CC-P442. The caller must be a member of the project and may create Task records. The
+        assignee must be a project member. Frappe's built-in assignment writes the ToDo and the
+        notification. No new record type is used.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project, subject, assign_to, due_date]
+              properties:
+                project:
+                  type: string
+                  description: Name of the ERPNext Project.
+                subject:
+                  type: string
+                  maxLength: 140
+                  description: Short title of the task.
+                assign_to:
+                  type: string
+                  description: User who must do the task. The user must be a project member.
+                due_date:
+                  type: string
+                  format: date
+                  description: Expected end date of the task.
+      responses:
+        "200":
+          description: Name, project, assignee and due date of the new task.
+        "403":
+          description: Caller is not a project member or lacks Task permission.
+        "417":
+          description: Input is invalid or the assignee is not a project member.
+  /api/method/erpnext_bridge.api.projects.list_project_tasks:
+    get:
+      tags: [projects]
+      operationId: listProjectTasks
+      summary: Lists the tasks of an ERPNext project for a project member.
+      description: >-
+        CC-P442. A person outside the project gets 403 and sees no task.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: project
+          in: query
+          required: true
+          description: Name of the ERPNext Project.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task name, subject, status, due date and assignees.
+        "403":
+          description: Caller is not a project member or lacks Task permission.
+  /api/method/erpnext_bridge.api.projects.add_task_dependency:
+    post:
+      tags: [projects]
+      operationId: addTaskDependency
+      summary: Makes one ERPNext Task wait for another. A dependency loop is refused with the waiting chain.
+      description: >-
+        CC-P442. Writes a Task Depends On row. The caller must see both tasks and may write the
+        first one. If the tasks would wait for each other, the record is refused with the chain.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task, depends_on]
+              properties:
+                task:
+                  type: string
+                  description: Task that must wait.
+                depends_on:
+                  type: string
+                  description: Task to wait for.
+      responses:
+        "200":
+          description: The task and the task it now waits for.
+        "403":
+          description: Caller cannot see one of the tasks or may not write the first one.
+        "417":
+          description: The dependency would form a loop. The message names the chain.
   /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
     get:
       tags: [occupancy]
