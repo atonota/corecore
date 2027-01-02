@@ -60,6 +60,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-support.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-suite-mail.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-webhooks.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-data-region.openapi.yaml` | platform-core | Etkin |
