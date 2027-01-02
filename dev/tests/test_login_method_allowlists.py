@@ -182,6 +182,8 @@ EXPECTED = {
     "press_tr.api.site_setup.request_company_site": PANEL,
     # CC-70: the same owner or admin reads the steps of the own setup request.
     "press_tr.api.site_setup.company_site_progress": PANEL,
+    # CC-P764: the owner of a closed company downloads its site backup in the withdrawal period.
+    "press_tr.press_identity.closure_download.get_backup_links": PANEL,
     # CC-P195: Prometheus reads the setup counts with the press-metrics service token.
     "press_tr.api.site_setup.site_setup_metrics": SERVICE,
     # CC-P352: Prometheus reads the waiting payment count with the same token.

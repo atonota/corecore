@@ -9,6 +9,7 @@ A stand-in Frappe module replaces the site. No model provider and no Studio site
 import ast
 import importlib
 import json
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -50,6 +51,16 @@ class StudioDraftsApiCase(unittest.TestCase):
 			raise exc(message)
 
 		site.throw = throw
+		site.DoesNotExistError = LookupError
+		site.form_dict = {}
+		site.local = SimpleNamespace(request=SimpleNamespace(path="/"))
+		defaults = self.defaults = {}
+		site.db = SimpleNamespace(
+			set_default=lambda key, saved, parent: defaults.__setitem__((parent, key), saved),
+			get_default=lambda key, parent: defaults.get((parent, key)),
+			get_defaults=lambda parent: {name: grant for (scope, name), grant in defaults.items() if scope == parent},
+			escape=lambda literal: "'" + literal.replace("'", "''") + "'",
+		)
 		self.site = site
 		self.roles = {"boss@example.test": ["System Manager"]}
 		self.stored = {}
@@ -215,15 +226,123 @@ class DraftPermissionHookTests(StudioDraftsApiCase):
 			with self.subTest(user=user):
 				self.assertTrue(self.allowed(user, published=1))
 
-	def test_published_and_other_app_pages_keep_studio_rules(self):
-		for stored in (dict(self.DRAFT, published=1), dict(self.DRAFT, studio_app="sales")):
-			self.stored["page-1"] = stored
-			with self.subTest(stored=stored):
-				self.assertTrue(self.allowed(OTHER, published=0))
+	def test_only_another_app_keeps_the_original_published_rule(self):
+		self.stored["page-1"] = dict(self.DRAFT, published=1)
+		self.assertFalse(self.allowed(OTHER, "read", published=0))
+		self.stored["page-1"] = dict(self.DRAFT, studio_app="sales")
+		self.assertTrue(self.allowed(OTHER, published=0))
 
 	def test_new_page_has_no_stored_draft_to_protect(self):
 		self.assertTrue(self.allowed(OTHER, "create", name=None, owner=OTHER))
 		self.assertTrue(self.allowed(OTHER, "create", name="page-2", owner=OTHER))
+
+
+class PublishScreenEndpointTests(StudioDraftsApiCase):
+	"""CC-P394-B through the endpoint and the before_request guard of the Studio view methods."""
+
+	GET_PAGE = "/api/method/frappe.studio.doctype.studio_page.studio_page.get_page"
+
+	def setUp(self):
+		super().setUp()
+		self.stored["page-1"] = {"studio_app": "corecore", "published": 0, "owner": OWNER}
+		self.roles.update({"hr@example.test": ["HR User"], OTHER: ["Studio User", "Sales User"]})
+		self.page = self.site.get_doc.return_value
+		self.page.publish.side_effect = lambda: self.stored["page-1"].update(published=1, modified="2027-01-02 10:00:00")
+
+	def publish(self, user, roles='["HR User"]', confirm="true"):
+		self.site.session.user = user
+		return self.api.publish_screen("page-1", roles, confirm)
+
+	def view(self, user, path=GET_PAGE, **form):
+		self.site.session.user = user
+		self.site.local.request.path = path
+		self.site.form_dict = form or {"app_name": "corecore", "page_name": "page-1"}
+		self.api.guard_screen_views()
+
+	def test_publish_then_only_the_allowed_role_views_the_screen(self):
+		self.assertEqual(self.publish("boss@example.test")["roles"], ["HR User"])
+		self.site.get_doc.assert_called_once_with("Studio Page", "page-1")
+		self.page.publish.assert_called_once_with()
+		self.site.has_permission.assert_called_once_with("Studio Page", "write", "page-1")
+		self.view("hr@example.test")
+		self.view("hr@example.test", self.GET_PAGE.replace("/api/", "/api/v2/"))
+		for user in (OTHER, "Guest"):
+			with self.subTest(user=user), self.assertRaises(LookupError):
+				self.view(user)
+		with self.assertRaises(PermissionError):
+			self.view(OTHER, "/api/method/frappe.studio.api.get_island_app", app_name="corecore")
+		self.view(OTHER, "/api/method/frappe.client.get_list", doctype="ToDo")
+
+	def assert_nothing_published(self):
+		self.page.publish.assert_not_called()
+		self.assertEqual((self.stored["page-1"]["published"], self.defaults), (0, {}))
+
+	def test_numeric_confirmation_is_refused_before_writing(self):
+		for confirm in (1, 1.0):
+			with self.subTest(confirm=confirm), self.assertRaises(PermissionError):
+				self.publish("boss@example.test", confirm=confirm)
+		self.assert_nothing_published()
+
+	def test_view_permission_applies_to_each_method_route(self):
+		self.publish("boss@example.test")
+		for path in (self.GET_PAGE, self.GET_PAGE.replace("/api/", "/api/v1/"), self.GET_PAGE.replace("/api/", "/api/v2/")):
+			with self.subTest(path=path), self.assertRaises(LookupError):
+				self.view(OTHER, path)
+		with self.assertRaises(LookupError):
+			self.view(OTHER, "/", cmd=self.GET_PAGE.removeprefix("/api/method/"), page_name="page-1")
+
+	def check_read_and_list(self, user, expected):
+		doc = Page(name="page-1")
+		self.assertEqual(self.api.has_permission(doc, ptype="read", user=user), expected)
+		where = self.api.query_conditions(user)
+		db = sqlite3.connect(":memory:")
+		self.addCleanup(db.close)
+		db.execute("CREATE TABLE `tabStudio Page` (name, owner, studio_app, published, modified)")
+		db.execute("INSERT INTO `tabStudio Page` VALUES ('page-1', :owner, :studio_app, :published, :modified)", self.stored["page-1"])
+		self.assertEqual(bool(db.execute("SELECT name FROM `tabStudio Page` WHERE " + where).fetchall()), expected)
+
+	def test_record_list_and_direct_view_require_the_same_approved_revision(self):
+		self.publish("boss@example.test")
+		self.check_read_and_list(OTHER, False)
+		self.check_read_and_list("hr@example.test", True)
+		self.assertFalse(self.api.has_permission(Page(name="page-1"), ptype="write", user="hr@example.test"))
+		self.stored["page-1"]["modified"] = "2027-01-02 11:00:00"
+		self.check_read_and_list("hr@example.test", False)
+		with self.assertRaises(LookupError):
+			self.view("hr@example.test")
+		self.view(OWNER)
+		self.defaults.clear()
+		self.check_read_and_list("hr@example.test", False)
+
+	def test_publish_screen_guest_denied(self):
+		with self.assertRaises(PermissionError):
+			self.publish("Guest")
+		self.assert_nothing_published()
+
+	def test_publish_screen_foreign_data_denied(self):
+		self.site.has_permission.return_value = False
+		with self.assertRaises(PermissionError):
+			self.publish(OTHER)
+		self.site.has_permission.assert_called_once_with("Studio Page", "write", "page-1")
+		self.assert_nothing_published()
+
+	def test_publish_by_studio_user_or_without_explicit_request_is_refused(self):
+		for user, confirm in ((OWNER, "true"), ("boss@example.test", None)):
+			with self.subTest(user=user, confirm=confirm), self.assertRaises(PermissionError):
+				self.publish(user, confirm=confirm)
+		with self.assertRaises(ValueError):
+			self.publish("boss@example.test", roles="HR User")
+		self.site.has_permission.return_value = False
+		with self.assertRaises(PermissionError):
+			self.publish("boss@example.test")
+		self.assert_nothing_published()
+		with self.assertRaises(LookupError):
+			self.view("hr@example.test")
+
+	def test_hooks_file_guards_the_studio_view_methods(self):
+		tree = ast.parse((APP / "platform_core/hooks.py").read_text(encoding="utf-8"))
+		hooks = [node for node in tree.body if isinstance(node, ast.Assign) and node.targets[0].id == "before_request"]
+		self.assertIn(f"{MODULE}.guard_screen_views", ast.literal_eval(hooks[0].value))
 
 
 if __name__ == "__main__":

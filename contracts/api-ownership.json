@@ -3793,6 +3793,19 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.press_identity.closure_download.get_backup_links",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/press_identity/closure_download.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.press_identity.organization_closure.reactivate_account",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/press_identity/organization_closure.py",
@@ -4826,6 +4839,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.ai.studio_drafts_api.publish_screen",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/studio_drafts_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.setup.suite_mail.get_mail_dependencies",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/setup/suite_mail.py",
@@ -5198,6 +5223,14 @@
     {
       "endpoint": "site_setup.request",
       "target": "press_tr.api.site_setup.request_company_site",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.closure_backup",
+      "target": "press_tr.press_identity.closure_download.get_backup_links",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

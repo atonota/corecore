@@ -405,6 +405,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/site_setup.request",
         # CC-70: the same owner or admin reads the steps of the own setup request.
         "/api/method/site_setup.progress",
+        # CC-P764: the owner of a closed company downloads its site backup.
+        "/api/method/account.closure_backup",
         "/api/method/subscription.stop_renewal",
         # CC-P173: a team admin starts a plan payment and reads its status.
         "/api/method/billing.start_plan_checkout",

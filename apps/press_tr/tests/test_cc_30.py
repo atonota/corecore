@@ -323,6 +323,7 @@ class OrganizationClosureTest(unittest.TestCase):
 		modules.start()
 		self.addCleanup(modules.stop)
 		load("press_tr.press_identity.closure_periods", APP / "press_identity" / "closure_periods.py")
+		load("press_tr.press_identity.closure_download", APP / "press_identity" / "closure_download.py")
 		self.closure = load(
 			"press_tr.press_identity.organization_closure", APP / "press_identity" / "organization_closure.py"
 		)
@@ -376,15 +377,19 @@ class OrganizationClosureTest(unittest.TestCase):
 		# A shared person cannot use the closed team through their other session.
 		with self.assertRaises(PermissionDenied):
 			self.request_as("shared@example.test", "sid-shared", team="team-a")
-		# New sign-in is refused and opens no session.
-		for user in ("owner-a@example.test", "member-a@example.test"):
-			with self.subTest(user=user), self.assertRaises(PermissionDenied):
-				self.sign_in(user)
-		self.assertNotIn("sid-new-owner-a@example.test", self.press.sessions)
+		# New sign-in of a member is refused and opens no session.
+		with self.assertRaises(PermissionDenied):
+			self.sign_in("member-a@example.test")
+		self.assertNotIn("sid-new-member-a@example.test", self.press.sessions)
 		# The Keycloak mappings of the revoked sessions are gone.
 		self.assertFalse(
 			[name for name, link in self.press.mappings.items() if link == "link-owner-a@example.test"]
 		)
+		# CC-P764: the owner signs in to download the backup. Every other request is refused.
+		self.sign_in("owner-a@example.test")
+		with self.assertRaises(PermissionDenied):
+			self.request_as("owner-a@example.test", "sid-new-owner-a@example.test", team="team-a")
+		del self.press.sessions["sid-new-owner-a@example.test"]
 		# The closure result is recorded once. A repeated event keeps that record.
 		self.assertEqual(len(self.press.records), 1)
 		record = next(iter(self.press.records.values()))
@@ -455,7 +460,9 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.assertEqual(record["revoked_session_count"], 1)
 		self.assertEqual(record["closed_at"], datetime(2026, 12, 26, 9, 0))
 		with self.assertRaises(PermissionDenied):
-			self.sign_in("owner-a@example.test")
+			self.sign_in("member-a@example.test")
+		with self.assertRaises(PermissionDenied):
+			self.request_as("owner-a@example.test", "sid-new-owner-a@example.test")
 
 	def test_busy_organization_returns_conflict(self):
 		self.framework.local.flags.press_identity_sync = True

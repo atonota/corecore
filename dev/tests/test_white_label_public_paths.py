@@ -68,6 +68,8 @@ PRESS_ALIASES = {
     # CC-04: the panel opens a company site through a neutral name.
     "site_setup.request": "press_tr.api.site_setup.request_company_site",
     "site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+    # CC-P764: the owner of a closed company downloads its site backup.
+    "account.closure_backup": "press_tr.press_identity.closure_download.get_backup_links",
     "subscription.stop_renewal": "press_tr.renewal.stop_renewal",
     # CC-P173: a team admin starts a plan payment and reads its status.
     "billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",

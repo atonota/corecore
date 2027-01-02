@@ -717,6 +717,51 @@ paths:
         "403": {description: "Not a human session, no right to create Studio pages, no model is set up, or the gateway refused the call."}
         "417": {description: The description or the model answer does not fit the draft schema. No page is written.}
 
+  /platform_core.ai.studio_drafts_api.publish_screen:
+    post:
+      tags: [builder]
+      operationId: publishStudioScreen
+      summary: Publishes a Corecore Studio draft to the chosen roles on a publisher's explicit request (CC-P394).
+      description: |
+        Only a human System Manager who sends `confirm: true` can publish. The server runs Studio's
+        `Page.publish` and saves the chosen roles for that revision in the same transaction.
+        The chosen roles can read that revision through the record, list and `get_page` methods.
+        Owners and publishers retain preview access. Only publishers can use `get_island_app` for this app.
+        Later revisions require a new approval. Nothing is published automatically.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [page, roles, confirm]
+              properties:
+                page: {type: string, description: Name of the Studio Page in the Corecore Studio App.}
+                roles: {type: array, minItems: 1, maxItems: 20, items: {type: string}, description: "Existing roles that may view the screen. All and Guest are refused."}
+                confirm: {type: boolean, enum: [true], description: The publisher's explicit request.}
+      responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
+        "200":
+          description: The published screen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [page, status, published, roles]
+                    properties:
+                      page: {type: string}
+                      status: {type: string, enum: [published]}
+                      published: {type: integer, enum: [1]}
+                      roles: {type: array, items: {type: string}}
+        "403": {description: "Not a human session, no write right on the page, not a System Manager, no explicit request, or not a Corecore page. Nothing changes."}
+        "417": {description: "The role list is empty, too long, open to everyone or names an unknown role. Nothing changes."}
+
   /platform_core.ai.writer_assistant_api.open_document:
     get:
       tags: [writer]

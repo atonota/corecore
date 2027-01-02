@@ -27,6 +27,8 @@ before_request = [
 	"platform_core.shell.app_modules.guard_closed_module_request",
 	# CC-P395: Builder's assistant stays closed until its model call shows in the gateway ledger.
 	"platform_core.ai.builder_assistant_api.guard_bob_requests",
+	# CC-P394: a published Corecore Studio screen opens only to the roles chosen when it was published.
+	"platform_core.ai.studio_drafts_api.guard_screen_views",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# CC-P215: a linked user who has not accepted the current terms gets 403 on the panel and the API.
@@ -628,6 +630,8 @@ doc_events = {
 	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
+	# CC-P662: only a publisher role publishes a Webshop Website Item; Stock User may only hide it.
+	"Website Item": {"validate": ["platform_core.access.webshop_publication.validate_website_item"]},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -646,6 +650,8 @@ doc_events = {
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			# CC-P693: a child row changes only through its aggregate root.
 			"platform_core.sdk.aggregates.guard_document",
+			# CC-P740: an event consumer writes only its own projection, never the producer's source table.
+			"platform_core.sdk.frappe_events.guard_source_write",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -695,6 +701,7 @@ doc_events = {
 			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.sdk.aggregates.guard_document",
+			"platform_core.sdk.frappe_events.guard_source_write",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
@@ -929,6 +936,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
 # White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
 page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
+# CC-P714: Frappe Builder reads permitted Corecore source data under `platform_core.<source_key>`.
+builder_page_data = ["platform_core.shell.builder_data.builder_page_data"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
@@ -944,6 +953,10 @@ has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
 	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
+}
+# CC-P662: an unpublished Website Item stays out of the shop, also behind a cached route.
+has_website_permission = {
+	"Website Item": ["platform_core.access.webshop_publication.has_website_permission"],
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.

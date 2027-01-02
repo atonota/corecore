@@ -133,6 +133,89 @@ paths:
           description: The Press plan list with the selected prices. The shape is the same as the GET response.
         "403":
           description: The caller is not signed in to Press.
+  /api/method/press_tr.press_identity.closure_download.get_backup_links:
+    get:
+      x-frappe-original: [account.closure_backup]
+      operationId: prepareClosureBackup
+      summary: Start a backup request for the signed-in owner without issuing links.
+      description: Only an authenticated browser session for the closed team's owner can prepare a request during the withdrawal period. Use the returned token in the POST request.
+      security:
+        - pressSession: []
+      parameters:
+        - in: query
+          name: site
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A session token for this browser. This response cannot be cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [csrf_token]
+                    properties:
+                      csrf_token:
+                        type: string
+        "403":
+          description: The session, team, site or withdrawal period does not allow this request.
+    post:
+      x-frappe-original: [account.closure_backup]
+      operationId: getClosureBackupLinks
+      summary: Give the owner of a closed company expiring links to a site backup.
+      description: In the withdrawal period only the owner of the closed Press team signs in. That session reaches only this method and logout. Press checks that the site belongs to the owner's closed team and that the period runs, records the request on the closure record and returns links to the database, private and public files of the newest complete offsite backup. Press Settings remote_link_expiry limits each link. Members, other companies and late requests are refused.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site]
+              properties:
+                site:
+                  type: string
+                  description: Name of a site of the closed team.
+      responses:
+        "200":
+          description: The expiring links of the backup.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [site, backup, files]
+                    properties:
+                      site:
+                        type: string
+                        description: Name of the site.
+                      backup:
+                        type: string
+                        description: Name of the Site Backup.
+                      files:
+                        type: object
+                        description: One expiring link for each of database, private and public.
+                        additionalProperties:
+                          type: string
+        "403":
+          description: The caller is not the owner of the site's closed team or the withdrawal period is over.
+        "404":
+          description: The site has no complete offsite backup yet.
   /api/method/press_tr.press_identity.organization_closure.reactivate_account:
     post:
       operationId: reactivatePressAccount

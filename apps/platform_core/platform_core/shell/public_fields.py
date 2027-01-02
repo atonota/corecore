@@ -61,6 +61,12 @@ def _allowed(raw_fields: Mapping[str, object], allowed: frozenset[str], meta: ob
 	}
 
 
+def public_source_fields(fields: frozenset[str], meta: object) -> frozenset[str]:
+	"""Check source names, types and permission levels before mapping them to public names."""
+	masked = {field.fieldname for field in getattr(meta, "fields", ()) if getattr(field, "mask", None)}
+	return frozenset(_allowed(dict.fromkeys(fields), fields, meta)).difference(masked)
+
+
 def _strip_child_rows(raw_rows: object, child_meta: object) -> object:
 	if not isinstance(raw_rows, list | tuple):
 		return raw_rows
