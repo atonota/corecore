@@ -12,9 +12,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: name-guard-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group. A cancelled run stays on the commit, and the automatic merge then skips the
+# pull request. The job takes seconds, so two runs at once cost less than a cancelled one.
 
 jobs:
   name-guard:

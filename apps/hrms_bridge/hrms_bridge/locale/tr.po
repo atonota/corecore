@@ -7,3 +7,12 @@ msgstr ""
 
 msgid "The HR profile cannot be installed on this site: {0}"
 msgstr "İK profili bu siteye kurulamaz: {0}"
+
+msgid "The check-in log type must be IN or OUT."
+msgstr "Giriş kaydının türü IN ya da OUT olmalıdır."
+
+msgid "Shift Type {0} must read IN and OUT strictly from the log type."
+msgstr "{0} vardiya türü IN ve OUT değerini yalnız kayıt türünden okumalıdır."
+
+msgid "Auto Attendance is off for Shift Type {0}."
+msgstr "{0} vardiya türünde otomatik puantaj kapalıdır."

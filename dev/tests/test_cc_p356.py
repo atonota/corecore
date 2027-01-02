@@ -114,6 +114,37 @@ class TerminologyCheckTests(unittest.TestCase):
         code, output = self.run_checker(csv_file)
         self.assertEqual(code, 0, output)
 
+    def test_cc_p688_ubiquitous_language_checks_tr_en_gb_and_context_conflicts(self):
+        en_gb_bad = self.write("en-GB.csv", "Organization,Organization,PLT Organization Membership\n")
+        code, output = self.run_checker(en_gb_bad)
+        self.assertEqual(code, 1, output)
+        self.assertIn("uses the rejected form 'organization'", output)
+
+        en_gb_ok = self.write("en-GB.csv", "Organization,Organisation,PLT Organization Membership\n")
+        code, output = self.run_checker(en_gb_ok)
+        self.assertEqual(code, 0, output)
+
+        same_context_conflict = self.write("tr.csv", "Tenant Settings,Şirket Ayarları,PLT Tenant Settings\n")
+        code, output = self.run_checker(same_context_conflict)
+        self.assertEqual(code, 1, output)
+        self.assertIn("conflicting", output)
+
+        cross_context_ok = self.write(
+            "tr.csv",
+            """\
+            Customer,Müşteri,crm
+            Reseller Customer,Bayi Müşterisi,reseller
+            You do not have permission to read this party account.,Bu cari hesabı okuma izniniz yok.,accounting
+            Employee Name,Çalışan Adı,workforce
+            Contact Person,İletişim Kişisi,person
+            Organization Membership,Kuruluş Üyeliği,identity
+            Company Ledger,Şirket Defteri,accounting
+            Tenant Settings,Kiracı Ayarları,PLT Tenant Settings
+            """,
+        )
+        code, output = self.run_checker(cross_context_ok)
+        self.assertEqual(code, 0, output)
+
 
 if __name__ == "__main__":
     unittest.main()

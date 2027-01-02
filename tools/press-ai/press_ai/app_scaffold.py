@@ -34,11 +34,15 @@ def _lit(text: str) -> str:
 def check_params(params: dict) -> dict:
     """Same parameters and limits as the `app.scaffold` operation (`new_app` change)."""
     from .app_changes import KIND_SCHEMAS
+    sdk_module = params.get("sdk_module", False)
+    if not isinstance(sdk_module, bool):
+        raise ValidationError("sdk_module must be true or false")
+    params = {k: v for k, v in params.items() if k != "sdk_module"}
     params = dict(params, kind="new_app")
     validate(params, KIND_SCHEMAS["new_app"], "change")
     if is_official(params["app_name"]) or keyword.iskeyword(params["app_name"]):
         raise ValidationError("App name collides with an official app or a Python keyword")
-    return params
+    return dict(params, sdk_module=True) if sdk_module else params
 
 
 def manager_role(params: dict) -> str:
@@ -282,6 +286,9 @@ def scaffold_files(params: dict) -> dict:
     }
     for sub in (module, "config", "templates", "templates/pages", "patches"):
         files[name + "/" + sub + "/__init__.py"] = ""
+    if c.get("sdk_module"):
+        from .app_sdk_module import add_sdk_module
+        add_sdk_module(files, c, module)
     return files
 
 

@@ -486,7 +486,7 @@ def clear_tool_cache() -> None:
 
 def specialist_registry():
 	"""Build a `SpecialistRegistry` bound to the current site's hooks and configuration."""
-	from platform_core.ai import specialists
+	from platform_core.ai import answer_eval, specialists
 
 	return specialists.SpecialistRegistry(
 		tools_loader=all_tools,
@@ -496,6 +496,7 @@ def specialist_registry():
 			config_reader=lambda: frappe.local.conf,
 			cache_reset=clear_tool_cache,
 		),
+		acceptance_blocks=answer_eval.Baseline.load_default().blocks,
 	)
 
 

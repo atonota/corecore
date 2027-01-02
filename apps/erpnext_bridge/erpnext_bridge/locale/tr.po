@@ -148,3 +148,21 @@ msgstr "Yetkili şirketin onaylı satış veya alış faturası özetlerini okuy
 
 msgid "Read submitted Payment Entry summaries of an authorized company."
 msgstr "Yetkili şirketin onaylı ödeme kaydı özetlerini okuyun."
+
+msgid "CRM Deal closure could not be turned on"
+msgstr "CRM fırsat kapatma açılamadı"
+
+msgid "You do not have permission to verify team occupancy."
+msgstr "Ekip doluluğunu doğrulama izniniz yok."
+
+msgid "Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff."
+msgstr "ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın."
+
+msgid "No {0}/{1} exchange rate for {2}. Add a Currency Exchange record first."
+msgstr "{2} için {0}/{1} kuru yok. Önce bir Currency Exchange kaydı ekleyin."
+
+msgid "You do not have permission to read consolidated group financial statements."
+msgstr "Konsolide grup mali tablolarını okuma izniniz yok."
+
+msgid "Read permitted group company totals from ERPNext Consolidated Financial Statement without mixing inaccessible companies."
+msgstr "Erişilmeyen şirketleri karıştırmadan ERPNext Consolidated Financial Statement raporundan izinli grup şirketi toplamlarını okuyun."

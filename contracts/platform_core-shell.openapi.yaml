@@ -502,7 +502,7 @@
       "get": {
         "operationId": "getPublicPage",
         "summary": "Read one published public page projection for the active company site",
-        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or an installed public_page_providers hook). Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code in their blocks, title or meta fields, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
+        "description": "CC-P618 (PUBLIC-01). Serves only the sanitized published projection of a guest-public page belonging to the active company site, matching the requested open language, from the company site's single selected source (web_page for Frappe Web Page -> Page Builder, builder_page for optional frappe/builder, or a public_page_providers source that an open installed App declares in its own hooks). CC-P631 (PUBLIC-14): sources of an App closed on the site serve no content and return the same 404 as a missing route, and with no declaring App the source registry stays empty. Neither Web Page nor frappe/builder requires the other application to be installed, and sources are never mixed. Draft records, out-of-window scheduled pages, private records, pages open only to signed-in users, Web Pages with a dynamic template, Builder Pages that hold template code in their blocks, title or meta fields, unselected-source records, missing translations and closed languages all return the exact same HTTP 404 response as a missing route without writing to page_cache. Secret fields, scripts and private file paths (/private/...) are excluded. Accepts guest requests.",
         "security": [],
         "parameters": [
           {
@@ -624,11 +624,53 @@
         }
       }
     },
+    "/api/method/platform_core.api.shell.get_public_page_listing": {
+      "get": {
+        "operationId": "getPublicPageListing",
+        "summary": "List permitted published page summaries of the active company site",
+        "description": "CC-P619 (PUBLIC-02). Serves the Listing Page record set: sanitized summaries of published, guest-public pages from the company site's single selected source (web_page or builder_page) in the requested open language, and the total of that permitted set. It reuses the CC-P618 checks, so drafts, out-of-window scheduled pages, private records, template pages, other-company records and internal or secret fields enter neither the items nor the total. A closed language or a hooked source without listing support returns an empty set. Accepts guest requests and writes no record.",
+        "security": [],
+        "parameters": [
+          {"in": "query", "name": "prefix", "required": false, "description": "Optional parent route such as blog. Only its child pages are listed. The root route lists every page.", "schema": {"type": "string", "maxLength": 255}},
+          {"in": "query", "name": "language", "required": false, "description": "Optional open BCP 47 language tag. Defaults to the company site's default open language.", "schema": {"type": "string", "maxLength": 35}},
+          {"in": "query", "name": "start", "required": false, "description": "Zero-based index of the first summary.", "schema": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0}},
+          {"in": "query", "name": "page_length", "required": false, "description": "Number of summaries in the window.", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}}
+        ],
+        "responses": {
+          "200": {
+            "description": "One window of permitted published summaries and the total of the permitted set.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Public revalidating cache policy for guests. A signed-in caller gets private, no-store.",
+                "schema": {"type": "string", "enum": ["public, max-age=60, must-revalidate", "private, no-store"]}
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": {"message": {"$ref": "#/components/schemas/PublicPageListing"}}
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported parameter, an invalid parent route or an invalid window.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {
+            "description": "The caller exceeded the public listing request limit."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.shell.get_public_page_source": {
       "get": {
         "operationId": "getPublicPageSource",
         "summary": "Read the active public page publication source configuration of the company site",
-        "description": "CC-P618 (PUBLIC-01). Returns the active company site's single selected public page source, installed page sources and open languages. Closed to Guest: requires an authenticated browser session bound to the company site, active IDPass organization membership when configured, an authorized website or tenant management role and read permission on the selected source document type.",
+        "description": "CC-P618 (PUBLIC-01). Returns the active company site's single selected public page source, installed page sources and open languages. Installed page sources list only sources of open installed Apps (CC-P631). Closed to Guest: requires an authenticated browser session bound to the company site, active IDPass organization membership when configured, an authorized website or tenant management role and read permission on the selected source document type.",
         "parameters": [
           {
             "in": "query",
@@ -3971,6 +4013,31 @@
               }
             }
           }
+        }
+      },
+      "PublicPageSummary": {
+        "type": "object",
+        "description": "Sanitized summary of one published, guest-public page on a Listing Page (CC-P619).",
+        "required": ["route", "title", "summary", "image", "canonical_path"],
+        "additionalProperties": false,
+        "properties": {
+          "route": {"type": "string", "description": "Normalized public route slug of the published page."},
+          "title": {"type": "string", "description": "Plain text title of the page in the served language."},
+          "summary": {"type": ["string", "null"], "description": "Plain text public meta description, or null."},
+          "image": {"type": ["string", "null"], "description": "Safe public image address (/files/... or https://...), never a private file path."},
+          "canonical_path": {"type": "string", "description": "Canonical public path of the page, such as /blog/first-post."}
+        }
+      },
+      "PublicPageListing": {
+        "type": "object",
+        "description": "One window of permitted published page summaries and the total of the permitted set (CC-P619).",
+        "required": ["source", "language", "items", "total"],
+        "additionalProperties": false,
+        "properties": {
+          "source": {"type": "string", "description": "Single selected publication source of the company site."},
+          "language": {"type": ["string", "null"], "description": "Open base language served, or null for a closed language."},
+          "items": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/PublicPageSummary"}},
+          "total": {"type": "integer", "minimum": 0, "description": "Count of permitted published pages among the 1000 newest published records. Drafts and internal records never count."}
         }
       },
       "PublicPageSourceConfig": {

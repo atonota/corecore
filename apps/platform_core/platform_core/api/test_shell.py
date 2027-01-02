@@ -385,3 +385,44 @@ class TestPublicPageHTTP(ShellHTTPFixture):
 		"""A signed-in reader without website or tenant management permissions is refused."""
 		status, _unused_headers, _unused_body = self.request(self.source_route, self.reader_sid)
 		self.assertEqual(status, 403)
+
+
+class TestPublicPageListingHTTP(ShellHTTPFixture):
+	"""HTTP authorization and draft isolation tests for `get_public_page_listing` (CC-P619)."""
+
+	listing_route = "/api/method/platform_core.api.shell.get_public_page_listing"
+
+	def test_get_public_page_listing_guest_denied(self):
+		"""Guests cannot call the listing over POST or with an undeclared parameter."""
+		post_status, _unused_headers, _unused_body = self.request(self.listing_route, method="POST", data={})
+		self.assertEqual(post_status, 403)
+		query = urlencode({"fields": '["*"]'})
+		get_status, _unused_get_headers, _unused_get_body = self.request(f"{self.listing_route}?{query}")
+		self.assertEqual(get_status, 417)
+
+	def test_get_public_page_listing_foreign_data_denied(self):
+		"""A signed-in reader never sees a draft page in the listing items or the total."""
+		_unused_status, _unused_headers, before_body = self.request(self.listing_route, self.reader_sid)
+		total_before = json.loads(before_body)["message"]["total"]
+		draft_page = frappe.get_doc(
+			{
+				"doctype": "Web Page",
+				"title": "Synthetic Listing Draft",
+				"route": "synthetic-public-02-draft",
+				"published": 0,
+				"content_type": "HTML",
+				"meta_description": "Hidden Listing Marker",
+			}
+		).insert()
+		frappe.db.commit()
+		try:
+			status, _unused_headers, body = self.request(self.listing_route, self.reader_sid)
+			self.assertEqual(status, 200)
+			listing = json.loads(body)["message"]
+			self.assertNotIn(b"Hidden Listing Marker", body)
+			routes = [summary["route"] for summary in listing["items"]]
+			self.assertNotIn("synthetic-public-02-draft", routes)
+			self.assertEqual(listing["total"], total_before)
+		finally:
+			frappe.delete_doc("Web Page", draft_page.name, force=True)
+			frappe.db.commit()

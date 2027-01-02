@@ -149,6 +149,12 @@ msgstr "Organization Sign-in Policy"
 msgid "PLT Parental Consent"
 msgstr "Parental Consent"
 
+msgid "PLT Party Organization"
+msgstr "Party Organization"
+
+msgid "PLT Party Role"
+msgstr "Party Role"
+
 msgid "PLT Payment Start"
 msgstr "Payment Start"
 

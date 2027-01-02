@@ -43,6 +43,18 @@ Sunucu başka bir sağlayıcıya sessizce geçmez. `choice.require()` kapalı ö
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p664` çalıştırın.
 
+### Modülün zorunlu yetenekleri
+
+Modül, onsuz çalışamadığı işlemleri `app_module_required_capabilities` kancasına yazar:
+
+```python
+app_module_required_capabilities = {"sign_document": ">=1.2.0,<2.0.0"}
+```
+
+Site modülü açmadan önce her işlem için `provider_for` ile sağlayıcı seçer. Seçilemeyen işlem varsa modül kapalı kalır. Yanıt 422 ve `ModuleCapabilityError` olur. `module_capability_error.missing` eksik yeteneklerin adını verir. Kancası olmayan modül sağlayıcı olmadan açılır. İsteğe bağlı yetenek bu kancaya yazılmaz. Frappe `required_apps` yalnız kurulum gereksinimidir.
+
+Test için `python3.14 -B -m unittest platform_core.tests.test_mod_04` çalıştırın.
+
 ## SDK sürümü ve modülün istediği aralık
 
 SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.
@@ -84,6 +96,17 @@ Kanca kaydı sınıfın yolunu `module_class` anahtarında taşır. Örnek: `{"n
 Oturum açmış kullanıcı `platform_core.api.app_modules.call_action` ucunu POST ile çağırır. Gövde `{"module": "demo.notes", "action": "list_notes"}` biçimindedir. Sunucu işlemi yalnız iki koşulda çalıştırır. Birinci koşul: işlem hem kanca kaydında hem sınıfın `actions` listesinde olmalıdır. İkinci koşul: sınıfın `permitted` yöntemi izin vermelidir. Varsayılan `permitted` cevabı rettir.
 
 Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler ve temel sınıfın yöntemleri de çağrılmaz. Örneğin `clear` yöntemi listede yoksa çağrı 403 hatası alır.
+
+## Modülü tek komutla sınama
+
+Modülünüzü PR açmadan önce şu komutla sınayın: `python -m platform_core.sdk.module_check <uygulama>`.
+Komut bildirimi, sürümü, izni, şirket ayrımını, kapatmayı ve çeviriyi denetler.
+Her hata ne yapmanız gerektiğini tek cümleyle söyler. Hata varsa komut 1 koduyla biter.
+Modül sınıfı test bağlamını `for_check(context)` sınıf yöntemiyle alır.
+Bağlam `has_permission(action)`, `company` ve iki şirketin kayıtlarını veren `records()` sunar.
+Argüman isteyen işlem için `check_arguments` sözlüğünü yazın.
+Komut çalışırken dış ağ kapalıdır. Gerçek sağlayıcılar çağrılmaz ve raporda `not_run` görünür.
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p414` çalıştırın.
 
 ## Alan önerisi
 
@@ -504,3 +527,15 @@ business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 Bir sitede yalnız bir bağlantı kurulabilir. İki bağlantı varsa istek `backend_ambiguous` nedeniyle reddedilir. Sözleşmenin ayrıntısı `contracts/business-documents.md` dosyasındadır.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p379` şeklindedir.
+
+## İş alanlarının ortak dili (Ubiquitous Language)
+
+`platform_core.sdk.domain_glossary` her iş alanının ortak terimlerini doğrular (CC-P688). Veri `config/domain_glossary.json` dosyasındadır.
+
+- `default_domain_glossary().resolve(baglam, terim, locale="tr")` bağlamın onaylı terimini, anlamını, tek veri sahibini, Frappe kayıt türünü ve açık API karşılığını döndürür.
+- `Tenant`, `Company`, `Organisation` (kuruluş), `Employee` (çalışan), `Contact`, `Customer` (müşteri) ve `Party Account` (cari hesap) her bağlamda ayrı tanımlanır.
+- Aynı bağlamda çelişen ad `ConflictingDomainTermError` hatası verir. Tanımsız yeni iş terimi `UndefinedDomainTermError` hatası verir.
+- Farklı bağlamlardaki anlam farkları zorla birleştirilmez. Örneğin `Customer` CRM bağlamında alıcı taraf, bayi bağlamında ise yönlendirilen kiracı sitesidir.
+- `DomainGlossaryModule` ve `DomainProfileInspector` kurulu uygulamaların sürümünü, uyum aralığını ve açık kaynak lisansını denetler.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p688` şeklindedir.

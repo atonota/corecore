@@ -4,5 +4,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "TRL Nilvera Account"
+msgstr "Nilvera Account"
+
 msgid "TRL District"
 msgstr "District"
