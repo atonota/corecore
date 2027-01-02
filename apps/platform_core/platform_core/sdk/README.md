@@ -1,22 +1,26 @@
-# Modül ve alan sözleşmeleri
+# Module and field contracts
 
-Corecore, Frappe içinde tek süreçte çalışabilen modüllerden oluşur. Her modül kendi verisinin ve işlemlerinin sahibidir. Modüller arası çağrılar açıkça tanımlanmış işlemler üzerinden geçer. Bir modül başka bir uygulamanın kayıtlarını doğrudan değiştirmez.
+This is the source text of the SDK documentation in British English (`en-GB`). The Turkish copy is [README.tr.md](README.tr.md). To build your first module, follow [GETTING_STARTED.md](GETTING_STARTED.md). Endpoint changes are listed in [docs/api-changelog.md](../../../../docs/api-changelog.md). Both files keep the same headings in the same order. When you add a section here, add it to the Turkish copy too. `python -m platform_core.sdk.doc_headings` names every section that is missing in Turkish.
 
-## Modülü açıp kapatma
+Corecore is made of modules that can run in one process inside Frappe. Each module owns its data and its actions. Calls between modules go through explicitly declared actions. A module never changes the records of another application directly.
 
-Kurulu örnek uygulamanın hooks.py dosyası aşağıdaki bildirimi sağlayabilir.
+<!-- section: enable-module -->
+## Enabling and disabling a module
+
+The `hooks.py` file of an installed example application can provide the following declaration.
 
 ```python
 sdk_modules = [{"name": "notes", "version": "1.0.0", "actions": ["list"]}]
 ```
 
-Site yapılandırmasındaki `sdk_enabled_apps` listesine uygulamanın teknik adı eklenir. Her istekte sunucu `Registry.current()` ile yalnız o site için kayıtları toplar. `catalog()` kurulu ve açık modülleri sıralar. Sürüm üç sayıyla yazılır. Sürümsüz ve tekrarlı kayıtlar reddedilir. `resolve("demo.notes", "list", permitted)` çağrısına kullanıcının yetkisini sınayan bir sunucu fonksiyonu verilir. Dönen değer yalnızca işlem tanımıdır. İşlemi uygulayan kod ayrıca belge izinlerini denetler. Uygulamayı listeden çıkarmak bir sonraki istekte kaydını kapatır, verisini silmez.
+Add the technical name of the application to the `sdk_enabled_apps` list in the site configuration. On every request the server collects the entries for that site only with `Registry.current()`. `catalog()` lists the installed and enabled modules. A version has three numbers. Entries without a version and duplicate entries are rejected. `resolve("demo.notes", "list", permitted)` takes a server function that checks the user's permission. It returns only the action definition. The code that carries out the action checks document permissions separately. Removing the application from the list disables its entry on the next request. Its data is not deleted.
 
-## Yetenek için sağlayıcı seçimi
+<!-- section: capability-provider -->
+## Choosing a provider for a capability
 
-Bir özellik bazen başka bir uygulamanın işlemine ihtiyaç duyar. Bu işlemi sunan uygulamaya sağlayıcı denir. Sağlayıcı kendini yeni bir kayıtla bildirmez. Var olan `sdk_modules` bildirimi yeterlidir. Bildirimde modülün sürümü ve sunduğu işlemler yazar.
+A feature sometimes needs an action of another application. The application that offers this action is called a provider. A provider does not declare itself with a new entry. The existing `sdk_modules` declaration is enough. It states the module version and the actions it offers.
 
-Özellik sağlayıcıyı şöyle ister:
+A feature asks for a provider like this:
 
 ```python
 from platform_core.sdk.capabilities import provider_for
@@ -24,61 +28,65 @@ from platform_core.sdk.capabilities import provider_for
 choice = provider_for("sign_document", ">=1.2.0,<2.0.0")
 ```
 
-Sunucu yalnız `Registry.current()` kayıtlarına bakar. Bu yüzden yalnız kurulu ve sitede açık uygulamalar sayılır. Sağlayıcı işlemi sunmalı ve sürümü aralığa uymalıdır. Aralık virgülle ayrılmış koşullardan oluşur. Koşullar `>=`, `>`, `<=`, `<`, `==` ve `!=` ile yazılır. Boş ya da geçersiz aralık `ValueError` hatası verir.
+The server looks only at the `Registry.current()` entries. So only applications that are installed and enabled on the site count. The provider must offer the action and its version must match the range. A range is made of comma-separated conditions. Conditions use `>=`, `>`, `<=`, `<`, `==` and `!=`. An empty or invalid range raises `ValueError`.
 
-Uyan tek sağlayıcı varsa o seçilir. Birden çok sağlayıcı uyarsa şirketin site ayarı karar verir:
+If exactly one provider matches, it is chosen. If several providers match, the company's site setting decides:
 
 ```json
 "sdk_providers": {"sign_document": "acme_sign.signer"}
 ```
 
-Sağlayıcı seçilemezse özellik kapalı kalır. Sonuçta `available` değeri `false` olur. `reason` alanı nedeni verir:
+If no provider can be chosen, the feature stays disabled. The result has `available` set to `false`. The `reason` field gives the cause:
 
-- `no_provider`: işlemi sunan açık bir modül yok.
-- `no_compatible_version`: işlemi sunan modül var, ama sürümü aralığa uymuyor.
-- `provider_not_chosen`: birden çok sağlayıcı uyuyor ve site ayarı yok.
-- `chosen_provider_unavailable`: site ayarındaki sağlayıcı kapalı ya da uymuyor.
+- `no_provider`: no enabled module offers the action.
+- `no_compatible_version`: a module offers the action, but its version does not match the range.
+- `provider_not_chosen`: several providers match and there is no site setting.
+- `chosen_provider_unavailable`: the provider in the site setting is disabled or does not match.
 
-Sunucu başka bir sağlayıcıya sessizce geçmez. `choice.require()` kapalı özellikte `ProviderUnavailableError` hatası verir. Seçim yalnız modülü bulur. İşlemi çalıştırmadan önce `Registry.check_permission(choice.module, işlem)` kullanıcının iznini yine denetler. Çekirdek hiçbir sağlayıcı uygulamasına bağlı değildir.
+The server never switches to another provider silently. `choice.require()` raises `ProviderUnavailableError` for a disabled feature. The choice only finds the module. Before the action runs, `Registry.check_permission(choice.module, action)` checks the user's permission again. The core depends on no provider application.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p664` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_p664` in apps/platform_core.
 
-### Modülün zorunlu yetenekleri
+<!-- section: required-capabilities -->
+### Capabilities a module requires
 
-Modül, onsuz çalışamadığı işlemleri `app_module_required_capabilities` kancasına yazar:
+A module lists the actions it cannot work without in the `app_module_required_capabilities` hook:
 
 ```python
 app_module_required_capabilities = {"sign_document": ">=1.2.0,<2.0.0"}
 ```
 
-Site modülü açmadan önce her işlem için `provider_for` ile sağlayıcı seçer. Seçilemeyen işlem varsa modül kapalı kalır. Yanıt 422 ve `ModuleCapabilityError` olur. `module_capability_error.missing` eksik yeteneklerin adını verir. Kancası olmayan modül sağlayıcı olmadan açılır. İsteğe bağlı yetenek bu kancaya yazılmaz. Frappe `required_apps` yalnız kurulum gereksinimidir.
+Before the site enables the module, it chooses a provider for each action with `provider_for`. If any action has no provider, the module stays disabled. The response is 422 with `ModuleCapabilityError`. `module_capability_error.missing` gives the names of the missing capabilities. A module without this hook is enabled without a provider. Optional capabilities are not listed in this hook. Frappe `required_apps` is only an installation requirement.
 
-Test için `python3.14 -B -m unittest platform_core.tests.test_mod_04` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_mod_04`.
 
-## SDK sürümü ve modülün istediği aralık
+<!-- section: sdk-version -->
+## SDK version and the range a module asks for
 
-SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.
+The SDK has its own version number. The number is in the `platform_core.sdk.SDK_VERSION` constant. The current version is `1.0.0`. A change that can break an older module increases the major number.
 
-Modül, desteklediği SDK aralığını kendi `pyproject.toml` dosyasına yazar:
+A module writes the SDK range it supports in its own `pyproject.toml` file:
 
 ```toml
 [tool.platform_core]
 sdk = ">=1.0.0,<2.0.0"
 ```
 
-Kurulum, `before_app_install` kancasında bu aralığı denetler. Denetim Frappe sürüm denetiminden hemen sonra çalışır. Frappe bu kancayı modül kayıtlarını eklemeden ve DocType eşitlemesinden önce çağırır. Aralık bu SDK sürümünü kapsamıyorsa kurulum `IncompatibleSdkError` hatasıyla durur. Siteye modül kaydı yazılmaz. Geçersiz ya da boş aralık da reddedilir.
+Installation checks this range in the `before_app_install` hook. The check runs straight after the Frappe version check. Frappe calls this hook before it adds module records and before the DocType sync. If the range does not include this SDK version, installation stops with `IncompatibleSdkError`. No module record is written to the site. An invalid or empty range is rejected too.
 
-### Aralık yazmayan eski modül için geçiş kuralı
+<!-- section: legacy-range -->
+### Transition rule for older modules without a range
 
-- `[tool.platform_core]` tablosu ya da `sdk` anahtarı olmayan modül `>=1.0.0,<2.0.0` aralığını istemiş sayılır.
-- Bu modül SDK 1 sürümlerinde kurulmaya devam eder.
-- SDK 2.0.0 çıkınca aralık yazmayan modül kurulmaz.
-- Eski modülün sahibi SDK 2'den önce aralığı `pyproject.toml` dosyasına yazmalıdır.
-- `frappe` ve `platform_core` uygulamaları bu denetimden geçmez.
+- A module without a `[tool.platform_core]` table or an `sdk` key is treated as asking for `>=1.0.0,<2.0.0`.
+- Such a module still installs on SDK 1 versions.
+- When SDK 2.0.0 is released, a module without a range no longer installs.
+- The owner of an older module must write the range in `pyproject.toml` before SDK 2.
+- The `frappe` and `platform_core` applications skip this check.
 
-## Modülün açık işlemleri
+<!-- section: module-actions -->
+## Public actions of a module
 
-Modül, işlemlerini bir sınıfta toplar. Sınıf `platform_core.sdk.Module` sınıfından türer. Dışarı açılan işlemler sınıfın `actions` listesinde yazılır. Örnek:
+A module groups its actions in a class. The class inherits from `platform_core.sdk.Module`. Public actions are listed in the class's `actions` tuple. Example:
 
 ```python
 class Notes(Module):
@@ -91,136 +99,148 @@ class Notes(Module):
 		return frappe.get_list("Note", fields=["name"])
 ```
 
-Kanca kaydı sınıfın yolunu `module_class` anahtarında taşır. Örnek: `{"name": "notes", "version": "1.0.0", "actions": ["list_notes"], "module_class": "demo.notes.Notes"}`. Sınıf yolu uygulamanın kendi adıyla başlamalıdır.
+The hook entry carries the class path in the `module_class` key. Example: `{"name": "notes", "version": "1.0.0", "actions": ["list_notes"], "module_class": "demo.notes.Notes"}`. The class path must start with the application's own name.
 
-Oturum açmış kullanıcı `platform_core.api.app_modules.call_action` ucunu POST ile çağırır. Gövde `{"module": "demo.notes", "action": "list_notes"}` biçimindedir. Sunucu işlemi yalnız iki koşulda çalıştırır. Birinci koşul: işlem hem kanca kaydında hem sınıfın `actions` listesinde olmalıdır. İkinci koşul: sınıfın `permitted` yöntemi izin vermelidir. Varsayılan `permitted` cevabı rettir.
+A signed-in user calls the `platform_core.api.app_modules.call_action` endpoint with POST. The body looks like `{"module": "demo.notes", "action": "list_notes"}`. The server runs the action only when two conditions hold. First, the action must be both in the hook entry and in the class's `actions` tuple. Second, the class's `permitted` method must allow it. The default `permitted` answer is a refusal.
 
-Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler ve temel sınıfın yöntemleri de çağrılmaz. Örneğin `clear` yöntemi listede yoksa çağrı 403 hatası alır.
+Methods that start with an underscore are never called. Methods that are not listed and methods of the base class are not called either. For example, if `clear` is not listed, the call gets a 403 error.
 
-## Modülü tek komutla sınama
+<!-- section: module-check -->
+## Checking a module with one command
 
-Modülünüzü PR açmadan önce şu komutla sınayın: `python -m platform_core.sdk.module_check <uygulama>`.
-Komut bildirimi, sürümü, izni, şirket ayrımını, kapatmayı ve çeviriyi denetler.
-Her hata ne yapmanız gerektiğini tek cümleyle söyler. Hata varsa komut 1 koduyla biter.
-Modül sınıfı test bağlamını `for_check(context)` sınıf yöntemiyle alır.
-Bağlam `has_permission(action)`, `company` ve iki şirketin kayıtlarını veren `records()` sunar.
-Argüman isteyen işlem için `check_arguments` sözlüğünü yazın.
-Komut çalışırken dış ağ kapalıdır. Gerçek sağlayıcılar çağrılmaz ve raporda `not_run` görünür.
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p414` çalıştırın.
+Check your module with this command before you open a PR: `python -m platform_core.sdk.module_check <app>`.
+The command checks the declaration, the version, permissions, company separation, disabling and translations.
+Each error tells you in one sentence what to do. If there is an error, the command exits with code 1.
+The module class receives the test context through the `for_check(context)` class method.
+The context offers `has_permission(action)`, `company` and `records()`, which returns the records of two companies.
+For an action that needs arguments, write a `check_arguments` dictionary.
+The network is closed while the command runs. Real providers are not called and the report shows `not_run`.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_p414` in apps/platform_core.
 
-## Alan önerisi
+<!-- section: field-suggestion -->
+## Field suggestion
 
-`schema(doc)` sunucuda okunmuş belge için alanları sınıflandırır. Açıkça izin verilen alanlar site yapılandırmasında örneğin `"sdk_ai_fields": {"Example": ["title"]}` ile tanımlanır. Gizli, kişisel veya yasaklı alanlar şemaya girmez. Diğer alanların varsayılanı elle giriştir. Tanımda alan değerleri yoktur.
+`schema(doc)` classifies the fields of a document that the server has read. Fields that are explicitly allowed are defined in the site configuration, for example with `"sdk_ai_fields": {"Example": ["title"]}`. Hidden, personal or forbidden fields never enter the schema. The default for other fields is manual entry. The definition contains no field values.
 
-`preview(doc, {"field": "title", "text": "İstanbul"}, expected_version)` yalnızca metin önerir. Arayüz sonucu düz metin olarak gösterir. Kullanıcı değişikliği seçerse mevcut öneri ve onay akışı belgeyi tekrar okumalı, yetkiyi, sürümü ve alan kısıtlarını yeniden doğrulamalıdır. Bu kod model çağrısı yapmaz, kayıt yazmaz ve dışarıya yeni bir uç açmaz.
+`preview(doc, {"field": "title", "text": "İstanbul"}, expected_version)` only suggests text. The interface shows the result as plain text. If the user picks the change, the existing suggestion and approval flow must read the document again and check permission, version and field constraints again. This code calls no model, writes no record and opens no new endpoint.
 
-## Alt tablo hücresine öneri
+<!-- section: child-table-cell -->
+## Suggestion for a child table cell
 
-`suggest_cell_reference(doc, "lines", row_name, "item")` bir alt tablo hücresi için kayıt önerir. Hücre üç bilgiyle sabitlenir: tablo alanı, satırın `name` değeri ve alan adı. Satırın sırası (`idx`) hücreyi bulmak için kullanılmaz.
+`suggest_cell_reference(doc, "lines", row_name, "item")` suggests a record for a child table cell. Three values fix the cell: the table field, the row's `name` and the field name. The row position (`idx`) is not used to find the cell.
 
-Site yapılandırması hücreyi açıkça açar. Örneğin `"sdk_ai_fields": {"Example": ["lines.item"]}` yazılır. Liste dışındaki hücre öneriye kapalıdır.
+The site configuration opens the cell explicitly. For example, write `"sdk_ai_fields": {"Example": ["lines.item"]}`. A cell outside the list is closed to suggestions.
 
-Sunucu model cevabından sonra satırı yeniden adıyla arar. Satırların yeri değişirse öneri aynı satırda kalır. Yanıttaki `idx` satırın güncel sırasını gösterir. Satır silinirse işlev `LookupError` verir. Böylece öneri başka bir satıra geçmez.
+After the model answers, the server looks up the row by name again. If the rows move, the suggestion stays on the same row. The `idx` in the response shows the row's current position. If the row is deleted, the function raises `LookupError`. So the suggestion never moves to another row.
 
-`preview(doc, {"table": "lines", "row": row_name, "field": "item", "record": record_id}, expected_version)` öneriyi aynı kurallarla gösterir. İki işlev de kaydı değiştirmez.
+`preview(doc, {"table": "lines", "row": row_name, "field": "item", "record": record_id}, expected_version)` shows the suggestion with the same rules. Neither function changes the record.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.sdk.test_sdk` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.sdk.test_sdk` in apps/platform_core.
 
-## Alanlardan arayüz üretimi
+<!-- section: genui -->
+## Generating an interface from fields
 
-`platform_core.sdk.genui.components(doc)` izin verilen alanları elle doldurmaya uygun bir liste döndürür. Model yanıtı varsa ikinci parametreye örneğin `[{"field":"title","type":"text"}]` verin. Model yalnızca öneriye açık alanları seçebilir. Tanımsız, tekrarlı veya yetkisiz tek bir alan tüm yanıtı geçersiz kılar. Kayıt değerleri bileşenlere eklenmez. Bu işlev model çağırmaz ve kaydı değiştirmez.
+`platform_core.sdk.genui.components(doc)` returns a list of the allowed fields, ready for manual entry. If there is a model response, pass it as the second argument, for example `[{"field":"title","type":"text"}]`. The model may only choose fields that are open to suggestions. A single undefined, duplicate or unauthorised field invalidates the whole response. Record values are never added to the components. This function calls no model and does not change the record.
 
-`platform_core.sdk.genui.generate(doc, provider)` model bağdaştırıcısına yalnız öneriye açık alan adlarını verir. Bağdaştırıcı süre sınırını uygular ve süre aşımında `TimeoutError` yükseltir. Bu durumda elle doldurulacak alanlar döner. Gönderilebilecek alan yoksa bağdaştırıcı çağrılmaz. Yanıt geldiğinde sunucu izinleri tekrar denetler.
+`platform_core.sdk.genui.generate(doc, provider)` gives the model adapter only the names of fields that are open to suggestions. The adapter applies the time limit and raises `TimeoutError` when it runs out. In that case the fields for manual entry are returned. If no field can be sent, the adapter is not called. When a response arrives, the server checks permissions again.
 
-## Birden çok alan için seçmeli onay
+<!-- section: selective-approval -->
+## Selective approval for several fields
 
-Model birden çok alan için değişiklik önerebilir. Kullanıcı bu değişiklikleri tek tek onaylar.
+A model can suggest changes for several fields. The user approves these changes one by one.
 
-1. Sunucu `platform_core.ai.fields.offer_field_changes(doc, {"title": "Yeni ad", "priority": "Yüksek"})` çağrısını yapar.
-2. Çağrı her değişikliği alan adıyla ayırır. Her değişiklik "pending" durumunda bekler.
-3. Kullanıcı bazı alanları seçer. Sunucu `decide_field_changes(doc, offer, accepted=["priority"])` çağrısını yapar.
-4. Sunucu yalnız seçilen alanı kayda yazar. Seçilmeyen alanlar "pending" durumunda kalır.
+1. The server calls `platform_core.ai.fields.offer_field_changes(doc, {"title": "New name", "priority": "High"})`.
+2. The call separates each change by field name. Each change waits in the "pending" state.
+3. The user picks some fields. The server calls `decide_field_changes(doc, offer, accepted=["priority"])`.
+4. The server writes only the chosen field to the record. Fields that were not chosen stay "pending".
 
-Kullanıcı bütün alanları reddedebilir. Bu durumda `rejected` listesine bütün alanlar girer. Sunucu kayda hiç güncelleme isteği göndermez.
+The user can reject every field. In that case every field goes into the `rejected` list. The server sends no update request to the record at all.
 
-Sunucu her kararda yetkiyi ve alan kuralını yeniden denetler. Kayıt öneriden sonra değiştiyse karar reddedilir. Öneri tek başına kaydı değiştirmez. Alan değerleri günlüğe yazılmaz.
+The server checks permission and the field rule again for every decision. If the record changed after the offer, the decision is rejected. An offer alone never changes the record. Field values are not written to the log.
 
-## Depolama kotası
+<!-- section: storage-quota -->
+## Storage quota
 
-`StorageQuota` bir sitenin depolama sınırını korur. Ürün kodu her dosya için `upload(boyut, yaz)` çağırır. Sınır ve boyut tam sayı birimdir.
+`StorageQuota` protects the storage limit of a site. Product code calls `upload(size, write)` for every file. The limit and the size are whole units.
 
-1. Hizmet boyutu yazmadan önce ayırır.
-2. Ayırma ile sınır denetimi tek adımda yapılır.
-3. Yazma başarılı olursa ayrılan alan kullanılmış sayılır.
-4. Yazma hata verirse hizmet ayrılan alanı geri bırakır.
+1. The service reserves the size before writing.
+2. Reservation and the limit check happen in one step.
+3. If the write succeeds, the reserved space counts as used.
+4. If the write fails, the service releases the reserved space.
 
-Örneğin sınır on birimdir. Altı birimlik bir yükleme henüz bitmedi. Aynı anda gelen ikinci altı birimlik yükleme reddedilir. Hizmet bu durumda `StorageQuotaExceededError` hatası verir.
+For example, the limit is ten units. A six-unit upload has not finished yet. A second six-unit upload that arrives at the same time is rejected. The service then raises `StorageQuotaExceededError`.
 
-Varsayılan sayaç sitenin Redis önbelleğinde durur. Sitenin bütün sunucu süreçleri bu sayacı paylaşır. Testler `MemoryUsage` sayacını kurucuya verir.
+The default counter lives in the site's Redis cache. All server processes of the site share this counter. Tests pass a `MemoryUsage` counter to the constructor.
 
-## Dosyadan alan değeri önerisi
+<!-- section: file-suggestion -->
+## Field value suggestion from a file
 
-`suggest_from_file(doc, "end_date", file_name)` kullanıcının okuyabildiği bir dosyadan tek alan değeri önerir. Alan düzenlenebilir olmalı ve `sdk_ai_fields` listesinde bulunmalıdır. Alan türü metin, sayı ya da tarih olmalıdır.
+`suggest_from_file(doc, "end_date", file_name)` suggests one field value from a file the user can read. The field must be editable and must be in the `sdk_ai_fields` list. The field type must be text, number or date.
 
-Sunucu kullanıcının dosyayı okuma iznini Frappe'ye sorar. Frappe izni dosya sahibine, paylaşıma ve dosyanın ekli olduğu kayda göre verir. Paylaşımı kaldırılmış dosyada izin yoktur. Bu durumda dosya okunmaz ve çıkarıcı çalışmaz.
+The server asks Frappe whether the user may read the file. Frappe grants permission based on the file owner, sharing and the record the file is attached to. A file whose sharing was removed has no permission. In that case the file is not read and the extractor does not run.
 
-Çıkarıcıyı kurulu bir uygulama sağlar. Uygulama, çıkarıcının yolunu `ai_file_extractors` kancasına yazar. Site bu yollardan birini `ai_file_extractor` ayarıyla seçer. Listede olmayan çıkarıcı çalışmaz.
+An installed application provides the extractor. The application writes the extractor path in the `ai_file_extractors` hook. The site chooses one of these paths with the `ai_file_extractor` setting. An extractor that is not in the list does not run.
 
-Belgenin beklenen dilini ve yazı yönünü ayrı ayrı belirtebilirsiniz. Örneğin Arapça bir belge için şu çağrıyı kullanın.
+You can state the expected language and writing direction of the document separately. For example, use this call for an Arabic document.
 
 ```python
 suggest_from_file(doc, "end_date", file_name, expected_language="ar", writing_direction="rtl")
 ```
 
-Çıkarıcı dili `request.expected_language` alanından okur. Dil için `ar` veya `tr-TR` gibi bir dil kodu kullanın. Çıkarıcı yönü `request.writing_direction` alanından okur. `ltr` soldan sağa, `rtl` sağdan sola, `vertical` dikey yazıyı belirtir. Belirtmediğiniz alanlar çıkarıcıya `None` olarak gider.
+The extractor reads the language from the `request.expected_language` field. Use a language tag such as `ar` or `tr-TR`. The extractor reads the direction from the `request.writing_direction` field. `ltr` means left to right, `rtl` right to left and `vertical` vertical writing. Fields you do not state reach the extractor as `None`.
 
-Çıkarıcı `value` ve `page` yanında `seal_detected` alanını da döndürebilir. Çıkarıcı mühür veya kaşe bulursa `true`, bulamazsa `false` döndürür. Sunucu bu bilgiyi yalnızca öneriye ekler. Bu bilgi kaydı değiştirmez. Sunucu geçersiz mühür değerlerini ve diğer ek alanları atar. Değer alanın türüne uymazsa öneri boş döner. Örneğin tarih `2026-11-13` biçiminde olmalıdır.
+Besides `value` and `page`, the extractor can return the `seal_detected` field. The extractor returns `true` if it finds a seal or stamp, and `false` if it does not. The server adds this information to the suggestion only. It does not change the record. The server drops invalid seal values and any other extra fields. If the value does not fit the field type, the suggestion is empty. For example, a date must look like `2026-11-13`.
 
-Yanıt `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value": "2026-11-13", "source": {"file": "...", "page": 2}}]}` biçimindedir. Sunucu yanıtı vermeden önce izinleri yeniden denetler. Bu kod kaydı değiştirmez ve dosya içeriğini günlüğe yazmaz. Kullanıcı öneriyi onaylarsa mevcut öneri akışı kaydı yazar.
+The response looks like `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value": "2026-11-13", "source": {"file": "...", "page": 2}}]}`. The server checks permissions again before it responds. This code does not change the record and does not write the file content to the log. If the user approves the suggestion, the existing suggestion flow writes the record.
 
-## Güven eşiğine göre çıkarım ayırma
+<!-- section: confidence-threshold -->
+## Sorting extractions by confidence threshold
 
-`extract_field(doc, fieldname, source_text)` izinli bir alan için model çıkarımını alanın asgari güven eşiğiyle karşılaştırır. Eşik `ai_field_confidence_thresholds` site ayarından, alanın `ai_min_confidence` tanımından veya varsayılan yüzde seksen sınırından okunur.
+`extract_field(doc, fieldname, source_text)` compares a model extraction for an allowed field with the field's minimum confidence threshold. The threshold comes from the `ai_field_confidence_thresholds` site setting, from the field's `ai_min_confidence` definition or from the default limit of eighty per cent.
 
-Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumunda `suggested` anahtarında incelemeye hazır önerilir. Güven puanı eşiğin altındaysa çıkarım `needs_review` ve `low_confidence` etiketiyle `review_candidate` alanına ayrılır. Güven puanı eksik veya geçersizse kesin sonuç etiketi gösterilmez ve yanıt `unverified` etiketiyle incelemeye ayrılır. İşlev kaydı değiştirmez ve ham metni günlüğe yazmaz.
+If the confidence score equals or exceeds the threshold, the extraction is offered for review in the `suggested` key with the `ready_for_review` state. If the score is below the threshold, the extraction is set aside in the `review_candidate` field with the `needs_review` and `low_confidence` labels. If the score is missing or invalid, no definite result label is shown and the response is set aside for review with the `unverified` label. The function does not change the record and does not write the raw text to the log.
 
-## Arka plan işinde site bağlamı
+<!-- section: job-site-context -->
+## Site context in a background job
 
-Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method`, `job_kwargs`, `job_language` ve `job_user` adları reddedilir.
+A background job runs in a separate process after the user's request. A module queues such a job with `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")`. The server takes the site from the Frappe context of the open request. Calling code cannot pass the site name as an argument. The names `site`, `job_site`, `job_method`, `job_kwargs`, `job_language` and `job_user` are rejected.
 
-İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
+The worker process calls `platform_core.sdk.jobs.run_site_job`. This method runs the job only on its own site. If no site is open in the worker, the method opens it. When the job finishes or fails, it closes the site. So the next job in the same process never sees the context of the previous site.
 
-Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
+A job without a site does not run and raises `MissingSiteError`. If another site is open in the worker, the job does not run either and raises `SiteMismatchError`. If `enqueue` is called without an open request, the job is not queued.
 
-İş, kuyruğa koyan oturumun kullanıcısıyla çalışır (TEN-05). `enqueue` kullanıcıyı açık isteğin oturumundan alır. Siteyi kendisi açan işçi bu kullanıcıyla oturum açar. Kullanıcı yoksa iş `Guest` olarak çalışır. İş hiçbir zaman `frappe.connect` sonrasındaki `Administrator` yetkisini almaz. Böylece işteki izin denetimi kuyruğa koyanın rolünü kullanır.
+The job runs as the user of the session that queued it (TEN-05). `enqueue` takes the user from the session of the open request. A worker that opens the site itself signs in as this user. If there is no user, the job runs as `Guest`. The job never receives the `Administrator` permission that follows `frappe.connect`. So permission checks in the job use the role of the user who queued it.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185 platform_core.tests.test_ten_05` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_185 platform_core.tests.test_ten_05` in apps/platform_core.
 
-## Arka plan işinde ve olay bildiriminde dil bilgisi
+<!-- section: job-language -->
+## Language in background jobs and event notifications
 
-`platform_core.sdk.jobs.enqueue` açık isteğin dilini (`frappe.local.lang`) işe ekler. `run_site_job` işi bu dille çalıştırır. İş içindeki `frappe._()` çağrıları oturumun dilinde metin üretir.
+`platform_core.sdk.jobs.enqueue` adds the language of the open request (`frappe.local.lang`) to the job. `run_site_job` runs the job in this language. `frappe._()` calls in the job produce text in the session language.
 
-İş bitince ya da hata verince dil eski değerine döner. Aynı işçideki sonraki iş önceki işin dilini görmez.
+When the job finishes or fails, the language returns to its old value. The next job on the same worker never sees the language of the previous job.
 
-Alıcıya giden bildirim iletisi kuyruğa koyanın dilini kullanmaz. İleti `platform_core.notification_email.choose_locale` ile alıcının dilini seçer. Alıcının dili yoksa kiracı dili, sonra `en-GB` seçilir.
+A notification message to a recipient does not use the language of the user who queued it. The message chooses the recipient's language with `platform_core.notification_email.choose_locale`. If the recipient has no language, the tenant language is chosen, then `en-GB`.
 
-`WebhookSender` ve `EventPublisher` her HTTP isteğine `Content-Language` başlığını ekler. Başlık değeri `choose_locale` kuralıyla seçilir. Olay gövdesindeki `type`, `code`, `status` ve `data` kodları çevrilmez. Bu makine kodları İngilizce kalır. `EventPayload` yalnız `message` alanındaki insan metnini hedef dile çevirir.
+`WebhookSender` and `EventPublisher` add a `Content-Language` header to every HTTP request. The header value is chosen with the `choose_locale` rule. The `type`, `code`, `status` and `data` codes in the event body are not translated. These machine codes stay in English. `EventPayload` translates only the human text in the `message` field into the target language.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p305` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p305`.
 
-## Olay bildirimi ve veritabanı işlemi
+<!-- section: event-transaction -->
+## Event notification and the database transaction
 
-`platform_core.sdk.webhooks.publish_event` bildirimi hemen göndermez. Teslim işini Frappe'nin `frappe.db.after_commit` listesine ekler. İş, açık işlem (transaction) commit olunca kuyruğa girer.
+`platform_core.sdk.webhooks.publish_event` does not send the notification straight away. It adds the delivery job to Frappe's `frappe.db.after_commit` list. The job is queued when the open transaction commits.
 
-İşlem geri alınırsa (`frappe.db.rollback()`) Frappe bu listeyi boşaltır. Bu durumda iş kuyruğa girmez ve alıcıya istek gitmez. Savepoint'e geri dönüş listeyi boşaltmaz. Bu durumda karar dıştaki işleme kalır.
+If the transaction is rolled back (`frappe.db.rollback()`), Frappe empties this list. In that case the job is not queued and no request reaches the recipient. Rolling back to a savepoint does not empty the list. In that case the outer transaction decides.
 
-Commit sonrası alıcı geçici hata verirse sonraki deneme aynı `webhook-id` ile gider. Alıcı bildirimi bir kez kabul eder. Ayrı bir mesaj altyapısı yoktur.
+If the recipient returns a temporary error after the commit, the next attempt goes with the same `webhook-id`. The recipient accepts the notification once. There is no separate message broker.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p665` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p665`.
 
-## Zamanlanmış işi tek çalıştırıcıya verme
+<!-- section: single-runner -->
+## Giving a scheduled job to a single runner
 
-Frappe aynı zamanlanmış işi birden çok çalıştırıcıda başlatabilir. Bu durumda iş iki kez çalışır. `platform_core.sdk.scheduled.single_runner` bunu önler. Eklenti uygulaması işlevini şöyle sarar:
+Frappe can start the same scheduled job on several runners. The job then runs twice. `platform_core.sdk.scheduled.single_runner` prevents this. An add-on application wraps its function like this:
 
 ```python
 from platform_core.sdk.scheduled import single_runner
@@ -230,108 +250,114 @@ def update_rate():
 	...
 ```
 
-1. Çalıştırıcı işten önce o döneme özel kilidi Redis'te almaya çalışır.
-2. Kilidi alan çalıştırıcı işi çalıştırır. Öteki çalıştırıcı işi atlar ve `None` döndürür.
-3. İş başarıyla biterse dönem sonuna kadar "bitti" işareti kalır. Geç kalan çalıştırıcı işi yine atlar.
-4. İş hata verirse kilit hemen bırakılır. Başka çalıştırıcı aynı dönemde yeniden deneyebilir.
-5. Çalıştırıcı yarıda kalırsa kilit `lease_seconds` sonunda kendiliğinden düşer. Kilit dönem sonunu hiç aşmaz.
+1. Before the job, the runner tries to take a lock for that period in Redis.
+2. The runner that takes the lock runs the job. Any other runner skips the job and returns `None`.
+3. If the job succeeds, a "done" mark stays until the end of the period. A late runner still skips the job.
+4. If the job fails, the lock is released at once. Another runner may retry in the same period.
+5. If the runner stops half-way, the lock expires by itself after `lease_seconds`. The lock never outlives the end of the period.
 
-Dönemler UTC saatine göre başlar. Günlük dönem 00:00 UTC'de başlar. Kilit anahtarı site önekini taşır, böylece her şirketin sitesi ayrı kalır. Bu modül `scheduler_events` kaydı eklemez. Kaydı eklenti uygulaması kendi kurallarına göre yapar.
+Periods start by UTC time. A daily period starts at 00:00 UTC. The lock key carries the site prefix, so each company's site stays separate. This module adds no `scheduler_events` entry. The add-on application adds the entry under its own rules.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_186` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_186` in apps/platform_core.
 
-## Kurum teslim paketi
+<!-- section: organization-package -->
+## Organisation hand-over package
 
-Teslim paketi bir kurumun kayıtlarını ve eklerini tek ZIP dosyasında toplar. Her kurumun kendi sitesi vardır.
+The hand-over package collects the records and attachments of an organisation in one ZIP file. Each organisation has its own site.
 
-1. Sistem yöneticisi `platform_core.api.collection.organization_package` ucunu POST ile çağırır.
-2. Gövde `{"organization": "org-a"}` biçimindedir.
-3. Sunucu bu değeri sitenin `keycloak_organization_id` ayarıyla karşılaştırır.
-4. Değerler aynı değilse sunucu 403 hatası döndürür. Hata mesajı kurum adı içermez.
-5. Değerler aynıysa sunucu paketi yanıtın içinde gönderir.
+1. A system manager calls the `platform_core.api.collection.organization_package` endpoint with POST.
+2. The body looks like `{"organization": "org-a"}`.
+3. The server compares this value with the site's `keycloak_organization_id` setting.
+4. If the values differ, the server returns a 403 error. The error message contains no organisation name.
+5. If the values match, the server sends the package in the response.
 
-Paket açık modüllerin bütün kayıtlarını içerir. Bu kayıtlara bağlı ve sitede saklanan dosyalar da pakete girer. Başka sitenin dosyası hiç okunmaz. Aynı adlı dosya başka kurumda olsa bile pakete girmez.
+The package contains every record of the enabled modules. Files that belong to these records and are stored on the site are included too. No file of another site is ever read. A file with the same name in another organisation is never included.
 
-`manifest.json` dosyası paketin içerik listesidir. Bu dosyada her DocType için kayıt ve dosya sayısı yazar. Her dosyanın boyutu ve SHA-256 özeti de yazar. Özet, dosyanın değişmediğini gösteren kısa bir parmak izidir.
+The `manifest.json` file is the content list of the package. It gives the number of records and files for each DocType. It also gives each file's size and SHA-256 digest. A digest is a short fingerprint that shows the file has not changed.
 
-Paket ya tam olur ya hiç gönderilmez. Sunucu kayıtları ve dosyaları çağıranın izinleriyle okur. Çağıran bir kaydı ya da dosyayı göremiyorsa sunucu 403 hatası döndürür. Alt tablo satırları yalnız üst kaydıyla birlikte pakete girer.
+The package is either complete or not sent at all. The server reads records and files with the caller's permissions. If the caller cannot see a record or file, the server returns a 403 error. Child table rows enter the package only together with their parent record.
 
-Bir dosya okunamazsa sunucu 417 hatası döndürür. Eklerin toplamı 256 MiB değerini aşarsa da aynı hata döner. Bu iki durumda hiçbir şey gönderilmez.
+If a file cannot be read, the server returns a 417 error. The same error is returned when the attachments exceed 256 MiB in total. In both cases nothing is sent.
 
-Sunucu indirme bağlantısı üretmez. Sunucu yeni `File` kaydı da açmaz. İç yedekler ve dış bağlantılı dosyalar pakete girmez.
+The server creates no download link. It creates no new `File` record either. Internal backups and externally linked files are not included.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_29` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_29`.
 
-## Benzer görünen metin
+<!-- section: homoglyph -->
+## Look-alike text
 
-`platform_core.sdk.homoglyph.skeleton(metin)` metnin iskeletini döndürür. İskelet, benzer görünen metinler için ortak anahtardır. Kural Unicode UTS #39 belgesinden gelir. Örneğin Kiril “а” ile yazılan “pаypal” ile Latin “paypal” aynı iskeleti alır.
+`platform_core.sdk.homoglyph.skeleton(text)` returns the skeleton of a text. A skeleton is a shared key for texts that look alike. The rule comes from Unicode UTS #39. For example, “pаypal” written with the Cyrillic “а” gets the same skeleton as the Latin “paypal”.
 
-`mixed_script_words(metin)` karışık sözcükleri döndürür. Bu sözcüklerde Latin harfi ile Kiril ya da Yunan harfi birliktedir. Türkçe harfler Latin harfi sayılır. Bu yüzden “Ayşe Işık” karışık değildir.
+`mixed_script_words(text)` returns mixed words. In these words a Latin letter appears together with a Cyrillic or Greek letter. Turkish letters count as Latin. So “Ayşe Işık” is not mixed.
 
-Veri `sdk/data/confusables.txt` dosyasındadır. Lisans ve sürüm kararı `docs/decisions/0033-uts39-confusables.md` dosyasındadır.
+The data is in `sdk/data/confusables.txt`. The licence and version decision is in `docs/decisions/0033-uts39-confusables.md`.
 
-Kimlik modülü bu iki işlevi kişi adında kullanır. Karışık ad 400 yanıtı alır. Başka bir kullanıcıya benzeyen ad kaydedilir. Bu durumda yanıt `similar_name` uyarısını taşır.
+The identity module uses these two functions for person names. A mixed name gets a 400 response. A name that looks like another user's name is saved. In that case the response carries the `similar_name` warning.
 
-## Ölçü değerini birimiyle saklama
+<!-- section: quantity -->
+## Storing a measured value with its unit
 
-`platform_core.sdk.quantity.Quantity` bir ölçü değerini saklar. Örneğin `Quantity(Decimal("1"), "mile")` yazılır.
+`platform_core.sdk.quantity.Quantity` stores a measured value. For example, write `Quantity(Decimal("1"), "mile")`.
 
-Kayıt dört bilgi taşır:
+The record carries four values:
 
-- `entered_value` alanı girilen değeri tutar. Örnekte değer 1 olur.
-- `entered_unit` alanı girilen birimi tutar. Örnekte birim mil olur.
-- `base_unit` alanı temel birimi tutar. Uzunlukta temel birim metre olur.
-- `base_value` alanı temel birimdeki değeri tutar. Örnekte değer 1609.344 olur.
+- `entered_value` holds the entered value. In the example the value is 1.
+- `entered_unit` holds the entered unit. In the example the unit is the mile.
+- `base_unit` holds the base unit. For length the base unit is the metre.
+- `base_value` holds the value in the base unit. In the example the value is 1609.344.
 
-Değerler `Decimal` türündedir. Kod `float` değeri `ValueError` ile reddeder.
+Values are of type `Decimal`. The code rejects a `float` value with `ValueError`.
 
-Dönüşüm katsayıları tek tabloda durur. Tablo `contracts/units.json` dosyasıdır. Uygulama bu dosyanın `config/units.json` kopyasını okur. İki dosya farklıysa test düşer.
+Conversion factors live in one table. The table is the `contracts/units.json` file. The application reads its `config/units.json` copy. If the two files differ, the test fails.
 
-`value_in("metre")` değeri başka birimde verir. Saklanan girilen değer değişmez. Sonuç tam bölünmüyorsa sistem değeri 6 basamağa yuvarlar.
+`value_in("metre")` gives the value in another unit. The stored entered value does not change. If the result does not divide exactly, the system rounds it to 6 digits.
 
-`QuantityDisplay().for_user(quantity, user)` değeri kullanıcının biriminde gösterir. Sistem birimi kullanıcının ölçü sisteminden seçer. Bazı ülkelerin karma birim profili vardır. Örneğin İngiltere'de mesafe mil, ağırlık kilogram olur.
+`QuantityDisplay().for_user(quantity, user)` shows the value in the user's unit. The system chooses the unit from the user's measurement system. Some countries have a mixed unit profile. For example, in the United Kingdom distance is in miles and weight in kilograms.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p263` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p263`.
 
-## Kullanıcı formülü
+<!-- section: formula -->
+## User formula
 
-Kullanıcı bir formülü kendi dilinde yazar. SDK formülü dilden bağımsız bir sözdizimi ağacı olarak saklar. Sözdizimi ağacı, formülün parçalarını JSON nesneleriyle anlatır.
+A user writes a formula in their own language. The SDK stores the formula as a language-independent syntax tree. The syntax tree describes the parts of the formula as JSON objects.
 
-- `platform_core.sdk.formula.parse_formula("=TOPLA(A1; 1,5)", "tr")` formülü okur. Sonuç bir JSON ağacıdır.
-- Ağaç işlevin İngilizce adını taşır. Örneğin `TOPLA` ağaçta `SUM` olur.
-- Ağaçtaki sayılar ondalık nokta taşır. Örneğin `1,5` ağaçta `"1.5"` olur.
-- `render_formula(agac, "en")` aynı ağacı İngilizce çizer. Sonuç `=SUM(A1, 1.5)` olur.
-- `render_formula(agac, "tr")` ağacı Türkçe çizer. Sonuç `=TOPLA(A1; 1,5)` olur.
+- `platform_core.sdk.formula.parse_formula("=TOPLA(A1; 1,5)", "tr")` reads the formula. The result is a JSON tree.
+- The tree carries the English name of the function. For example, `TOPLA` becomes `SUM` in the tree.
+- Numbers in the tree use a decimal point. For example, `1,5` becomes `"1.5"` in the tree.
+- `render_formula(tree, "en")` draws the same tree in English. The result is `=SUM(A1, 1.5)`.
+- `render_formula(tree, "tr")` draws the tree in Turkish. The result is `=TOPLA(A1; 1,5)`.
 
-Ayırıcılar ve işlev adları `config/formula_functions.json` tablosundadır. Türkçede argüman ayırıcısı noktalı virgüldür. Türkçede ondalık işareti virgüldür. Tablo, `contracts/locales.json` dosyasındaki açık dillerin hepsini taşır. Tablo kapalı dillerin adlarını da saklar. Yeni işlev eklerken tablodaki her dil için bir ad yazın.
+Separators and function names are in the `config/formula_functions.json` table. In Turkish the argument separator is a semicolon. In Turkish the decimal mark is a comma. The table carries every open language in `contracts/locales.json`. The table also keeps the names of closed languages. When you add a new function, write a name for every language in the table.
 
-Ayrıştırıcı Python kodu çalıştırmaz. Tabloda olmayan işlev adı `FormulaError` hatası verir. Örneğin `__import__` yazan formül reddedilir. Kayıtlı ağaç çizilmeden önce yeniden denetlenir. Bu yüzden elle bozulmuş ağaç da reddedilir.
+The parser never runs Python code. A function name that is not in the table raises `FormulaError`. For example, a formula that contains `__import__` is rejected. A stored tree is checked again before it is drawn. So a tree that was broken by hand is rejected too.
 
-Bu modül formülü hesaplamaz. Formülü kayıtlara uygulayan hesaplama motoru ayrı bir iştir.
+This module does not calculate the formula. The calculation engine that applies formulas to records is separate work.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p284` şeklindedir.
-
-
-## Dış alıcıya giden belge
-
-Dış alıcı, sitede kullanıcısı olmayan kişidir. Örneğin teklif alan bir müşteri dış alıcıdır. Sunucu dış alıcının dilini kullanıcı kaydından okuyamaz. Bu yüzden çağıran kod `CounterpartyProfile` nesnesi verir. Bu nesne alıcının e-posta adresini, dil etiketini ve bölgesini taşır. Örnek: `CounterpartyProfile(email="satin.alma@ornek.test", language="de-DE", region="DE")`.
-
-`CounterpartyDocumentService().render_quote(teklif, alici)` teklifi alıcının dilinde üretir. Göndericinin dili belgeye hiç girmez. Alıcının dili bilinmiyorsa belge kiracı dilinde üretilir. Kiracı dili, sitenin `System Settings` ayarındaki dildir. Bu durumda yanıtın `warnings` alanı uyarı taşır. Alıcının dili için belge metni yoksa da aynı kural uygulanır.
-
-`mode="bilingual"` seçilirse belge iki dilli üretilir. Her satır iki sütunda yazılır. Bir sütun kiracı dilinde, öteki alıcının dilindedir. Sütun sırasını site ayarı belirler. Örnek: `"counterparty_document": {"column_order": "counterparty_first", "legal_language": "tr"}`. Varsayılan sıra `tenant_first` değeridir. Bu değer kiracı dilini öne koyar.
-
-Belgenin hukuken geçerli dili her sütunda açıkça yazar. Bu dili `legal_language` ayarı belirler. Ayar boşsa iki dilli belgede kiracı dili geçerlidir. Tek dilli belgede ise belgenin kendi dili geçerlidir.
-
-Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p281` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p284`.
 
 
-## Ülkeye özgü sağlayıcılar
+<!-- section: counterparty-document -->
+## Document for an external recipient
 
-Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
+An external recipient is a person without a user on the site. For example, a customer who receives a quotation is an external recipient. The server cannot read an external recipient's language from a user record. So the calling code passes a `CounterpartyProfile` object. This object carries the recipient's email address, language tag and region. Example: `CounterpartyProfile(email="purchasing@example.test", language="de-DE", region="DE")`.
 
-Kayıt dokuz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment`, `tax` ve `e_invoice`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+`CounterpartyDocumentService().render_quote(quote, recipient)` produces the quotation in the recipient's language. The sender's language never enters the document. If the recipient's language is unknown, the document is produced in the tenant language. The tenant language is the language in the site's `System Settings`. In that case the `warnings` field of the response carries a warning. The same rule applies when there is no document text for the recipient's language.
 
-Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
+If `mode="bilingual"` is chosen, the document is produced in two languages. Each line is written in two columns. One column is in the tenant language and the other in the recipient's language. A site setting decides the column order. Example: `"counterparty_document": {"column_order": "counterparty_first", "legal_language": "tr"}`. The default order is `tenant_first`. This value puts the tenant language first.
+
+Each column states clearly which language of the document is legally binding. The `legal_language` setting decides this language. If the setting is empty, the tenant language is binding in a bilingual document. In a single-language document the document's own language is binding.
+
+This code sends no email and adds no e-signature. Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p281`.
+
+
+<!-- section: locale-providers -->
+## Country-specific providers
+
+Some services change by country. For example, a different courier works in each country. The provider registry chooses the service that fits the company's data region. The code is in the `platform_core.sdk.locale_providers` module.
+
+The registry holds nine kinds: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment`, `tax` and `e_invoice`. Each kind has a base class. For example, a messaging provider inherits from `MessagingProvider` and implements the `send` method.
+
+An application registers its provider in its own `hooks.py` file with the `locale_providers` hook:
 
 ```python
 locale_providers = [
@@ -340,161 +366,169 @@ locale_providers = [
 ]
 ```
 
-Her satır sağlayıcının türünü, adını ve geçerli bölgelerini tutar. Bölge iki harfli ülke kodudur. Örneğin Türkiye için `TR` yazılır. `fallback` değeri yedek sağlayıcıyı gösterir.
+Each line holds the provider's kind, name and valid regions. A region is a two-letter country code. For example, write `TR` for Türkiye. The `fallback` value marks the fallback provider.
 
-Sitenin kendi yapılandırması şirketin veri bölgesini `tenant_data_region` ayarında tutar. Örneğin `"tenant_data_region": "TR"` yazılır. Sunucu `provider_for("messaging")` çağrısında sağlayıcıyı şu sırayla seçer:
+The site's own configuration holds the company's data region in the `tenant_data_region` setting. For example, write `"tenant_data_region": "TR"`. For a `provider_for("messaging")` call the server chooses the provider in this order:
 
-1. Sunucu, bölgesi sitenin bölgesine uyan sağlayıcıyı seçer.
-2. Uyan sağlayıcı yoksa sunucu o türün yedek sağlayıcısını seçer.
-3. Yedek de yoksa sunucu `ProviderNotFoundError` hatası verir. Sunucu başka bir sağlayıcıya sessizce geçmez.
+1. The server chooses the provider whose region matches the site's region.
+2. If no provider matches, the server chooses the fallback provider of that kind.
+3. If there is no fallback either, the server raises `ProviderNotFoundError`. The server never switches to another provider silently.
 
-Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yedeği olur. Bu yüzden seçim uygulamaların kurulum sırasına bağlı değildir. Kural dışı satır hata verir.
+Two providers of one kind cannot take the same region. A kind has at most one fallback. So the choice never depends on the order in which applications were installed. A line that breaks the rules raises an error.
 
-Modül vergiyi `platform_core.sdk.tax.calculate_tax` ile hesaplar. Modül belgenin satırlarını gönderir. Sonuç her satırın vergisini ve toplamı taşır. Sonuç `contracts/tax_result.openapi.json` sözleşmesine uyar. Vergi kurallarını `TaxProvider` sağlayıcısı tutar. SDK vergi oranı tutmaz. Ülkenin kuralı yoksa satır “hesaplanamadı” olur. Sunucu bu satıra sıfır vergi yazmaz.
+A module calculates tax with `platform_core.sdk.tax.calculate_tax`. The module sends the lines of the document. The result carries the tax of each line and the total. The result follows the `contracts/tax_result.openapi.json` contract. The `TaxProvider` provider holds the tax rules. The SDK holds no tax rate. If the country has no rule, the line becomes “could not be calculated”. The server never writes zero tax to this line.
 
-Modül e-Faturayı `e_invoice` türüyle gönderir (CC-P420). Sağlayıcı `EInvoiceProvider` sınıfından türer. Yeni ülke yalnız eklentiyle gelir, çekirdek değişmez.
+A module sends an e-invoice with the `e_invoice` kind (CC-P420). The provider inherits from the `EInvoiceProvider` class. A new country arrives only through an add-on. The core does not change.
 
-- `send_invoice` faturayı gönderir ve takip numarasını (`tracking_id`) verir. Aynı `invoice_key` ikinci belge oluşturmaz. Yanıt ilk belgeyi `replayed` işaretiyle döndürür.
-- `invoice_status` durumu okur. `download_invoice` belgeyi indirir.
-- İptal ve iade her ülkede farklıdır. Modül önce `supports("cancel")` ya da `supports("return")` ile sorar. Desteklenmeyen işlem `UnsupportedActionError` verir ve sağlayıcıya gitmez.
+- `send_invoice` sends the invoice and gives the tracking number (`tracking_id`). The same `invoice_key` never creates a second document. The response returns the first document with the `replayed` mark.
+- `invoice_status` reads the status. `download_invoice` downloads the document.
+- Cancellation and return differ in each country. The module first asks with `supports("cancel")` or `supports("return")`. An unsupported action raises `UnsupportedActionError` and never reaches the provider.
 
-`platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
+`platform_core.sdk.fake_providers` contains a fake provider for each kind. A fake provider sends no request outside. It writes calls to the `calls` list and returns a fixed response. Fake providers are only for tests and trial sites. No application registers them in production.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p274` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_p274` in apps/platform_core.
 
-### Modül ödemesi
+<!-- section: module-payment -->
+### Module payment
 
-`payment` türü modülün kendi müşterisinden ödeme almasını sağlar (CC-P419). Kod `platform_core.sdk.payments` modülündedir. Sağlayıcı `PaymentProvider` sınıfından türer.
+The `payment` kind lets a module take payment from its own customer (CC-P419). The code is in the `platform_core.sdk.payments` module. The provider inherits from the `PaymentProvider` class.
 
-Modül üç işlev çağırır:
+The module calls three functions:
 
-- `start_payment` ödemeyi başlatır. Yanıt `payment_url` adresini taşır. Ödeyen kartını sağlayıcının bu sayfasına yazar.
-- `payment_status` ödemenin durumunu sağlayıcıdan okur.
-- `refund_payment` ödemenin bir kısmını ya da tamamını iade eder.
+- `start_payment` starts the payment. The response carries the `payment_url` address. The payer enters their card on this page of the provider.
+- `payment_status` reads the payment status from the provider.
+- `refund_payment` refunds part or all of the payment.
 
-Kurallar şunlardır:
+The rules are:
 
-- Sağlayıcıyı yukarıdaki bölge kuralı seçer. Bölge için sağlayıcı yoksa `ProviderNotFoundError` hatası döner. Bu durumda hiçbir kayıt yazılmaz.
-- Kart bilgisi modüle ve SDK'ya hiç gelmez. İstekte kart alanı ya da kart numarası varsa `CardDataError` hatası döner. Sağlayıcının yanıtından yalnız bilinen alanlar alınır.
-- `idempotency_key` küçük harfli bir UUID 4 değeridir. Aynı modül ve anahtar tek "PLT Module Payment" kaydı açar. Aynı istek ikinci kez gelirse sunucu aynı ödemeyi döner ve sağlayıcıyı çağırmaz. Aynı anahtar başka içerikle gelirse `IdempotencyKeyReusedError` hatası döner.
-- Ödemeyi açan sağlayıcı ödemenin sonuna kadar kullanılır. Bölge başka sağlayıcıyı seçerse `PaymentProviderChangedError` hatası döner.
-- Modül yalnız kendi ödemesini okur ve iade eder. İadelerin toplamı ödeme tutarını geçemez.
+- The region rule above chooses the provider. If there is no provider for the region, `ProviderNotFoundError` is returned. In that case no record is written.
+- Card data never reaches the module or the SDK. If the request has a card field or a card number, `CardDataError` is returned. Only known fields are taken from the provider's response.
+- `idempotency_key` is a lower-case UUID 4 value. The same module and key open a single "PLT Module Payment" record. If the same request arrives twice, the server returns the same payment and does not call the provider. If the same key arrives with other content, `IdempotencyKeyReusedError` is returned.
+- The provider that opened a payment is used until the payment ends. If the region chooses another provider, `PaymentProviderChangedError` is returned.
+- A module reads and refunds only its own payment. The refunds in total cannot exceed the payment amount.
 
-`fake_providers.FakePayment` sahte ödeme sağlayıcısıdır. Dışarıya istek atmaz. Corecore'un kendi faturalarını `press_tr.iyzico` tahsil eder. Bu kod ona dokunmaz.
+`fake_providers.FakePayment` is the fake payment provider. It sends no request outside. `press_tr.iyzico` collects Corecore's own invoices. This code does not touch it.
 
-Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p419` çalıştırın.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_p419` in apps/platform_core.
 
 
-## Yedek şifreleme anahtarı ve algoritması
+<!-- section: backup-key -->
+## Backup encryption key and algorithm
 
-`platform_core.sdk.key_provider` yedeği şifreler ve açar. `encrypt_backup_bytes(veri)` yedeği şifreler. `decrypt_backup_bytes(şifreli_yedek)` yedeği açar. İki işlev de anahtarı bir anahtar sağlayıcısından alır. Anahtar sağlayıcısı, anahtarı veren koddur. Sağlayıcı `KeyProvider` sınıfından türer.
+`platform_core.sdk.key_provider` encrypts and decrypts backups. `encrypt_backup_bytes(data)` encrypts a backup. `decrypt_backup_bytes(encrypted_backup)` decrypts a backup. Both functions take the key from a key provider. A key provider is the code that supplies the key. The provider inherits from the `KeyProvider` class.
 
-Site yöneticisi seçimi sitenin kendi `site_config.json` dosyasına yazar. `common_site_config.json` dosyasındaki bu ayarlar okunmaz:
+The site manager writes the choice in the site's own `site_config.json` file. These settings are not read from `common_site_config.json`:
 
-- `backup_key_provider` sağlayıcının adıdır. Ayar yoksa `site` sağlayıcısı kullanılır.
-- `backup_encryption_algorithm` algoritmanın adıdır. Ayar yoksa `aes-256-gcm` kullanılır.
-- `tenant_data_region` şirketin veri bölgesidir. Örneğin `"tr"` yazılır.
+- `backup_key_provider` is the name of the provider. Without the setting the `site` provider is used.
+- `backup_encryption_algorithm` is the name of the algorithm. Without the setting `aes-256-gcm` is used.
+- `tenant_data_region` is the company's data region. For example, write `"tr"`.
 
-Varsayılan `site` sağlayıcısı bugünkü anahtarı kullanır. Bu anahtar sitenin kendi dosyasındaki `backup_encryption_key` değeridir. Bu yüzden eski yedekler aynı anahtarla açılır. Anahtar `common_site_config.json` dosyasında da varsa sağlayıcı reddedilir.
+The default `site` provider uses the current key. This key is the `backup_encryption_key` value in the site's own file. So older backups open with the same key. If the key is also in `common_site_config.json`, the provider is rejected.
 
-Algoritma bir izin listesinden seçilir. Liste FIPS onaylı `aes-256-gcm` ile başlar. Listede olmayan algoritma istenirse işlev `AlgorithmNotAllowedError` verir.
+The algorithm is chosen from an allow list. The list starts with the FIPS-approved `aes-256-gcm`. If an algorithm outside the list is requested, the function raises `AlgorithmNotAllowedError`.
 
-Şirket kendi anahtar kasasını bir eklenti uygulamasıyla bağlar. Uygulama `hooks.py` dosyasına şu satırı yazar:
+A company connects its own key vault with an add-on application. The application writes this line in `hooks.py`:
 
 ```python
 backup_key_providers = {"company_vault": "company_app.backup_keys.vault_provider"}
 ```
 
-Site ayarı `{"name": "company_vault", "key_ref": "kms/backups"}` biçiminde olur. Fabrika işlevi bu ayarı alır ve bir `VaultKeyProvider` döndürür. Anahtar her işlemde kasadan istenir. Anahtar hiçbir dosyaya yazılmaz.
+The site setting looks like `{"name": "company_vault", "key_ref": "kms/backups"}`. The factory function takes this setting and returns a `VaultKeyProvider`. The key is requested from the vault for every operation. The key is never written to any file.
 
-Kasanın bölgesi `tenant_data_region` ile aynı olmalıdır. Bölge farklıysa sağlayıcı reddedilir. Site bölgesi yazılı değilse de kasa reddedilir.
+The vault's region must be the same as `tenant_data_region`. If the region differs, the provider is rejected. If the site region is not set, the vault is rejected too.
 
-Her şifreli çıktı dört bilgi taşır: biçim, algoritma, sağlayıcı ve anahtar kimliği. Anahtar kimliği anahtarı göstermez. Kasa anahtarı yenilerse yeni yedek yeni bir kimlik alır. Yedek başka bir anahtarla açılmak istenirse işlev `BackupKeyMismatchError` verir.
+Each encrypted output carries four values: format, algorithm, provider and key id. The key id does not reveal the key. If the vault rotates the key, a new backup gets a new id. If a backup is opened with another key, the function raises `BackupKeyMismatchError`.
 
-Test için `apps/platform_core` klasöründe `python3.14 -B -m unittest platform_core.tests.test_cc_p279` çalıştırın. Test `cryptography` paketini ister. Frappe bu paketi kurar.
-
-
-## Alfabeler arası ad eşleştirme ve ICAO MRZ
-
-`platform_core.sdk.NameMatchKey` kişi adlarını farklı alfabeler arasında eşleştiren arama anahtarı sözleşmesidir. `IcaoNameMatchKey` yerleşik işleyicidir ve bağımlılıklarını kurucu üzerinden alır.
-
-1. Yerleşik işleyici Latin, Kiril ve Yunan harfleri için ICAO Doc 9303 harf çevirisini uygular. Örneğin `mrz("ÇAĞLA")` çağrısı `"CAGLA"`, `mrz("Иван")` çağrısı `"IVAN"` döndürür.
-2. Kiracının ad varyasyon sözlüğü `name_variation_dictionary` site ayarından okunur. Örneğin sözlükte `"Mohammed"` ile `"Muhammad"` eş tanımlandığında `key("Mohammed")` ve `key("Muhammad")` aynı arama anahtarını üretir.
-3. Arapça, İbranice ve Çince çeviri `ScriptTransliterationProvider` arayüzünün arkasında durur. Kurulu uygulama sağlayıcı yolunu `name_transliteration_providers` kancasına yazar. Site bu yollardan birini `name_transliteration_provider` ayarıyla seçer. Sağlayıcı yoksa sistem tahmin yürütmez ve `MissingTransliterationProviderError` verir.
-4. `NamePhoneticIndex` arama anahtarı ve `phonetic_key` fonetik iskeleti üzerinden alfabeler arası dizin araması sağlar.
-
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p283` şeklindedir.
+To test, run `python3.14 -B -m unittest platform_core.tests.test_cc_p279` in the `apps/platform_core` folder. The test needs the `cryptography` package. Frappe installs this package.
 
 
-## Barkod, ödeme karekodu ve etiket yazıcısı
+<!-- section: name-match -->
+## Cross-script name matching and ICAO MRZ
 
-`platform_core.sdk.codes.CodeEncoders` bir kodlayıcı kaydıdır. Kodlayıcı, veriden tek bir kodun metnini üretir. `CodeEncoders.default()` üç hazır kodlayıcıyla gelir:
+`platform_core.sdk.NameMatchKey` is the search key contract that matches person names across scripts. `IcaoNameMatchKey` is the built-in handler and takes its dependencies through its constructor.
 
-- `gs1` numaraya GS1 denetim hanesini ekler. Örneğin `{"digits": "629104150021"}` için sonuç `6291041500213` olur.
-- `epc_qr` Avrupa ödeme karekodunun metnini üretir. Metin `BCD` satırıyla başlar. Tutar `Decimal` türünde avro olarak verilir.
-- `zatca_tlv` Suudi Arabistan e-fatura karekodunun verisini üretir. Beş alan sırayla yazılır ve Base64 ile kodlanır.
+1. The built-in handler applies the ICAO Doc 9303 transliteration for Latin, Cyrillic and Greek letters. For example, `mrz("ÇAĞLA")` returns `"CAGLA"` and `mrz("Иван")` returns `"IVAN"`.
+2. The tenant's name variation dictionary is read from the `name_variation_dictionary` site setting. For example, when the dictionary defines `"Mohammed"` and `"Muhammad"` as equal, `key("Mohammed")` and `key("Muhammad")` produce the same search key.
+3. Arabic, Hebrew and Chinese transliteration sits behind the `ScriptTransliterationProvider` interface. An installed application writes the provider path in the `name_transliteration_providers` hook. The site chooses one of these paths with the `name_transliteration_provider` setting. Without a provider the system does not guess and raises `MissingTransliterationProviderError`.
+4. `NamePhoneticIndex` provides a cross-script index search through the search key and the `phonetic_key` phonetic skeleton.
 
-`encode("gs1", veri)` bir `EncodedCode` döndürür. Sonuç kodun türünü, çizim biçimini ve metnini taşır. Hatalı veri `ValueError` alır. Örneğin denetim hanesi yanlış IBAN reddedilir. `float` tutar da reddedilir.
-
-Yeni sağlayıcıyı kurulu bir uygulama ekler. Örnekler TR Karekod ve Swiss QR-bill sağlayıcısıdır. Uygulama sınıfın yolunu `sdk_code_encoders` kancasına yazar. Sınıf `CodeEncoder` sınıfından türer. Sınıf yolu uygulamanın kendi adıyla başlamalıdır. `CodeEncoders.current()` yalnız sitede kurulu ve açık uygulamaların sağlayıcılarını yükler. Sağlayıcı hazır bir kodlayıcının yerine geçemez.
-
-`ZplLabelPrinter` etiketi ZPL diliyle çizer. ZPL, etiket yazıcılarının komut dilidir. Her etiket `^CI28` komutuyla başlar. Bu komut yazıcıya UTF-8 kod sayfasını seçtirir. Böylece "ş" ve "İ" gibi Türkçe harfler doğru basılır. Etiket metni onaltılı kaçış kodlarıyla yazılır. Bu yüzden metin yazıcıya yeni komut ekleyemez.
-
-Yazıcı cihazı `LabelPrinter` sınıfından türer. Gerçek cihazı kurulu uygulama sağlar. Testler `MemoryLabelPrinter` kullanır. Bu sahte yazıcı gönderilen veriyi ve kod sayfasını saklar. Bu modül yazıcıya, bankaya ya da ödeme sistemine bağlanmaz.
-
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p285` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p283`.
 
 
-## Çoğul, cinsiyet ve liste biçimli iletiler
+<!-- section: codes -->
+## Barcode, payment QR code and label printer
 
-`platform_core.sdk.message_format.format_message(message, values, language_tag)` sunucu iletisini dile göre yazar. İleti ICU MessageFormat 1.0 biçimindedir. ICU, iletideki seçenekleri ayraçla yazan ortak bir biçimdir.
+`platform_core.sdk.codes.CodeEncoders` is an encoder registry. An encoder produces the text of one code from data. `CodeEncoders.default()` comes with three ready encoders:
 
-Bu çağrı "5 records" yazar: `format_message("{count, plural, one {# record} other {# records}}", {"count": 5}, "en")`.
+- `gs1` adds the GS1 check digit to a number. For example, the result for `{"digits": "629104150021"}` is `6291041500213`.
+- `epc_qr` produces the text of the European payment QR code. The text starts with the `BCD` line. The amount is given in euros as a `Decimal`.
+- `zatca_tlv` produces the data of the Saudi Arabian e-invoice QR code. Five fields are written in order and encoded with Base64.
 
-İşlev şu yapıları okur:
+`encode("gs1", data)` returns an `EncodedCode`. The result carries the code type, the drawing format and the text. Invalid data gets `ValueError`. For example, an IBAN with a wrong check digit is rejected. A `float` amount is rejected too.
 
-- `plural`, sayıya göre biçim seçer. Kurallar CLDR'nin altı sınıfını taşır: `zero`, `one`, `two`, `few`, `many`, `other`. CLDR, dillerin ortak kural veri tabanıdır.
-- `selectordinal`, sıra sayısına göre biçim seçer. Örneğin İngilizcede 2 için "2nd" yazılır.
-- `select`, bir anahtara göre biçim seçer. Örneğin kişinin cinsiyetine göre cümle seçilir.
-- Değer liste ise dilin liste biçimiyle yazılır. Türkçe örnek: "Ali, Ayşe ve Can".
+An installed application adds a new provider. Examples are the TR Karekod and Swiss QR-bill providers. The application writes the class path in the `sdk_code_encoders` hook. The class inherits from `CodeEncoder`. The class path must start with the application's own name. `CodeEncoders.current()` loads only the providers of applications that are installed and enabled on the site. A provider cannot replace a ready encoder.
 
-Her `plural`, `selectordinal` ve `select` yapısı `other` dalını taşımalıdır. Dal yoksa işlev `MessageFormatError` hatası verir.
+`ZplLabelPrinter` draws a label in the ZPL language. ZPL is the command language of label printers. Each label starts with the `^CI28` command. This command makes the printer select the UTF-8 code page. So Turkish letters such as "ş" and "İ" print correctly. Label text is written with hexadecimal escape codes. So the text cannot add new commands to the printer.
 
-Kişinin cinsiyeti bilinmiyorsa `select` yapısı `other` dalını yazar. Kurum cinsiyetsiz dil isterse site ayarına `"gender_neutral_language": true` yazılır. Bu durumda bildirimlerdeki her `select` yapısı `other` dalını yazar.
+A printer device inherits from the `LabelPrinter` class. An installed application provides the real device. Tests use `MemoryLabelPrinter`. This fake printer keeps the data sent and the code page. This module connects to no printer, bank or payment system.
 
-Çevrilmiş iki parçayı `+` ile birleştirmeyin. Başka bir dilde sözcük sırası değişebilir. Tek bir tam ileti yazın. `dev/check_translations.py` bu birleştirmeyi bulur.
-
-Çoğul ve liste kuralları Babel paketinden gelir. Frappe 16 bu paketi kurar.
-
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p259` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p285`.
 
 
-## Görsel karaktere göre uzunluk ve kısaltma
+<!-- section: message-format -->
+## Plural, gender and list messages
 
-Görsel karakter (grapheme cluster), ekranda tek harf ya da tek simge görünen birimdir. Bir görsel karakter birden çok Unicode kod noktasından oluşabilir. Örneğin `👩‍👩‍👧` emojisi beş kod noktasıdır ama tek görsel karakterdir. Ayrık vurgu taşıyan `e` harfi iki kod noktasıdır ama tek görsel karakterdir.
+`platform_core.sdk.message_format.format_message(message, values, language_tag)` writes a server message for a language. The message uses ICU MessageFormat 1.0. ICU is a common format that writes the options of a message in braces.
 
-`platform_core.sdk.grapheme_length(metin)` metindeki görsel karakter sayısını döndürür. `platform_core.sdk.grapheme_truncate(metin, sinir)` metni verilen sayıda görsel karaktere kısaltır. Kesim hiçbir zaman bir emojinin ya da harfin ortasına düşmez. İki işlev de Unicode UAX #29 görsel karakter sınırı kurallarını uygular. Nesne yönelimli kullanım için `GraphemeSegmenter` sınıfı kurucu üzerinden hizmetlere verilir.
+This call writes "5 records": `format_message("{count, plural, one {# record} other {# records}}", {"count": 5}, "en")`.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p257` şeklindedir.
+The function reads these structures:
+
+- `plural` chooses a form by number. The rules carry the six CLDR categories: `zero`, `one`, `two`, `few`, `many`, `other`. CLDR is the shared rule database of languages.
+- `selectordinal` chooses a form by ordinal number. For example, English writes "2nd" for 2.
+- `select` chooses a form by key. For example, a sentence is chosen by the person's gender.
+- If the value is a list, it is written in the language's list format. A Turkish example: "Ali, Ayşe ve Can".
+
+Each `plural`, `selectordinal` and `select` structure must carry an `other` branch. Without it the function raises `MessageFormatError`.
+
+If the person's gender is unknown, the `select` structure writes the `other` branch. If an organisation wants gender-neutral language, write `"gender_neutral_language": true` in the site setting. Then every `select` structure in notifications writes the `other` branch.
+
+Do not join two translated parts with `+`. Word order can change in another language. Write one complete message. `dev/check_translations.py` finds such joins.
+
+Plural and list rules come from the Babel package. Frappe 16 installs this package.
+
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p259`.
 
 
-## Uluslararası alan adı ve e-posta
+<!-- section: grapheme -->
+## Length and truncation by grapheme
 
-`platform_core.sdk.idn` modülü alan adlarını IDNA2008 kuralıyla çevirir (CC-P278).
+A grapheme (grapheme cluster) is a unit that appears on screen as one letter or one symbol. A grapheme can consist of several Unicode code points. For example, the `👩‍👩‍👧` emoji is five code points but one grapheme. An `e` with a combining accent is two code points but one grapheme.
 
-- `to_ascii_domain("şirket.com.tr")` sonucu `xn--irket-idb.com.tr` olur. Bu biçimi saklayın.
-- `to_unicode_domain("xn--fa-hia.de")` sonucu `faß.de` olur. Bu biçimi kullanıcıya gösterin.
-- `parse_email` adresi denetler. Adres `şirket.com.tr` alan adındaysa `address` alanındaki alan adı `xn--irket-idb.com.tr` olur.
+`platform_core.sdk.grapheme_length(text)` returns the number of graphemes in a text. `platform_core.sdk.grapheme_truncate(text, limit)` shortens a text to the given number of graphemes. The cut never falls in the middle of an emoji or a letter. Both functions apply the Unicode UAX #29 grapheme boundary rules. For object-oriented use, the `GraphemeSegmenter` class is passed to services through their constructor.
 
-Bazı adreslerde @ işaretinden önceki kısımda İngilizce dışı harf vardır. Bu adreslerde `smtputf8` alanı `True` olur. Bu adresler posta sunucusunun SMTPUTF8 desteğini ister.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p257`.
 
-`smtp_mail_options` gönderimden önce sunucuyu denetler. Sunucu SMTPUTF8 desteklemiyorsa işlev `SmtpUtf8NotSupportedError` hatası verir. Gönderim bu hatayla durur.
 
-## Satış ve alış kayıtları
+<!-- section: idn -->
+## Internationalised domain names and email
 
-Modül müşteri, tedarikçi, teklif, sipariş, fatura ve ödeme kaydını açık bir sözleşmeyle ister (CC-P379). Sözleşme `platform_core.sdk.business_documents` modülündedir. Çekirdek iş uygulamasını tanımaz. ERPNext bağlantısı ayrı `erpnext_bridge` uygulamasındadır.
+The `platform_core.sdk.idn` module converts domain names with the IDNA2008 rule (CC-P278).
 
-Modül hizmeti şöyle çağırır:
+- The result of `to_ascii_domain("şirket.com.tr")` is `xn--irket-idb.com.tr`. Store this form.
+- The result of `to_unicode_domain("xn--fa-hia.de")` is `faß.de`. Show this form to the user.
+- `parse_email` checks an address. If the address is in the `şirket.com.tr` domain, the domain in the `address` field is `xn--irket-idb.com.tr`.
+
+Some addresses have non-English letters before the @ sign. For these addresses the `smtputf8` field is `True`. These addresses need SMTPUTF8 support from the mail server.
+
+`smtp_mail_options` checks the server before sending. If the server does not support SMTPUTF8, the function raises `SmtpUtf8NotSupportedError`. Sending stops with this error.
+
+<!-- section: business-documents -->
+## Sales and purchase records
+
+A module asks for customer, supplier, quotation, order, invoice and payment records through an explicit contract (CC-P379). The contract is in the `platform_core.sdk.business_documents` module. The core does not know any business application. The ERPNext connection is in the separate `erpnext_bridge` application.
+
+A module calls the service like this:
 
 ```python
 from platform_core.sdk.business_documents import current_business_documents
@@ -507,23 +541,23 @@ receipt = current_business_documents().create_draft(
 )
 ```
 
-- Kayıt türleri `customer`, `supplier`, `quotation`, `sales_order`, `purchase_order`, `sales_invoice`, `purchase_invoice` ve `payment` olur.
-- Her türün zorunlu ve seçimli alanları `KIND_FIELDS` içindedir. Sözleşme dışı alan reddedilir.
-- Tutar ve miktar metin olarak yazılır. Örneğin `"1250.50"` yazılır. Tarih ISO biçimindedir.
-- Her istek bir işlem anahtarı taşır. Anahtar küçük harfli bir UUID 4 değeridir. Modül anahtarı her kullanıcı işlemi için bir kez üretir.
-- Aynı anahtar ve aynı değerler yeniden gelirse ikinci kayıt açılmaz. İlk kaydın adı `replayed=True` ile döner.
-- Aynı anahtar başka değerlerle gelirse `OperationKeyReusedError` döner.
-- Kayıt yalnız taslak olarak açılır. Onay ve muhasebe kaydı iş uygulamasında kalır.
-- Kullanıcının oluşturma yetkisi yoksa kayıt açılmaz. Tekrarlanan istekte okuma yetkisi yeniden denetlenir.
+- The record kinds are `customer`, `supplier`, `quotation`, `sales_order`, `purchase_order`, `sales_invoice`, `purchase_invoice` and `payment`.
+- The required and optional fields of each kind are in `KIND_FIELDS`. A field outside the contract is rejected.
+- Amounts and quantities are written as text. For example, write `"1250.50"`. Dates use the ISO format.
+- Each request carries an operation key. The key is a lower-case UUID 4 value. A module creates the key once for each user operation.
+- If the same key arrives again with the same values, no second record is opened. The name of the first record returns with `replayed=True`.
+- If the same key arrives with other values, `OperationKeyReusedError` is returned.
+- A record is opened only as a draft. Submission and accounting entries stay in the business application.
+- If the user has no create permission, no record is opened. For a repeated request the read permission is checked again.
 
-ERPNext kurulu değilse istek `BusinessBackendUnavailableError` ile reddedilir. Hatanın `reason` değeri `backend_not_installed` olur. HTTP durumu 503 olur. Site çalışmaya devam eder. Hizmet hazır mı diye `available` özelliğine bakılabilir.
+If ERPNext is not installed, the request is rejected with `BusinessBackendUnavailableError`. The error's `reason` value is `backend_not_installed`. The HTTP status is 503. The site keeps working. You can check the `available` property to see whether the service is ready.
 
-İş uygulaması bağlantısı kendi `hooks.py` dosyasına şu satırı yazar:
+A business application connection writes this line in its own `hooks.py` file:
 
 ```python
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 ```
 
-Bir sitede yalnız bir bağlantı kurulabilir. İki bağlantı varsa istek `backend_ambiguous` nedeniyle reddedilir. Sözleşmenin ayrıntısı `contracts/business-documents.md` dosyasındadır.
+Only one connection can be set up on a site. If there are two connections, the request is rejected with the `backend_ambiguous` reason. The details of the contract are in the `contracts/business-documents.md` file.
 
-Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p379` şeklindedir.
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p379`.
