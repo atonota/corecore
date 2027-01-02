@@ -7,16 +7,16 @@ Each test builds its own site, so the two examples share nothing.
 The "etiket" and "rapor" modules live only in this test. The core gets no business model.
 """
 
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from inspect import unwrap
 from types import FunctionType, SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import frappe
 from frappe.utils import CallbackManager
 
-from platform_core.api.app_modules import call
+from platform_core.api.app_modules import call, set_module_state
 from platform_core.shell import app_modules
 
 MODULE = "etiket"
@@ -63,6 +63,9 @@ class _Site:
 	def __init__(self):
 		self.db = _Transaction()
 		self.received: list = []
+		# Each site keeps its own closed list and the roles of its signed-in member.
+		self.conf = frappe._dict(closed_app_modules=[])
+		self.roles = ["System Manager"]
 		self.handler = self._module_function(MODULE, "api", _add_tag)
 
 		def on_tag_added(event):
@@ -91,27 +94,50 @@ class _Site:
 			return {"etiket.tag_added": [LISTENER]}
 		return {}
 
+	def _enter_site(self, stack: ExitStack) -> None:
+		enter = stack.enter_context
+		enter(patch("platform_core.api.app_modules.require_session"))
+		enter(patch.object(frappe.local, "db", self.db))
+		enter(patch.object(frappe.local, "conf", self.conf))
+		enter(patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)))
+		enter(patch.object(frappe.local, "session", frappe._dict(user="member@example.com")))
+		enter(patch.object(frappe.local, "request", SimpleNamespace(method="POST"), create=True))
+		enter(
+			patch(
+				"platform_core.shell.app_modules.frappe.get_installed_apps",
+				return_value=["frappe", "platform_core", MODULE, LISTENER_APP],
+			)
+		)
+		enter(patch("platform_core.shell.app_modules._", lambda message, **kw: message))
+		enter(patch("platform_core.api.app_modules._", lambda message, **kw: message))
+		enter(patch("platform_core.shell.app_modules.frappe.get_hooks", side_effect=self.hooks))
+
+	def set_listener_state(self, enabled: bool):
+		"""One HTTP request to the module state entry. It closes or opens "rapor" on this site only."""
+
+		def write(key, closed_list, validate=True):
+			self.conf[key] = closed_list
+
+		with ExitStack() as stack:
+			self._enter_site(stack)
+			enter = stack.enter_context
+			enter(patch("frappe.get_roles", return_value=self.roles))
+			enter(patch("platform_core.api.app_modules.require_capabilities"))
+			enter(patch("platform_core.api.app_modules.market_gate", return_value=Mock()))
+			enter(patch("platform_core.shell.app_modules.filelock", return_value=nullcontext()))
+			enter(patch("platform_core.shell.app_modules.frappe.get_site_config", return_value=self.conf))
+			enter(patch("platform_core.shell.app_modules.update_site_config", side_effect=write))
+			response = unwrap(set_module_state)(module=LISTENER_APP, enabled=enabled)
+			self.db.commit()
+			return response
+
 	def request(self, **kwargs):
 		"""One HTTP request to the module call entry. Like Frappe, it commits or rolls back at the end."""
 		with ExitStack() as stack:
+			self._enter_site(stack)
 			enter = stack.enter_context
-			enter(patch("platform_core.api.app_modules.require_session"))
-			enter(patch.object(frappe.local, "db", self.db))
-			enter(patch.object(frappe.local, "conf", frappe._dict()))
-			enter(patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)))
-			enter(patch.object(frappe.local, "session", frappe._dict(user="member@example.com")))
-			enter(patch.object(frappe.local, "request", SimpleNamespace(method="POST"), create=True))
 			enter(patch.object(frappe, "allowed_http_methods_for_whitelisted_func", {self.handler: ["POST"]}))
 			enter(patch.object(frappe, "whitelisted", [self.handler]))
-			enter(
-				patch(
-					"platform_core.shell.app_modules.frappe.get_installed_apps",
-					return_value=["frappe", "platform_core", MODULE, LISTENER_APP],
-				)
-			)
-			enter(patch("platform_core.shell.app_modules._", lambda message, **kw: message))
-			enter(patch("platform_core.api.app_modules._", lambda message, **kw: message))
-			enter(patch("platform_core.shell.app_modules.frappe.get_hooks", side_effect=self.hooks))
 			enter(
 				patch(
 					"platform_core.shell.app_modules.frappe.get_attr", side_effect=self.functions.__getitem__
@@ -162,6 +188,50 @@ class TestModuleEventAfterCommit(TestCase):
 		# The next commit of the same connection does not bring the dropped event back.
 		site.db.commit()
 		self.assertEqual(site.received, [])
+
+
+class TestModuleEventAfterReopen(TestCase):
+	"""CC-P470: closing and opening the listener module on one site does not replay or double an event."""
+
+	def _tag(self, site: _Site, record: str):
+		site.request(module=MODULE, action="add_tag", params={"record": record, "tag": "acil"})
+
+	def test_cc_p470_a_closed_listener_gets_no_event(self):
+		"""CC-P470-A: a site that closed "rapor" keeps the record but gives "rapor" no event."""
+		closed_site, open_site = _Site(), _Site()
+		# A member without the System Manager role cannot close the module on the other site.
+		open_site.roles = ["Employee"]
+		with self.assertRaises(frappe.PermissionError):
+			open_site.set_listener_state(False)
+		self.assertEqual(open_site.conf.closed_app_modules, [])
+
+		closed_site.set_listener_state(False)
+		self._tag(closed_site, "NOTE-0101")
+		self._tag(open_site, "NOTE-0201")
+
+		self.assertEqual(closed_site.conf.closed_app_modules, [LISTENER_APP])
+		self.assertEqual(closed_site.db.saved, [{"record": "NOTE-0101", "tag": "acil"}])
+		self.assertEqual(closed_site.received, [])
+		self.assertEqual([dict(event.payload)["record"] for event, _rows in open_site.received], ["NOTE-0201"])
+
+	def test_cc_p470_b_reopened_listener_does_not_get_an_event_twice(self):
+		"""CC-P470-B: after "rapor" opens again, the event from the closed time does not come back.
+		The next event arrives exactly once."""
+		site = _Site()
+		site.set_listener_state(False)
+		self._tag(site, "NOTE-0301")
+
+		site.set_listener_state(True)
+		site.db.commit()
+		self.assertEqual(site.conf.closed_app_modules, [])
+		self.assertEqual(site.received, [])
+
+		self._tag(site, "NOTE-0302")
+		site.db.commit()
+
+		self.assertEqual([dict(event.payload)["record"] for event, _rows in site.received], ["NOTE-0302"])
+		# The committed rows hold both records, so only the event was skipped while "rapor" was closed.
+		self.assertEqual([row["record"] for row in site.received[0][1]], ["NOTE-0301", "NOTE-0302"])
 
 
 class TestModuleEventRules(TestCase):

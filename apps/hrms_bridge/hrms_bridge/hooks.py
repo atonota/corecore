@@ -16,7 +16,7 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities", "assign_shift"],
+		"actions": ["hr_capabilities", "payroll_summary", "assign_shift"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	},
 	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.
@@ -26,4 +26,14 @@ sdk_modules = [
 		"actions": ["record_checkin", "mark_shift_attendance"],
 		"module_class": "hrms_bridge.attendance.AttendanceModule",
 	},
+	# CC-P673: approved separations list idpass revocation requests of the site's organisation.
+	{
+		"name": "separation",
+		"version": "1.0.0",
+		"actions": ["separation_revocations"],
+		"module_class": "hrms_bridge.separation.SeparationModule",
+	},
 ]
+
+# CC-P674: payroll records change only in HRMS, never through a generic AI write.
+ai_write_closed_doctypes = ["Salary Slip", "Payroll Entry", "Salary Structure", "Salary Structure Assignment"]
