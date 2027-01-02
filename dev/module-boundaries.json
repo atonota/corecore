@@ -527,7 +527,8 @@
         },
         "domain_service": {
           "evidence": [
-            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_installed_profile_lists_shift_assignment"
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_installed_profile_lists_shift_assignment",
+            "apps/platform_core/platform_core/tests/test_cc_p671.py::LeaveApprovalContractChecks::test_cc_p671_a_approved_leave_reduces_balance_and_cancel_restores_it"
           ]
         },
         "repository": {
@@ -539,7 +540,8 @@
         "anti_corruption_layer": {
           "evidence": [
             "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_missing_doctype_or_incompatible_profile_lists_nothing",
-            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestSiteWithoutHrmsKeepsCrmAndMembership::test_cc_p660_b_core_needs_neither_erpnext_nor_hrms"
+            "apps/platform_core/platform_core/tests/test_cc_p660.py::TestSiteWithoutHrmsKeepsCrmAndMembership::test_cc_p660_b_core_needs_neither_erpnext_nor_hrms",
+            "apps/platform_core/platform_core/tests/test_cc_p671.py::Hr04ProfileAiAndBoundaryTest::test_cc_p671_domain_port_excludes_frappe_hrms_and_document_classes"
           ]
         }
       },

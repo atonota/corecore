@@ -41,8 +41,12 @@ class Capability:
 	app: str
 
 
-# Shift Assignment: hrms/hr/doctype/shift_assignment/shift_assignment.json, module "HR".
-CAPABILITIES = (Capability("shift_assignment", "Shift Assignment", "hrms"),)
+# Shift Assignment, Leave Allocation and Leave Application in `hrms/hr/doctype/`, module "HR".
+CAPABILITIES = (
+	Capability("shift_assignment", "Shift Assignment", "hrms"),
+	Capability("leave_allocation", "Leave Allocation", "hrms"),
+	Capability("leave_application", "Leave Application", "hrms"),
+)
 
 
 class IncompatibleProfileError(ValueError):
