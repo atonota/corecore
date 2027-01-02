@@ -2568,3 +2568,4 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+This module needs a capability that no open app on this site provides.,Bu modülün gerektirdiği bir yeteneği bu sitedeki açık uygulamaların hiçbiri sağlamıyor.,platform_core.module_requirements

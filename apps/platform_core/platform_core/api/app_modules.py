@@ -39,6 +39,7 @@ from platform_core.shell.approved_extensions import ApprovedExtensions, approved
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
+from platform_core.shell.module_requirements import require_capabilities
 from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
 
@@ -192,7 +193,11 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	require_session()
 	target = InstalledModule(module)
 	target.check_permission("configure")
-	return set_state(module, _flag(enabled), market_gate())
+	opening = _flag(enabled)
+	if opening:
+		# MOD-04: a required capability without a provider keeps the module closed.
+		require_capabilities(module)
+	return set_state(module, opening, market_gate())
 
 
 # CC-P271: check_permission limits this to the System Manager. It reads only and closes nothing.
