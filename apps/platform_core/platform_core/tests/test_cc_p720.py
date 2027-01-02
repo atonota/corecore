@@ -75,7 +75,7 @@ class TestCustomFieldPermissionBoundary(unittest.TestCase):
 	def frappe_search_ignores(self, fieldname: str) -> bool:
 		"""Frappe's own answer: may the link search of `fieldname` skip user permissions?"""
 		with (
-			patch.object(search, "can_fill_form", return_value=True),
+			patch.object(search, "can_fill_form", return_value=True, create=True),
 			patch.object(_TrialMeta, "get_table_fields", lambda meta: [], create=True),
 		):
 			try:
