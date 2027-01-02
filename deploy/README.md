@@ -222,6 +222,7 @@ Nedeni şudur: her ortamın ön vekil ağı ayrıdır. Bu yüzden iki ayrı geç
 ### Testler
 
 Testler `tests/test_edge_behind_host_proxy.py` dosyasındadır.
+Sürümün iç uç dosyalarını taşıdığını `tests/test_edge_release_files.py` sınar.
 `TwoProxies` sınıfı iki vekili ve arkadaki servisi açar. Sınıf sahte adres başlığı yollar.
 Arkadaki servis sahte adresi görürse test düşer.
 Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da biri yoksa test düşer.
