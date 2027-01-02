@@ -318,6 +318,14 @@ def session_count(user: str) -> int:
 	return len(frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == user).run(pluck=True))
 
 
+def session_exists(storage_key: str, *, user: str | None = None) -> bool:
+	"""Sessions has no name column. Read the key itself because the user can be NULL."""
+	filters = {"sid": storage_key}
+	if user is not None:
+		filters["user"] = user
+	return frappe.db.get_value("Sessions", filters, "sid", order_by=None) is not None
+
+
 def sessions_containing(fragment: str) -> list:
 	refresh()
 	sessions = frappe.qb.DocType("Sessions")

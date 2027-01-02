@@ -15,8 +15,14 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import provider_setup, session_policy, support_session
 from platform_core.identity.tests import helpers as h
+from platform_core.session_storage import stored_sid
 
 EMPLOYEE = "calisan.ornek@example.test"
+
+
+def _session_data(record):
+	"""Frappe 16.68 caches the data directly. Older versions kept it under 'data'."""
+	return record.get("data", record)
 
 
 def _query(location: str) -> dict:
@@ -82,8 +88,8 @@ class TestSessionPolicy(FrappeAPITestCase):
 		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302, response.data[:300])
 		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
-		session_record = frappe.cache.hget("session", sid)
-		self.assertEqual(session_record["data"]["session_expiry"], "01:00:00")
+		session_record = frappe.cache.hget("session", stored_sid(sid))
+		self.assertEqual(_session_data(session_record)["session_expiry"], "01:00:00")
 
 	def test_shorter_tenant_idle_timeout_is_preserved_and_enforced(self):
 		# G-97: a shorter tenant timeout applies to cookie sessions and survives migrate.
@@ -104,8 +110,8 @@ class TestSessionPolicy(FrappeAPITestCase):
 		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302)
 		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
-		session_record = frappe.cache.hget("session", sid)
-		self.assertEqual(session_record["data"]["session_expiry"], "00:15:00")
+		session_record = frappe.cache.hget("session", stored_sid(sid))
+		self.assertEqual(_session_data(session_record)["session_expiry"], "00:15:00")
 
 		frappe.cache.set_value(session_policy._session_key(sid), int(time.time()) - 901, expires_in_sec=900)
 		frappe.clear_cache()
@@ -165,14 +171,24 @@ class TestSessionPolicy(FrappeAPITestCase):
 		h.refresh()
 		self.assertEqual(support_session.open_session_key(record_name), "press-key")
 
-		frappe.db.delete("Sessions", {"sid": sid})
+		frappe.db.delete("Sessions", {"sid": stored_sid(sid)})
 		self.assertIsNone(support_session.open_session_key(record_name))
+
+	def test_session_with_null_user_is_still_present(self):
+		key = stored_sid(frappe.generate_hash())
+		sessions = frappe.qb.DocType("Sessions")
+		self.addCleanup(frappe.db.delete, "Sessions", {"sid": key})
+		frappe.qb.into(sessions).columns(sessions.sid, sessions.user).insert(key, None).run()
+		self.assertTrue(h.session_exists(key))
+		self.assertFalse(h.session_exists(key, user=h.AYSE))
 
 	def test_idle_session_answers_401_session_expired(self):
 		# Frappe's own activity is recent, but the last real request was over an hour ago.
 		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302, response.data[:300])
 		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
+		h.refresh()
+		self.assertTrue(h.session_exists(stored_sid(sid), user=h.AYSE))
 		frappe.cache.set_value(session_policy._session_key(sid), int(time.time()) - 3601, expires_in_sec=3600)
 		frappe.clear_cache()
 		answer = h.request(
@@ -181,7 +197,7 @@ class TestSessionPolicy(FrappeAPITestCase):
 		self.assertEqual(answer.status_code, 401, answer.data[:300])
 		self.assertEqual(answer.json.get("exc_type"), "SessionExpired")
 		h.refresh()
-		self.assertFalse(frappe.db.exists("Sessions", {"sid": sid}))
+		self.assertFalse(h.session_exists(stored_sid(sid)))
 		self.assertEqual(h.logged_user(self.client), "Guest")
 
 	def test_frappe_idle_limit_still_applies(self):
@@ -325,11 +341,12 @@ class TestSessionPolicy(FrappeAPITestCase):
 	def _age_session_creation_and_remove_marker(self, sid: str, seconds: int) -> None:
 		from frappe.utils import add_to_date, now_datetime
 
-		session_record = frappe.cache.hget("session", sid)
-		session_record["data"]["creation"] = add_to_date(
+		key = stored_sid(sid)
+		session_record = frappe.cache.hget("session", key)
+		_session_data(session_record)["creation"] = add_to_date(
 			now_datetime(), seconds=-seconds, as_string=True, as_datetime=True
 		)
-		frappe.cache.hset("session", sid, session_record)
+		frappe.cache.hset("session", key, session_record)
 		frappe.cache.delete_value(session_policy._session_key(sid))
 
 	def _age_session(self, sid: str, seconds: int) -> None:
@@ -337,8 +354,9 @@ class TestSessionPolicy(FrappeAPITestCase):
 		from frappe.utils import add_to_date, now_datetime
 
 		then = add_to_date(now_datetime(), seconds=-seconds, as_string=True, as_datetime=True)
-		session_record = frappe.cache.hget("session", sid)
-		session_record["data"]["last_updated"] = then
-		frappe.cache.hset("session", sid, session_record)
-		frappe.db.sql("update tabSessions set lastupdate=%s where sid=%s", (then, sid))
+		key = stored_sid(sid)
+		session_record = frappe.cache.hget("session", key)
+		_session_data(session_record)["last_updated"] = then
+		frappe.cache.hset("session", key, session_record)
+		frappe.db.sql("update tabSessions set lastupdate=%s where sid=%s", (then, key))
 		frappe.db.commit()
