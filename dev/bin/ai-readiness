@@ -11,10 +11,12 @@ if [[ "${1:-}" == --self-test ]]; then
         echo 'ai-readiness requires Python 3.14 or newer.' >&2
         exit 2
     }
+    /bin/bash "$dev_dir/ai_readiness/test_default_root.sh"
     exec "$python" -B -m unittest discover -s "$dev_dir/ai_readiness"
 fi
 # LIMIT-CC: the line limit runs with every repository check. It reads the same --root.
-root_args=()
+# Bash 3.2 treats an empty array as unset under nounset. Use the checker's default root.
+root_args=(--root "$dev_dir/..")
 for ((index = 1; index <= $#; index++)); do
     case "${!index}" in
         --list-interfaces | --path-code | --path-code=* | -h | --help)
