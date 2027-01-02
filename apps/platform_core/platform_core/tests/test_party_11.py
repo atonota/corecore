@@ -195,7 +195,7 @@ class TestParty11(unittest.TestCase):
 		roles = self.site.state["PLT Party Role"]
 		for number in range(101):
 			roles[f"test-{number}"] = {"contact": "Ada Demir-2", "role": f"test-{number}"}
-		kept = {value for kind, value in self.preview().kept if kind == "roles"}
+		kept = {role for kind, role in self.preview().kept if kind == "roles"}
 		self.assertEqual(kept, {"Customer", *(f"test-{n}" for n in range(101))})
 
 	def test_open_relations_are_kept(self):
