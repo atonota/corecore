@@ -105,6 +105,14 @@ class HrmsProfile:
 				)
 		return report
 
+	def doctype_access(self, doctype: str, app: str) -> str:
+		"""Return "open" when the session user may read the upstream DocType, otherwise the reason."""
+		if not self.check()["compatible"]:
+			return "incompatible"
+		if self._app_open(app) is not True or not self._doctype_exists(doctype):
+			return "unavailable"
+		return "open" if self._can_read(doctype) is True else "permission"
+
 	def hr_capabilities(self) -> dict:
 		"""List the installed HR capabilities of open apps that the session user may read."""
 		report = self.check()
@@ -113,9 +121,7 @@ class HrmsProfile:
 			listed = [
 				{"id": capability.id, "doctype": capability.doctype, "app": capability.app}
 				for capability in CAPABILITIES
-				if self._app_open(capability.app) is True
-				and self._doctype_exists(capability.doctype)
-				and self._can_read(capability.doctype) is True
+				if self.doctype_access(capability.doctype, capability.app) == "open"
 			]
 		return {**report, "capabilities": listed}
 
@@ -240,9 +246,10 @@ def _request_fields() -> Mapping[str, object]:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities and employee onboarding steps."""
+	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, the own payroll summary (CC-P674)
+	and employee onboarding steps (CC-P672)."""
 
-	actions = ("hr_capabilities", "employee_onboarding_steps", "start_employee_onboarding")
+	actions = ("hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding")
 	check_arguments = {
 		"employee_onboarding_steps": {"onboarding": "REC-A"},
 		"start_employee_onboarding": {
@@ -261,16 +268,19 @@ class HrProfileModule(Module):
 		session_user: Callable[[], str] | None = None,
 		onboarding=None,
 		permission_override: Callable[[str], bool] | None = None,
+		payroll=None,
 	) -> None:
 		self._profile = profile
 		self._session_user = session_user
 		self._onboarding = onboarding
 		self._permission_override = permission_override
+		self._payroll = payroll
 
 	@classmethod
 	def for_check(cls, context) -> HrProfileModule:
 		"""Build an offline check instance for `python -m platform_core.sdk.module_check hrms_bridge`."""
 		from hrms_bridge.onboarding import OnboardingRecord, OnboardingService, OnboardingStep
+		from hrms_bridge.payroll import PayrollSummary
 
 		step = OnboardingStep(activity_name="Prepare workstation", task="TASK-CHECK-1")
 
@@ -339,6 +349,7 @@ class HrProfileModule(Module):
 			session_user=lambda: context.user,
 			onboarding=OnboardingService(_CheckPort()),
 			permission_override=context.has_permission,
+			payroll=PayrollSummary(check_profile, lambda: context.user, lambda _user: [], lambda _employee: []),
 		)
 
 	def _user(self) -> str:
@@ -362,7 +373,7 @@ class HrProfileModule(Module):
 			return False
 		if self._permission_override is not None:
 			return bool(self._permission_override(action))
-		if action == "hr_capabilities":
+		if action in ("hr_capabilities", "payroll_summary"):
 			return True
 		if action == "employee_onboarding_steps":
 			return self._onboarding_service().can_read()
@@ -373,6 +384,14 @@ class HrProfileModule(Module):
 	def hr_capabilities(self) -> dict:
 		"""Return installed HR profile compatibility and readable HR capabilities."""
 		return (self._profile or site_profile()).hr_capabilities()
+
+	def payroll_summary(self) -> dict:
+		"""Return the session user's own submitted payroll summary from HRMS (CC-P674)."""
+		if self._payroll is not None:
+			return self._payroll.summary()
+		from hrms_bridge.payroll import site_summary
+
+		return site_summary(self._profile or site_profile(), self._user).summary()
 
 	def employee_onboarding_steps(
 		self,

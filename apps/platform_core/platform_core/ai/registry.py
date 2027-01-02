@@ -430,8 +430,9 @@ def build_app_tool(app: str, declaration: dict, taken: set[str]) -> AiTool:
 	specialist_profile = None
 	resolved_output_schema = results.APPROVAL_REQUIRED if kind == "write" else None
 	if set(declaration) & SPECIALIST_KEYS:
-		from platform_core.ai import specialists
+		from platform_core.ai import specialist_access, specialists
 
+		specialist_access.refuse_admin_identity(name, declaration.get("identity_propagation"))
 		computed_floor = risk.computed(
 			kind=kind,
 			tool_class="app",
