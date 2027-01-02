@@ -1,0 +1,8 @@
+- term_tr: Müşteri başlangıç adımları
+  code: customer_onboarding
+  scope: Frappe app
+  definition_tr: Bu uygulama yeni müşteri şirketinin başlangıç adımlarını gerçek kayıtlardan izler.
+- term_tr: Bekleyen adım
+  code: waiting_steps
+  scope: customer_onboarding action
+  definition_tr: Bekleme sınırını geçmiş ve henüz tamamlanmamış başlangıç adımıdır.

@@ -649,6 +649,45 @@ paths:
           description: Query parameters violate the consolidation read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.manufacturing.complete_work_order:
+    post:
+      tags: [manufacturing]
+      operationId: completeWorkOrder
+      summary: Completes an ERPNext Work Order with exactly one submitted Manufacture Stock Entry.
+      description: >-
+        CC-P686. Builds the entry with ERPNext make_stock_entry, compares raw material consumption
+        and finished goods receipt with the Work Order and posts nothing when they differ. A failed
+        submit rolls back the entry and its key row. The same operation key returns the first entry;
+        a Work Order without remaining quantity refuses a new completion. Needs read permission on
+        the Work Order and create and submit permission on Stock Entry.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [work_order, qty]
+              properties:
+                work_order:
+                  type: string
+                  description: Name of the submitted Work Order.
+                qty:
+                  type: string
+                  description: Finished quantity above zero written as decimal text.
+                operation_key:
+                  type: string
+                  format: uuid
+                  description: Lowercase UUID 4; the Idempotency-Key header may carry it instead.
+      responses:
+        "200":
+          description: Stock entry name, replayed flag and the Work Order comparison.
+        "403":
+          description: Caller is a guest or lacks Work Order or Stock Entry permission.
+        "417":
+          description: Quantity exceeds the remaining Work Order quantity or the entry differs from the Work Order.
   /api/method/erpnext_bridge.api.selling_price.get_selling_price:
     get:
       tags: [selling]

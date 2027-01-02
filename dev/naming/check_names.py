@@ -23,6 +23,7 @@ GIT_PATH = shutil.which("git")
 GIT = str(Path(GIT_PATH).absolute()) if GIT_PATH else None
 
 APP_PREFIXES = {
+    "customer_onboarding": "COB",
     "erpnext_bridge": "ERB",
     "hrms_bridge": "HRB",
     "platform_core": "PLT",
