@@ -264,6 +264,7 @@ Sunucu gönderimi durdurursa `status` alanı `blocked` olur. Nedeni `reason_code
 | `SMS_SENDER_NAME_MISSING` | Ülke ayarında gönderici adı yok. |
 | `SMS_TEMPLATE_REGISTRATION_MISSING` | Ülke ayarında şablonun kayıt numarası yok. |
 | `SMS_SEGMENT_LIMIT_EXCEEDED` | Parça sayısı şablonun sınırını aşıyor. |
+| `SMS_COMPANY_LIMIT_REACHED` | Şirketin günlük SMS sınırı doldu (CC-P431). |
 
 Aynı olay aynı alıcıya ikinci kez gönderilirse `status` alanı `duplicate` olur. Sağlayıcı ikinci iletiyi göndermez.
 
@@ -285,7 +286,13 @@ Gönderici adı ve şablon kayıt numarası ülke başına site ayarından gelir
 
 ### Sağlayıcı
 
-Sağlayıcıyı site ayarındaki `sms_provider` anahtarı seçer. Şimdilik yalnız sahte sağlayıcı vardır. Değeri `fake` olur.
+Sağlayıcıyı site ayarındaki `sms_provider` anahtarı seçer. Sahte sağlayıcının değeri `fake` olur.
+Başka bir ad, bir uygulamanın `sms_providers` kancasından gelir (CC-P431).
+`tr_localization` uygulaması `http_json` sağlayıcısını kaydeder. Adresi `sms_gateway.url` ayarındadır ve HTTPS olur.
+API anahtarı sitenin şifreli parola tablosunda durur. Anahtar site ayarına ve kayda yazılmaz.
+Sağlayıcı kabul ettiği ileti için takip numarası döndürür.
+Sağlayıcı yanıt vermezse teslim `Unknown` olur. İleti kendiliğinden tekrar gönderilmez.
+`sms_daily_limit_per_company` ayarı şirket başına günlük sınırı verir. Sınır dolunca yeni SMS gitmez.
 
 - Sahte sağlayıcı dışarıya istek atmaz. İletiyi yalnız bellekte tutar.
 - Ayar boşsa ya da ad bilinmiyorsa gönderim durur.
