@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""PARTY-01 (CC-P589) and PARTY-02 (CC-P590): counterparty people and organizations.
+"""PARTY-01 (CC-P589), PARTY-02 (CC-P590) and PARTY-06 (CC-P594): counterparty people and organizations.
 
 - PARTY-01: a person is a Frappe Contact without a login account or a second person table
   (frappe/contacts/doctype/contact/contact.py:54-63).
@@ -7,10 +7,14 @@
   (`CRM Organization`, corporate `Customer` or corporate `Supplier`), never as an ERPNext
   `Company`, a new tenant or an IDPass account. `PLT Party Organization` stores only the missing
   common persistent ID, while the commercial name lives in the provider record.
+- PARTY-06: the customer role of a person is one `PLT Party Role` row with a fixed name, so the
+  Contact owned by Frappe gets no new field. When ERPNext is open, the Contact also links to one
+  individual `Customer` through its Dynamic Link rows.
 """
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 from collections.abc import Mapping
 
@@ -27,6 +31,7 @@ from platform_core.sdk.organization_party import (
 	OrganizationProviderUnavailableError,
 	new_organization_id,
 )
+from platform_core.sdk.party_role import CustomerRole
 
 NAME_FIELDS = ("salutation", "first_name", "middle_name", "last_name")
 PARTY_CONTEXT = "platform_core.party"
@@ -39,6 +44,8 @@ COMMERCIAL_NAME_FIELDS = {
 	"Supplier": "supplier_name",
 }
 CORPORATE_TYPE_FIELDS = {"Customer": "customer_type", "Supplier": "supplier_type"}
+ROLE_DOCTYPE = "PLT Party Role"
+CUSTOMER_ROLE = "Customer"
 
 
 def person_name(doc) -> PersonName:
@@ -398,3 +405,47 @@ def organization_party(doc) -> OrganizationParty:
 		doc.get(COMMERCIAL_NAME_FIELDS[doctype]), COMMERCIAL_NAME_FIELDS[doctype]
 	)
 	return OrganizationParty(str(existing["organization_id"]), cleaned, doctype, record_name)
+
+
+def role_record_name(contact: str, role: str) -> str:
+	"""Fixed name of the role row, so a second grant finds the first one and adds no copy."""
+	return "prl_" + hashlib.sha256(f"{role}\n{contact}".encode()).hexdigest()[:24]
+
+
+def mark_as_customer(contact: str) -> CustomerRole:
+	"""Give a Contact the customer role. A Contact that has it keeps its one role and Customer."""
+	_require_signed_in()
+	name = contact.strip() if isinstance(contact, str) else ""
+	if not name:
+		frappe.throw(_("Enter the contact.", context=PARTY_CONTEXT), frappe.ValidationError)
+	_require_permission("Contact", "write", doc=name)
+	doc = frappe.get_doc("Contact", name)
+	customer = None
+	if _provider_open("Customer"):
+		customer = next(
+			(
+				str(link.get("link_name"))
+				for link in doc.get("links") or []
+				if link.get("link_doctype") == "Customer" and link.get("link_name")
+			),
+			None,
+		)
+		if customer is None:
+			_require_permission("Customer", "create")
+			created = frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": person_name(doc).display_name() or name,
+					"customer_type": "Individual",
+				}
+			)
+			created.insert()
+			customer = str(created.name)
+			doc.append("links", {"link_doctype": "Customer", "link_name": customer})
+			doc.save()
+	role_name = role_record_name(name, CUSTOMER_ROLE)
+	if not frappe.db.exists(ROLE_DOCTYPE, role_name):
+		frappe.get_doc(
+			{"doctype": ROLE_DOCTYPE, "name": role_name, "contact": name, "role": CUSTOMER_ROLE}
+		).db_insert()
+	return CustomerRole(name, "Customer" if customer else None, customer)
