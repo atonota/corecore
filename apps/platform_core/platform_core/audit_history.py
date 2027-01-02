@@ -30,6 +30,8 @@ ACTIVITY_MESSAGES = {
 	"record.link_created": ("Record link created", "Link {0} was created."),
 	"record.link_revoked": ("Record link revoked", "Link {0} was revoked."),
 	"record.access_requested": ("Record access requested", "Access request {0} was submitted."),
+	# PARTY-14: only the party name is stored. Address field values never enter the history.
+	"party.address_changed": ("Party address changed", "The address of {0} was changed."),
 }
 AUDIT_DOCTYPES_HOOK = "audit_history_doctypes"
 TRANSLATION_CONTEXT = "platform_core.audit"

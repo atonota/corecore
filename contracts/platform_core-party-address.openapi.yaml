@@ -70,7 +70,10 @@ paths:
         country. The billing Address keeps every field and its billing mark. The caller
         needs a session, the write permission on the party and the Address
         permission that the save needs. The request cannot set the marks, the
-        address type or the links.
+        address type or the links. PARTY-14 (CC-P602): each update adds one
+        party.address_changed event to the party's activity feed
+        (platform_core.activity_feed.list_events). The event holds only the
+        party name, never an Address field value.
       requestBody:
         required: true
         content:

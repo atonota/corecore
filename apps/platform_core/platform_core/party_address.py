@@ -19,6 +19,10 @@ operation, so a caller edits that shared record and the billing address changes 
 - A new Address needs the fields that Frappe 16 makes mandatory: `NEW_ADDRESS_FIELDS`.
 
 Saves run with the caller's permissions. No `ignore_permissions` is used.
+
+PARTY-14 (CC-P602): each update appends one `party.address_changed` event for the party to the
+shared activity feed (`platform_core.audit_history`). The event holds the party name only, so no
+Address field value can be read from the history. Frappe Version keeps its own field history.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from collections.abc import Mapping
 
 import frappe
 from frappe import _
+
+from platform_core.audit_history import AuditEvent, append_audit_event
 
 ADDRESS = "Address"
 BILLING_MARK = "is_primary_address"
@@ -110,6 +116,8 @@ def update_shipping_address(link_doctype: str, link_name: str, values: Mapping[s
 			}
 		)
 		shipping.insert()
+	event = AuditEvent.activity("party.address_changed", link_doctype, link_name)
+	append_audit_event(event, runtime=frappe)
 	return {"shipping": shipping.name, "billing": current["billing"]}
 
 

@@ -2640,3 +2640,4 @@ The knowledge base search is not available.,Bilgi tabanı araması şu anda kull
 Upload a PDF invoice.,PDF biçiminde bir fatura yükleyin.,platform_core.ai
 The invoice draft is incomplete.,Fatura taslağı eksik.,platform_core.ai
 No app opens invoice drafts on this site.,Bu sitede fatura taslağı açan bir uygulama yok.,platform_core.ai
+The address of {0} was changed.,{0} tarafının adresi değiştirildi.,platform_core.activity
