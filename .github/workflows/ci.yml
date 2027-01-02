@@ -27,7 +27,8 @@
 # deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
 # PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
-# theme-tests and login-screens run on the own test machines while one is idle (dev/tests/test_b3d_routing.py).
+# dev-tests, deploy-tests and login-screens run on the own test machines while enough of them are idle
+# (dev/tests/test_b3d_routing.py). theme-tests stays here, because WebKit is too slow on the own machines.
 # The server sets B3D_IDLE. Set the repository variable B3D_CI to 0 to send every gate to GitHub again.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
@@ -124,7 +125,7 @@ jobs:
         run: dev/bin/ai-readiness
 
   dev-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,6 +137,15 @@ jobs:
       # Without these packages the contract and workflow tests skip and look green.
       - name: Install test dependencies
         run: python3.14 -m pip install --require-hashes -r dev/requirements-contract-tests.txt
+      # Docker already runs on the GitHub image. The own machine starts it here.
+      - name: Make sure Docker runs
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - name: Prepare Docker context for Compose tests
         # test_e2e_stack.py uses this context name on Linux too.
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
@@ -178,7 +188,7 @@ jobs:
 
   # Release manifest and remote script tests of the Jenkins deploy line. Stdlib and GNU tools only.
   deploy-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -301,7 +311,7 @@ jobs:
   # runs every theme test in every project. identity/keycloak/bin/theme_version_change.py decides.
   # An unreadable base commit counts as a change. The G-144 upgrade checklist names this run.
   theme-tests:
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
@@ -315,14 +325,6 @@ jobs:
           # The version check reads the base commit, so the clone needs the history.
           fetch-depth: 0
           persist-credentials: false
-      - name: Start Docker on the own machine
-        if: runner.environment == 'self-hosted'
-        working-directory: ${{ github.workspace }}
-        run: |
-          sudo systemctl start docker
-          sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
-          docker info >/dev/null
-          docker compose version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -337,8 +339,7 @@ jobs:
       - name: Theme tests
         env:
           PLAYWRIGHT_HTML_REPORT: playwright-report-tests
-        # The own machine has three CPUs. Two workers keep the focus tests stable there.
-        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --workers=${{ runner.environment == 'self-hosted' && 2 || 4 }}
+        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
       - name: Theme test scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
