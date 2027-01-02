@@ -58,6 +58,10 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 
 - `verify_team_occupancy`: Şirketin iş takvimi (`PLT Work Calendar`), ERPNext `Project`, `Task`, `Task Depends On` ve onaylı `Timesheet` kayıtları ile kuruluysa Frappe HR izin ve vardiya kayıtlarını yetkiye göre okuyarak çalışanları puanlamadan ekip doluluğunu doğrular; süresi yazılmamış görevleri sıfır saymaz ve ayrı bildirir.
 
+## Kısmi mal kabul ucu (CC-P691)
+
+- `record_partial_purchase_receipt`: Lojistik profilindeki (`trl_erpnext_profile = "logistics"`) ERPNext 16 sitesinde onaylı alış siparişinden `make_purchase_receipt` ile yalnız teslim edilen miktar için şirket deposuna tek `Purchase Receipt` açıp onaylar; tekrarlı bildirimi yeniden oynatır ve başka şirketin deposunu reddeder.
+
 ## CRM fırsatının kazanılması (CC-P389)
 
 Frappe CRM 16.11, fırsattan açılan teklif siparişe çevrilip kesinleşince fırsatı kazanılmış yapar.
