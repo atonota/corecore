@@ -518,6 +518,69 @@ paths:
           description: Query parameters violate the accounting read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.get_cash_flow:
+    get:
+      tags: [accounting]
+      operationId: getCompanyCashFlow
+      summary: Reads realized company cash per period from the ERPNext Cash Flow report.
+      description: >-
+        CC-P680. Runs ERPNext's built-in `Cash Flow` report after checking session, Company read
+        permission, GL Entry read and report permission from a role, and the report's own roles.
+        Each entry in `periods` has `basis: realized` and copies the report's operating, investing,
+        financing and net change in cash totals without separate calculation. `accrual_profit`
+        includes uncollected invoices and is not cash. Open submitted invoices due between
+        `from_date` and `forecast_to_date` are listed in `forecast` with `basis: forecast` and are
+        never added to realized totals. Amounts are decimal strings in the company currency;
+        forecast rows carry their own currency.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: false
+          description: Optional ISO start date. Defaults to 1 January of the to_date year.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: false
+          description: Optional ISO end date. Defaults to today.
+          schema:
+            type: string
+            format: date
+        - name: periodicity
+          in: query
+          required: false
+          description: Length of each report period.
+          schema:
+            type: string
+            enum: [Monthly, Quarterly, Half-Yearly, Yearly]
+            default: Monthly
+        - name: forecast_to_date
+          in: query
+          required: false
+          description: Optional ISO end date of the due-date forecast window. Defaults to to_date.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Realized cash per period and the separate due-date forecast.
+        "403":
+          description: Caller is a guest or lacks company, GL Entry or Cash Flow report permission. No amount is returned.
+        "417":
+          description: Query parameters violate the cash flow contract or the report layout is unexpected.
+        "503":
+          description: ERPNext is not installed on this site.
   /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
     get:
       tags: [occupancy]

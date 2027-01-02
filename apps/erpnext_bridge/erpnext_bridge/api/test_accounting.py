@@ -98,6 +98,26 @@ class TestAccountingEndpointAccess(AccountingTrialCase):
 			party=CUSTOMER_ALPHA,
 		)
 
+	def test_get_cash_flow_guest_denied(self):
+		self.assert_refused(
+			AccountingTrialSite(),
+			"Guest",
+			"get_cash_flow",
+			company=COMPANY_ALPHA,
+			from_date="2026-11-01",
+			to_date="2026-12-31",
+		)
+
+	def test_get_cash_flow_foreign_data_denied(self):
+		self.assert_refused(
+			AccountingTrialSite(),
+			ACCOUNTANT_BETA,
+			"get_cash_flow",
+			company=COMPANY_ALPHA,
+			from_date="2026-11-01",
+			to_date="2026-12-31",
+		)
+
 
 # Hide the shared base class so unittest discovery does not run it twice here.
 del AccountingTrialCase
