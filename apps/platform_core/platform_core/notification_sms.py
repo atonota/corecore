@@ -11,8 +11,12 @@ The rule is in contracts/locale-and-notifications.md, section 6:
 5. The sender name and the template registration number come from the country setting
    `sms_country_settings` of the site.
 
-The site setting `sms_provider` names the provider. Only the fake provider exists today. It
-never sends a request. An unknown or empty name stops sending, so no message leaves silently.
+The site setting `sms_provider` names the provider. The fake provider never sends a request. Any
+other name comes from an app's `sms_providers` hook, so the real provider lives outside the core
+(CC-P431). An unknown or empty name stops sending, so no message leaves silently.
+
+CC-P431: a provider that gives no answer makes the delivery "Unknown". The SMS is not sent again.
+The site setting `sms_daily_limit_per_company` stops new SMS of a company once the day's count is full.
 """
 
 import hashlib
@@ -24,6 +28,8 @@ from typing import Protocol, runtime_checkable
 from platform_core import notification_deliveries
 
 PROVIDER_SETTING = "sms_provider"
+PROVIDERS_HOOK = "sms_providers"
+DAILY_LIMIT_SETTING = "sms_daily_limit_per_company"
 COUNTRY_SETTINGS_KEY = "sms_country_settings"
 FAKE_PROVIDER = "fake"
 SMS_CHANNEL = notification_deliveries.SMS
@@ -47,6 +53,7 @@ GSM7_EXTENSION = frozenset("\f^{}\\[~]|€")
 SENT = "sent"
 BLOCKED = "blocked"
 DUPLICATE = "duplicate"
+UNKNOWN = "unknown"
 
 REASON_PHONE_MISSING = "SMS_PHONE_MISSING"
 REASON_PROVIDER_MISSING = "SMS_PROVIDER_MISSING"
@@ -54,6 +61,19 @@ REASON_COUNTRY_SETTINGS_MISSING = "SMS_COUNTRY_SETTINGS_MISSING"
 REASON_SENDER_NAME_MISSING = "SMS_SENDER_NAME_MISSING"
 REASON_TEMPLATE_REGISTRATION_MISSING = "SMS_TEMPLATE_REGISTRATION_MISSING"
 REASON_SEGMENT_LIMIT_EXCEEDED = "SMS_SEGMENT_LIMIT_EXCEEDED"
+REASON_COMPANY_LIMIT_REACHED = "SMS_COMPANY_LIMIT_REACHED"
+
+
+class SmsProviderNoAnswerError(TimeoutError):
+	"""The provider gave no answer. Nobody knows whether the SMS left, so it is not sent again."""
+
+
+@dataclass(frozen=True, slots=True)
+class SmsReceipt:
+	"""The answer of a provider: accepted or a repeat, and the provider's tracking number."""
+
+	accepted: bool
+	tracking_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,8 +136,8 @@ class SmsMessage:
 class SmsProvider(Protocol):
 	"""An SMS provider. A real provider sends the message. It returns False for a repeat."""
 
-	def send(self, message: SmsMessage) -> bool:
-		"""Send the message once. Return True when it was accepted, False when it was a repeat."""
+	def send(self, message: SmsMessage) -> bool | SmsReceipt:
+		"""Send the message once. Return an accepted receipt, or False when it was a repeat."""
 
 
 class FakeSmsProvider:
@@ -137,9 +157,16 @@ def sms_provider_from_settings(
 	site_config: Mapping[str, object], outbox: MutableSequence[SmsMessage] | None = None
 ) -> SmsProvider | None:
 	"""The provider the site setting names. No setting or an unknown name gives None."""
-	if site_config.get(PROVIDER_SETTING) == FAKE_PROVIDER:
+	name = site_config.get(PROVIDER_SETTING)
+	if name == FAKE_PROVIDER:
 		return FakeSmsProvider(outbox)
-	return None
+	if not isinstance(name, str) or not name:
+		return None
+	import frappe
+
+	get_hooks = getattr(frappe, "get_hooks", lambda _hook: {})  # A stand-in frappe may have no hooks.
+	paths = (get_hooks(PROVIDERS_HOOK) or {}).get(name)
+	return frappe.get_attr(paths[-1])(site_config) if paths else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +205,7 @@ class SmsDelivery:
 	max_segments: int | None = None
 	sender_name: str | None = None
 	template_registration_id: str | None = None
+	tracking_id: str | None = None
 
 
 def sms_delivery_id(event_key: str, recipient: str) -> str:
@@ -197,7 +225,10 @@ class SmsDispatcher:
 		locale_resolver: Callable[[str], str],
 		translate: Callable[..., str],
 		delivery_log=None,
+		sent_today: Callable[[str], int] | None = None,
 	) -> None:
+		# CC-P431: the count of today's SMS of a company, for the company limit.
+		self._sent_today = sent_today or _site_sent_today
 		# CC-P433: the result of each SMS goes to the delivery log. The text never goes there.
 		self._delivery_log = delivery_log
 		self._provider = provider
@@ -226,7 +257,10 @@ class SmsDispatcher:
 				)  # fmt: skip
 
 		try:
-			delivery = self._send(recipient, phone, country, template, args, delivery_id)
+			delivery = self._send(recipient, phone, country, template, args, delivery_id, company)
+		except SmsProviderNoAnswerError:
+			record_result(notification_deliveries.UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
+			return SmsDelivery(UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
 		except Exception:
 			record_result(notification_deliveries.UNKNOWN, notification_deliveries.REASON_NO_ANSWER)
 			raise
@@ -238,12 +272,15 @@ class SmsDispatcher:
 		return delivery
 
 	def _send(
-		self, recipient: str, phone: str, country: str, template: Mapping, args: Mapping, delivery_id: str
+		self, recipient, phone, country, template: Mapping, args: Mapping, delivery_id: str, company=None
 	) -> SmsDelivery:
 		if not isinstance(phone, str) or not phone.strip():
 			return SmsDelivery(BLOCKED, REASON_PHONE_MISSING)
 		if self._provider is None:
 			return SmsDelivery(BLOCKED, REASON_PROVIDER_MISSING)
+		limit = self._site_config.get(DAILY_LIMIT_SETTING)
+		if company and isinstance(limit, int) and self._sent_today(company) >= limit:
+			return SmsDelivery(BLOCKED, REASON_COMPANY_LIMIT_REACHED)
 		settings = country_settings(self._site_config, country)
 		if settings is None:
 			return SmsDelivery(BLOCKED, REASON_COUNTRY_SETTINGS_MISSING)
@@ -270,7 +307,7 @@ class SmsDispatcher:
 		}
 		if counted.segments > max_segments:
 			return SmsDelivery(BLOCKED, REASON_SEGMENT_LIMIT_EXCEEDED, **outcome)
-		accepted = self._provider.send(
+		receipt = self._provider.send(
 			SmsMessage(
 				delivery_id=delivery_id,
 				recipient=recipient,
@@ -285,7 +322,21 @@ class SmsDispatcher:
 				segments=counted.segments,
 			)
 		)
-		return SmsDelivery(SENT if accepted else DUPLICATE, None, **outcome)
+		if not isinstance(receipt, SmsReceipt):
+			receipt = SmsReceipt(bool(receipt))
+		status = SENT if receipt.accepted else DUPLICATE
+		return SmsDelivery(status, None, tracking_id=receipt.tracking_id, **outcome)
+
+
+def _site_sent_today(company: str) -> int:
+	"""The company's SMS since the start of the site's day that left or may have left."""
+	import frappe
+	from frappe.utils import today
+
+	filters = {"channel": SMS_CHANNEL, "company": company, "sent_at": [">=", today()]}
+	return frappe.db.count(
+		notification_deliveries.DOCTYPE, {**filters, "status": ["!=", notification_deliveries.FAILED]}
+	)
 
 
 def _default_locale_resolver(recipient: str) -> str:
@@ -322,6 +373,7 @@ def send_sms_notification(
 	outbox: MutableSequence[SmsMessage] | None = None,
 	company: str | None = None,
 	delivery_log=None,
+	sent_today: Callable[[str], int] | None = None,
 ) -> SmsDelivery:
 	"""Send one SMS event to one recipient through the provider of the site setting.
 
@@ -341,6 +393,7 @@ def send_sms_notification(
 		locale_resolver=locale_resolver or _default_locale_resolver,
 		translate=translate or _default_translate,
 		delivery_log=delivery_log,
+		sent_today=sent_today,
 	).send(
 		recipient=recipient,
 		phone=phone,
@@ -356,17 +409,26 @@ class SmsNotificationChannel:
 	"""The SMS channel of the notification dispatcher (CC-P430). The notification dispatcher
 	checks the channels, quiet hours and consent, and keeps the delivery record. No second log here."""
 
-	def __init__(self, sms: SmsDispatcher, contact: Callable[[str], tuple[str, str]]) -> None:
+	def __init__(
+		self, sms: SmsDispatcher, contact: Callable[[str], tuple[str, str]], company_of=None
+	) -> None:
 		self._sms = sms
 		self._contact = contact
+		self._company_of = company_of or (lambda _record: None)
 
-	def deliver(self, *, recipient: str, event_key: str, template, args: Mapping, **_rendered) -> bool:
+	def deliver(self, *, recipient: str, event_key: str, template, args: Mapping, **rendered) -> bool:
 		"""Send the SMS template of the notification. A notification without one sends no SMS."""
 		if not isinstance(template, Mapping):
 			return False
 		phone, country = self._contact(recipient)
 		message = {"template": template, "args": args, "event_key": event_key}
-		return self._sms.send(recipient=recipient, phone=phone, country=country, **message).status == SENT
+		company = self._company_of(rendered.get("record"))
+		delivery = self._sms.send(
+			recipient=recipient, phone=phone, country=country, company=company, **message
+		)
+		if delivery.status == UNKNOWN:  # The dispatcher records "Unknown" and does not try again.
+			raise SmsProviderNoAnswerError(delivery.reason_code)
+		return delivery.status == SENT
 
 
 def sms_enabled(db, channel: SmsNotificationChannel | None) -> Callable[[str], bool] | None:
@@ -409,4 +471,6 @@ def site_sms_channel(runtime) -> SmsNotificationChannel | None:
 		locale_resolver=_default_locale_resolver,
 		translate=_default_translate,
 	)
-	return SmsNotificationChannel(sms, _site_contact)
+	return SmsNotificationChannel(
+		sms, _site_contact, lambda record: notification_deliveries.record_company(record, runtime)
+	)
