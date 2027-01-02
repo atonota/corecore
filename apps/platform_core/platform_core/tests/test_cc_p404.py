@@ -202,7 +202,8 @@ class TestManifestCompatibility(ManifestCase):
 				with self.subTest(client=client, declaration=name):
 					manifest = self.manifest(screens, request={**request, "unknown_option": "ignored"})
 					self.assertEqual(manifest["version"], 1)
-					self.assertEqual(sorted(manifest), ["apps", "closed_apps", "version"])
+					# CC-P778 adds the slot catalogue. The older v1 fields stay unchanged.
+					self.assertEqual(sorted(manifest), ["apps", "closed_apps", "extension_slots", "version"])
 					app = self.app(manifest)
 					self.assertEqual(sorted(app), ["help_topics", "name", "screens", "tools"])
 					self.assertEqual(app["screens"], expected)

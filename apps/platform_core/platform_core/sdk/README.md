@@ -43,6 +43,18 @@ Sunucu başka bir sağlayıcıya sessizce geçmez. `choice.require()` kapalı ö
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p664` çalıştırın.
 
+### Modülün zorunlu yetenekleri
+
+Modül, onsuz çalışamadığı işlemleri `app_module_required_capabilities` kancasına yazar:
+
+```python
+app_module_required_capabilities = {"sign_document": ">=1.2.0,<2.0.0"}
+```
+
+Site modülü açmadan önce her işlem için `provider_for` ile sağlayıcı seçer. Seçilemeyen işlem varsa modül kapalı kalır. Yanıt 422 ve `ModuleCapabilityError` olur. `module_capability_error.missing` eksik yeteneklerin adını verir. Kancası olmayan modül sağlayıcı olmadan açılır. İsteğe bağlı yetenek bu kancaya yazılmaz. Frappe `required_apps` yalnız kurulum gereksinimidir.
+
+Test için `python3.14 -B -m unittest platform_core.tests.test_mod_04` çalıştırın.
+
 ## SDK sürümü ve modülün istediği aralık
 
 SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.
@@ -84,6 +96,17 @@ Kanca kaydı sınıfın yolunu `module_class` anahtarında taşır. Örnek: `{"n
 Oturum açmış kullanıcı `platform_core.api.app_modules.call_action` ucunu POST ile çağırır. Gövde `{"module": "demo.notes", "action": "list_notes"}` biçimindedir. Sunucu işlemi yalnız iki koşulda çalıştırır. Birinci koşul: işlem hem kanca kaydında hem sınıfın `actions` listesinde olmalıdır. İkinci koşul: sınıfın `permitted` yöntemi izin vermelidir. Varsayılan `permitted` cevabı rettir.
 
 Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler ve temel sınıfın yöntemleri de çağrılmaz. Örneğin `clear` yöntemi listede yoksa çağrı 403 hatası alır.
+
+## Modülü tek komutla sınama
+
+Modülünüzü PR açmadan önce şu komutla sınayın: `python -m platform_core.sdk.module_check <uygulama>`.
+Komut bildirimi, sürümü, izni, şirket ayrımını, kapatmayı ve çeviriyi denetler.
+Her hata ne yapmanız gerektiğini tek cümleyle söyler. Hata varsa komut 1 koduyla biter.
+Modül sınıfı test bağlamını `for_check(context)` sınıf yöntemiyle alır.
+Bağlam `has_permission(action)`, `company` ve iki şirketin kayıtlarını veren `records()` sunar.
+Argüman isteyen işlem için `check_arguments` sözlüğünü yazın.
+Komut çalışırken dış ağ kapalıdır. Gerçek sağlayıcılar çağrılmaz ve raporda `not_run` görünür.
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p414` çalıştırın.
 
 ## Alan önerisi
 
@@ -306,7 +329,7 @@ Bu kod e-posta göndermez ve e-imza eklemez. Testi `apps/platform_core` klasör�
 
 Bazı hizmetler ülkeye göre değişir. Örneğin her ülkede başka bir kargo şirketi çalışır. Sağlayıcı kaydı, şirketin veri bölgesine uyan hizmeti seçer. Kod `platform_core.sdk.locale_providers` modülündedir.
 
-Kayıt sekiz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment` ve `tax`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
+Kayıt dokuz tür tutar: `e_signature`, `shipping`, `accounting`, `messaging`, `national_identity`, `maps`, `payment`, `tax` ve `e_invoice`. Her tür için bir temel sınıf vardır. Örneğin mesaj sağlayıcısı `MessagingProvider` sınıfından türer ve `send` yöntemini yazar.
 
 Uygulama sağlayıcıyı kendi `hooks.py` dosyasında `locale_providers` kancasıyla kaydeder:
 
@@ -328,6 +351,12 @@ Sitenin kendi yapılandırması şirketin veri bölgesini `tenant_data_region` a
 Bir türde iki sağlayıcı aynı bölgeyi alamaz. Bir türün en çok bir yedeği olur. Bu yüzden seçim uygulamaların kurulum sırasına bağlı değildir. Kural dışı satır hata verir.
 
 Modül vergiyi `platform_core.sdk.tax.calculate_tax` ile hesaplar. Modül belgenin satırlarını gönderir. Sonuç her satırın vergisini ve toplamı taşır. Sonuç `contracts/tax_result.openapi.json` sözleşmesine uyar. Vergi kurallarını `TaxProvider` sağlayıcısı tutar. SDK vergi oranı tutmaz. Ülkenin kuralı yoksa satır “hesaplanamadı” olur. Sunucu bu satıra sıfır vergi yazmaz.
+
+Modül e-Faturayı `e_invoice` türüyle gönderir (CC-P420). Sağlayıcı `EInvoiceProvider` sınıfından türer. Yeni ülke yalnız eklentiyle gelir, çekirdek değişmez.
+
+- `send_invoice` faturayı gönderir ve takip numarasını (`tracking_id`) verir. Aynı `invoice_key` ikinci belge oluşturmaz. Yanıt ilk belgeyi `replayed` işaretiyle döndürür.
+- `invoice_status` durumu okur. `download_invoice` belgeyi indirir.
+- İptal ve iade her ülkede farklıdır. Modül önce `supports("cancel")` ya da `supports("return")` ile sorar. Desteklenmeyen işlem `UnsupportedActionError` verir ve sağlayıcıya gitmez.
 
 `platform_core.sdk.fake_providers` her tür için sahte bir sağlayıcı içerir. Sahte sağlayıcı dışarıya istek atmaz. Çağrıları `calls` listesine yazar ve sabit bir yanıt verir. Sahte sağlayıcılar yalnız test ve deneme sitesi içindir. Hiçbir uygulama onları üretimde kaydetmez.
 
