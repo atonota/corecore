@@ -2633,3 +2633,6 @@ Measure {0} has no version {1}.,{0} ölçüsünün {1} sürümü yok.,platform_c
 Insights is not installed on this site.,Insights bu sitede kurulu değil.,platform_core.sdk
 The period has more than {0} rows. Choose a shorter period.,Dönemde {0} satırdan fazla kayıt var. Daha kısa bir dönem seçin.,platform_core.sdk
 Measure {0} {1} gives different totals in its views.,{0} ölçüsünün {1} sürümü görünümlerde farklı toplam veriyor.,platform_core.sdk
+Organization ID,Kuruluş Kimliği,PLT Party Role
+Supplier,Tedarikçi,PLT Party Role
+Enter either a contact or an organization ID.,Kişiyi ya da kuruluş kimliğini girin.,platform_core.party
