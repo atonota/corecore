@@ -366,7 +366,7 @@ class GateTests(SchedulerChecks, WebsiteUserChecks, EndpointChecks, ToolChecks, 
                     kind: {"covered": 0, "total": 0, "skipped": 0, "status": "not_run"}
                     for kind in ("field", "function", "class")
                 },
-                "inventory": [],
+                "inventory": [], "classes": [],
             },
         )
         self.assertEqual(result.stderr, "")

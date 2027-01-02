@@ -327,3 +327,11 @@
   code: plt_country_review
   doctype: PLT Country Review
   definition_tr: Bu kayıt fatura ülkesi kart ülkesine uymayan satın almayı incelemeye ayırır.
+- term_tr: İş ortağı kuruluş referansı
+  code: plt_party_organization
+  doctype: PLT Party Organization
+  definition_tr: Bu kayıt iş yapılan kuruluşun sağlayıcı kaydını ortak sabit kimliğe bağlar.
+- term_tr: İş ortağı rolü
+  code: plt_party_role
+  doctype: PLT Party Role
+  definition_tr: Bu kayıt bir kişinin müşteri rolünü satış uygulaması olmadan da tek satırda saklar.

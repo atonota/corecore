@@ -431,6 +431,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.ai.manage_memory",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/ai.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.ai.get_proposal",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/ai.py",
@@ -2067,6 +2079,18 @@
     },
     {
       "endpoint": "platform_core.api.shell.get_public_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.shell.get_public_page_listing",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/shell.py",
       "owner_team": "platform-core-kabuk",
@@ -3782,6 +3806,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "tr_localization.api.e_invoice.cancel_invoice",
+      "app": "tr_localization",
+      "file": "apps/tr_localization/tr_localization/api/e_invoice.py",
+      "owner_team": "tr-localization",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "tr_localization.api.exchange.import_rates",
       "app": "tr_localization",
       "file": "apps/tr_localization/tr_localization/api/exchange.py",
@@ -4574,6 +4610,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/occupancy.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.purchasing.create_request_for_quotation",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/purchasing.py",
@@ -4673,6 +4721,30 @@
       "endpoint": "platform_core.ai.builder_assistant_api.publish_page",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.restore_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.studio_drafts_api.draft_screen",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/studio_drafts_api.py",
       "owner_team": "platform-core-yz",
       "status": "new-custom",
       "version": "0.1.0",

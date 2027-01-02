@@ -177,9 +177,9 @@ def _read_route() -> str | None:
 
 
 def _gateway_complete(route: str, messages: list[dict[str, str]], schema: dict[str, Any], limit: int) -> Any:
-	from platform_core.model_gateway.api import complete
+	from .memory import complete_with_memory
 
-	return complete(route, messages, schema=schema, limit=limit)
+	return complete_with_memory(route, messages, schema=schema, limit=limit)
 
 
 class GatewayConductorModel:

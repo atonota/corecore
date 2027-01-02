@@ -8,7 +8,15 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
-
+from platform_core.sdk.organization_party import (
+	OrganizationParty,
+	OrganizationProviderUnavailableError,
+	get_organization,
+	map_organization,
+	organization_party,
+	record_organization,
+)
+from platform_core.sdk.party_role import CustomerRole, mark_as_customer
 from platform_core.sdk.person_name import PersonName as PersonName
 
 # CC-P406: the SDK carries its own version, separate from the platform_core package version.
@@ -763,3 +771,14 @@ from platform_core.sdk.name_match import (  # noqa: E402,F401
 	site_name_match_key,
 )
 from platform_core.sdk.work_calendar import add_business_days, is_business_day  # noqa: E402,F401
+from platform_core.sdk.domain_glossary import (  # noqa: E402,F401
+	ConflictingDomainTermError,
+	DomainGlossary,
+	DomainGlossaryError,
+	DomainGlossaryModule,
+	DomainProfileInspector,
+	DomainTerm,
+	IncompatibleGlossaryAppError,
+	UndefinedDomainTermError,
+	default_domain_glossary,
+)

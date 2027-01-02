@@ -208,8 +208,11 @@
       "platform_core.shell.approved_extensions.approved_extensions",
       "platform_core.shell.core_compatibility.CoreCompatibility",
       "platform_core.shell.core_compatibility.core_compatibility",
+      "platform_core.shell.extension_slots.add_slot_parts",
       "platform_core.shell.http.require_session",
-      "platform_core.shell.manifest_version.required_manifest_version"
+      "platform_core.shell.manifest_version.required_manifest_version",
+      "platform_core.shell.module_requirements.require_capabilities",
+      "platform_core.shell.module_titles.ModuleTitleService"
     ]
   },
   "upstream_writers": [
@@ -219,6 +222,7 @@
   "domains": {
     "identity": {
       "term": "Identity: the idpass-verified sign-in account of a user, its link to the site User and its membership in a Company of the tenant.",
+      "terms": ["identity", "organisation"],
       "writer": "platform_core.identity",
       "doctypes": [
         "PLT Identity Link",
@@ -242,6 +246,7 @@
     },
     "tenant": {
       "term": "Tenant: the customer that owns one site. A tenant may hold several Company records. A Company is never a tenant.",
+      "terms": ["tenant"],
       "writer": "platform_core.shell",
       "doctypes": [
         "PLT Tenant Settings",
@@ -258,6 +263,7 @@
     },
     "person": {
       "term": "Person: a natural person known to the tenant, recorded as a Contact. A person may have no sign-in identity.",
+      "terms": ["contact"],
       "writer": "frappe",
       "erasure_adapters": [
         "platform_core.identity",
@@ -276,8 +282,25 @@
         "Contact.on_trash"
       ]
     },
+    "workforce": {
+      "term": "Workforce: a natural person employed by a Company on the tenant site, recorded as an Employee.",
+      "terms": ["employee"],
+      "writer": "erpnext",
+      "doctypes": [
+        "Employee"
+      ],
+      "commands": [
+        "POST /api/resource/Employee",
+        "PUT /api/resource/Employee/{name}"
+      ],
+      "events": [
+        "Employee.after_insert",
+        "Employee.on_update"
+      ]
+    },
     "crm": {
       "term": "Customer relationship: a Lead, an Opportunity and the Customer a Company sells to. Other domains link to the Customer and keep their own fields.",
+      "terms": ["customer"],
       "writer": "erpnext",
       "doctypes": [
         "Customer",
@@ -297,8 +320,28 @@
         "Opportunity.on_update"
       ]
     },
+    "reseller": {
+      "term": "Reseller customer: a tenant site referred and managed by a reseller on the SaaS platform, distinct from an ERPNext CRM Customer.",
+      "terms": ["customer"],
+      "writer": "platform_core.reseller",
+      "doctypes": [
+        "PLT Reseller Customer Link",
+        "PLT Reseller Customer Request",
+        "PLT Reseller Commission Rate",
+        "PLT Reseller Commission Entry"
+      ],
+      "commands": [
+        "platform_core.api.reseller.list_customers",
+        "platform_core.api.reseller.request_customer"
+      ],
+      "events": [
+        "PLT Reseller Customer Link.after_insert",
+        "PLT Reseller Customer Request.on_update"
+      ]
+    },
     "collection": {
       "term": "Collection: money a Company receives from a Customer against an invoice. A collection record links to the Customer and never adds fields to it.",
+      "terms": ["party_account"],
       "writer": "erpnext",
       "doctypes": [
         "Payment Entry",
@@ -318,6 +361,7 @@
     },
     "accounting": {
       "term": "Accounting: the books of one Company, the legal entity inside a tenant site. Each Company keeps its own accounts and ledger.",
+      "terms": ["company", "party_account"],
       "writer": "erpnext",
       "doctypes": [
         "Company",
@@ -352,7 +396,10 @@
       "ubiquitous_language": {
         "evidence": [
           "dev/tests/test_boundaries.py::BoundaryTests::test_domain_contract_needs_term_open_commands_and_events",
-          "dev/tests/test_boundaries.py::BoundaryTests::test_business_domains_keep_company_apart_from_tenant"
+          "dev/tests/test_boundaries.py::BoundaryTests::test_business_domains_keep_company_apart_from_tenant",
+          "dev/tests/test_boundaries.py::BoundaryTests::test_ubiquitous_language_maps_terms_and_rejects_same_context_conflicts",
+          "apps/platform_core/platform_core/tests/test_cc_p688.py::TestUbiquitousLanguageSdkCatalogue::test_cc_p688_a_ddd05_trial_maps_every_term_in_turkish_and_en_gb_across_two_tenants",
+          "apps/platform_core/platform_core/tests/test_cc_p688.py::TestConflictingAndUndefinedTermsFail::test_cc_p688_b_conflicting_name_in_same_context_or_undefined_business_term_fails"
         ]
       },
       "context_map": {
@@ -396,7 +443,10 @@
         "repository": {
           "evidence": [
             "dev/tests/test_boundaries.py::BoundaryTests::test_foreign_writes_are_rejected",
-            "dev/tests/test_boundaries.py::BoundaryTests::test_owned_writes_and_foreign_reads_are_allowed"
+            "dev/tests/test_boundaries.py::BoundaryTests::test_owned_writes_and_foreign_reads_are_allowed",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::SupplyOrderRepositoryContractChecks::test_cc_p695_a_service_loads_and_saves_versioned_aggregate",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::SupplyOrderRepositoryContractChecks::test_cc_p695_b_tenant_isolation_stale_version_missing_and_unpermitted_role",
+            "apps/platform_core/platform_core/tests/test_cc_p695.py::RepositoryBoundaryAndTrialProfileTest::test_cc_p695_b_domain_excludes_document_and_generic_crud"
           ]
         },
         "domain_event": {
