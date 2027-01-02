@@ -2,7 +2,7 @@
  "actions": [],
  "autoname": "Prompt",
  "creation": "2027-01-02 06:00:00.000000",
- "description": "Role of a person (Contact) or an organization (organization ID) on this site. It is kept without the sales or accounting app and is never a second copy of the party (PARTY-06, PARTY-07).",
+ "description": "Role of a person (Contact) or an organization (organization ID) on this site. Each role has its own row, is kept without the sales or accounting app and is never a second copy of the party (PARTY-06, CC-P594; PARTY-07, CC-P595; PARTY-08, CC-P596).",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -44,7 +44,7 @@
   }
  ],
  "links": [],
- "modified": "2027-01-02 12:00:00.000000",
+ "modified": "2027-01-02 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SDK",
  "name": "PLT Party Role",

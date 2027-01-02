@@ -8,7 +8,7 @@ Expected behaviour comes from the task:
   removed and added again.
 - Each company has its own site. A role without the write right changes nothing.
 
-The tests enter through the open SDK contract (`platform_core.sdk.mark_as_supplier`). The real
+The tests enter through the open SDK contract (`platform_core.sdk.mark_organization_as_supplier`). The real
 `platform_core.party` code runs. Only the Frappe site is an in-memory stand-in per company; its
 Supplier stands in for the ERPNext provider. Every organization and user is made up (`party_07`).
 """
@@ -157,8 +157,8 @@ class TestParty07(unittest.TestCase):
 			return getattr(sdk, action)(organization_id)
 
 	def test_one_organization_becomes_a_supplier_once(self):
-		first = self.call(self.site, "mark_as_supplier")
-		second = self.call(self.site, "mark_as_supplier")
+		first = self.call(self.site, "mark_organization_as_supplier")
+		second = self.call(self.site, "mark_organization_as_supplier")
 		self.assertEqual(first, second)
 		self.assertEqual((first.organization_id, first.provider_doctype), (ORG_ID, "Supplier"))
 		suppliers = self.site.tables["Supplier"]
@@ -180,33 +180,33 @@ class TestParty07(unittest.TestCase):
 			if "Supplier" in site.tables:
 				site.conf["closed_app_modules"] = ["erpnext"]
 			site.add_organization("Kuzey Tekstil", ORG_ID)
-			first = self.call(site, "mark_as_supplier")
+			first = self.call(site, "mark_organization_as_supplier")
 			self.assertEqual((first.organization_id, first.provider_doctype, first.provider_name), (ORG_ID, None, None))
 			self.assertEqual(roles(site), [(ORG_ID, "Supplier")])
-			self.assertIsNone(self.call(site, "remove_supplier_role"))
+			self.assertIsNone(self.call(site, "remove_organization_supplier_role"))
 			self.assertEqual(roles(site), [])
-			self.assertIsNone(self.call(site, "remove_supplier_role"))
-			self.assertEqual(self.call(site, "mark_as_supplier"), first)
+			self.assertIsNone(self.call(site, "remove_organization_supplier_role"))
+			self.assertEqual(self.call(site, "mark_organization_as_supplier"), first)
 			self.assertEqual(roles(site), [(ORG_ID, "Supplier")])
 			self.assertEqual(site.tables.get("Supplier", {}), {})
 
 	def test_role_without_write_right_changes_nothing(self):
-		self.call(self.site, "mark_as_supplier")
+		self.call(self.site, "mark_organization_as_supplier")
 		for site in (self.site, self.other_site):
 			before = copy.deepcopy(site.tables)
 			for user in (VIEWER, "Guest"):
 				site.session.user = user
-				for action in ("mark_as_supplier", "remove_supplier_role"):
+				for action in ("mark_organization_as_supplier", "remove_organization_supplier_role"):
 					with self.assertRaises(_PermissionError):
 						self.call(site, action)
 			self.assertEqual(site.tables, before)
 		# An organization of another company's site is not reachable from this site.
 		self.site.session.user = BUYER
 		with self.assertRaises(LookupError):
-			self.call(self.site, "mark_as_supplier", "org_" + "b" * 32)
+			self.call(self.site, "mark_organization_as_supplier", "org_" + "b" * 32)
 		for bad in ("", None, "org_1"):
 			with self.assertRaises(_ValidationError):
-				self.call(self.site, "mark_as_supplier", bad)
+				self.call(self.site, "mark_organization_as_supplier", bad)
 
 	def test_role_row_keeps_person_and_organization_roles_apart(self):
 		meta = json.loads((PACKAGE / "sdk" / "doctype" / "plt_party_role" / "plt_party_role.json").read_text())

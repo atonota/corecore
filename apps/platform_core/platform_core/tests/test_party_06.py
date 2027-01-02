@@ -237,7 +237,7 @@ class TestParty06(unittest.TestCase):
 		self.assertEqual((meta["module"], meta["field_order"]), ("SDK", ["contact", "organization_id", "role"]))
 		fields = {field["fieldname"]: field for field in meta["fields"]}
 		self.assertEqual((fields["contact"]["fieldtype"], fields["contact"]["options"]), ("Link", "Contact"))
-		self.assertIn("Customer", fields["role"]["options"].split("\n"))
+		self.assertEqual(fields["role"]["options"].splitlines(), ["Customer", "Supplier"])
 		# Only the server code writes the row; nobody creates or edits it by hand.
 		self.assertEqual({(p["create"], p["write"]) for p in meta["permissions"]}, {(0, 0)})
 		# The Contact owned by Frappe gets no customization from this module.
