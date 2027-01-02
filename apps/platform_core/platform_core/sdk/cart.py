@@ -17,6 +17,8 @@ names its provider class in its own `hooks.py`:
   payment opens the order, so no delivery starts while the payment is open or failed. The order key
   comes from the payment, so a repeated notification returns the same order and one payment never
   pays for two carts.
+- Shipping (CC-P786): the provider lists the shipping rules for the region of the cart. A client
+  picks one by name only; a rule outside that list and any client amount are refused.
 """
 
 from __future__ import annotations
@@ -38,10 +40,11 @@ PROVIDER_HOOK = "cart_provider"
 PRICE_FIELDS = frozenset({
 	"rate", "price", "price_list_rate", "base_rate", "net_rate", "amount", "base_amount",
 	"net_amount", "discount", "discount_amount", "discount_percentage", "margin_rate_or_amount",
-	"total", "grand_total", "currency", "pricing_rules",
+	"total", "grand_total", "currency", "pricing_rules", "shipping_amount",
 })
 LINE_FIELDS = frozenset({"item_code", "qty"})
 PAID = "paid"
+SHIPPING_FIELDS = frozenset({"shipping_rule"})
 
 
 class CartError(Exception):
@@ -69,6 +72,11 @@ class IdempotencyKeyReusedError(CartError):
 	reason = "idempotency_key_reused"
 
 
+class ShippingRuleUnavailableError(CartError):
+	http_status_code = 422
+	reason = "shipping_rule_unavailable"
+
+
 class CartBackendUnavailableError(CartError):
 	http_status_code = 503
 	reason = "backend_not_installed"
@@ -91,6 +99,14 @@ class Cart:
 	cart_id: str
 	customer: str
 	lines: tuple[CartLine, ...]
+	shipping_rule: str = ""
+	grand_total: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ShippingOption:
+	rule: str
+	label: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +122,20 @@ class CartProvider(Protocol):
 	def get_cart(self, cart_id: str) -> Cart | None: ...
 	def update_line(self, cart_id: str, item_code: str, qty: str) -> Cart: ...
 	def place_order(self, cart_id: str, idempotency_key: str) -> OrderReceipt: ...
+	def shipping_options(self, cart_id: str) -> tuple[ShippingOption, ...]: ...
+	def apply_shipping(self, cart_id: str, rule: str) -> Cart: ...
+
+
+def _checked(values: Mapping[str, object], allowed: frozenset[str]) -> Mapping[str, object]:
+	if not isinstance(values, Mapping):
+		raise CartError("The cart request must be an object.")
+	priced = sorted(set(values) & PRICE_FIELDS)
+	if priced:
+		raise ClientPriceRejectedError(f"The server sets prices. Remove: {', '.join(priced)}.")
+	unknown = sorted(set(values) - allowed)
+	if unknown:
+		raise CartError(f"The cart request does not accept: {', '.join(unknown)}.")
+	return values
 
 
 class CartService:
@@ -129,20 +159,28 @@ class CartService:
 
 	def update_line(self, cart_id: str, line: Mapping[str, object]) -> Cart:
 		"""Set the quantity of one item. The provider prices the line on the server."""
-		if not isinstance(line, Mapping):
-			raise CartError("The cart line must be an object.")
-		priced = sorted(set(line) & PRICE_FIELDS)
-		if priced:
-			raise ClientPriceRejectedError(f"The server sets prices. Remove: {', '.join(priced)}.")
-		unknown = sorted(set(line) - LINE_FIELDS)
-		if unknown:
-			raise CartError(f"Cart lines do not accept: {', '.join(unknown)}.")
+		_checked(line, LINE_FIELDS)
 		try:
 			item_code = _text(line, "item_code", required=True)
 			qty = _decimal(line.get("qty"), "qty", positive=False)
 		except BusinessDocumentRequestError as error:
 			raise CartError(str(error)) from error
 		return self._owned(cart_id).update_line(cart_id, item_code, qty)
+
+	def shipping_options(self, cart_id: str) -> tuple[ShippingOption, ...]:
+		"""The shipping rules the webshop offers for the region of the cart's shipping address."""
+		return tuple(self._owned(cart_id).shipping_options(cart_id))
+
+	def apply_shipping(self, cart_id: str, choice: Mapping[str, object]) -> Cart:
+		"""Apply one listed shipping rule. The provider prices the shipping on the server."""
+		try:
+			rule = _text(_checked(choice, SHIPPING_FIELDS), "shipping_rule", required=True)
+		except BusinessDocumentRequestError as error:
+			raise CartError(str(error)) from error
+		provider = self._owned(cart_id)
+		if rule not in {option.rule for option in provider.shipping_options(cart_id)}:
+			raise ShippingRuleUnavailableError("The shipping rule does not serve the region of this cart.")
+		return provider.apply_shipping(cart_id, rule)
 
 	def place_order(self, cart_id: str, idempotency_key: str | None) -> OrderReceipt:
 		"""Open one order for the cart and key, or return the order the key opened before."""
