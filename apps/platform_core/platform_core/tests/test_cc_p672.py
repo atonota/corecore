@@ -959,8 +959,8 @@ class TestHrProfileCheck(unittest.TestCase):
 				args = HrProfileModule.check_arguments.get(action, {})
 				with self.assertRaises(PermissionError):
 					HrProfileModule.for_check(CheckContext(False)).call(action, **args)
-				result = HrProfileModule.for_check(CheckContext(True)).call(action, **args)
-				self.assertIsInstance(result, dict)
+				action_response = HrProfileModule.for_check(CheckContext(True)).call(action, **args)
+				self.assertIsInstance(action_response, dict)
 
 
 if __name__ == "__main__":
