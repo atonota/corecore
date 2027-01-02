@@ -756,9 +756,15 @@ class ClosureDownloadTest(unittest.TestCase):
 		self.sites = {"site-a": "team-a", "site-b": "team-b"}
 		self.activities, self.links = [], []
 		press_value, press_doc = self.framework.db.get_value, self.framework.get_doc
-		self.framework.db.get_value = lambda dt, name, field=None, **kw: (
-			self.sites.get(name) if dt == "Site" else press_value(dt, name, field, **kw)
-		)
+		def get_value(doctype, name, fields=None, **options):
+			if doctype == "Site":
+				return self.sites.get(name)
+			if doctype == "Team" and fields == ["user", "enabled"]:
+				team = self.press.teams.get(name)
+				return SimpleNamespace(**team) if team else None
+			return press_value(doctype, name, fields, **options)
+
+		self.framework.db.get_value = get_value
 		press_all = self.framework.get_all
 		self.framework.get_all = lambda dt, filters=None, **kw: (
 			self.backups(filters, **kw) if dt == "Site Backup" else press_all(dt, filters, **kw)
@@ -841,4 +847,35 @@ class ClosureDownloadTest(unittest.TestCase):
 			self.get_links_as("owner-b@example.test", "sid-new-owner-b@example.test", "site-b")
 		with self.assertRaises(closure_base.PermissionDenied):
 			self.sign_in("owner-a@example.test")
+		self.assertEqual((self.activities, self.links), ([], []))
+
+	def test_authorization_and_audit_use_the_same_locked_closure(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		read = self.framework.db.get_value
+		locked = []
+
+		def record_read(doctype, name, fields, **options):
+			if options.get("for_update"):
+				locked.append(doctype)
+			return read(doctype, name, fields, **options)
+
+		self.framework.db.get_value = record_read
+		self.get_links_as("owner-a@example.test", "sid-new-owner-a@example.test", "site-a")
+		self.assertEqual(locked, ["Team", closure_base.CLOSURE_DOCTYPE, "Site"])
+		self.assertEqual(len(self.activities), 1)
+
+	def test_site_transferred_before_the_lock_cannot_be_downloaded(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		read = self.framework.db.get_value
+
+		def current_owner(doctype, name, fields, **options):
+			if doctype == "Site" and options.get("for_update"):
+				return "team-b"
+			return read(doctype, name, fields, **options)
+
+		self.framework.db.get_value = current_owner
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.get_links_as("owner-a@example.test", "sid-new-owner-a@example.test", "site-a")
 		self.assertEqual((self.activities, self.links), ([], []))

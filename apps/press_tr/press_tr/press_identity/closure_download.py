@@ -39,6 +39,10 @@ def download_teams(user: str) -> set[str]:
 
 def in_withdrawal(team: str) -> bool:
 	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, ["closed_at", "delete_on"], as_dict=True)
+	return withdrawal_active(row)
+
+
+def withdrawal_active(row) -> bool:
 	if not row or not row.delete_on or not row.closed_at:
 		return False
 	try:
@@ -76,12 +80,42 @@ def backup_to_download(site: str):
 	return backup
 
 
+class ClosedSiteBackup:
+	"""The owner may only download a closed site's backup during withdrawal.
+
+	Press's standard Team permission ends when the Team is disabled. The closure
+	grants this one operation, never general read access to Site or Remote File.
+	"""
+
+	def __init__(self, site: str):
+		self.site = site
+
+	def check_permission(self):
+		"""Lock the team and its closure in reactivation order, then confirm the site's owner."""
+		owner = frappe.session.user
+		if not owner or owner in {"Guest", "Administrator"} or not isinstance(self.site, str) or not self.site:
+			deny()
+		team = frappe.db.get_value("Site", self.site, "team")
+		if not team or team not in download_teams(owner):
+			deny()
+		current = frappe.db.get_value("Team", team, ["user", "enabled"], as_dict=True, for_update=True)
+		if not current or current.user != owner or current.enabled != 0:
+			deny()
+		closure = frappe.db.get_value(
+			CLOSURE_DOCTYPE, {"team": team}, ["name", "closed_at", "delete_on"], as_dict=True, for_update=True
+		)
+		if not withdrawal_active(closure):
+			deny()
+		if frappe.db.get_value("Site", self.site, "team", for_update=True) != team:
+			deny()
+		return closure
+
+
 @frappe.whitelist(methods=["POST"])
 def get_backup_links(site: str) -> dict:
 	"""Expiring links to the database, private and public files of one site of a closed company."""
-	team = frappe.db.get_value("Site", site, "team") if isinstance(site, str) and site else None
-	if not team or team not in download_teams(frappe.session.user):
-		deny()
+	requested_backup = ClosedSiteBackup(site)
+	closure = requested_backup.check_permission()
 	backup = backup_to_download(site)
 	if backup is None:
 		frappe.throw(
@@ -90,7 +124,6 @@ def get_backup_links(site: str) -> dict:
 		)
 	# The closure record keeps the request with its user and time. Press's own Site Activity log
 	# checks Site permissions through the enabled team, so a closed team cannot write it.
-	closure = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, ["name"], as_dict=True)
 	frappe.get_doc(CLOSURE_DOCTYPE, closure.name).add_comment(
 		"Info", _("Backup download: {0} ({1})", context="press_tr").format(site, backup.name)
 	)
