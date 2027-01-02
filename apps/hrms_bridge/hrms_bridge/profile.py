@@ -100,6 +100,14 @@ class HrmsProfile:
 				)
 		return report
 
+	def doctype_access(self, doctype: str, app: str) -> str:
+		"""Return "open" when the session user may read the upstream DocType, otherwise the reason."""
+		if not self.check()["compatible"]:
+			return "incompatible"
+		if self._app_open(app) is not True or not self._doctype_exists(doctype):
+			return "unavailable"
+		return "open" if self._can_read(doctype) is True else "permission"
+
 	def hr_capabilities(self) -> dict:
 		"""List the installed HR capabilities of open apps that the session user may read."""
 		report = self.check()
@@ -108,9 +116,7 @@ class HrmsProfile:
 			listed = [
 				{"id": capability.id, "doctype": capability.doctype, "app": capability.app}
 				for capability in CAPABILITIES
-				if self._app_open(capability.app) is True
-				and self._doctype_exists(capability.doctype)
-				and self._can_read(capability.doctype) is True
+				if self.doctype_access(capability.doctype, capability.app) == "open"
 			]
 		return {**report, "capabilities": listed}
 
@@ -221,9 +227,10 @@ def refuse_incompatible_profile() -> None:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile and its capabilities."""
+	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile, its capabilities,
+	their own payroll summary (CC-P674) and an employee's department (CC-P675)."""
 
-	actions = ("hr_capabilities", "employee_department")
+	actions = ("hr_capabilities", "payroll_summary", "employee_department")
 
 	def __init__(
 		self,
@@ -248,6 +255,11 @@ class HrProfileModule(Module):
 
 	def hr_capabilities(self) -> dict:
 		return (self._profile or site_profile()).hr_capabilities()
+
+	def payroll_summary(self) -> dict:
+		from hrms_bridge.payroll import site_summary
+
+		return site_summary(self._profile or site_profile(), self._user).summary()
 
 	def employee_department(self, employee: str, on_date: str | None = None) -> dict:
 		"""CC-P675: the employee's department on `on_date` (today by default) and its history."""
