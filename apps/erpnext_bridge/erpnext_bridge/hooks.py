@@ -28,6 +28,8 @@ app_module_actions = {
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"submit_journal_entry": "erpnext_bridge.api.journal.submit_journal_entry",
+	"cancel_journal_entry": "erpnext_bridge.api.journal.cancel_journal_entry",
 }
 
 website_user_allowed_methods = [
@@ -42,6 +44,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.list_payments",
 	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"erpnext_bridge.api.journal.submit_journal_entry",
+	"erpnext_bridge.api.journal.cancel_journal_entry",
 ]
 
 ai_tools = [
