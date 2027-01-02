@@ -963,6 +963,9 @@ extend_doctype_class = {
 	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
 	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
 	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
+	# CC-P373: a Flow agent saves and runs with Corecore tools only; Flow's execute is an unknown tool.
+	"Flow Agent": ["platform_core.ai.flow_tool_guard.CorecoreFlowAgent"],
+	"Flow Tool": ["platform_core.ai.flow_tool_guard.CorecoreFlowTool"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
