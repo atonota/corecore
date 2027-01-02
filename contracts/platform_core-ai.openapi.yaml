@@ -1060,6 +1060,56 @@ paths:
         "404": {description: No specialist has this name.}
         "417": {description: "`enabled` is not true or false. Nothing changed."}
 
+  /platform_core.api.ai.propose_invoice_draft:
+    post:
+      tags: [proposal]
+      operationId: proposeInvoiceDraft
+      summary: Reads an uploaded PDF invoice into a proposal that waits for human approval (CC-P375).
+      description: |
+        The user must be allowed to read the `File`. The model sees numbered invoice lines through the `ai_conductor_route` route.
+        A line with a known instruction phrase is withheld from the model and listed in `ignored_lines`.
+        Each field carries its source line, its text and a confidence. A value that is not in its source line,
+        a value the server cannot parse or a confidence under 0.8 is marked `uncertain`.
+        The server computes every line amount and the total. Nothing is written. Without a model the status is `unavailable`.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, description: Name of the uploaded File record.}
+      responses:
+        "200": {description: "`message.status` is `pending_approval` with `supplier`, `date`, `items`, `total`, `uncertain_fields` and `ignored_lines`, or `unavailable`."}
+        "403": {description: The request did not come from a human session or the user may not read the file.}
+        "417": {description: The file is not a PDF or has more than 50 pages.}
+
+  /platform_core.api.ai.approve_invoice_draft:
+    post:
+      tags: [proposal]
+      operationId: approveInvoiceDraft
+      summary: Opens an unsubmitted draft from the invoice values a human approved (CC-P375).
+      description: |
+        The human sends `supplier`, `date` and `items` (`description`, `quantity`, `unit_price`), corrected if needed.
+        The server computes the total again and ignores a total from the client. The app named by the
+        `ai_invoice_draft_maker` hook inserts the draft as the session user. A submitted document is refused.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [values]
+              properties:
+                values: {type: object, description: The approved invoice values.}
+      responses:
+        "200": {description: "`message` is `{status: draft, name, total}`."}
+        "403": {description: The request did not come from a human session.}
+        "417": {description: "A value is missing or invalid, the draft was not left unsubmitted, or no app opens invoice drafts."}
+
 components:
   securitySchemes:
     humanSession:
