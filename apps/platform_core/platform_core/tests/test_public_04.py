@@ -119,6 +119,7 @@ class PublicRouteUniquenessTest(unittest.TestCase):
 
 	def test_same_language_route_conflict_is_refused(self) -> None:
 		for doctype in HOOKED_DOCTYPES:
+			self.sites.records = {ALPHA_SITE: [], BETA_SITE: []}
 			self._save(ALPHA_SITE, _page(doctype, f"{doctype}-about-tr", "about", "tr"))
 			for name, route, language in (("dup", "about", "tr"), ("slash", "/about/", "tr-u-nu-latn"), ("case", "about", "TR")):
 				with self.subTest(doctype=doctype, route=route, language=language):
@@ -132,6 +133,7 @@ class PublicRouteUniquenessTest(unittest.TestCase):
 
 	def test_other_language_site_or_organization_may_reuse_the_route(self) -> None:
 		for doctype in HOOKED_DOCTYPES:
+			self.sites.records = {ALPHA_SITE: [], BETA_SITE: []}
 			self._save(ALPHA_SITE, _page(doctype, f"{doctype}-about-tr", "about", "tr", organization="org-a"))
 			self._save(ALPHA_SITE, _page(doctype, f"{doctype}-about-en", "/about", "en"))
 			self._save(ALPHA_SITE, _page(doctype, f"{doctype}-about-tr-b", "about/", "tr", organization="org-b"))
@@ -140,7 +142,7 @@ class PublicRouteUniquenessTest(unittest.TestCase):
 			self._save(BETA_SITE, _page(doctype, f"{doctype}-about-tr", "about", "tr", organization="org-a"))
 			with self.assertRaises(TrialValidationError):
 				self._save(ALPHA_SITE, _page(doctype, f"{doctype}-no-org", "about", "tr"))
-		resaved = _page("Web Page", "Web Page-about-tr", "about", "tr", organization="org-a")
+		resaved = _page("Builder Page", "Builder Page-about-tr", "about", "tr", organization="org-a")
 		self._save(ALPHA_SITE, resaved)
 
 

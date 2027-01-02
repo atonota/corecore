@@ -56,10 +56,12 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-membership-retention.openapi.yaml` | platform-core-kimlik | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-party-address.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-party-channels.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-approvals.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-idempotency.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-support.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-suite-mail.openapi.yaml` | platform-core | Etkin |
 | `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-webhooks.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-data-region.openapi.yaml` | platform-core | Etkin |
@@ -1568,6 +1570,8 @@ Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
 - Yanıt veri türlerini, kayıt sayılarını ve toplamları taşır.
 - Uç yalnız okur. Hiçbir kaydı silmez ve modülü kapatmaz.
 - Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
+- Açık bir modül zorunlu yeteneğini bu modülden alıyorsa yanıt bunu `dependent_capabilities` listesinde gösterir (MOD-07).
+- Yetenek başka açık sağlayıcıdan geliyorsa listede yer almaz. Önizleme sağlayıcı seçimini değiştirmez.
 
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 
