@@ -170,7 +170,7 @@ class Public02ListingCase(unittest.TestCase):
 				lambda *args, _original=original, **options: (calls.append(args), _original(*args, **options))[1],
 			)
 		payload, _headers = self._call(self.harness.alpha, language="en", prefix="many", page_length=1)
-		self.assertEqual([item["title"] for item in payload["items"]], ["Page seven"])
+		self.assertEqual([page["title"] for page in payload["items"]], ["Page seven"])
 		self.assertEqual(payload["total"], 1)
 		self.assertLess(len(calls), 15)
 
@@ -186,7 +186,7 @@ class Public02ListingCase(unittest.TestCase):
 			published=1,
 		)
 		listed, _headers = self._call(self.harness.alpha, language="tr", prefix="custom")
-		self.assertEqual([item["title"] for item in listed["items"]], ["Genel"])
+		self.assertEqual([page["title"] for page in listed["items"]], ["Genel"])
 
 	def test_a_hooked_source_is_not_listed_from_its_table(self) -> None:
 		self.harness.custom_hooks["public_page_providers"] = {
