@@ -17,7 +17,13 @@ from platform_core.sdk.organization_party import (
 	record_organization,
 )
 from platform_core.sdk.party_duplicates import DuplicateCandidate, find_possible_duplicates
-from platform_core.sdk.party_role import CustomerRole, mark_as_customer
+from platform_core.sdk.party_role import (
+	CustomerRole,
+	SupplierRole,
+	mark_as_customer,
+	mark_as_supplier,
+	remove_supplier_role,
+)
 from platform_core.sdk.person_name import PersonName as PersonName
 
 # CC-P406: the SDK carries its own version, separate from the platform_core package version.
