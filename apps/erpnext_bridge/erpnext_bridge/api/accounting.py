@@ -10,6 +10,7 @@ from erpnext_bridge.accounting import (
 	PAYMENT_ENTRY_DOCTYPE,
 	ErpnextAccountingService,
 )
+from erpnext_bridge.bank_matching import BANK_TRANSACTION_DOCTYPE, BankTransactionMatcher
 
 
 @frappe.whitelist(methods=["GET"])
@@ -88,4 +89,19 @@ def list_payments(
 		to_date=to_date,
 		currency=currency,
 		limit=limit,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def match_bank_transaction(
+	bank_transaction: str, from_date: str | None = None, to_date: str | None = None
+) -> dict:
+	"""CC-P683: close a Bank Transaction only when exactly one Payment Entry of its company matches."""
+	if not frappe.has_permission(BANK_TRANSACTION_DOCTYPE, "write"):
+		frappe.throw(
+			frappe._("You do not have permission to reconcile this bank transaction."),
+			frappe.PermissionError,
+		)
+	return BankTransactionMatcher(frappe_module=frappe).match(
+		bank_transaction=bank_transaction, from_date=from_date, to_date=to_date
 	)
