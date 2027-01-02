@@ -115,7 +115,7 @@ def read(name, from_date, to_date, currency, version=None):
 		frappe.throw(frappe._("The period has more than {0} rows. Choose a shorter period.").format(MAX_DETAIL_ROWS),
 			MeasureDefinitionError)
 	report = frappe.get_list(measure["doctype"], filters=_filters(measure, from_date, to_date, currency),
-		fields=[{"SUM": measure["value_field"], "as": TOTAL}], user=frappe.session.user)
+		fields=[{"SUM": measure["value_field"], "as": TOTAL}], limit=1, user=frappe.session.user)
 	totals = {
 		"report": _amount(report[0].get(TOTAL) if report else 0),
 		"dashboard": _amount(dashboard[0].get(TOTAL) if dashboard else 0),

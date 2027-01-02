@@ -120,6 +120,7 @@ class MeasureViewsTest(unittest.TestCase):
 		self.assertTrue({step["type"] for step in ops["dashboard"] + ops["detail"]} <= {
 			"source", "filter_group", "summarize", "select"})
 		self.assertEqual([call[0] for call in frappe.calls], ["insights", "insights", "get_list"])
+		self.assertEqual(frappe.calls[-1][3], {"limit": 1})
 
 	def test_both_views_pass_the_insights_guard(self):
 		import importlib
