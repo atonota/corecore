@@ -2611,3 +2611,4 @@ The request changed after you opened it. Reload it and try again.,Talep siz açt
 The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
 The assignee is not a user of this site.,Atanan kişi bu sitenin kullanıcısı değil.,platform_core.sdk.field_request
 A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır.,platform_core.sdk.field_request
+Only a Website Manager can publish a website item.,Web sitesi ürününü yalnız Website Manager yayınlayabilir.,platform_core.access
