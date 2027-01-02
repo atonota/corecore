@@ -27,6 +27,10 @@
 # deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
 # PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
+# dev-tests, deploy-tests and login-screens run on the own test machines while enough of them are idle
+# (dev/tests/test_b3d_routing.py). theme-tests stays here, because WebKit is too slow on the own machines.
+# The server sets B3D_IDLE. Set the repository variable B3D_CI to 0 to send every gate to GitHub again.
+#
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
 name: CI
@@ -121,7 +125,7 @@ jobs:
         run: dev/bin/ai-readiness
 
   dev-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,6 +137,15 @@ jobs:
       # Without these packages the contract and workflow tests skip and look green.
       - name: Install test dependencies
         run: python3.14 -m pip install --require-hashes -r dev/requirements-contract-tests.txt
+      # Docker already runs on the GitHub image. The own machine starts it here.
+      - name: Make sure Docker runs
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - name: Prepare Docker context for Compose tests
         # test_e2e_stack.py uses this context name on Linux too.
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
@@ -175,7 +188,7 @@ jobs:
 
   # Release manifest and remote script tests of the Jenkins deploy line. Stdlib and GNU tools only.
   deploy-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,6 +199,15 @@ jobs:
           python-version: '3.14'
       # The custom domain test runs the real domain check, which imports idna.
       - run: python3.14 -m pip install --require-hashes -r dev/requirements-deploy-tests.txt
+      # Docker already runs on the GitHub image. The own machine starts it here.
+      - name: Make sure Docker runs
+        run: |
+          if ! docker info >/dev/null 2>&1; then
+            sudo systemctl start docker
+            sudo setfacl -m "u:$(id -un):rw" /var/run/docker.sock
+          fi
+          docker info >/dev/null
+          docker compose version
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
       - name: Tenant outbound network test
@@ -412,9 +434,9 @@ jobs:
 
   # The new sign-in screens (identity/keycloak/keycloakify, AJA-6228). The screens run with mock
   # contexts in a dev server. Chromium and WebKit only. Firefox is not tested (permanent project rule).
-  # The archive needs JDK 21 and Maven. Both are on the runner image.
+  # The archive needs JDK 21 and Maven. Both are on the GitHub image. The own machine installs them.
   login-screens:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     # Maven Central answers 429 to busy GitHub runners. Maven reads Google's mirror of Maven Central,
     # checks every checksum, and waits and tries again up to ten times.
@@ -427,6 +449,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install JDK 21 and Maven on the own machine
+        if: runner.environment == 'self-hosted'
+        working-directory: ${{ github.workspace }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends openjdk-21-jdk-headless maven
+          test -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+          echo "JAVA_HOME_21_X64=/usr/lib/jvm/java-21-openjdk-amd64" >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

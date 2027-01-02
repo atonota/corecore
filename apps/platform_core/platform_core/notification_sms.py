@@ -26,6 +26,9 @@ from platform_core import notification_deliveries
 PROVIDER_SETTING = "sms_provider"
 COUNTRY_SETTINGS_KEY = "sms_country_settings"
 FAKE_PROVIDER = "fake"
+SMS_CHANNEL = notification_deliveries.SMS
+# CC-P430: the user default that turns SMS notifications off. "0" closes it, unset stays open.
+SMS_SETTING = "notification_sms"
 TRANSLATION_CONTEXT = "platform_core.notification"
 
 GSM7_ENCODING = "gsm7"
@@ -347,3 +350,63 @@ def send_sms_notification(
 		event_key=event_key,
 		company=company,
 	)
+
+
+class SmsNotificationChannel:
+	"""The SMS channel of the notification dispatcher (CC-P430). The notification dispatcher
+	checks the channels, quiet hours and consent, and keeps the delivery record. No second log here."""
+
+	def __init__(self, sms: SmsDispatcher, contact: Callable[[str], tuple[str, str]]) -> None:
+		self._sms = sms
+		self._contact = contact
+
+	def deliver(self, *, recipient: str, event_key: str, template, args: Mapping, **_rendered) -> bool:
+		"""Send the SMS template of the notification. A notification without one sends no SMS."""
+		if not isinstance(template, Mapping):
+			return False
+		phone, country = self._contact(recipient)
+		message = {"template": template, "args": args, "event_key": event_key}
+		return self._sms.send(recipient=recipient, phone=phone, country=country, **message).status == SENT
+
+
+def sms_enabled(db, channel: SmsNotificationChannel | None) -> Callable[[str], bool] | None:
+	"""The SMS switch of a user: the site channel, the user's own switch and a mobile number."""
+
+	def enabled(user: str) -> bool:
+		if str(db.get_default(SMS_SETTING, user)).strip().lower() in {"0", "false", "no", "off"}:
+			return False
+		mobile = db.get_value("User", user, "mobile_no")
+		return isinstance(mobile, str) and bool(mobile.strip())
+
+	return enabled if channel is not None else None
+
+
+def report_channel_failure(runtime, channel: str, failure: Exception) -> None:
+	"""A notification channel failed (CC-P430). Only the channel and the error type go to the Error Log."""
+	if hasattr(runtime, "log_error"):
+		runtime.log_error(title=f"Notification channel {channel} failed", message=type(failure).__name__)
+
+
+def _site_contact(recipient: str) -> tuple[str, str]:
+	"""The user's mobile number and country code, with the tenant's country as fallback."""
+	import frappe
+
+	from platform_core.quiet_hours import RecipientSettings
+
+	phone = frappe.db.get_value("User", recipient, "mobile_no")
+	return (phone if isinstance(phone, str) else ""), (RecipientSettings().country(recipient) or "")
+
+
+def site_sms_channel(runtime) -> SmsNotificationChannel | None:
+	"""The SMS channel of the open site. None when the site setting names no SMS provider."""
+	site_config = getattr(runtime, "conf", None) or {}
+	if not site_config.get(PROVIDER_SETTING):
+		return None
+	outbox = _default_outbox() if site_config.get(PROVIDER_SETTING) == FAKE_PROVIDER else None
+	sms = SmsDispatcher(
+		provider=sms_provider_from_settings(site_config, outbox),
+		site_config=site_config,
+		locale_resolver=_default_locale_resolver,
+		translate=_default_translate,
+	)
+	return SmsNotificationChannel(sms, _site_contact)

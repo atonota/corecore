@@ -42,6 +42,14 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
+from platform_core.tests._cc_p363_declarations import (  # noqa: E402
+	FAKE_MODULE,
+	SPECIALIST_ROLE,
+	_clause_reviewer_declaration,
+	_summary_helper_declaration,
+)
+
+
 def _has_real_module(module_name: str) -> bool:
 	loaded = sys.modules.get(module_name)
 	if loaded is not None:
@@ -59,7 +67,6 @@ TRIAL_SITE_NAME = "cc-p363.example.test"
 OTHER_SITE_NAME = "other-company.example.test"
 MEMBER_EMAIL = "member@cc-p363.example.test"
 RESTRICTED_EMAIL = "viewer@cc-p363.example.test"
-SPECIALIST_ROLE = "Accounts User"
 
 
 def _load_turkish_catalog() -> dict[tuple[str, str], str]:
@@ -602,6 +609,8 @@ class CcP363TrialSite:
 				delete_value=lambda *_a, **_k: None,
 			),
 			flags=SimpleNamespace(mute_messages=False, error_message=None),
+			# No user has a saved conductor memory (CC-P393).
+			defaults=SimpleNamespace(get_user_default=lambda *_a, **_k: None),
 			clear_messages=lambda: setattr(site.frappe.local, "message_log", []),
 			get_attr=self._resolve_attr,
 			get_hooks=read_hooks,
@@ -692,74 +701,6 @@ class CcP363TrialSite:
 			}
 		)
 		return modules
-
-
-FAKE_MODULE = "platform_core.tests._cc_p363_fake_specialists"
-
-
-def _clause_reviewer_declaration(**overrides: object) -> dict[str, object]:
-	base: dict[str, object] = {
-		"name": "clause_reviewer",
-		"description": "Review contract clauses for missing commercial fields.",
-		"non_goals": [
-			"Does not give legal advice.",
-			"Does not calculate taxes or post ledger entries.",
-		],
-		"connection_type": "mcp",
-		"arguments": f"{FAKE_MODULE}.ReviewClauseArguments",
-		"output_schema": f"{FAKE_MODULE}.ReviewClauseOutput",
-		"kind": "read",
-		"roles": [SPECIALIST_ROLE],
-		"max_risk_level": "R0",
-		"identity_propagation": "agent_token",
-		"license": "MIT",
-		"version": "1.2.0",
-		"data_destination": "https://clause-reviewer.cc-p363.example.test/mcp",
-		"timeout_seconds": 15.0,
-		"max_cost": "0.05",
-		"fallback_specialist": "summary_helper",
-		"enabled": True,
-		"handler": f"{FAKE_MODULE}.run_clause_reviewer",
-	}
-	for field_name, field_val in overrides.items():
-		if field_val is None and field_name == "_drop_identity":
-			continue
-		base[field_name] = field_val
-	return base
-
-
-def _summary_helper_declaration(**overrides: object) -> dict[str, object]:
-	base: dict[str, object] = {
-		"name": "summary_helper",
-		"description": "Produce a plain clause summary inside the company site.",
-		"non_goals": ["Does not approve or sign contracts."],
-		"connection_type": "in_process",
-		"arguments": f"{FAKE_MODULE}.ReviewClauseArguments",
-		"output_schema": {
-			"type": "object",
-			"required": ["specialist_used", "verdict", "checked_code"],
-			"properties": {
-				"specialist_used": {"type": "string"},
-				"verdict": {"type": "string"},
-				"checked_code": {"type": "string"},
-			},
-			"additionalProperties": False,
-		},
-		"kind": "read",
-		"roles": [SPECIALIST_ROLE],
-		"max_risk_level": "R0",
-		"identity_propagation": "session_user",
-		"license": "Apache-2.0",
-		"version": "2.0.1",
-		"data_destination": "site",
-		"timeout_seconds": 5.0,
-		"max_cost": "0.01",
-		"fallback_specialist": None,
-		"enabled": True,
-		"handler": f"{FAKE_MODULE}.run_summary_helper",
-	}
-	base.update(overrides)
-	return base
 
 
 class SpecialistRegistryAcceptanceTests(unittest.TestCase):

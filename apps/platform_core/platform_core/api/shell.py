@@ -16,6 +16,7 @@ from platform_core.shell.page_preview import (
 	apply_preview_no_store_headers,
 	default_page_preview_service,
 )
+from platform_core.shell.public_listing import DEFAULT_PAGE_LENGTH, default_public_listing_service
 from platform_core.shell.public_page import (
 	DENIED_SOURCE_MESSAGE,
 	apply_not_found_response,
@@ -24,7 +25,12 @@ from platform_core.shell.public_page import (
 	not_found_payload,
 )
 from platform_core.shell.public_page import TRANSLATION_CONTEXT as PUBLIC_PAGE_TRANSLATION_CONTEXT
-from platform_core.shell.request_policy import BootstrapQuery, PublicPageQuery, validate_query
+from platform_core.shell.request_policy import (
+	BootstrapQuery,
+	PublicPageListingQuery,
+	PublicPageQuery,
+	validate_query,
+)
 
 
 # No record selector is accepted. Identity comes from the session cookie, and
@@ -105,6 +111,21 @@ def get_public_page(route: object = "", language: object = None) -> dict[str, ob
 		return not_found_payload()
 	apply_public_page_headers()
 	return published_page.to_dict()
+
+
+# CC-P619: the Listing Page reuses the public page checks, so drafts and internal fields never count.
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=120, seconds=60, methods=["GET"])
+def get_public_page_listing(
+	prefix: object = "", language: object = None, start: object = 0, page_length: object = DEFAULT_PAGE_LENGTH
+) -> dict[str, object]:
+	"""List permitted published page summaries of the active company site and their total."""
+	validate_query(PublicPageListingQuery)
+	listing = default_public_listing_service().list_published_pages(
+		prefix=prefix, language=language, start=start, page_length=page_length
+	)
+	apply_public_page_headers()
+	return listing.to_dict()
 
 
 @frappe.whitelist(methods=["GET"])
