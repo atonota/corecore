@@ -78,6 +78,28 @@ def check_contact_name(doc, method=None) -> None:
 		_check_script_and_invisible(doc.get(field) or "", field)
 
 
+def clean_links(doc, method=None) -> None:
+	"""`before_validate` of Contact: drop stored Dynamic Link rows of uninstalled DocTypes."""
+	if doc.is_new():
+		return
+	before = getattr(doc, "get_doc_before_save", lambda: None)()
+	stored = {
+		(row.get("link_doctype"), row.get("link_name"))
+		for row in ((before.get("links") if before else None) or [])
+	}
+	if not stored:
+		return
+	rows = list(doc.get("links") or [])
+	kept = [
+		row
+		for row in rows
+		if (row.get("link_doctype"), row.get("link_name")) not in stored
+		or bool(row.get("link_doctype") and frappe.db.exists("DocType", row.get("link_doctype")))
+	]
+	if len(kept) != len(rows):
+		doc.set("links", kept)
+
+
 def _check_script_and_invisible(text: str, field: str) -> None:
 	if text and invisible_characters(text):
 		frappe.throw(

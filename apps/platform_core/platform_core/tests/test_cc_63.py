@@ -177,7 +177,10 @@ class _Site:
 					self.db.tables.pop(row["name"], None)
 			return []
 
-		self.functions[platform_core_hooks.before_app_uninstall[0]] = refuse_unapproved_removal
+		guard = "platform_core.shell.module_data_deletion.refuse_unapproved_removal"
+		self.functions[guard] = refuse_unapproved_removal
+		self.detach_links = MagicMock()
+		self.functions["platform_core.party_reference.before_app_uninstall"] = self.detach_links
 		with self.context("POST"), ExitStack() as stack:
 			enter = stack.enter_context
 			enter(patch.object(frappe, "get_all_apps", return_value=["frappe", "platform_core", "kitap", "etiket"]))
@@ -316,6 +319,7 @@ class TestRemovalKeepsDataWithoutDeletionApproval(TestCase):
 			site.remove("kitap")
 
 		self.assertEqual(site.db.tables, records_before)
+		site.detach_links.assert_not_called()
 		self.assertEqual(site.config_writes, [])
 
 	def test_approved_deletion_lets_one_removal_delete_the_records(self):
@@ -328,6 +332,7 @@ class TestRemovalKeepsDataWithoutDeletionApproval(TestCase):
 
 		self.assertEqual(site.remove("kitap"), ["Kitap", "Kitap Ayar"])
 
+		site.detach_links.assert_called_once_with("kitap")
 		self.assertNotIn("Kitap Kaydi", site.db.tables)
 		self.assertIn("Etiket Kaydi", site.db.tables)
 		# The approval is used up. It cannot delete records of a later install.

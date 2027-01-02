@@ -135,7 +135,11 @@ before_app_install = [
 ]
 
 # CC-P475: a module removal deletes its records only after a separate deletion approval.
-before_app_uninstall = ["platform_core.shell.module_data_deletion.refuse_unapproved_removal"]
+# CC-P600: detach links only after the data loss check has allowed the removal.
+before_app_uninstall = [
+	"platform_core.shell.module_data_deletion.refuse_unapproved_removal",
+	"platform_core.party_reference.before_app_uninstall",
+]
 
 # CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
 # CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
@@ -751,7 +755,7 @@ doc_events = {
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
-		"before_validate": ["platform_core.record_identity.protect"],
+		"before_validate": ["platform_core.record_identity.protect", "platform_core.party.clean_links"],
 		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
 		"validate": ["platform_core.party.check_contact_name"],
 	},
