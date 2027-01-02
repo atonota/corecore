@@ -1568,6 +1568,8 @@ Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
 - Yanıt veri türlerini, kayıt sayılarını ve toplamları taşır.
 - Uç yalnız okur. Hiçbir kaydı silmez ve modülü kapatmaz.
 - Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
+- Açık bir modül zorunlu yeteneğini bu modülden alıyorsa yanıt bunu `dependent_capabilities` listesinde gösterir (MOD-07).
+- Yetenek başka açık sağlayıcıdan geliyorsa listede yer almaz. Önizleme sağlayıcı seçimini değiştirmez.
 
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 

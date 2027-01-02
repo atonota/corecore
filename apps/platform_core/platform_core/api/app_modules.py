@@ -40,7 +40,7 @@ from platform_core.shell.core_compatibility import CoreCompatibility, core_compa
 from platform_core.shell.extension_slots import add_slot_parts
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
-from platform_core.shell.module_requirements import require_capabilities
+from platform_core.shell.module_requirements import dependent_capabilities, require_capabilities
 from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
 
@@ -280,7 +280,11 @@ def preview_module_removal(module: str) -> dict:
 	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only."""
 	require_session()
 	InstalledModule(module).check_permission("configure")
-	return removal_preview().preview(module)
+	preview = removal_preview().preview(module)
+	# MOD-07: the capabilities that open modules lose when this provider closes. Read only.
+	open_apps = set(frappe.get_installed_apps(_ensure_on_bench=True)) - closed_modules()
+	preview["dependent_capabilities"] = dependent_capabilities(module, open_apps)
+	return preview
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
