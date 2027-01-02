@@ -40,6 +40,7 @@ from platform_core.shell.core_compatibility import CoreCompatibility, core_compa
 from platform_core.shell.extension_slots import add_slot_parts
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
+from platform_core.shell.module_data_deletion import approve_data_deletion, data_loss_notice
 from platform_core.shell.module_requirements import require_capabilities
 from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
@@ -277,10 +278,25 @@ def removal_preview() -> ModuleRemovalPreview:
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def preview_module_removal(module: str) -> dict:
-	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only."""
+	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only.
+
+	CC-P475: `data_loss` names the records a removal deletes and whether their deletion is approved.
+	"""
 	require_session()
 	InstalledModule(module).check_permission("configure")
-	return removal_preview().preview(module)
+	return data_loss_notice(removal_preview().preview(module))
+
+
+# CC-P475: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+@frappe.whitelist(methods=["POST"])
+def approve_module_data_deletion(module: str, confirm_records: int | str) -> dict:
+	"""Approve that one removal of the module deletes the previewed records. System Manager only.
+
+	Without this approval the `before_app_uninstall` hook refuses the removal and every record stays.
+	"""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return approve_data_deletion(removal_preview().preview(module), confirm_records)
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
