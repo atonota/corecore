@@ -49,6 +49,10 @@ DOCTYPES = {
 }
 
 
+# ERPNext validates the coupon and applies its pricing rules itself (CC-P702).
+SALES_FIELDS = {"company": "company", "currency": "currency", "coupon_code": "coupon_code"}
+
+
 def _number(text: str) -> float:
 	# ERPNext keeps amounts in Float and Currency fields. The contract value stays exact until here.
 	return float(Decimal(text))
@@ -87,9 +91,7 @@ class ErpnextValues:
 
 	def quotation(self, values: dict) -> dict:
 		mapped = {"quotation_to": "Customer", "party_name": values["customer"], "items": self.lines(values)}
-		return mapped | self.common(
-			values, {"company": "company", "currency": "currency", "valid_until": "valid_till"}
-		)
+		return mapped | self.common(values, SALES_FIELDS | {"valid_until": "valid_till"})
 
 	def sales_order(self, values: dict) -> dict:
 		delivery = values["delivery_date"]
@@ -98,7 +100,7 @@ class ErpnextValues:
 			"delivery_date": delivery,
 			"items": self.lines(values, delivery_date=delivery),
 		}
-		return mapped | self.common(values, {"company": "company", "currency": "currency"})
+		return mapped | self.common(values, SALES_FIELDS)
 
 	def purchase_order(self, values: dict) -> dict:
 		schedule = values["schedule_date"]
@@ -114,7 +116,7 @@ class ErpnextValues:
 		return (
 			mapped
 			| self.invoice_dates(values)
-			| self.common(values, {"company": "company", "currency": "currency", "remarks": "remarks"})
+			| self.common(values, SALES_FIELDS | {"remarks": "remarks"})
 		)
 
 	def purchase_invoice(self, values: dict) -> dict:

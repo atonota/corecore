@@ -70,34 +70,61 @@ import json
 import re
 import os
 import secrets
-import stat
 import subprocess
 import sys
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
+
+# The report checks and the backup parts live beside this file (CC-P521).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from restore_drill_checks import (  # noqa: E402
+    PARTS,
+    COUNTED_DOCTYPES,
+    CC14_REPORT_FORMAT,
+    CC202_REPORT_FORMAT,
+    REPORT_FORMAT,
+    DEFAULT_RECOVERY_TARGET_SECONDS,
+    KEY_VERSION,
+    CLEANUP_KEYS,
+    DrillError,
+    encryption_problems,
+    utc_text,
+    validate_target_seconds,
+    format_timestamp,
+    duration_seconds,
+    parse_utc_timestamp,
+    is_number,
+    file_access_problems,
+    integrity_problems,
+    recovery_problems,
+    RecoveryTimer,
+    evaluate,
+)
+from restore_drill_backup import (  # noqa: E402
+    ENCRYPTED_MARK,
+    PART_NAME_ENDINGS,
+    PRIVATE_FILE_URL,
+    OPEN_PART,
+    OPENED_EVENTS,
+    READ_FILE,
+    BACKUP_RECORD,
+    BACKUP_RECORD_FORMAT,
+    REPOSITORY,
+    Runner,
+    Keyring,
+    has_encryption_mark,
+    classify,
+    encrypted_parts,
+    plain_name,
+    open_parts,
+    backup_record,
+    read_backup_record,
+)
 
 # G-37 service level, written in docs/contracts/backup-sla.md.
 REPORT_INTERVAL_MONTHS = 1
 FULL_RESTORE_INTERVAL_MONTHS = 3
-PARTS = ("database", "public", "private")
-# Frappe 16 writes this mark before the extension of an encrypted backup file
-# (frappe/utils/backups.py, set_backup_file_name).
-ENCRYPTED_MARK = "-enc"
-# The private name also ends with the public ending, so the private part is checked first.
-PART_NAME_ENDINGS = (
-    ("database", "-database", ".sql.gz"),
-    ("private", "-private-files", ".tar"),
-    ("public", "-files", ".tar"),
-)
-COUNTED_DOCTYPES = ("DocType", "User", "Note", "File")
-# Reports written after CC-14 hold the target and attachment checks (format >= 2).
-CC14_REPORT_FORMAT = 2
-# Reports written after CC-202 also hold the trial-site recovery time measurement.
-CC202_REPORT_FORMAT = 3
-# Reports written after CC-P177 also hold the encryption check of the backup.
-REPORT_FORMAT = 4
-DEFAULT_RECOVERY_TARGET_SECONDS = 300
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
 TRIAL_SITE = re.compile(r"restore-drill-[a-z0-9-]+\.localhost")
@@ -111,7 +138,6 @@ TARGET_RECORDS = (
 )
 SITE_EXISTS = 'if [ -d "sites/$1" ]; then echo present; else echo absent; fi'
 FILE_SHA256 = 'exec sha256sum -- "sites/$1$2"'
-PRIVATE_FILE_URL = re.compile(r"/private/files/[A-Za-z0-9._-]+")
 DRILL_ROOT = "/home/frappe/frappe-bench/sites/restore-drill"
 DEV_COMPOSE = Path(__file__).resolve().parents[1] / "dev" / "bin" / "compose"
 # CC-15: the member the file is shared with, and the member without read permission.
@@ -150,32 +176,8 @@ START_THEN_FEED = (
     '{ unset RESTORE_DRILL_STDIN; exec "$@"; }'
 )
 
-# CC-P177: GnuPG reads the key from its standard input and writes the opened part to "$2".
-# A wrong key makes gpg exit with an error and leaves no output file.
-# gpg prints its status lines on stdout (--status-fd 1). The drill trusts a part only when gpg
-# reports DECRYPTION_OKAY and GOODMDC, as deploy/backup_export.py does: a plain OpenPGP literal
-# packet under an "-enc" name would also exit with 0, and it opens with any key.
-OPEN_PART = (
-    'set -e; umask 077; exec gpg --batch --yes --quiet --no-tty --no-options --no-symkey-cache '
-    '--homedir "$3" --pinentry-mode loopback --passphrase-fd 0 --status-fd 1 '
-    '--output "$2" --decrypt "$1"'
-)
-OPENED_EVENTS = {"DECRYPTION_OKAY", "GOODMDC"}
 WRITE_FILE = 'set -e; umask 077; cat > "$1"'
-READ_FILE = 'exec cat -- "$1"'
-BACKUP_RECORD = "backup-record.json"
-BACKUP_RECORD_FORMAT = 1
-KEY_VERSION = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
 DRILL_FOLDER = re.compile(re.escape(DRILL_ROOT) + r"/([a-f0-9]{8,32})")
-REPOSITORY = Path(__file__).resolve().parents[1]
-
-# A runner takes the argument list and, for the steps that need a key, the text for stdin.
-Runner = Callable[..., str]
-CLEANUP_KEYS = ("drill_site_dropped", "backup_removed", "marker_removed", "file_removed", "members_removed")
-
-
-class DrillError(Exception):
-    """A step failed. The message holds no password."""
 
 
 def compose_runner(argv: list[str], stdin: str | None = None) -> str:
@@ -208,59 +210,6 @@ def compose_runner(argv: list[str], stdin: str | None = None) -> str:
     if not started:
         raise DrillError(f"{' '.join(argv[:4])} printed no start line")
     return output
-
-
-class Keyring:
-    """The backup keys of one trial site, by version. The keys never leave this object as text."""
-
-    def __init__(self, keys: dict[str, str], current: str) -> None:
-        if not isinstance(keys, dict) or not keys:
-            raise DrillError("The keyring holds no key")
-        for version, key in keys.items():
-            if not isinstance(version, str) or not KEY_VERSION.fullmatch(version):
-                raise DrillError("A key version of the keyring is not a short plain name")
-            # Frappe gives the key to gpg as an argument. A leading "-" leaves the backup plain.
-            if not isinstance(key, str) or not key.strip() or key.startswith("-") or "\n" in key:
-                raise DrillError(f"The key of version {version} is empty, begins with '-' or holds a line break")
-        if not isinstance(current, str) or current not in keys:
-            raise DrillError("The keyring names no current key version that it holds")
-        self._keys = dict(keys)
-        self.current = current
-
-    def __repr__(self) -> str:
-        return f"Keyring(current={self.current!r}, versions={sorted(self._keys)!r})"
-
-    @property
-    def versions(self) -> list[str]:
-        return sorted(self._keys)
-
-    def key(self, version: str) -> str:
-        if version not in self._keys:
-            raise DrillError(f"The keyring has no key of version {version}. Add the old key to open this backup")
-        return self._keys[version]
-
-    @classmethod
-    def load(cls, path: Path) -> "Keyring":
-        """Read a keyring file of a trial folder. The file must stay outside this checkout."""
-        path = Path(path)
-        resolved = path.resolve()
-        if resolved == REPOSITORY or REPOSITORY in resolved.parents:
-            raise DrillError("The keyring must stay in the trial folder, outside this checkout")
-        try:
-            status = path.lstat()
-        except OSError:
-            raise DrillError(f"The keyring {path} cannot be read") from None
-        if not stat.S_ISREG(status.st_mode):
-            raise DrillError(f"The keyring {path} is not a plain file")
-        if status.st_mode & 0o077:
-            raise DrillError(f"Only its owner may read the keyring {path} (mode 0600)")
-        try:
-            settings = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raise DrillError(f"The keyring {path} is not a JSON file") from None
-        if not isinstance(settings, dict):
-            raise DrillError(f"The keyring {path} is not a JSON object")
-        return cls(settings.get("keys"), settings.get("current"))
 
 
 def last_value(output: str) -> str | None:
@@ -446,340 +395,9 @@ def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
     )
 
 
-def has_encryption_mark(name: str, stem: str, extension: str) -> bool:
-    return name.endswith(stem + ENCRYPTED_MARK + extension)
-
-
-def classify(names: list[str]) -> dict[str, str]:
-    """Map each backup part to its file name. The name may carry the encryption mark.
-
-    A marked name is kept. A plain name of the same part cannot take its place,
-    whatever the order of the names is.
-    """
-    found: dict[str, str] = {}
-    for name in names:
-        for part, stem, extension in PART_NAME_ENDINGS:
-            if has_encryption_mark(name, stem, extension):
-                found[part] = name
-                break
-            if name.endswith(stem + extension):
-                if not has_encryption_mark(found.get(part, ""), stem, extension):
-                    found[part] = name
-                break
-    return found
-
-
-def encrypted_parts(files: dict[str, str]) -> list[str]:
-    """Return the backup parts whose file name carries the encryption mark."""
-    return [
-        part
-        for part, stem, extension in PART_NAME_ENDINGS
-        if has_encryption_mark(files.get(part, ""), stem, extension)
-    ]
-
-
-def plain_name(name: str) -> str:
-    """The file name of a part without the encryption mark."""
-    for _, stem, extension in PART_NAME_ENDINGS:
-        if has_encryption_mark(name, stem, extension):
-            return name[: -len(ENCRYPTED_MARK + extension)] + extension
-    return name
-
-
-def open_parts(run: Runner, files: dict[str, str], folder: str, work: str, keyring: Keyring,
-               version: str) -> dict[str, str]:
-    """Open every encrypted part with the key of this version. Return the paths of the plain parts.
-
-    The key goes to gpg on its standard input. A part that does not open stops the drill.
-    """
-    key = keyring.key(version)
-    run(["sh", "-c", 'set -e; umask 077; mkdir -p -- "$1/gnupg"', "sh", work])
-    opened = {}
-    for part in PARTS:
-        target = f"{work}/{plain_name(files[part])}"
-        try:
-            status = run(["sh", "-c", OPEN_PART, "sh", f"{folder}/{files[part]}", target, f"{work}/gnupg"],
-                         stdin=key + "\n")
-        except DrillError:
-            # The runner's message holds the stderr of gpg. It is replaced, so no detail leaks.
-            raise DrillError(
-                f"The {part} part does not open with key version {version}. "
-                "The key is wrong or the part is damaged"
-            ) from None
-        events = {line.split()[1] for line in status.splitlines()
-                  if line.startswith("[GNUPG:] ") and len(line.split()) > 1}
-        if not OPENED_EVENTS.issubset(events):
-            raise DrillError(
-                f"The {part} part is not a backup encrypted with a key. "
-                "GnuPG did not confirm the decryption and its integrity"
-            )
-        opened[part] = target
-    return opened
-
-
-def backup_record(token: str, site: str, created_at: str, files: dict[str, str], key_version: str | None,
-                  marker: str, file_url: str, counts: dict, file_access: dict) -> dict:
-    """The record beside a kept backup. It names the key version, never the key."""
-    return {
-        "format": BACKUP_RECORD_FORMAT,
-        "kind": "restore-drill-backup",
-        "token": token,
-        "source_site": site,
-        "created_at": created_at,
-        "parts": {part: files[part] for part in PARTS},
-        "encrypted": key_version is not None,
-        "key_version": key_version,
-        "marker": marker,
-        "file_url": file_url,
-        "counts": counts,
-        "source_file_access": file_access,
-    }
-
-
-def read_backup_record(run: Runner, folder: str, token: str) -> dict:
-    try:
-        record = json.loads(run(["sh", "-c", READ_FILE, "sh", f"{folder}/{BACKUP_RECORD}"]))
-    except (DrillError, ValueError):
-        raise DrillError(f"The backup {folder} has no readable {BACKUP_RECORD}") from None
-    if not isinstance(record, dict) or record.get("format") != BACKUP_RECORD_FORMAT or record.get("token") != token:
-        raise DrillError(f"The record of the backup {folder} does not belong to this backup")
-    version = record.get("key_version")
-    if record.get("encrypted") is not (version is not None):
-        raise DrillError("The backup record does not say which key opens it")
-    if version is not None and not (isinstance(version, str) and KEY_VERSION.fullmatch(version)):
-        raise DrillError("The key version in the backup record is not a short plain name")
-    parts = record.get("parts")
-    if (
-        not isinstance(parts, dict)
-        or set(parts) != set(PARTS)
-        or not all(isinstance(name, str) for name in parts.values())
-        or classify(list(parts.values())) != parts
-    ):
-        raise DrillError("The backup record does not name the three parts")
-    if not isinstance(record.get("counts"), dict) or not isinstance(record.get("marker"), str):
-        raise DrillError("The backup record holds no source counts or marker")
-    if not isinstance(record.get("file_url"), str) or not PRIVATE_FILE_URL.fullmatch(record["file_url"]):
-        raise DrillError("The backup record holds no shared file address")
-    return record
-
-
-def encryption_problems(encryption: object) -> list[str]:
-    """CC-P177: every part of an encrypted backup must have opened with the recorded version."""
-    if not isinstance(encryption, dict):
-        return ["the encryption check is missing"]
-    if encryption.get("encrypted") is not True:
-        return []
-    version = encryption.get("key_version")
-    if not isinstance(version, str) or not KEY_VERSION.fullmatch(version):
-        return ["the key version of the encrypted backup is missing"]
-    if encryption.get("opened") != list(PARTS):
-        return [f"the encrypted parts did not all open with key version {version}"]
-    return []
-
-
-def utc_text(now: Callable[[], datetime]) -> str:
-    return now().astimezone(timezone.utc).isoformat(timespec="seconds")
-
-
-def validate_target_seconds(target_seconds: int) -> int:
-    if isinstance(target_seconds, bool) or not isinstance(target_seconds, int) or target_seconds <= 0:
-        raise DrillError("Recovery target must be a positive number of seconds")
-    return target_seconds
-
-
-def format_timestamp(instant: datetime) -> str:
-    utc_instant = instant.astimezone(timezone.utc)
-    if utc_instant.microsecond == 0:
-        return utc_instant.isoformat(timespec="seconds")
-    return utc_instant.isoformat()
-
-
-def duration_seconds(delta: timedelta) -> int | float:
-    if delta.microseconds == 0:
-        return int(delta.total_seconds())
-    return round(delta.total_seconds(), 6)
-
-
-def parse_utc_timestamp(text: object) -> datetime | None:
-    if not isinstance(text, str) or not text:
-        return None
-    try:
-        parsed = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return None
-    return parsed.astimezone(timezone.utc)
-
-
-def is_number(candidate: object) -> bool:
-    return isinstance(candidate, (int, float)) and not isinstance(candidate, bool)
-
-
 def check_trial_target(target: str) -> None:
     if not isinstance(target, str) or not TRIAL_SITE.fullmatch(target):
         raise DrillError("Only restore-drill-*.localhost trial sites are accepted as --target")
-
-
-def file_access_problems(access: dict) -> list[str]:
-    """CC-15: the reader gets the source bytes and the outsider is refused, on both sites."""
-    problems = []
-    expected = access.get("expected_sha256")
-    for side in ("source", "restored"):
-        answers = access.get(side) or {}
-        reader = answers.get("reader")
-        if not expected or reader != {"allowed": True, "sha256": expected}:
-            problems.append(f"the permitted member does not get the source file on the {side} site: {reader}")
-        outsider = answers.get("outsider")
-        if outsider != {"allowed": False}:
-            problems.append(f"the member without read permission is not refused on the {side} site: {outsider}")
-    return problems
-
-
-def integrity_problems(checks: dict, *, report_format: int = REPORT_FORMAT) -> list[str]:
-    """Return integrity verification failures on the restored trial site."""
-    problems = []
-    if checks.get("marker_restored") is not True:
-        problems.append("the marker note is missing in the restored site")
-    counts = checks.get("counts", {})
-    counted = COUNTED_DOCTYPES if report_format >= CC14_REPORT_FORMAT else COUNTED_DOCTYPES[:3]
-    for doctype in counted:
-        pair = counts.get(doctype)
-        if not pair or len(pair) != 2 or pair[0] != pair[1] or pair[0] <= 0:
-            problems.append(f"{doctype} count differs: {pair}")
-    if report_format >= CC14_REPORT_FORMAT:
-        target = checks.get("target") or {}
-        if target.get("empty") is not True:
-            problems.append("the target was not an empty trial site")
-        attachment = checks.get("attachment") or {}
-        source_digest = attachment.get("source_sha256")
-        restored_digest = attachment.get("restored_sha256")
-        if (
-            attachment.get("restored") is not True
-            or attachment.get("matches") is not True
-            or not isinstance(source_digest, str)
-            or not source_digest
-            or restored_digest != source_digest
-        ):
-            problems.append("the attachment differs in the restored site")
-    problems.extend(file_access_problems(checks.get("file_access") or {}))
-    if report_format >= REPORT_FORMAT:
-        problems.extend(encryption_problems(checks.get("encryption")))
-    return problems
-
-
-def recovery_problems(recovery: object, checks: dict, *, report_format: int = REPORT_FORMAT) -> list[str]:
-    """CC-202: verify recovery timestamps, target difference and absence of premature readiness."""
-    if not isinstance(recovery, dict):
-        return ["recovery time measurement is missing"]
-    problems = []
-    target_seconds = recovery.get("target_seconds")
-    if isinstance(target_seconds, bool) or not isinstance(target_seconds, int) or target_seconds <= 0:
-        return [f"invalid recovery target: {target_seconds}"]
-    started = parse_utc_timestamp(recovery.get("started_at"))
-    if started is None:
-        problems.append("recovery start timestamp is missing")
-    has_integrity_failures = bool(integrity_problems(checks, report_format=report_format))
-    ready = parse_utc_timestamp(recovery.get("ready_at"))
-    if has_integrity_failures:
-        if (
-            ready is not None
-            or recovery.get("integrity_verified") is True
-            or recovery.get("target_met") is True
-        ):
-            problems.append("recovery reported premature readiness before integrity checks passed")
-        return problems
-    if recovery.get("integrity_verified") is not True or ready is None:
-        problems.append("recovery ready timestamp is missing")
-        return problems
-    if started is None:
-        return problems
-    if ready < started:
-        problems.append("recovery ready timestamp precedes recovery start")
-        return problems
-    elapsed_delta = ready - started
-    target_delta = timedelta(seconds=target_seconds)
-    expected_elapsed = duration_seconds(elapsed_delta)
-    expected_difference = duration_seconds(elapsed_delta - target_delta)
-    expected_remaining = duration_seconds(target_delta - elapsed_delta)
-    if not is_number(recovery.get("elapsed_seconds")) or recovery.get("elapsed_seconds") != expected_elapsed:
-        problems.append(f"recovery elapsed duration does not match timestamps: {recovery.get('elapsed_seconds')}")
-    if (
-        not is_number(recovery.get("difference_seconds"))
-        or recovery.get("difference_seconds") != expected_difference
-        or not is_number(recovery.get("remaining_seconds"))
-        or recovery.get("remaining_seconds") != expected_remaining
-    ):
-        problems.append("recovery target difference is missing or inconsistent")
-    within_target = elapsed_delta <= target_delta
-    if recovery.get("target_met") is not within_target:
-        problems.append("recovery target outcome does not match measured duration")
-    if not within_target:
-        problems.append(f"recovery time {expected_elapsed}s exceeded target {target_seconds}s")
-    return problems
-
-
-class RecoveryTimer:
-    """Measure trial-site recovery duration using a constructor-injected clock service."""
-
-    def __init__(
-        self,
-        clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-        *,
-        target_seconds: int = DEFAULT_RECOVERY_TARGET_SECONDS,
-    ) -> None:
-        self._clock = clock
-        self._target_seconds = validate_target_seconds(target_seconds)
-        self._started: datetime | None = None
-        self._ready: datetime | None = None
-        self._integrity_verified = False
-
-    def start(self) -> str:
-        self._started = self._clock().astimezone(timezone.utc)
-        self._ready = None
-        self._integrity_verified = False
-        return format_timestamp(self._started)
-
-    def mark_ready(self, checks: dict) -> bool:
-        """Record readiness only after every restored-site integrity check passes."""
-        if self._started is None:
-            raise DrillError("Recovery timer cannot finish before it starts")
-        if not isinstance(checks, dict) or integrity_problems(checks):
-            self._ready = None
-            self._integrity_verified = False
-            return False
-        ready = self._clock().astimezone(timezone.utc)
-        if ready < self._started:
-            raise DrillError("Ready timestamp cannot precede recovery start")
-        self._ready = ready
-        self._integrity_verified = True
-        return True
-
-    def snapshot(self) -> dict:
-        started_at = format_timestamp(self._started) if self._started is not None else None
-        if not self._integrity_verified or self._started is None or self._ready is None:
-            return {
-                "started_at": started_at,
-                "ready_at": None,
-                "target_seconds": self._target_seconds,
-                "elapsed_seconds": None,
-                "difference_seconds": None,
-                "remaining_seconds": None,
-                "integrity_verified": False,
-                "target_met": False,
-            }
-        elapsed_delta = self._ready - self._started
-        target_delta = timedelta(seconds=self._target_seconds)
-        return {
-            "started_at": started_at,
-            "ready_at": format_timestamp(self._ready),
-            "target_seconds": self._target_seconds,
-            "elapsed_seconds": duration_seconds(elapsed_delta),
-            "difference_seconds": duration_seconds(elapsed_delta - target_delta),
-            "remaining_seconds": duration_seconds(target_delta - elapsed_delta),
-            "integrity_verified": True,
-            "target_met": elapsed_delta <= target_delta,
-        }
 
 
 class RestoreDrill:
@@ -1196,27 +814,6 @@ def run_drill(
     return RestoreDrill(runner=run, clock=now, target_seconds=target_seconds).run(
         site, token=token, target=target, keyring=keyring, keep_backup_folder=keep_backup_folder
     )
-
-
-def evaluate(report: dict) -> list[str]:
-    """Return the reasons the drill failed. An empty list means it passed."""
-    problems = []
-    if report.get("error"):
-        problems.append(f"error: {report['error']}")
-    if report.get("parts") != list(PARTS):
-        problems.append("backup parts are incomplete")
-    checks = report.get("checks", {})
-    report_format = report.get("format", 1)
-    problems.extend(integrity_problems(checks, report_format=report_format))
-    if report_format >= CC202_REPORT_FORMAT or "recovery" in report:
-        problems.extend(recovery_problems(report.get("recovery"), checks, report_format=report_format))
-    cleanup = report.get("cleanup", {})
-    # A backup kept on purpose (--keep-backup) counts as handled.
-    if cleanup.get("backup_removed") is False and report.get("kept_backup"):
-        cleanup = {**cleanup, "backup_removed": True}
-    if not cleanup or not all(cleanup.get(key) is True for key in CLEANUP_KEYS):
-        problems.append("cleanup is incomplete")
-    return problems
 
 
 def main(
