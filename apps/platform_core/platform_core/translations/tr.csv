@@ -2401,6 +2401,7 @@ Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
 "Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
 "User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+"Specialist {0} is under its acceptance limit, so it stays closed.",{0} uzmanı kabul sınırının altında. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
