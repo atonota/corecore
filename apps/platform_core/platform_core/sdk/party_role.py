@@ -11,7 +11,7 @@ class CustomerRole:
 	"""A person (Frappe Contact) with the customer role.
 
 	`provider_doctype` and `provider_name` name the linked ERPNext Customer. They are empty when
-	the site has no open sales app; the role is then kept on the Contact alone.
+	the site has no open sales app; the role is then kept in its `PLT Party Role` row alone.
 	"""
 
 	contact: str

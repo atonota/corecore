@@ -4,11 +4,11 @@
 Expected behaviour comes from the task:
 
 - A: giving the customer role to the same person twice creates no copy.
-- B: the sales app (ERPNext) does not have to be installed. The role is then kept on the Contact.
+- B: the sales app (ERPNext) does not have to be installed. The role is then kept in `PLT Party Role`.
 - Each company has its own site. A role without the Contact write right changes nothing.
 
-The tests enter through the open SDK contract (`platform_core.sdk.mark_as_customer`) and the
-Contact customization that Frappe syncs. The real `platform_core.party` code runs. Only the Frappe site is an
+The tests enter through the open SDK contract (`platform_core.sdk.mark_as_customer`) and read
+the `PLT Party Role` DocType that Frappe installs. The real `platform_core.party` code runs. Only the Frappe site is an
 in-memory stand-in per company; its Customer stands in for the ERPNext provider. Every person
 and user is made up (`party_06`).
 """
@@ -25,7 +25,7 @@ from typing import ClassVar
 from unittest.mock import patch
 
 PACKAGE = Path(__file__).resolve().parents[1]
-ROLE_FIELD = "custom_plt_is_customer"
+ROLE_DOCTYPE = "PLT Party Role"
 CLERK = "party06.clerk@example.test"
 VIEWER = "party06.viewer@example.test"
 
@@ -66,6 +66,10 @@ class FakeDocument(dict):
 		self.site.tables[self.doctype][self["name"]] = copy.deepcopy(dict(self))
 		return self
 
+	def db_insert(self):
+		self.site.tables[self.doctype][self["name"]] = copy.deepcopy(dict(self))
+		return self
+
 	def save(self):
 		self.site.check(self.doctype, "write")
 		self.site.saves += 1
@@ -85,10 +89,12 @@ class FakeSite:
 		self.company = company
 		self.conf = {}
 		self.session = types.SimpleNamespace(user=CLERK)
-		self.tables = {"Contact": {}, **({"Customer": {}} if sales_app else {})}
+		self.tables = {"Contact": {}, ROLE_DOCTYPE: {}, **({"Customer": {}} if sales_app else {})}
 		self.saves = 0
 		self.db = types.SimpleNamespace(
-			exists=lambda doctype, name: doctype == "DocType" and name in self.tables
+			exists=lambda doctype, name: (
+				name in self.tables if doctype == "DocType" else name in self.tables.get(doctype, {})
+			)
 		)
 
 	def check(self, doctype, right):
@@ -156,8 +162,11 @@ class TestParty06(unittest.TestCase):
 		self.assertEqual(list(customers), [first.provider_name])
 		self.assertEqual(customers[first.provider_name]["customer_type"], "Individual")
 		self.assertEqual(customers[first.provider_name]["customer_name"], "Ada Demir")
+		roles = self.site.tables[ROLE_DOCTYPE]
+		self.assertEqual(
+			[(row["contact"], row["role"]) for row in roles.values()], [("Ada Demir", "Customer")]
+		)
 		contact = self.site.tables["Contact"]["Ada Demir"]
-		self.assertEqual(contact[ROLE_FIELD], 1)
 		self.assertEqual(contact["links"], [{"link_doctype": "Customer", "link_name": first.provider_name}])
 		# The second call finds the role and the link, so it does not save again.
 		self.assertEqual(self.site.saves, 1)
@@ -166,8 +175,9 @@ class TestParty06(unittest.TestCase):
 		self.site.tables["Contact"]["Bora Kaya"]["links"] = [{"link_doctype": "Customer", "link_name": "BK"}]
 		self.assertEqual(self.mark(self.site, "Bora Kaya").provider_name, "BK")
 		self.assertEqual(len(customers), 1)
+		self.assertEqual(len(roles), 2)
 		# The other company's site is not touched.
-		self.assertNotIn(ROLE_FIELD, self.other_site.tables["Contact"]["Ada Demir"])
+		self.assertEqual(self.other_site.tables[ROLE_DOCTYPE], {})
 		self.assertEqual(self.other_site.tables["Customer"], {})
 
 	def test_customer_role_is_kept_without_the_sales_app(self):
@@ -181,10 +191,13 @@ class TestParty06(unittest.TestCase):
 			self.assertEqual(
 				(first.contact, first.provider_doctype, first.provider_name), ("Cem Ak", None, None)
 			)
-			contact = site.tables["Contact"]["Cem Ak"]
-			self.assertEqual(contact[ROLE_FIELD], 1)
-			self.assertNotIn("links", contact)
-			self.assertEqual(site.saves, 1)
+			(role,) = site.tables[ROLE_DOCTYPE].values()
+			self.assertEqual((role["contact"], role["role"]), ("Cem Ak", "Customer"))
+			# The Contact owned by Frappe is not rewritten and gets no new field.
+			self.assertEqual(
+				site.tables["Contact"]["Cem Ak"], {"name": "Cem Ak", "first_name": "Cem", "last_name": "Ak"}
+			)
+			self.assertEqual(site.saves, 0)
 		self.assertEqual(closed_app.tables["Customer"], {})
 
 	def test_role_without_write_right_changes_nothing(self):
@@ -206,18 +219,29 @@ class TestParty06(unittest.TestCase):
 			with self.assertRaises(_ValidationError):
 				self.mark(self.site, contact)
 
-	def test_role_field_is_synced_on_install_and_migrate(self):
-		# Frappe 16 frappe/modules/utils.py:125-145 syncs `<module>/custom/*.json` of each module in
-		# modules.txt on install (installer.py:384) and, with `sync_on_migrate`, on each migrate.
+	def test_role_doctype_is_installed_with_the_sdk_module(self):
+		# Frappe installs every DocType of a module in modules.txt on install and migrate.
 		self.assertIn("SDK", (PACKAGE / "modules.txt").read_text().splitlines())
-		customization = json.loads((PACKAGE / "sdk" / "custom" / "contact.json").read_text())
-		self.assertEqual((customization["doctype"], customization["sync_on_migrate"]), ("Contact", 1))
-		(field,) = customization["custom_fields"]
+		folder = PACKAGE / "sdk" / "doctype" / "plt_party_role"
+		meta = json.loads((folder / "plt_party_role.json").read_text())
 		with on_site(self.site) as party:
-			self.assertEqual(field["fieldname"], party.CUSTOMER_ROLE_FIELD)
-		self.assertEqual(field["name"], f"Contact-{ROLE_FIELD}")
-		self.assertEqual((field["dt"], field["fieldtype"], field["default"]), ("Contact", "Check", "0"))
-		self.assertTrue(field["description"].strip())
+			self.assertEqual(meta["name"], party.ROLE_DOCTYPE)
+			self.assertEqual(
+				party.role_record_name("Ada Demir", "Customer"),
+				party.role_record_name("Ada Demir", "Customer"),
+			)
+			self.assertNotEqual(
+				party.role_record_name("Ada Demir", "Customer"),
+				party.role_record_name("Bora Kaya", "Customer"),
+			)
+		self.assertEqual((meta["module"], meta["field_order"]), ("SDK", ["contact", "role"]))
+		fields = {field["fieldname"]: field for field in meta["fields"]}
+		self.assertEqual((fields["contact"]["fieldtype"], fields["contact"]["options"]), ("Link", "Contact"))
+		self.assertEqual(fields["role"]["options"], "Customer")
+		# Only the server code writes the row; nobody creates or edits it by hand.
+		self.assertEqual({(p["create"], p["write"]) for p in meta["permissions"]}, {(0, 0)})
+		# The Contact owned by Frappe gets no customization from this module.
+		self.assertFalse((PACKAGE / "sdk" / "custom" / "contact.json").exists())
 
 
 if __name__ == "__main__":
