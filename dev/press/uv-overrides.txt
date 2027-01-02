@@ -13,7 +13,7 @@ pydantic==2.12.5
 beautifulsoup4==4.13.5
 cachetools==7.2.1
 click==8.4.2
-cryptography==50.0.2
+cryptography==51.0.1
 filelock==4.2.10
 oauthlib==4.0.1
 opentelemetry-api==1.45.1
