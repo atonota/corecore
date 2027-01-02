@@ -580,6 +580,75 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.selling_price.get_selling_price:
+    get:
+      tags: [selling]
+      operationId: getSellingPrice
+      summary: Returns the quotation rate and amount of one item after ERPNext Price List and Pricing Rule.
+      description: >-
+        CC-P701. Runs ERPNext's own Quotation pricing steps on an unsaved quotation and writes
+        nothing. Always passes the company and the date, so expired rules and rules of another
+        company do not apply. Needs Quotation create permission and read permission on the Company
+        and the Customer.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: customer
+          in: query
+          required: true
+          description: Customer record name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: item_code
+          in: query
+          required: true
+          description: Item code to price.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: qty
+          in: query
+          required: true
+          description: Quantity above zero as a decimal text; selects quantity-based rules.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: price_list
+          in: query
+          required: true
+          description: Selling Price List name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: transaction_date
+          in: query
+          required: false
+          description: ISO quotation date. Defaults to today. Rules outside their validity window are skipped.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Rate, amount, price list rate and applied Pricing Rule names.
+        "403":
+          description: Caller lacks Quotation, Company or Customer permission.
+        "417":
+          description: Query parameters violate the contract.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:

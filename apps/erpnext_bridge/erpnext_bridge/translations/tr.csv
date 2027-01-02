@@ -45,3 +45,5 @@ Read submitted Payment Entry summaries of an authorized company.,Yetkili şirket
 CRM Deal closure could not be turned on,CRM fırsat kapatma açılamadı,
 You do not have permission to verify team occupancy.,Ekip doluluğunu doğrulama izniniz yok.,
 "Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff.","ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın.",
+ERPNext is not installed on this site.,Bu sitede ERPNext kurulu değil.,
+You do not have permission to price a quotation.,Teklif fiyatı hesaplama izniniz yok.,

@@ -28,8 +28,8 @@ class FakeQuotation(types.SimpleNamespace):
 		super().__init__(site=site, company=None, party_name=None, transaction_date=None, items=[])
 
 	def update(self, values):
-		for key, value in values.items():
-			setattr(self, key, [types.SimpleNamespace(**row) for row in value] if key == "items" else value)
+		for key, entry in values.items():
+			setattr(self, key, [types.SimpleNamespace(**row) for row in entry] if key == "items" else entry)
 
 	def set_missing_values(self):
 		for row in self.items:
@@ -70,7 +70,11 @@ class SellingPriceSite:
 		frappe.session = types.SimpleNamespace(user=self.user)
 		frappe.has_permission, frappe.get_installed_apps = self.has_permission, lambda: ["frappe", "erpnext"]
 		frappe.new_doc = lambda doctype: FakeQuotation(self) if doctype == "Quotation" else None
-		frappe.throw = lambda message, exc=Exception: (_ for _ in ()).throw(exc(message))
+
+		def throw(message, exc=Exception):
+			raise exc(message)
+
+		frappe.throw = throw
 
 		def whitelist(methods=None):
 			return lambda function: setattr(function, "allowed_methods", methods) or function
@@ -88,7 +92,7 @@ class SellingPriceTest(unittest.TestCase):
 			hooks = importlib.import_module("erpnext_bridge.hooks")
 			path = hooks.app_module_actions["get_selling_price"]
 			self.assertIn(path, hooks.website_user_allowed_methods)
-			module, _, function = path.rpartition(".")
+			module, function = path.rsplit(".", 1)
 			endpoint = getattr(importlib.import_module(module), function)
 			self.assertEqual(endpoint.allowed_methods, ["GET"])
 			return endpoint(**(defaults | params))
