@@ -1704,6 +1704,8 @@ Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
 Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
 Module event listener failed: {0},Modül olayı dinleyicisi hata verdi: {0},platform_core.shell
+Module event channel failed: {0},Modül olayı kanala iletilemedi: {0},platform_core.shell
+A {0} record changed.,Bir {0} kaydı değişti.,platform_core.sdk
 Panel cache generation update failed,Panel önbellek sürümü güncellenemedi,platform_core.shell
 Discovery rule of {0} is not valid: {1},{0} uygulamasının keşif kuralı geçersiz: {1},platform_core.shell
 Review the webhook delivery,Bildirim teslimini inceleyin,platform_core.sdk

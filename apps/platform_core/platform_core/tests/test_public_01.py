@@ -402,10 +402,10 @@ def _stand_in_modules(runtime: Public01RuntimeHarness) -> dict[str, types.Module
 			conf=runtime.conf, form_dict=runtime.form_dict, response=runtime.response, flags=runtime.flags,
 			cache=runtime.cache, db=runtime.db, throw=runtime.throw, has_permission=runtime.has_permission,
 			get_all=runtime.get_all, get_doc=runtime.get_doc, get_meta=runtime.get_meta, get_roles=runtime.get_roles,
-			get_hooks=runtime.get_hooks, get_attr=runtime.get_attr, clear_last_message=noop, log_error=noop,
-			get_app_path=lambda *_parts: str(PACKAGE / "shell" / "record_preview.png"),
+			get_hooks=runtime.get_hooks, get_attr=runtime.get_attr, get_installed_apps=lambda: ["platform_core"],
+			get_app_path=lambda *_parts: str(PACKAGE / "shell" / "record_preview.png"), log_error=noop,
 			get_request_header=lambda header_name, default=None: runtime.request.headers.get(header_name, default),
-			safe_encode=lambda raw: raw if isinstance(raw, bytes) else str(raw).encode("utf-8"),
+			safe_encode=lambda raw: raw if isinstance(raw, bytes) else str(raw).encode("utf-8"), clear_last_message=noop,
 		),
 		"frappe.api": _make_module(
 			"frappe.api", ApiVersion=SimpleNamespace(V1="v1", V2="v2"), get_api_version=lambda: "v1",
@@ -575,8 +575,8 @@ class Public01RuntimeHarness:
 	def get_roles(self, user: str | None = None) -> list[str]:
 		return sorted(self.active_site.roles_by_user.get(user or self.session.user, set()))
 
-	def get_hooks(self, hook_name: str, **_kwargs):
-		return self.custom_hooks.get(hook_name, [])
+	def get_hooks(self, hook_name: str, default=None, app_name: str | None = None):
+		return self.custom_hooks.get((app_name, hook_name), self.custom_hooks.get(hook_name, default or []))
 
 	@staticmethod
 	def get_attr(dotted_path: str):
