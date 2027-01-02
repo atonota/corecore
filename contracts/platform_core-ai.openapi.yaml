@@ -502,6 +502,62 @@ paths:
         "403": {description: The request did not come from a human session.}
         "417": {description: "The action, the fact or its text is not valid, memory is off, or the text holds sensitive data."}
 
+  /platform_core.api.ai.manage_company_rules:
+    post:
+      tags: [conductor]
+      operationId: manageCompanyRules
+      summary: Lists, writes or approves the conductor's company rules (CC-P391).
+      description: |
+        A company rule tells the conductor how the company wants its work done. It belongs to the session
+        user's default company. `save` writes a new pending version of the rule named `name`. `approve`
+        approves one pending version; the rule's earlier approved version becomes `replaced`.
+        The conductor sends only approved versions to the model and names them in `ConductorAnswer.rules`.
+        Only a human with the System Manager role writes or approves, in a human session. The conductor,
+        a specialist or the model never approves a rule. A rule never changes permissions, approvals or
+        limits: a write still becomes a proposal that waits for a human.
+      security: [{humanSession: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [list, save, approve], default: list}
+                name: {type: string, pattern: "^[a-z0-9][a-z0-9-]{1,63}$", description: The rule to write or approve.}
+                text: {type: string, minLength: 1, maxLength: 1000, description: The rule text to save.}
+                version: {type: integer, minimum: 1, description: The pending version to approve.}
+      responses:
+        "200":
+          description: Every version of the company's rules after the action.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [rules]
+                    properties:
+                      rules:
+                        type: array
+                        items:
+                          type: object
+                          required: [name, version, text, status, written_by, written_on, approved_by, approved_on]
+                          properties:
+                            name: {type: string}
+                            version: {type: integer}
+                            text: {type: string}
+                            status: {type: string, enum: [pending, approved, replaced]}
+                            written_by: {type: string}
+                            written_on: {type: string, format: date-time}
+                            approved_by: {type: [string, "null"]}
+                            approved_on: {type: [string, "null"], format: date-time}
+        "403": {description: "The request did not come from a human session, or the user may not write or approve rules."}
+        "417": {description: "The action, the name, the text or the version is not valid, or the text holds sensitive data."}
+
   /platform_core.ai.builder_assistant_api.draft_page:
     post:
       tags: [builder]
@@ -1336,6 +1392,15 @@ components:
             message: {type: string, description: "Why the work stopped, in the user's language."}
             done: {type: array, items: {type: string}, description: Tasks that finished or opened a proposal.}
             remaining: {type: array, items: {type: string}, description: Tasks that were not completed.}
+        rules:
+          type: array
+          description: Approved company rules the conductor gave the model for this request (CC-P391). Empty when none.
+          items:
+            type: object
+            required: [name, version]
+            properties:
+              name: {type: string}
+              version: {type: integer}
         report:
           type: object
           description: |

@@ -501,6 +501,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.ask_conductor",
 	# CC-P393: a panel account sees, corrects and deletes its own conductor memory.
 	"platform_core.api.ai.manage_memory",
+	# CC-P391: a company manager writes and approves the conductor's company rules.
+	"platform_core.api.ai.manage_company_rules",
 	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
 	"platform_core.ai.writer_assistant_api.open_document",
 	"platform_core.ai.writer_assistant_api.draft_document",

@@ -202,6 +202,9 @@ class TestAiEndpoints(AiTestCase):
 	def test_manage_memory_guest_denied(self):
 		self.assertEqual(self.guest("POST", "manage_memory", body={"action": "list"}), 403)
 
+	def test_manage_company_rules_guest_denied(self):
+		self.assertEqual(self.guest("POST", "manage_company_rules", body={"action": "list"}), 403)
+
 	def test_manage_memory_foreign_data_denied(self):
 		"""User B neither sees nor deletes the memory of user A (CC-P393-B)."""
 		client_a = self.login(USER_A)

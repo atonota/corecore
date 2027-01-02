@@ -312,6 +312,15 @@
       "evidence": "CC-P393 conductor memory of the session user and company (contracts/platform_core-ai.openapi.yaml). In website_user_allowed_methods; no panel caller yet."
     },
     {
+      "route": "/api/method/platform_core.api.ai.manage_company_rules",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P391 company rules of the conductor; human session and System Manager role to write or approve (contracts/platform_core-ai.openapi.yaml). In website_user_allowed_methods; no panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.api.ai.get_proposal",
       "methods": [
         "GET"
