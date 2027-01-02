@@ -13,6 +13,7 @@ updates:
       - "/apps/platform_core"
       - "/apps/press_tr"
       - "/apps/press_tr_finance"
+      - "/apps/sdk_example"
       - "/apps/tr_localization"
       - "/deploy/images"
       - "/deploy/images/semgrep"

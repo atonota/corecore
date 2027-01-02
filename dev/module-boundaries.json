@@ -58,6 +58,7 @@
     "erpnext_bridge.erpnext_bridge.doctype": [],
     "platform_core.privacy": [],
     "platform_core.sdk.doctype": [],
+    "sdk_example.sdk_example.doctype": [],
     "press_tr.press_billing.doctype": [],
     "press_tr.press_tr_mcp.doctype": [],
     "press_tr_finance.press_finance.doctype": []
@@ -538,6 +539,47 @@
           "evidence": [
             "apps/platform_core/platform_core/tests/test_cc_p660.py::TestHrProfileListsShiftAssignment::test_cc_p660_a_missing_doctype_or_incompatible_profile_lists_nothing",
             "apps/platform_core/platform_core/tests/test_cc_p660.py::TestSiteWithoutHrmsKeepsCrmAndMembership::test_cc_p660_b_core_needs_neither_erpnext_nor_hrms"
+          ]
+        }
+      },
+      "sdk_example": {
+        "entity": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_a_empty_site_opens_the_screen_and_saves_a_note"
+          ]
+        },
+        "value_object": {
+          "not_applicable": "A note keeps plain title and text strings and defines no value type."
+        },
+        "aggregate": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_a_empty_site_opens_the_screen_and_saves_a_note"
+          ]
+        },
+        "aggregate_root": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_a_empty_site_opens_the_screen_and_saves_a_note"
+          ]
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_a_empty_site_opens_the_screen_and_saves_a_note",
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_c_user_without_the_right_is_refused"
+          ]
+        },
+        "repository": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_b_closed_and_reopened_module_keeps_its_notes"
+          ]
+        },
+        "domain_event": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_a_empty_site_opens_the_screen_and_saves_a_note"
+          ]
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/sdk_example/sdk_example/tests/test_cc_p408.py::TestTeamNotebook::test_cc_p408_c_user_without_the_right_is_refused"
           ]
         }
       },
