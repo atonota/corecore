@@ -6,3 +6,11 @@
   code: shift_assignment
   scope: hrms_bridge capability
   definition_tr: Frappe HR uygulamasının Shift Assignment kayıt türüdür.
+- term_tr: İzin tahsisi
+  code: leave_allocation
+  scope: hrms_bridge capability
+  definition_tr: Frappe HR uygulamasının Leave Allocation kayıt türüdür.
+- term_tr: İzin başvurusu
+  code: leave_application
+  scope: hrms_bridge capability
+  definition_tr: Frappe HR uygulamasının Leave Application kayıt türüdür.
