@@ -61,11 +61,12 @@ class PressEdgePathTests(unittest.TestCase):
         # CC-P206 adds the stored card list and delete. CC-P209 adds the installment options.
         # CC-P290 adds the payment method list. CW-P40 adds the open support requests.
         # CW-P47 adds the service announcements. CC-P357 adds the Paddle payment notice.
+        # CC-P764 adds the backup download of a closed company.
         self.assertIn("press_tr.api.support_requests.list_open_requests", methods)
         self.assertIn("press_tr.api.announcements.list_service_announcements", methods)
         self.assertIn("press_tr.renewal.stop_renewal", methods)
         self.assertIn("press_tr.outbound_email.feedback.receive", methods)
-        self.assertEqual(len(methods), 27)
+        self.assertEqual(len(methods), 28)
         self.assertEqual(len([method for method in methods if method.startswith("press_tr.api.billing.")]), 9)
 
     def test_real_edge_opens_public_names_and_closes_internal_paths(self):

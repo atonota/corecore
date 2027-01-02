@@ -21,6 +21,7 @@ import test_cc_30 as closure_base
 import test_cc_p224 as archive_base
 import test_cc_p225 as erasure_base
 
+from press_tr.press_identity.test_closure_download import ClosureDownloadAccessTests
 from press_tr.press_identity.test_organization_closure import ReactivationAccessTests
 
 SETTINGS = Path(__file__).resolve().parents[1] / "press_tr/press_identity/custom/press_settings.json"
@@ -740,3 +741,142 @@ class ArchiveDeletionDateTest(unittest.TestCase):
 		self.assertEqual(json.loads(self.record["pending_backups"]), {})
 		self.assertEqual(self.record["delete_on"], before)
 		self.framework.log_error.assert_called()
+
+
+class ClosureDownloadTest(ClosureDownloadAccessTests, unittest.TestCase):
+	"""CC-P764: in the withdrawal period only the owner of the closed company gets its site backup."""
+
+	setUp = closure_base.OrganizationClosureTest.setUp
+	close_event = closure_base.OrganizationClosureTest.close_event
+	request_as = closure_base.OrganizationClosureTest.request_as
+	sign_in = closure_base.OrganizationClosureTest.sign_in
+	DOWNLOAD = "/api/method/press_tr.press_identity.closure_download.get_backup_links"
+
+	def start(self, *organizations):
+		self.download = sys.modules["press_tr.press_identity.closure_download"]
+		self.sites = {"site-a": "team-a", "site-b": "team-b"}
+		self.activities, self.links = [], []
+		press_value, press_doc = self.framework.db.get_value, self.framework.get_doc
+		def get_value(doctype, name, fields=None, **options):
+			if doctype == "Site":
+				return self.sites.get(name)
+			if doctype == "Team" and fields == ["user", "enabled"]:
+				team = self.press.teams.get(name)
+				return SimpleNamespace(**team) if team else None
+			return press_value(doctype, name, fields, **options)
+
+		self.framework.db.get_value = get_value
+		press_all = self.framework.get_all
+		self.framework.get_all = lambda dt, filters=None, **kw: (
+			self.backups(filters, **kw) if dt == "Site Backup" else press_all(dt, filters, **kw)
+		)
+
+		def get_doc(doctype, name=None, **kwargs):
+			if doctype == closure_base.CLOSURE_DOCTYPE:
+				comment = lambda kind, text: self.activities.append((name, kind, text))
+				return SimpleNamespace(add_comment=comment)
+			if doctype == "Remote File":
+				link = lambda log_activity=True: self.links.append((name, log_activity)) or f"https://s3.test/{name}"
+				return SimpleNamespace(make_download_link=link)
+			return press_doc(doctype, name, **kwargs)
+
+		self.framework.get_doc = get_doc
+		self.framework.DoesNotExistError = type("DoesNotExistError", (Exception,), {})
+		for organization in organizations:
+			self.close_event(organization)
+
+	def backups(self, filters, fields, **kwargs):
+		self.assertEqual(
+			{key: filters[key] for key in ("status", "offsite", "with_files", "files_availability")},
+			{"status": "Success", "offsite": 1, "with_files": 1, "files_availability": "Available"},
+		)
+		site = filters["site"]
+		row = {f"remote_{file}_file": f"{site}-{file}" for file in ("database", "private", "public")}
+		return [SimpleNamespace(name=f"backup-{site}", **row)]
+
+	def get_links_as(self, user, sid, site):
+		self.framework.request.path = self.DOWNLOAD
+		self.request_as(user, sid)
+		return self.download.get_backup_links(site)
+
+	def test_b6_owner_downloads_the_backup_on_day_10_and_a_list_request_is_refused(self):
+		self.start("org-a")
+		self.press.clock_time += timedelta(days=10)
+		self.sign_in("owner-a@example.test")
+		sid = "sid-new-owner-a@example.test"
+
+		answer = self.get_links_as("owner-a@example.test", sid, "site-a")
+
+		self.assertEqual(answer["backup"], "backup-site-a")
+		self.assertEqual(
+			answer["files"],
+			{file: f"https://s3.test/site-a-{file}" for file in ("database", "private", "public")},
+		)
+		# The customer edge sends the same method by its neutral name.
+		self.framework.request.path = "/api/method/account.closure_backup"
+		self.request_as("owner-a@example.test", sid)
+		# One request record on the closure. Press's own link log is not repeated per file.
+		self.assertEqual(len(self.activities), 1)
+		self.assertEqual(self.activities, [("closure-1", "Info", "Backup download: site-a (backup-site-a)")])
+		self.assertEqual({logged for name, logged in self.links}, {False})
+		# The same session cannot open a record list or another Press request.
+		for path in ("/api/method/frappe.client.get_list", "/api/method/press.api.site.all"):
+			self.framework.request.path = path
+			with self.subTest(path=path), self.assertRaises(closure_base.PermissionDenied):
+				self.request_as("owner-a@example.test", sid)
+		# Another person of the company gets no session and no backup.
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.sign_in("member-a@example.test")
+		self.press.sessions["sid-member"] = "member-a@example.test"
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.get_links_as("member-a@example.test", "sid-member", "site-a")
+		self.assertEqual(len(self.activities), 1)
+
+	def test_owner_of_another_company_and_a_late_request_are_refused(self):
+		self.start("org-a", "org-b")
+		self.press.clock_time += timedelta(days=10)
+		self.sign_in("owner-b@example.test")
+
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.get_links_as("owner-b@example.test", "sid-new-owner-b@example.test", "site-a")
+		for site in ("site-a", "missing-site", None):
+			with self.subTest(site=site), self.assertRaises(closure_base.PermissionDenied):
+				self.download.get_backup_links(site)
+		# The withdrawal period ends after 30 days here: the owner's own download stops too.
+		self.press.clock_time += timedelta(days=23)
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.get_links_as("owner-b@example.test", "sid-new-owner-b@example.test", "site-b")
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.sign_in("owner-a@example.test")
+		self.assertEqual((self.activities, self.links), ([], []))
+
+	def test_authorization_and_audit_use_the_same_locked_closure(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		read = self.framework.db.get_value
+		locked = []
+
+		def record_read(doctype, name, fields, **options):
+			if options.get("for_update"):
+				locked.append(doctype)
+			return read(doctype, name, fields, **options)
+
+		self.framework.db.get_value = record_read
+		self.get_links_as("owner-a@example.test", "sid-new-owner-a@example.test", "site-a")
+		self.assertEqual(locked, ["Team", closure_base.CLOSURE_DOCTYPE, "Site"])
+		self.assertEqual(len(self.activities), 1)
+
+	def test_site_transferred_before_the_lock_cannot_be_downloaded(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		read = self.framework.db.get_value
+
+		def current_owner(doctype, name, fields, **options):
+			if doctype == "Site" and options.get("for_update"):
+				return "team-b"
+			return read(doctype, name, fields, **options)
+
+		self.framework.db.get_value = current_owner
+		with self.assertRaises(closure_base.PermissionDenied):
+			self.get_links_as("owner-a@example.test", "sid-new-owner-a@example.test", "site-a")
+		self.assertEqual((self.activities, self.links), ([], []))

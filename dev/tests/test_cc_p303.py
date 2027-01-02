@@ -135,10 +135,11 @@ class TestCcP303(unittest.TestCase):
         self.assertEqual(rows["Review the webhook delivery"], "Bildirim teslimini inceleyin")
 
     def test_repository_catalogs_have_no_orphan_rows(self):
+        source_texts = CHECKER.code_texts(CHECKER.ROOT)
         found = [
             (CHECKER.relative_name(path, CHECKER.ROOT), line, text)
             for path in CHECKER.catalog_files(CHECKER.ROOT)
-            for line, text in CHECKER.orphan_rows(path, CHECKER.code_texts(CHECKER.ROOT))
+            for line, text in CHECKER.orphan_rows(path, source_texts)
         ]
         self.assertEqual(found, [])
 

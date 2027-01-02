@@ -150,6 +150,8 @@ CUSTOMER_METHODS = (
 	"press_tr.api.site_setup.request_company_site",
 	# CC-70: the same team owner or admin reads the steps of the own request.
 	"press_tr.api.site_setup.company_site_progress",
+	# CC-P764: the owner of a closed company downloads its site backup in the withdrawal period.
+	"press_tr.press_identity.closure_download.get_backup_links",
 	"press_tr.renewal.stop_renewal",
 	# CC-P173: a team owner or admin starts a plan payment and reads its status.
 	"press_tr.api.billing.start_plan_checkout",
@@ -195,6 +197,8 @@ PUBLIC_NAMES = {
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
+	# CC-P764: in CUSTOMER_METHODS.
+	"account.closure_backup": "press_tr.press_identity.closure_download.get_backup_links",
 	"subscription.stop_renewal": "press_tr.renewal.stop_renewal",
 	# CC-P173: both are in CUSTOMER_METHODS.
 	"billing.start_plan_checkout": "press_tr.api.billing.start_plan_checkout",
