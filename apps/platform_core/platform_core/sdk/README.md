@@ -55,6 +55,18 @@ Site modülü açmadan önce her işlem için `provider_for` ile sağlayıcı se
 
 Test için `python3.14 -B -m unittest platform_core.tests.test_mod_04` çalıştırın.
 
+### İsteğe bağlı yeteneğin bağlantısı
+
+Modül isteğe bağlı bir yeteneğe bağlı ekranı `app_module_screens` kancasında işaretler:
+
+```python
+app_module_screens = [{"id": "crm_contacts", "title": "CRM contacts", "capability": {"crm_contacts": ">=1.0.0,<2.0.0"}}]
+```
+
+Modül bu yetenek olmadan da açılır ve çalışır. Manifest bu ekranı yalnız `provider_for` bir sağlayıcı seçerse listeler. Bozuk bildirim `rejected_screens` içinde `invalid_capability` nedeniyle döner.
+
+Test için `python3.14 -B -m unittest platform_core.tests.test_mod_05` çalıştırın.
+
 ## SDK sürümü ve modülün istediği aralık
 
 SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.

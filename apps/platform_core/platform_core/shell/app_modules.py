@@ -28,6 +28,7 @@ from platform_core.shell.error_response import ErrorResponseService, error_respo
 from platform_core import subscription
 from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.shell.native_metadata import website_method_allowed
+from platform_core.shell.screen_declarations import ScreenDeclarationError, optional_capability_open
 
 logger = logging.getLogger(__name__)
 
@@ -95,14 +96,6 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 _ASSET_APP = re.compile(r"/assets/([^/]+)/")
 
 
-class ScreenDeclarationError(ValueError):
-	"""A versioned screen declaration is refused. `reason` is a stable machine-readable code."""
-
-	def __init__(self, reason: str) -> None:
-		super().__init__(reason)
-		self.reason = reason
-
-
 class ScreenFiles(Protocol):
 	"""Reads a file of an installed app's public folder. Returns its SHA-256 digest in hex."""
 
@@ -157,10 +150,12 @@ class ScreenCatalog:
 		rejected: list[dict[str, str]] = []
 		roles: set[str] | None = None
 		for entry_id, declaration in _declarations(app, "app_module_screens"):
-			if not any(key in declaration for key in SCREEN_KEYS):
-				screens.append({"id": entry_id, "title": declaration["title"]})
-				continue
 			try:
+				if not optional_capability_open(declaration):  # MOD-05 (CC-P466)
+					continue
+				if not any(key in declaration for key in SCREEN_KEYS):
+					screens.append({"id": entry_id, "title": declaration["title"]})
+					continue
 				screen = self._versioned(app, entry_id, declaration)
 			except ScreenDeclarationError as error:
 				logger.warning("Screen %r of app %r is refused: %s", entry_id, app, error.reason)
