@@ -434,7 +434,7 @@ The caller cannot create a price revision.,İstek sahibi yeni fiyatlı plan aça
 Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
 The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi
 Reactivate the signed-in owner's disabled Press account.,Oturum açan kişinin kapalı Press hesabını yeniden açın.,press_tr.openapi
-Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.,Press oturum açan kişinin tek ana hesabını seçer. Hesap sahibi süre dolmadan kapanış isteğini geri alabilir. Başka nedenlerle askıya alınan siteler askıda kalır. Kapanış isteği yoksa Press hesabı her zamanki gibi yeniden açar.,press_tr.openapi
+A valid Press session is required. Press blocks sign-in when an organization closure covers all of the owner's teams. Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.,Hesap sahibinin açık bir Press oturumu olmalıdır. Şirket kapanışı kişinin tüm takımlarını kapsıyorsa Press oturum açmasına izin vermez. Press oturum açan kişinin tek ana hesabını seçer. Hesap sahibi süre dolmadan kapanış isteğini geri alabilir. Başka nedenlerle askıya alınan siteler askıda kalır. Kapanış isteği yoksa Press hesabı her zamanki gibi yeniden açar.,press_tr.openapi
 Press reactivated the account.,Press hesabı yeniden açtı.,press_tr.openapi
 Name of the reactivated team.,Yeniden açılan ekibin adı.,press_tr.openapi
 The caller cannot reactivate a unique disabled account or the withdrawal period is invalid or over.,Kullanıcının yeniden açabileceği tek bir kapalı hesap yok ya da vazgeçme süresi geçersiz veya dolmuş.,press_tr.openapi
@@ -605,6 +605,8 @@ Press team of the closed organization.,Kapanan kurumun Press takımı.,PTR Organ
 Organization ID,Kurum Kimliği,PTR Organization Closure
 Keycloak organization identifier sent with the closure event.,Kapanış olayıyla gelen Keycloak kurum kimliği.,PTR Organization Closure
 Closed At,Kapanış Zamanı,PTR Organization Closure
+Withdrawal Deadline,Vazgeçme süresinin sonu,PTR Organization Closure
+The deadline set when the team closed.,Takım kapandığında sistem vazgeçme süresinin sonunu belirler.,PTR Organization Closure
 Time of the latest closure of the team.,Takımın son kapanış zamanı.,PTR Organization Closure
 Revoked Sessions,Kapatılan Oturumlar,PTR Organization Closure
 Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.,Kapanışın kapattığı Press oturumu sayısı. Tekrarlanan olay kendi kapattığı oturumları ekler.,PTR Organization Closure

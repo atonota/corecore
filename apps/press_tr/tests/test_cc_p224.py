@@ -40,8 +40,8 @@ class ClosureArchiveTest(unittest.TestCase):
 				and kw["filters"].get("status", s.status) in (s.status, ["!=", "Archived"])
 			]
 			if dt == "Site"
-			else self.due_closures(kw["filters"]["closed_at"])
-			if "closed_at" in kw.get("filters", {})
+			else self.due_closures(kw["filters"]["withdraw_until"])
+			if "withdraw_until" in kw.get("filters", {})
 			else self.press.get_all(dt, **kw)
 		)
 		f.get_doc = lambda dt, name=None, **kw: (
@@ -64,7 +64,11 @@ class ClosureArchiveTest(unittest.TestCase):
 	def due_closures(self, condition):
 		self.assertEqual(condition[0], "<=")
 		cutoff = condition[1]
-		return [SimpleNamespace(**r) for r in self.press.records.values() if r["closed_at"] <= cutoff]
+		return [
+			SimpleNamespace(**r)
+			for r in self.press.records.values()
+			if r["delete_on"] and r["withdraw_until"] and r["withdraw_until"] <= cutoff
+		]
 
 	def drain(self):
 		while self.jobs:

@@ -10,7 +10,6 @@ import hmac
 
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
-from frappe.utils.background_jobs import get_queue, get_queue_args
 
 from platform_core.identity import provider_setup
 from platform_core.identity.tests import helpers as h
@@ -102,29 +101,11 @@ class AnonymizationTestCase(FrappeAPITestCase):
 		frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
 		return doc
 
-	@staticmethod
-	def _pending_renames():
-		"""Returns the queued owner updates of the sample people. The test site has no worker to run them.
-
-		Frappe 16.68 moves `owner` to the new name in a job (`User.after_rename`). It refuses to delete or
-		rename a user while that job waits (`User.validate_no_pending_owner_sweep`).
-		"""
-		jobs = []
-		for job in get_queue("long").jobs:
-			queued = get_queue_args(job)
-			if (
-				queued.get("site") == frappe.local.site
-				and queued.get("method") == "frappe.core.doctype.user.user.rewrite_owner_fields"
-				and queued["kwargs"]["old_name"] in (DELETED, NAMESAKE)
-			):
-				jobs.append(job)
-		return jobs
-
 	@classmethod
 	def _remove_test_people(cls):
 		"""Removes the sample people and what earlier runs anonymized. Only test data is touched."""
 		# The rows that such a job would update are deleted below, so the job has no work left.
-		for job in cls._pending_renames():
+		for job in h.pending_owner_updates(expected_hash()):
 			job.delete()
 		for email in (DELETED, NAMESAKE):
 			for name in frappe.get_all("Contact Email", filters={"email_id": email}, pluck="parent"):
@@ -141,7 +122,12 @@ class AnonymizationTestCase(FrappeAPITestCase):
 			frappe.delete_doc("User", email, force=True, ignore_permissions=True, ignore_missing=True)
 		frappe.db.commit()
 
-	def call(self, path=ANONYMIZE, body=None, **token):
+	def call(self, path=ANONYMIZE, body=None, *, work=True, **token):
+		"""`work` stands for a worker: it runs the owner update while the request waits for it."""
+		with h.owner_update_worker() if work else h.no_worker():
+			return self._send(path, body, **token)
+
+	def _send(self, path, body, **token):
 		signed = self.key.sign(h.access_payload(**token))
 		return h.request(
 			h.new_client().post,

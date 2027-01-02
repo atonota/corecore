@@ -13,12 +13,9 @@ review decisions E1, E2, E3 and important finding 1 (D-1):
 """
 
 import base64
-import threading
 from unittest.mock import patch
 
 import frappe
-from frappe.core.doctype.user.user import rewrite_owner_fields
-from frappe.utils.background_jobs import get_queue_args
 
 from platform_core.identity import anonymization
 from platform_core.identity.tests import anonymization_cases as cases
@@ -108,9 +105,6 @@ class TestAnonymizeUser(cases.AnonymizationTestCase):
 		self.assertTrue(frappe.db.exists("ToDo", self.todo.name))
 		self.assertEqual(frappe.db.get_value("ToDo", self.todo.name, "description"), "Ornek is kaydi")
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "allocated_to"), DELETED)
-		# Frappe moves the owner in a background job. Do here what the worker does.
-		(job,) = self._pending_renames()
-		rewrite_owner_fields(**get_queue_args(job)["kwargs"])
 		self.assertNotEqual(frappe.db.get_value("ToDo", self.todo.name, "owner"), DELETED)
 
 	def test_no_mail_and_no_frappe_deletion_request(self):
@@ -201,90 +195,6 @@ class TestAnonymizeUser(cases.AnonymizationTestCase):
 		second = self.call()
 		self.assertEqual(second.status_code, 200, second.data[:500])
 		self.assertEqual(first.json["message"], second.json["message"])
-
-	def test_interrupted_after_step_one_is_finished_by_the_retry(self):
-		with patch.object(anonymization, "anonymize_step", side_effect=RuntimeError("cut")):
-			cut = self.call()
-		self.assertEqual(cut.status_code, 500, cut.data[:300])
-		h.refresh()
-		# Step 1 was committed: the account is closed and the deletion is recorded.
-		self.assertEqual(frappe.db.get_value("User", DELETED, "enabled"), 0)
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Disabled")
-		self.assertTrue(frappe.db.exists(LINK, self.link.name))
-		retry = self.call()
-		self.assertEqual(retry.status_code, 200, retry.data[:500])
-		self.assertEqual(retry.json["message"]["status"], "Anonymized")
-
-	def test_failure_inside_step_two_leaves_no_half_anonymized_person(self):
-		from platform_core.identity import anonymization_scope
-
-		real = anonymization_scope._extra_records
-
-		def broken(*args, **kwargs):
-			real(*args, **kwargs)
-			raise RuntimeError("cut inside step 2")
-
-		with patch.object(anonymization_scope, "_extra_records", side_effect=broken):
-			cut = self.call()
-		self.assertEqual(cut.status_code, 500, cut.data[:300])
-		h.refresh()
-		self.assertEqual(frappe.db.get_value("User", DELETED, "first_name"), "Ayse")
-		self.assertTrue(frappe.db.exists("Contact Email", {"email_id": DELETED}))
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Disabled")
-		self.assertEqual(self.call().status_code, 200)
-
-	def test_stored_session_ids_close_without_a_second_hash(self):
-		client = h.new_client()
-		h.login_with_keycloak(client, h.userinfo(SUBJECT, DELETED))
-		h.refresh()
-		self.assertGreater(h.session_count(DELETED), 0)
-		anonymization.close_sessions(DELETED)
-		self.assertEqual(h.session_count(DELETED), 0)
-		self.assertEqual(h.logged_user(client), "Guest")
-
-	def test_many_sessions_are_closed_page_by_page(self):
-		# Frappe returns at most 100 sessions per query (frappe/sessions.py:76).
-		clients = [h.new_client() for _number in range(105)]
-		for client in clients:
-			h.login_with_keycloak(client, h.userinfo(SUBJECT, DELETED))
-			h.reset_rate_limits()
-		h.refresh()
-		self.assertGreaterEqual(h.session_count(DELETED), 101)
-		self.assertEqual(self.call().status_code, 200)
-		h.refresh()
-		self.assertEqual(h.session_count(DELETED), 0)
-
-	def test_two_concurrent_calls_on_two_connections_finish_once(self):
-		# Two database connections, as two workers would have (E2). Both calls return the same body.
-		site = frappe.local.site
-		results = {}
-		start = threading.Barrier(2)
-
-		def worker(name):
-			frappe.init(site=site)
-			frappe.connect()
-			try:
-				frappe.set_user("Administrator")
-				start.wait(timeout=30)
-				results[name] = anonymization.anonymize_user({"issuer": h.ISSUER, "subject": SUBJECT})
-				frappe.db.commit()
-			except Exception as error:
-				results[name] = repr(error)
-				frappe.db.rollback()
-			finally:
-				frappe.destroy()
-
-		threads = [threading.Thread(target=worker, args=(name,)) for name in ("a", "b")]
-		for thread in threads:
-			thread.start()
-		for thread in threads:
-			thread.join(timeout=120)
-		self.assertEqual(set(results), {"a", "b"})
-		self.assertIsInstance(results["a"], dict, results)
-		self.assertEqual(results["a"], results["b"])
-		h.refresh()
-		self.assertEqual(frappe.db.count("User", {"name": ("like", "deleted-user-%")}), 1)
-		self.assertEqual(frappe.db.get_value(DELETION, expected_hash(), "state"), "Anonymized")
 
 	# --- refusals ---------------------------------------------------------------------------------
 

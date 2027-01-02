@@ -99,7 +99,8 @@ class TestPythonRules(FrappeAPITestCase):
 		self.addCleanup(frappe.db.delete, "Comment", {"name": unrelated.name})
 		frappe.db.commit()
 		self.assertTrue(frappe.db.exists("Version", {"ref_doctype": LINK, "docname": link.name}))
-		response = self.service("anonymize_user", {"issuer": h.ISSUER, "subject": subject})
+		with h.owner_update_worker():
+			response = self.service("anonymize_user", {"issuer": h.ISSUER, "subject": subject})
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		h.refresh()
 		self.assertFalse(frappe.db.exists("Version", {"ref_doctype": LINK, "docname": link.name}))
@@ -185,7 +186,9 @@ class TestPythonRules(FrappeAPITestCase):
 	def test_state_changing_guest_wrappers_accept_post_only(self):
 		for name in ("reset_password", "update_password", "sign_up", "send_login_link", "ldap_login"):
 			function = getattr(login_policy, name)
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func.get(function), ["POST"], name)
+			self.assertEqual(
+				tuple(frappe.allowed_http_methods_for_whitelisted_func[function]), ("POST",), name
+			)
 		response = h.request(
 			h.new_client().get,
 			"/api/method/frappe.core.doctype.user.user.sign_up",
@@ -329,7 +332,7 @@ class TestPythonRules(FrappeAPITestCase):
 			).insert(ignore_permissions=True)
 			names.append(doc.name)
 		frappe.db.commit()
-		with patch.object(anonymization_scope, "PAGE_SIZE", 2):
+		with patch.object(anonymization_scope, "PAGE_SIZE", 2), h.owner_update_worker():
 			response = self.service("anonymize_user", {"issuer": h.ISSUER, "subject": SUBJECT})
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		h.refresh()

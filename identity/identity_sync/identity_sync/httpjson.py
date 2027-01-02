@@ -31,6 +31,7 @@ KNOWN_ERROR_CODES = frozenset(
     {
         "IdentityNotFound",
         "IdentityConflict",
+        "AnonymizationPending",
         "EmailMismatch",
         "EmailInUse",
         "EmailNotVerified",

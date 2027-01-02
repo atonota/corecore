@@ -318,6 +318,14 @@ def session_count(user: str) -> int:
 	return len(frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == user).run(pluck=True))
 
 
+def session_exists(storage_key: str, *, user: str | None = None) -> bool:
+	"""Sessions has no name column. Read the key itself because the user can be NULL."""
+	filters = {"sid": storage_key}
+	if user is not None:
+		filters["user"] = user
+	return frappe.db.get_value("Sessions", filters, "sid", order_by=None) is not None
+
+
 def sessions_containing(fragment: str) -> list:
 	refresh()
 	sessions = frappe.qb.DocType("Sessions")
@@ -467,3 +475,50 @@ def ensure_role_profile(name: str, roles: list[str]) -> str:
 		doc.append("roles", {"role": role})
 	doc.insert(ignore_permissions=True)
 	return doc.name
+
+
+def pending_owner_updates(record_name: str) -> list:
+	"""The queued second half of `anonymize_user`. The test site has no worker to run it."""
+	from frappe.utils.background_jobs import get_queue, get_queue_args
+
+	from platform_core.identity import anonymization
+
+	return [
+		job
+		for job in get_queue("long").jobs
+		if get_queue_args(job).get("site") == frappe.local.site
+		and get_queue_args(job).get("method") == anonymization.FINISH_JOB
+		and get_queue_args(job)["kwargs"]["record_name"] == record_name
+	]
+
+
+def run_owner_updates(record_name: str) -> None:
+	"""Do what the worker does."""
+	from frappe.utils.background_jobs import get_queue_args
+
+	from platform_core.identity import anonymization
+
+	for job in pending_owner_updates(record_name):
+		anonymization.finish_step(**get_queue_args(job)["kwargs"])
+		job.delete()
+
+
+def owner_update_worker():
+	"""A worker runs the owner update while the request waits for it."""
+	from platform_core.identity import anonymization
+
+	def work(record_name: str) -> bool:
+		# The job itself is safe to repeat, so two waiting requests may both run it.
+		anonymization.finish_step(record_name)
+		for job in pending_owner_updates(record_name):
+			job.delete()
+		return True
+
+	return patch.object(anonymization, "_wait_for_owner_update", work)
+
+
+def no_worker():
+	"""The owner update does not end while the request waits for it."""
+	from platform_core.identity import anonymization
+
+	return patch.object(anonymization, "_wait_for_owner_update", lambda _record_name: False)

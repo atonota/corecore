@@ -89,6 +89,12 @@ class IdentityDeleted(frappe.ValidationError):
 	http_status_code = 410
 
 
+class AnonymizationPending(frappe.ValidationError):
+	"""The personal data is gone, but a job still replaces the old address in the owner fields. Try again."""
+
+	http_status_code = 409
+
+
 class DeletionKeyMissing(frappe.ValidationError):
 	"""The site setting `kimlik_deletion_hmac_key` is missing. Identity changes fail closed."""
 

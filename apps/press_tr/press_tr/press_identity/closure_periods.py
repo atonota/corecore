@@ -25,6 +25,10 @@ def period_days(field: str) -> int:
 	days = frappe.db.get_single_value("Press Settings", field)
 	if days is None or days == "":
 		days = frappe.get_meta("Press Settings").get_field(field).default
+	return positive_days(days)
+
+
+def positive_days(days) -> int:
 	try:
 		days = int(days)
 	except (TypeError, ValueError):
@@ -39,15 +43,15 @@ def withdrawal_end(closed_at: datetime) -> datetime:
 	return closed_at + timedelta(days=period_days(WITHDRAWAL_DAYS))
 
 
-def withdrawal_end_utc(closed_at: datetime) -> str:
+def withdrawal_end_utc(end: datetime) -> str:
 	"""The end in UTC with its zone. Press and the company site may keep different system times."""
 	from frappe.utils import get_system_timezone
 
-	end = withdrawal_end(closed_at).replace(tzinfo=ZoneInfo(get_system_timezone()))
+	end = end.replace(tzinfo=ZoneInfo(get_system_timezone()))
 	return end.astimezone(UTC).isoformat()
 
 
-def deletion_date(closed_at: datetime) -> date:
+def deletion_date(closed_at: datetime, end: datetime) -> date:
 	"""The first date: the backup erasure period after the withdrawal period ends.
 
 	The archive deletes the live data after the withdrawal period. When it ends, archived_deletion_date
@@ -55,8 +59,8 @@ def deletion_date(closed_at: datetime) -> date:
 	before six calendar months after closure.
 	"""
 	closed = closed_at.date()
-	days = period_days(WITHDRAWAL_DAYS) + period_days(BACKUP_ERASURE_DAYS)
-	return max(closed + timedelta(days=days), add_calendar_months(closed, CONTRACT_MONTHS))
+	days = period_days(BACKUP_ERASURE_DAYS)
+	return max(end.date() + timedelta(days=days), add_calendar_months(closed, CONTRACT_MONTHS))
 
 
 def add_calendar_months(day: date, months: int) -> date:

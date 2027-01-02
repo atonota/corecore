@@ -22,6 +22,7 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import anonymization, provider_setup, session_policy, sign_in
 from platform_core.identity.tests import helpers as h
+from platform_core.session_storage import stored_sid
 
 FAKE_SUBJECT = "sub-gizli-ornek-4711"
 FAKE_EMAIL = "gizli.ornek.4711@example.test"
@@ -78,6 +79,9 @@ class TestMergeReview(FrappeAPITestCase):
 		super().setUp()
 		self._cleanup()
 		self.addCleanup(self._cleanup)
+		worker = h.owner_update_worker()
+		worker.start()
+		self.addCleanup(worker.stop)
 		h.ensure_user(FAKE_EMAIL)
 		self.link = h.make_link(FAKE_SUBJECT, FAKE_EMAIL)
 		frappe.cache.delete_keys(session_policy.ACTIVITY_PREFIX)
@@ -280,10 +284,12 @@ class TestMergeReview(FrappeAPITestCase):
 		for header in ("token abc:def", "Bearer not-a-token", "Basic YWJjOmRlZg=="):
 			client = h.new_client()
 			h.login_with_keycloak(client, h.userinfo(FAKE_SUBJECT, FAKE_EMAIL))
-			sid = client.get_cookie("sid").value
+			sid = client.get_cookie("sid", domain=frappe.local.site).value
 			frappe.cache.set_value(
 				session_policy._session_key(sid), int(time.time()) - 3601, expires_in_sec=3600
 			)
+			h.refresh()
+			self.assertTrue(h.session_exists(stored_sid(sid), user=FAKE_EMAIL), header)
 			answer = h.request(
 				client.get,
 				"/api/method/frappe.client.get_count",
@@ -293,7 +299,7 @@ class TestMergeReview(FrappeAPITestCase):
 			self.assertEqual(answer.status_code, 401, f"{header}: {answer.data[:200]}")
 			self.assertEqual(answer.json.get("exc_type"), "SessionExpired", header)
 			h.refresh()
-			self.assertFalse(frappe.db.exists("Sessions", {"sid": sid}), header)
+			self.assertFalse(h.session_exists(stored_sid(sid)), header)
 			self.assertEqual(h.logged_user(client), "Guest", header)
 			h.reset_rate_limits()
 
@@ -302,7 +308,7 @@ class TestMergeReview(FrappeAPITestCase):
 	def test_background_method_does_not_renew_in_any_address_form(self):
 		client = h.new_client()
 		h.login_with_keycloak(client, h.userinfo(FAKE_SUBJECT, FAKE_EMAIL))
-		key = session_policy._session_key(client.get_cookie("sid").value)
+		key = session_policy._session_key(client.get_cookie("sid", domain=frappe.local.site).value)
 		last_activity = int(time.time()) - 60
 		frappe.cache.set_value(key, last_activity, expires_in_sec=3600)
 		method = "frappe.auth.get_logged_user"
@@ -326,6 +332,8 @@ class TestMergeReview(FrappeAPITestCase):
 		now = frappe.utils.now_datetime()
 		iat = int(time.time()) - 600
 		old = [self._fake_session(now, minutes_ago=30, lastupdate_minutes_ago=1) for _n in range(3)]
+		for sid in old:
+			self.assertTrue(h.session_exists(sid, user=FAKE_EMAIL))
 		for _n in range(105):
 			self._fake_session(now, minutes_ago=1, lastupdate_minutes_ago=20)
 		frappe.db.commit()
@@ -344,7 +352,7 @@ class TestMergeReview(FrappeAPITestCase):
 		self.assertEqual(response.json["message"], {"closed_sessions": 3})
 		h.refresh()
 		for sid in old:
-			self.assertFalse(frappe.db.exists("Sessions", {"sid": sid}))
+			self.assertFalse(h.session_exists(sid))
 		self.assertEqual(h.session_count(FAKE_EMAIL), 105)
 
 	def test_sub_fallback_has_no_page_limit(self):
@@ -357,6 +365,7 @@ class TestMergeReview(FrappeAPITestCase):
 		for _n in range(6):
 			self._fake_session(now, minutes_ago=1, lastupdate_minutes_ago=20)
 		old = self._fake_session(now, minutes_ago=30, lastupdate_minutes_ago=1)
+		self.assertTrue(h.session_exists(old, user=FAKE_EMAIL))
 		frappe.db.commit()
 		token = self.key.sign(
 			h.logout_payload(sub=FAKE_SUBJECT, sid="88888888-8888-4888-8888-888888888888", iat=iat)
@@ -373,7 +382,7 @@ class TestMergeReview(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assertEqual(response.json["message"], {"closed_sessions": 1})
 		h.refresh()
-		self.assertFalse(frappe.db.exists("Sessions", {"sid": old}))
+		self.assertFalse(h.session_exists(old))
 
 	def test_unexpected_callback_error_logs_only_safe_fields(self):
 		since = frappe.utils.now()

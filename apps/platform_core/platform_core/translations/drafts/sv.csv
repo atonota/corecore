@@ -456,6 +456,7 @@ This e-mail belongs to a desk user and cannot be provisioned.,Den här e-postadr
 Field {0} is longer than {1} characters.,Fältet {0} är längre än {1} tecken.,platform_core.identity,needs_review
 Field {0} must be text.,Fältet {0} måste vara text.,platform_core.identity,needs_review
 This account cannot be anonymized.,Det här kontot kan inte anonymiseras.,platform_core.identity,needs_review
+The anonymization is not finished yet. Try again later.,Anonymiseringen är inte klar ännu. Försök igen senare.,platform_core.identity,needs_review
 Remove required field {0} from clear_fields.,Ta bort det obligatoriska fältet {0} från clear_fields.,platform_core.identity,needs_review
 Remove required field {0} from the account deletion scope.,Ta bort det obligatoriska fältet {0} från kontoraderingens omfång.,platform_core.identity,needs_review
 Repair Version record {0} before account deletion.,Reparera Version-posten {0} innan kontot raderas.,platform_core.identity,needs_review
@@ -487,11 +488,12 @@ User,Användare,PLT Identity Deletion,needs_review
 Deleted At,Raderad den,PLT Identity Deletion,needs_review
 Shared Titles,Delade titlar,PLT Identity Deletion,needs_review
 Disabled,Inaktiverad,PLT Identity Deletion,needs_review
+Renamed,Namn ändrat,PLT Identity Deletion,needs_review
 Anonymized,Anonymiserad,PLT Identity Deletion,needs_review
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Registrerar att en identitet har raderats (projektpost O-27). Den behåller ingen rå identitet, bara HMAC-SHA256-sammanfattningen av paret utfärdare och subjekt. Etablering, aktivering och e-poständringar kontrollerar den här posten först, så en raderad identitet kan inte komma tillbaka.",PLT Identity Deletion,needs_review
 "HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","HMAC-SHA256-sammanfattning av paret utfärdare och subjekt, som 64 hexadecimala tecken. Webbplatsen tillhandahåller HMAC-nyckeln för radering. Det råa paret lagras inte.",PLT Identity Deletion,needs_review
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Inaktiverad: steg 1 stängde kontot, dess sessioner och API-nycklar. Anonymiserad: steg 2 tog bort personuppgifterna.",PLT Identity Deletion,needs_review
-Current name of the Frappe user. It is the anonymous name after step 2.,Frappe-användarens nuvarande namn. Efter steg 2 är det det anonyma namnet.,PLT Identity Deletion,needs_review
+Renamed means owner updates are pending. Anonymized means the updates are complete.,Efter namnbytet väntar ägaruppgifterna på att uppdateras. Efter anonymiseringen är uppdateringen klar.,PLT Identity Deletion,needs_review
+The old address is reserved until owner updates finish. Only the anonymous name remains afterwards.,Den gamla adressen reserveras tills ägaruppgifterna har uppdaterats. Därefter återstår bara det anonyma namnet.,PLT Identity Deletion,needs_review
 When step 1 recorded the deletion.,När steg 1 registrerade raderingen.,PLT Identity Deletion,needs_review
 "HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","HMAC-SHA256-sammanfattningar av titlar som den raderade personen delade med en annan post, en per rad. Själva titeln lagras inte. En senare radering av den andra posten behandlar fortfarande dessa titlar som delade (AJA-6071).",PLT Identity Deletion,needs_review
 Unknown field: {0},Okänt fält: {0},platform_core.identity,needs_review

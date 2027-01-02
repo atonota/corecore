@@ -2808,8 +2808,8 @@ paths:
         **This endpoint cannot be undone.** The rules are in docs/sozlesmeler.md section 7, anonymization rules.
         The general account deletion rules also apply in Press (`press_tr.api.identity.anonymize_user`).
 
-        The work has two steps. Both steps are safe to repeat.
-        The server makes up to three attempts per step. It retries database deadlocks and stale snapshots
+        The work has three steps. All steps are safe to repeat.
+        The server makes up to three attempts for each of the first two steps. It retries database deadlocks and stale snapshots
         (`QueryDeadlockError`) before a commit. A lock wait timeout fails immediately.
         A lock conflict after a commit or on the final attempt returns 500 `IdentityInternalError`.
 
@@ -2819,8 +2819,18 @@ paths:
            Then it closes every session of the user, page by page. Frappe returns at most 100 sessions per query.
         2. Step 2 locks the same rows again. It anonymizes the personal data.
            It renames the user to `deleted-user-<16 hex characters>@deleted.invalid`.
-           It deletes the identity link, so the raw `sub` value is gone.
-           It sets the record state to “Anonymized”.
+           It deletes the identity link, so the raw `sub` value is gone. It records the state “Renamed”.
+        3. A background job replaces the old address in the `owner` and `modified_by` fields of every table.
+           Then it writes the anonymous name to the record and sets the record state to “Anonymized”.
+           The record keeps the old address until then, because the job needs it.
+           No new account or rename can claim this address until the owner update finishes.
+           Frappe 16.56 to 16.61 already updates owners during the rename and needs no job.
+
+        The request waits up to 0.5 seconds for step 3. If the job needs longer, it returns 409 `AnonymizationPending`.
+        The account is then closed and renamed, but the anonymization is not finished. Send the request again later.
+        A repeated request restarts step 3 if the job was lost.
+        If the job failed, the first request clears the failed job and returns 500.
+        The next request restarts step 3.
 
         The deletion record is the “PLT Identity Deletion” DocType. It does not keep the raw identity.
         It keeps the HMAC-SHA256 digest of the `(issuer, subject)` pair. The key is the `kimlik_deletion_hmac_key` site setting.
@@ -2903,7 +2913,9 @@ paths:
         "403":
           $ref: "#/components/responses/ServisYetkisiYok"
         "409":
-          description: "The linked account is `Administrator` or `Guest`. The `exc_type` value is `IdentityConflict`."
+          description: |
+            `AnonymizationPending`: the background job of step 3 is not finished. Send the request again later.
+            `IdentityConflict`: the linked account is `Administrator` or `Guest`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

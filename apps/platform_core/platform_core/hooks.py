@@ -592,6 +592,13 @@ website_user_allowed_methods = [
 ]
 
 
+# CC-P373: the only tools a Flow agent may use. Reads run with the user's rights; writes open proposals.
+flow_tools = [
+	"platform_core.ai.flow_tools.corecore_tools",
+	"platform_core.ai.flow_tools.corecore_read",
+	"platform_core.ai.flow_tools.corecore_propose",
+]
+
 ai_tools = [
 	"platform_core.model_gateway.management_tools.declare",
 	"platform_core.mobile.ai_tools.declarations",
@@ -625,8 +632,17 @@ doc_events = {
 	# CC-P394: a renamed Studio App moves its pages without the page hook, so the drafts would open.
 	"Studio App": {"before_rename": ["platform_core.ai.studio_drafts_api.keep_app_name"]},
 	# CC-P621: a published page address is unique within its language and company site.
-	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
-	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	# CC-P628: a publication change clears the cached detail and listing addresses of the page.
+	"Web Page": {
+		"validate": "platform_core.shell.public_route.validate_unique_public_route",
+		"on_update": "platform_core.shell.public_cache.clear_publication_cache",
+		"on_trash": "platform_core.shell.public_cache.clear_publication_cache",
+	},
+	"Builder Page": {
+		"validate": "platform_core.shell.public_route.validate_unique_public_route",
+		"on_update": "platform_core.shell.public_cache.clear_publication_cache",
+		"on_trash": "platform_core.shell.public_cache.clear_publication_cache",
+	},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
@@ -705,6 +721,9 @@ doc_events = {
 		],
 	},
 	"User": {
+		"before_rename": ["platform_core.identity.anonymization.guard_rename_target"],
+		"after_insert": ["platform_core.identity.anonymization.guard_reserved_address"],
+		"after_rename": ["platform_core.identity.anonymization.guard_reserved_address"],
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
 		"before_insert": ["platform_core.record_identity.assign"],
 		"before_validate": ["platform_core.record_identity.protect"],
