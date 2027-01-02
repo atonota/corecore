@@ -55,11 +55,12 @@ class Meta:
 
 	def __init__(self, fields):
 		self.fields = fields
-		self.levels_asked_for = []
+		self.writable_asked_for = []
 
-	def get_permlevel_access(self, permission_type="read", parenttype=None, *, user=None):
-		self.levels_asked_for.append((permission_type, user))
-		return [0]
+	def writable_fieldnames(self, meta, user):
+		"""Stand-in for the shared field source `shell.metadata.user_writable_fieldnames` (CC-P756)."""
+		self.writable_asked_for.append(user)
+		return {field.fieldname for field in meta.fields if field.permlevel == 0}
 
 
 def shipment_meta():
@@ -116,6 +117,9 @@ class SiteStandIn:
 		# Frappe's own message titles read the catalog. The stand-in site has no catalog.
 		stack.enter_context(patch("frappe.translate.get_all_translations", return_value={}))
 		stack.enter_context(patch.object(frappe, "get_meta", return_value=self.meta))
+		stack.enter_context(
+			patch.object(table_import, "user_writable_fieldnames", self.meta.writable_fieldnames)
+		)
 		stack.enter_context(patch.object(frappe, "has_permission", self.has_permission))
 		stack.enter_context(patch.object(frappe, "get_doc", self.get_doc))
 		stack.enter_context(patch.object(frappe, "new_doc", self.new_doc))
@@ -165,7 +169,7 @@ class TestCC193TablePreview(unittest.TestCase):
 		self.assertEqual(preview["rows"][2]["values"]["urgent"], None)
 		self.assertEqual(preview["written"], 0)
 		site.has_permission.assert_called_once_with(DOCTYPE, "create", user="cc193.uyumlu@example.test")
-		self.assertEqual(site.meta.levels_asked_for, [("write", "cc193.uyumlu@example.test")])
+		self.assertEqual(site.meta.writable_asked_for, ["cc193.uyumlu@example.test"])
 		site.assert_nothing_written(self)
 
 	def test_cc_193_b_wrong_type_in_second_row_writes_no_data(self):

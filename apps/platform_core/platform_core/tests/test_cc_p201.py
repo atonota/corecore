@@ -456,9 +456,10 @@ class _DocMeta:
 		]
 
 	@staticmethod
-	def get_permlevel_access(permission_type: str = "read", parenttype: object = None, *, user: str | None = None):
-		del permission_type, parenttype, user
-		return [0]
+	def writable_fieldnames(meta: _DocMeta, user: str) -> set[str]:
+		"""Stand-in for the shared field source `shell.metadata.user_writable_fieldnames` (CC-P756)."""
+		del user
+		return {field.fieldname for field in meta.fields if field.permlevel == 0}
 
 
 class CcP201TrialSite:
@@ -560,6 +561,9 @@ class CcP201TrialSite:
 		stack.enter_context(patch.object(self.frappe, "conf", conf, create=True))
 		stack.enter_context(patch.object(self.frappe, "get_all", self.db.select, create=True))
 		stack.enter_context(patch.object(self.frappe, "get_meta", lambda _dt: self.meta, create=True))
+		stack.enter_context(
+			patch.object(self.table_import, "user_writable_fieldnames", self.meta.writable_fieldnames)
+		)
 		stack.enter_context(patch.object(self.frappe, "has_permission", self._has_permission, create=True))
 		stack.enter_context(patch.object(self.frappe, "get_doc", self._build_document, create=True))
 		stack.enter_context(patch.object(self.frappe, "enqueue", self._enqueue, create=True))
