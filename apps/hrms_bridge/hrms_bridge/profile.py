@@ -23,6 +23,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from hrms_bridge.department_transfer import DepartmentTransfers, InvalidDateError, site_transfers
 from platform_core.sdk import Module
 from platform_core.sdk.capabilities import parse_range
 
@@ -247,10 +248,11 @@ def _request_fields() -> Mapping[str, object]:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, payroll and employee onboarding."""
+	"""SDK module `hrms_bridge.hr_profile` serving HR capabilities, payroll, onboarding and department history."""
 
-	actions = ("hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding")
+	actions = ("hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding", "employee_department")
 	check_arguments = {
+		"employee_department": {"employee": "REC-A"},
 		"employee_onboarding_steps": {"onboarding": "REC-A"},
 		"start_employee_onboarding": {
 			"job_offer": "OFF-CHECK-1",
@@ -267,17 +269,29 @@ class HrProfileModule(Module):
 		profile: HrmsProfile | None = None,
 		session_user: Callable[[], str] | None = None,
 		onboarding=None,
+		transfers: DepartmentTransfers | None = None,
+		payroll=None,
 		permission_override: Callable[[str], bool] | None = None,
 	) -> None:
 		self._profile = profile
 		self._session_user = session_user
 		self._onboarding = onboarding
+		self._transfers = transfers
+		self._payroll = payroll
 		self._permission_override = permission_override
 
 	@classmethod
 	def for_check(cls, context) -> HrProfileModule:
 		"""Build an offline check instance for `python -m platform_core.sdk.module_check hrms_bridge`."""
+		from datetime import date
+
 		from hrms_bridge.onboarding import OnboardingRecord, OnboardingService, OnboardingStep
+		from hrms_bridge.payroll import PayrollSummary
+
+		def own_employees(user):
+			if user != context.user:
+				return []
+			return [row["name"] for row in context.records() if row["company"] == context.company][:1]
 
 		step = OnboardingStep(activity_name="Prepare workstation", task="TASK-CHECK-1")
 
@@ -288,7 +302,9 @@ class HrProfileModule(Module):
 			def can_start(self) -> bool:
 				return bool(context.has_permission("start_employee_onboarding"))
 
-			def find_onboarding(self, *, onboarding=None, job_offer=None, employee=None, company=None):
+			def find_onboarding(self, *, onboarding=None,
+		transfers: DepartmentTransfers | None = None,
+		payroll=None, job_offer=None, employee=None, company=None):
 				for row in context.records():
 					if row["company"] == context.company and onboarding == row["name"]:
 						return OnboardingRecord(
@@ -345,6 +361,13 @@ class HrProfileModule(Module):
 			profile=check_profile,
 			session_user=lambda: context.user,
 			onboarding=OnboardingService(_CheckPort()),
+			payroll=PayrollSummary(check_profile, lambda: context.user, own_employees, lambda employee: []),
+			transfers=DepartmentTransfers(
+				lambda employee: employee in own_employees(context.user),
+				lambda employee: [],
+				lambda employee: "Operations",
+				lambda: date(2027, 1, 2),
+			),
 			permission_override=context.has_permission,
 		)
 
@@ -369,7 +392,7 @@ class HrProfileModule(Module):
 			return False
 		if self._permission_override is not None:
 			return bool(self._permission_override(action))
-		if action in ("hr_capabilities", "payroll_summary"):
+		if action in ("hr_capabilities", "payroll_summary", "employee_department"):
 			return True
 		if action == "employee_onboarding_steps":
 			return self._onboarding_service().can_read()
@@ -384,7 +407,7 @@ class HrProfileModule(Module):
 	def payroll_summary(self) -> dict:
 		from hrms_bridge.payroll import site_summary
 
-		return site_summary(self._profile or site_profile(), self._user).summary()
+		return (self._payroll or site_summary(self._profile or site_profile(), self._user)).summary()
 
 	def employee_onboarding_steps(
 		self,
@@ -431,3 +454,12 @@ class HrProfileModule(Module):
 			holiday_list=holiday_list if holiday_list is not None else fields.get("holiday_list"),
 			employee=employee if employee is not None else fields.get("employee"),
 		)
+
+	def employee_department(self, employee: str, on_date: str | None = None) -> dict:
+		"""CC-P675: the employee's department on `on_date` (today by default) and its history."""
+		try:
+			return (self._transfers or site_transfers()).employee_department(employee, on_date)
+		except InvalidDateError:
+			import frappe
+
+			frappe.throw(frappe._("The date must be an ISO date such as 2027-01-02."), frappe.ValidationError)

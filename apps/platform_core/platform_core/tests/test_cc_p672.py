@@ -949,5 +949,19 @@ class TestEmployeeRecordGrantsNoSignInAccess(unittest.TestCase):
 				).insert()
 
 
+class TestHrProfileCheck(unittest.TestCase):
+	def test_all_profile_actions_use_the_offline_context(self):
+		from hrms_bridge.profile import HrProfileModule
+		from platform_core.sdk.module_check import CheckContext
+
+		for action in HrProfileModule.actions:
+			with self.subTest(action=action):
+				args = HrProfileModule.check_arguments.get(action, {})
+				with self.assertRaises(PermissionError):
+					HrProfileModule.for_check(CheckContext(False)).call(action, **args)
+				result = HrProfileModule.for_check(CheckContext(True)).call(action, **args)
+				self.assertIsInstance(result, dict)
+
+
 if __name__ == "__main__":
 	unittest.main()

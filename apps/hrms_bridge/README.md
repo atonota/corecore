@@ -69,6 +69,13 @@ Adaptör onaydan önce 1. düzey `status` yazma iznini, kendi iznini onaylama ya
 İptal edilen onaylı başvuru bakiyeyi geri getirir. Yetersiz bakiyede ve yetkisiz onayda kayıt değişmez.
 `suggest_leave_decision` modele kişisel veri göndermez ve kayıt yazmaz.
 
+## Departman değişikliği
+
+`employee_department` eylemi çalışanın departmanını Employee Transfer kayıtlarından okur (CC-P675).
+`module.call` ucu `employee` ve isteğe bağlı `on_date` değerini alır. Tarih verilmezse bugün kullanılır.
+Yalnız onaylı ve tarihi gelmiş aktarım departmanı değiştirir. Taslak ya da ileri tarihli aktarım bugünkü yanıtı değiştirmez.
+Yanıttaki `history` eski atamaları korur. Kullanıcı Employee kaydını okuyamıyorsa istek reddedilir.
+
 ## Giriş çıkıştan puantaj
 
 Puantajı HRMS hesaplar (CC-P670). Köprü `hrms_bridge.attendance` modülünü bildirir. Modülün iki eylemi vardır:
@@ -83,7 +90,7 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p672 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 platform_core.tests.test_cc_p672 platform_core.tests.test_cc_p673 platform_core.tests.test_cc_p674 platform_core.tests.test_cc_p675 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
