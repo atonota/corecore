@@ -71,6 +71,12 @@ Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc
 
 - `get_bill_of_materials`: Ürünün etkin ERPNext ürün reçetesini (`BOM`) bütün seviyeleriyle yetkiye göre okur. Miktarı ve birimi ERPNext'teki gibi döndürür. Reçeteyi kopyalamaz. Pasif reçeteyi reddeder. Pasif alt reçeteyi açmaz ve `inactive_bom` alanında bildirir.
 
+## Nakit akışı okuma ucu (CC-P680)
+
+- `get_cash_flow`: Şirketin nakit akışını ERPNext yerleşik `Cash Flow` raporundan dönem dönem okur. Gerçekleşen tutarlar raporun bölüm toplamlarından ayrı hesap yapılmadan alınır ve `basis: realized` taşır.
+- Tahsil edilmemiş fatura gerçekleşen nakde girmez. Açık faturaların vadeleri ayrı `forecast` listesinde `basis: forecast` ile döner.
+- Kod `erpnext_bridge/cash_flow.py` dosyasında, test `platform_core/tests/test_cc_p680.py` dosyasındadır.
+
 ## Kupon ve kampanya önceliği (CC-P702)
 
 Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.
