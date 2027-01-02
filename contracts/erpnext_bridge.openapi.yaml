@@ -580,6 +580,60 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt:
+    post:
+      tags: [logistics]
+      operationId: recordPartialPurchaseReceipt
+      summary: Records at most one partial Purchase Receipt per operation key for delivered Purchase Order items.
+      description: >-
+        CC-P691 (HYB-LOG02). Requires an authenticated human or authorized session on an ERPNext 16
+        logistics profile site (`trl_erpnext_profile = "logistics"`) with read permission on Purchase
+        Order, Company and Warehouse, and create plus submit permission on Purchase Receipt. Verifies
+        that the target leaf Warehouse belongs to the Purchase Order company, maps remaining open items
+        through ERPNext built-in `purchase_order.make_purchase_receipt`, restricts the receipt to
+        delivered quantities so only delivered stock enters the warehouse, and replays duplicate
+        notifications for the same operation key without opening a second Purchase Receipt.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purchase_order, warehouse, items]
+              properties:
+                purchase_order:
+                  type: string
+                  description: Name of the submitted Purchase Order.
+                warehouse:
+                  type: string
+                  description: Target leaf Warehouse belonging to the Purchase Order company.
+                items:
+                  type: array
+                  description: Delivered item lines with item_code, decimal text qty and optional purchase_order_item.
+                posting_date:
+                  type: string
+                  format: date
+                  description: Optional ISO posting date of the goods receipt.
+                supplier_delivery_note:
+                  type: string
+                  description: Optional supplier delivery note reference.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Submitted partial Purchase Receipt summary or replayed receipt for the operation key.
+        "403":
+          description: Caller is a guest, unapproved AI agent, or lacks company, warehouse or receipt permission.
+        "417":
+          description: Warehouse belongs to another company, quantity exceeds open balance, or profile is closed.
+        "422":
+          description: Operation key was reused with different values.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:

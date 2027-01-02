@@ -9,6 +9,7 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
+goods_receipt_gateway = "erpnext_bridge.goods_receipt.ErpnextGoodsReceiptGateway"
 
 # CC-P389: turn on the Deal closure of Frappe CRM when the site also has CRM.
 after_install = "erpnext_bridge.crm_deals.after_install"
@@ -25,6 +26,7 @@ app_module_actions = {
 	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"record_partial_purchase_receipt": "erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
 }
 
 website_user_allowed_methods = [
@@ -38,10 +40,12 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.list_invoices",
 	"erpnext_bridge.api.accounting.list_payments",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
 ]
 
 ai_tools = [
 	"erpnext_bridge.ai_tools.declarations",
 	"erpnext_bridge.accounting_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
+	"erpnext_bridge.goods_receipt_ai_tools.declarations",
 ]
