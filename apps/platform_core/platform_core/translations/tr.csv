@@ -2515,6 +2515,8 @@ Expires On,Son Saklama Günü,PLT Notification Delivery
 Legal Basis,Hukuki Dayanak,PLT Notification Delivery
 Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification
 The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
+Only a user who manages the Email Queue can retry notification emails.,Bildirim e-postasını yalnız e-posta kuyruğunu yöneten kullanıcı yeniden deneyebilir.,platform_core.notification
+The event key is not valid.,Olay anahtarı geçerli değil.,platform_core.notification
 The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 "The Ask ALYF trial record is missing or incomplete, so the specialist stays closed.",Ask ALYF deneme kaydı eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai

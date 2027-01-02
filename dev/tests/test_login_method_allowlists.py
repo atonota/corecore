@@ -127,6 +127,8 @@ EXPECTED = {
     # CC-P241 event subscriptions. Only a System Manager or Tenant Admin of the site calls them.
     "platform_core.api.webhooks.create_event_subscription": ADMIN,
     "platform_core.api.webhooks.redeliver_undelivered_event": ADMIN,
+    # CC-P712: only a user who manages the Email Queue retries failed notification emails.
+    "platform_core.api.notification_deliveries.retry_failed_notification_emails": ADMIN,
     # Decision 0046: the “Identity” section. The service checks the role and the session person.
     "platform_core.api.identity_console.list_organizations": PANEL,
     "platform_core.api.identity_console.create_organization": PANEL,
