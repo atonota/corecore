@@ -270,8 +270,24 @@ class PublishScreenEndpointTests(StudioDraftsApiCase):
 			self.view(OTHER, "/api/method/frappe.studio.api.get_island_app", app_name="corecore")
 		self.view(OTHER, "/api/method/frappe.client.get_list", doctype="ToDo")
 
-	def test_publish_by_guest_studio_user_or_without_explicit_request_is_refused(self):
-		for user, confirm in (("Guest", "true"), (OWNER, "true"), ("boss@example.test", None)):
+	def assert_nothing_published(self):
+		self.page.publish.assert_not_called()
+		self.assertEqual((self.stored["page-1"]["published"], self.defaults), (0, {}))
+
+	def test_publish_screen_guest_denied(self):
+		with self.assertRaises(PermissionError):
+			self.publish("Guest")
+		self.assert_nothing_published()
+
+	def test_publish_screen_foreign_data_denied(self):
+		self.site.has_permission.return_value = False
+		with self.assertRaises(PermissionError):
+			self.publish(OTHER)
+		self.site.has_permission.assert_called_once_with("Studio Page", "write", "page-1")
+		self.assert_nothing_published()
+
+	def test_publish_by_studio_user_or_without_explicit_request_is_refused(self):
+		for user, confirm in ((OWNER, "true"), ("boss@example.test", None)):
 			with self.subTest(user=user, confirm=confirm), self.assertRaises(PermissionError):
 				self.publish(user, confirm=confirm)
 		with self.assertRaises(ValueError):
@@ -279,8 +295,7 @@ class PublishScreenEndpointTests(StudioDraftsApiCase):
 		self.site.has_permission.return_value = False
 		with self.assertRaises(PermissionError):
 			self.publish("boss@example.test")
-		self.page.publish.assert_not_called()
-		self.assertEqual((self.stored["page-1"]["published"], self.defaults), (0, {}))
+		self.assert_nothing_published()
 		with self.assertRaises(LookupError):
 			self.view("hr@example.test")
 
