@@ -10,7 +10,7 @@ unpublished Studio Page in the Corecore Studio App. Nothing is published here.
 Without a model only the AI step waits.
 
 CC-P394-B: `StudioPublishService` publishes a draft only on a publisher's explicit request. It saves
-the roles that may view the screen, then runs Studio `Page.publish`. `can_view_screen` opens the
+the roles for the revision produced by Studio `Page.publish`. `can_view_screen` opens the
 published screen only to those roles. A page that Studio publishes without this request stays closed.
 
 The module has no Frappe import. The site adapters are in `platform_core.ai.studio_drafts_api`.
@@ -142,19 +142,24 @@ def page_title(title, suffix):
 
 
 def can_see_page(page, user, *, roles):
-	"""An unpublished Corecore draft is open only to its owner and to users who may publish."""
-	if page.get("studio_app") != STUDIO_APP or page.get("published"):
+	"""Only publishers and the owner have access without a matching publication grant."""
+	if page.get("studio_app") != STUDIO_APP:
 		return True
 	return user == page.get("owner") or bool(PUBLISH_ROLES & set(roles))
 
 
-def list_condition(user, *, roles, quote):
-	"""SQL list condition with the same rule. `quote` escapes the user name for SQL."""
+def list_condition(user, *, roles, quote, revisions=()):
+	"""Only include explicitly approved revisions alongside the user's own pages."""
 	if PUBLISH_ROLES & set(roles):
 		return ""
+	grants = [
+		f"({PAGE_TABLE}.`name` = {quote(name)} and {PAGE_TABLE}.`modified` = {quote(stamp)})"
+		for name, stamp in revisions
+	]
+	allowed = f" or ({PAGE_TABLE}.`published` = 1 and ({' or '.join(grants)}))" if grants else ""
 	return (
 		f"({PAGE_TABLE}.`studio_app` is null or {PAGE_TABLE}.`studio_app` != {quote(STUDIO_APP)}"
-		f" or {PAGE_TABLE}.`published` = 1 or {PAGE_TABLE}.`owner` = {quote(user)})"
+		f" or {PAGE_TABLE}.`owner` = {quote(user)}{allowed})"
 	)
 
 
@@ -163,7 +168,7 @@ def can_view_screen(page, user, *, roles, audience):
 
 	Publishers and the owner keep the preview. Anyone else needs a published page and a saved role.
 	"""
-	if page.get("studio_app") != STUDIO_APP or PUBLISH_ROLES & set(roles) or user == page.get("owner"):
+	if can_see_page(page, user, roles=roles):
 		return True
 	return bool(page.get("published")) and bool(set(audience or ()) & set(roles))
 
@@ -189,9 +194,9 @@ class StudioPublishService:
 		audience = sorted(set(roles))
 		if not all(self.role_exists(role) for role in audience):
 			raise InvalidDraftError("role")
-		# The roles go first: the page is never published without its audience.
-		self.audiences.save(name, audience)
 		self.pages.publish(name)
+		# An unapproved revision is closed. Bind the grant in this same transaction.
+		self.audiences.save(name, audience)
 		return {"page": name, "status": "published", "published": 1, "roles": audience}
 
 

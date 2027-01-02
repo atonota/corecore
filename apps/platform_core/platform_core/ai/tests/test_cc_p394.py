@@ -142,15 +142,15 @@ class DraftVisibilityTest(unittest.TestCase):
 		self.assertEqual(
 			drafts.list_condition("other@example.test", roles=["Studio User"], quote=repr),
 			"(`tabStudio Page`.`studio_app` is null or `tabStudio Page`.`studio_app` != 'corecore'"
-			" or `tabStudio Page`.`published` = 1 or `tabStudio Page`.`owner` = 'other@example.test')",
+			" or `tabStudio Page`.`owner` = 'other@example.test')",
 		)
 		self.assertEqual(drafts.list_condition(OWNER, roles=["System Manager"], quote=repr), "")
 
-	def test_published_or_other_app_pages_keep_studio_rules(self):
+	def test_published_page_without_grant_stays_closed_and_other_apps_keep_studio_rules(self):
 		published = dict(self.DRAFT, published=1)
 		other_app = dict(self.DRAFT, studio_app="sales")
-		for page in (published, other_app):
-			self.assertTrue(drafts.can_see_page(page, "other@example.test", roles=["Studio User"]))
+		self.assertFalse(drafts.can_see_page(published, "other@example.test", roles=["Studio User"]))
+		self.assertTrue(drafts.can_see_page(other_app, "other@example.test", roles=["Studio User"]))
 
 
 class FakeAudiences:

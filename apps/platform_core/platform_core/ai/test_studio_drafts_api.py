@@ -9,6 +9,7 @@ A stand-in Frappe module replaces the site. No model provider and no Studio site
 import ast
 import importlib
 import json
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
@@ -57,6 +58,8 @@ class StudioDraftsApiCase(unittest.TestCase):
 		site.db = SimpleNamespace(
 			set_default=lambda key, saved, parent: defaults.__setitem__((parent, key), saved),
 			get_default=lambda key, parent: defaults.get((parent, key)),
+			get_defaults=lambda parent: {name: value for (scope, name), value in defaults.items() if scope == parent},
+			escape=lambda value: "'" + value.replace("'", "''") + "'",
 		)
 		self.site = site
 		self.roles = {"boss@example.test": ["System Manager"]}
@@ -223,11 +226,11 @@ class DraftPermissionHookTests(StudioDraftsApiCase):
 			with self.subTest(user=user):
 				self.assertTrue(self.allowed(user, published=1))
 
-	def test_published_and_other_app_pages_keep_studio_rules(self):
-		for stored in (dict(self.DRAFT, published=1), dict(self.DRAFT, studio_app="sales")):
-			self.stored["page-1"] = stored
-			with self.subTest(stored=stored):
-				self.assertTrue(self.allowed(OTHER, published=0))
+	def test_only_another_app_keeps_the_original_published_rule(self):
+		self.stored["page-1"] = dict(self.DRAFT, published=1)
+		self.assertFalse(self.allowed(OTHER, "read", published=0))
+		self.stored["page-1"] = dict(self.DRAFT, studio_app="sales")
+		self.assertTrue(self.allowed(OTHER, published=0))
 
 	def test_new_page_has_no_stored_draft_to_protect(self):
 		self.assertTrue(self.allowed(OTHER, "create", name=None, owner=OTHER))
@@ -244,7 +247,7 @@ class PublishScreenEndpointTests(StudioDraftsApiCase):
 		self.stored["page-1"] = {"studio_app": "corecore", "published": 0, "owner": OWNER}
 		self.roles.update({"hr@example.test": ["HR User"], OTHER: ["Studio User", "Sales User"]})
 		self.page = self.site.get_doc.return_value
-		self.page.publish.side_effect = lambda: self.stored["page-1"].update(published=1)
+		self.page.publish.side_effect = lambda: self.stored["page-1"].update(published=1, modified="2027-01-02 10:00:00")
 
 	def publish(self, user, roles='["HR User"]', confirm="true"):
 		self.site.session.user = user
@@ -273,6 +276,43 @@ class PublishScreenEndpointTests(StudioDraftsApiCase):
 	def assert_nothing_published(self):
 		self.page.publish.assert_not_called()
 		self.assertEqual((self.stored["page-1"]["published"], self.defaults), (0, {}))
+
+	def test_numeric_confirmation_is_refused_before_writing(self):
+		for confirm in (1, 1.0):
+			with self.subTest(confirm=confirm), self.assertRaises(PermissionError):
+				self.publish("boss@example.test", confirm=confirm)
+		self.assert_nothing_published()
+
+	def test_view_permission_applies_to_each_method_route(self):
+		self.publish("boss@example.test")
+		for path in (self.GET_PAGE, self.GET_PAGE.replace("/api/", "/api/v1/"), self.GET_PAGE.replace("/api/", "/api/v2/")):
+			with self.subTest(path=path), self.assertRaises(LookupError):
+				self.view(OTHER, path)
+		with self.assertRaises(LookupError):
+			self.view(OTHER, "/", cmd=self.GET_PAGE.removeprefix("/api/method/"), page_name="page-1")
+
+	def check_read_and_list(self, user, expected):
+		doc = Page(name="page-1")
+		self.assertEqual(self.api.has_permission(doc, ptype="read", user=user), expected)
+		where = self.api.query_conditions(user)
+		db = sqlite3.connect(":memory:")
+		self.addCleanup(db.close)
+		db.execute("CREATE TABLE `tabStudio Page` (name, owner, studio_app, published, modified)")
+		db.execute("INSERT INTO `tabStudio Page` VALUES ('page-1', :owner, :studio_app, :published, :modified)", self.stored["page-1"])
+		self.assertEqual(bool(db.execute("SELECT name FROM `tabStudio Page` WHERE " + where).fetchall()), expected)
+
+	def test_record_list_and_direct_view_require_the_same_approved_revision(self):
+		self.publish("boss@example.test")
+		self.check_read_and_list(OTHER, False)
+		self.check_read_and_list("hr@example.test", True)
+		self.assertFalse(self.api.has_permission(Page(name="page-1"), ptype="write", user="hr@example.test"))
+		self.stored["page-1"]["modified"] = "2027-01-02 11:00:00"
+		self.check_read_and_list("hr@example.test", False)
+		with self.assertRaises(LookupError):
+			self.view("hr@example.test")
+		self.view(OWNER)
+		self.defaults.clear()
+		self.check_read_and_list("hr@example.test", False)
 
 	def test_publish_screen_guest_denied(self):
 		with self.assertRaises(PermissionError):
