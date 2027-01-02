@@ -1,0 +1,19 @@
+{
+  "apps": [
+    {
+      "app": "suite",
+      "license": "AGPL-3.0",
+      "source": "https://github.com/frappe/suite",
+      "commit": "66a0209221d1eaee26042cdaadda8d26ff3a6f1a",
+      "release_pin": "PARITY_SUITE_COMMIT",
+      "image_arg": "SUITE_COMMIT",
+      "images": ["deploy/images/tenant-trial.Dockerfile", "dev/Dockerfile.tenant"],
+      "modified": false,
+      "customer_exposure": false,
+      "license_review": {
+        "status": "pending",
+        "record": "docs/decisions/0053-suite-trial.md"
+      }
+    }
+  ]
+}
