@@ -2627,6 +2627,8 @@ The suggested company is not in your permitted hierarchy.,Önerilen şirket izin
 Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
 Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
 The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
+Organization ID,Kuruluş Kimliği,PLT Party Role
+Enter either a contact or an organization ID.,Kişiyi ya da kuruluş kimliğini girin.,platform_core.party
 Measure {0} {1} has more than one {2}.,{0} ölçüsünün {1} sürümünde birden çok {2} var.,platform_core.sdk
 Measure {0} {1} is not complete.,{0} ölçüsünün {1} sürümü eksik.,platform_core.sdk
 Measure {0} has a version that is not major.minor.patch.,{0} ölçüsünün bir sürümü büyük.küçük.yama biçiminde değil.,platform_core.sdk

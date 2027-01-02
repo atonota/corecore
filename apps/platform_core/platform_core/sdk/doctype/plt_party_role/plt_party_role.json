@@ -2,16 +2,17 @@
  "actions": [],
  "autoname": "Prompt",
  "creation": "2027-01-02 06:00:00.000000",
- "description": "Role of a person (Contact) on this site. Each role has its own row, is kept without the sales app and is never a second copy of the person (PARTY-06, CC-P594; PARTY-08, CC-P596).",
+ "description": "Role of a person (Contact) or an organization (organization ID) on this site. Each role has its own row, is kept without the sales or accounting app and is never a second copy of the party (PARTY-06, CC-P594; PARTY-07, CC-P595; PARTY-08, CC-P596).",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "contact",
+  "organization_id",
   "role"
  ],
  "fields": [
   {
-   "description": "Person who has the role.",
+   "description": "Person who has the role. Empty for an organization role.",
    "fieldname": "contact",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -19,7 +20,15 @@
    "label": "Contact",
    "options": "Contact",
    "read_only": 1,
-   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Persistent ID of the organization (PARTY-02) that has the role. Empty for a person role.",
+   "fieldname": "organization_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Organization ID",
+   "read_only": 1,
    "search_index": 1
   },
   {
