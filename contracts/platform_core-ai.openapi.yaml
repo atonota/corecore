@@ -624,10 +624,11 @@ paths:
       description: |
         The description goes to the model only through the model gateway, on the route named by the
         `studio_drafts_route` site setting. The server keeps only registered components and props, keeps
-        every text as plain text and refuses template code. The draft is a Studio Page with
+        every text as plain text and refuses a text that Studio would run as code. The draft is a Studio Page with
         `published: 0` in the Corecore Studio App. That app keeps its name. Only the owner of the draft
         and a System Manager can open, list, change or publish the record. Studio's own app preview and
-        file list still show the title of a draft to a signed-in user, so a title must hold no secret.
+        file list still show the title of a draft, and a page script that its owner adds later, to other
+        signed-in users. A title and a script must hold no secret.
         A user who cannot open every draft cannot publish the whole app at once. Nothing is published.
         Without a route only this AI step waits. Manual work in Studio goes on.
       security: [{humanSession: []}]

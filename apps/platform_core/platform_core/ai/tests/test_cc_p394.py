@@ -93,6 +93,32 @@ class DraftScreenTest(unittest.TestCase):
 				service.draft_screen("A screen")
 		self.assertEqual(self.pages.pages, {})
 
+	def test_text_that_studio_runs_as_code_is_refused(self):
+		# Studio turns a text that parses as a function into one with `new Function`, also in the title.
+		for code in (
+			"function(){}),(alert(1)),(0",
+			"\ufefffunction/**/x(){}),(alert(1)),(0",
+			"(function(){})",
+			"()=>0),(alert(1)),(0",
+			"async x => x",
+		):
+			for answer in (
+				{"title": code, "components": [{"type": "Button", "props": {"label": "Send"}}]},
+				{"title": "T", "components": [{"type": "Button", "props": {"label": code}}]},
+			):
+				with self.subTest(answer=answer), self.assertRaises(drafts.InvalidDraftError):
+					drafts.draft_blocks(answer)
+
+	def test_ordinary_text_about_functions_is_kept(self):
+		for text in ("(isteğe bağlı) Açıklama", "Job function (required)", "a -> b", "async import"):
+			title, _blocks = drafts.draft_blocks(
+				{"title": text, "components": [{"type": "Button", "props": {"label": text}}]}
+			)
+			self.assertEqual(title, text)
+
+	def test_a_title_of_slashes_still_gets_a_name(self):
+		self.assertEqual(drafts.page_title("/", "abc123"), "Screen abc123")
+
 	def test_without_model_only_the_ai_step_waits(self):
 		service = drafts.StudioDraftService(pages=self.pages, model=None)
 		with self.assertRaises(drafts.ModelUnavailableError):

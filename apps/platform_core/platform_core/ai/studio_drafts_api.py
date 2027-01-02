@@ -30,10 +30,13 @@ class SitePages:
 			frappe.get_doc(
 				doctype=APP_DOCTYPE, app_name=drafts.STUDIO_APP, app_title="Corecore", route=drafts.STUDIO_APP
 			).insert()
+		suffix = uuid4().hex[:6]
 		page = frappe.get_doc(
 			doctype=PAGE_DOCTYPE,
-			page_title=drafts.page_title(title, uuid4().hex[:6]),
+			page_title=drafts.page_title(title, suffix),
 			tab_title=title,
+			# Studio would build the address from the title. A colon in it breaks the page router.
+			route=f"/draft-{suffix}",
 			studio_app=drafts.STUDIO_APP,
 			draft_blocks=draft_blocks,
 			blocks="[]",
@@ -108,7 +111,8 @@ def keep_app_name(doc, method=None, old=None, new=None, merge=False):
 	Frappe writes the new name straight into every page of the app and does not call the page hook.
 	The drafts would then belong to another app and open to every Studio user.
 	"""
-	if drafts.STUDIO_APP in (old, new):
+	# `old` is the caller's spelling. The database also finds `Corecore`, so the loaded record decides.
+	if drafts.STUDIO_APP in (str(name).strip().casefold() for name in (doc.name, new)):
 		frappe.throw(_("You cannot rename this app.", context=CONTEXT), frappe.PermissionError)
 
 

@@ -129,6 +129,7 @@ class DraftScreenEndpointTests(StudioDraftsApiCase):
 			written = self.site.get_doc.call_args.kwargs
 			titles.append(written["page_title"])
 			self.assertTrue(written["tab_title"].startswith("Giriş/Çıkış"))
+			self.assertRegex(written["route"], r"^/draft-[0-9a-f]{6}$")
 		self.assertNotEqual(titles[0], titles[1])
 		for title in titles:
 			self.assertTrue(title.startswith("Giriş Çıkış"), title)
@@ -147,16 +148,19 @@ class StudioAppRenameHookTests(StudioDraftsApiCase):
 	"""Frappe moves every page of a renamed app without the page hook. The drafts would open."""
 
 	def test_the_corecore_app_keeps_its_name(self):
-		for old, new, merge in (
-			("corecore", "x", False),
-			("corecore", "sales", True),
-			("sales", "corecore", True),
+		# The database finds `Corecore` too, so only the name of the loaded record counts for the old name.
+		for saved, old, new, merge in (
+			("corecore", "corecore", "x", False),
+			("corecore", "Corecore", "x", False),
+			("corecore", "corecore ", "sales", True),
+			("sales", "sales", "corecore", True),
+			("sales", "sales", "CoreCore ", True),
 		):
 			with self.subTest(old=old, new=new), self.assertRaises(PermissionError):
-				self.api.keep_app_name({}, "before_rename", old, new, merge)
+				self.api.keep_app_name(SimpleNamespace(name=saved), "before_rename", old, new, merge)
 
 	def test_another_app_may_be_renamed(self):
-		self.assertIsNone(self.api.keep_app_name({}, "before_rename", "sales", "shop", False))
+		self.assertIsNone(self.api.keep_app_name(SimpleNamespace(name="sales"), "before_rename", "sales", "shop", False))
 
 	def test_hooks_file_connects_every_hook(self):
 		tree = ast.parse((APP / "platform_core/hooks.py").read_text(encoding="utf-8"))

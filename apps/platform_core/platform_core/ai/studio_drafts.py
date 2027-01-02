@@ -30,6 +30,18 @@ MAX_COMPONENTS = 30
 MAX_TEXT = 500
 # Studio evaluates {{ ... }} in props, so a model answer must not carry template code.
 TEMPLATE_MARKER = re.compile(r"\{[{%#]")
+
+
+def _runs_as_code(text):
+	"""Studio also runs a text that parses as a function (`isFunctionExpression`, then `new Function`).
+
+	An arrow function needs `=>`. Any other function needs the word, a parenthesis and a brace.
+	"""
+	if TEMPLATE_MARKER.search(text) or "=>" in text:
+		return True
+	return all(part in text for part in ("function", "(", "{"))
+
+
 DRAFT_SCHEMA = {
 	"type": "object",
 	"additionalProperties": False,
@@ -75,7 +87,7 @@ class InvalidDraftError(ValueError):
 def _text(candidate, limit):
 	if not isinstance(candidate, str) or not candidate.strip() or len(candidate) > limit:
 		raise InvalidDraftError("text")
-	if TEMPLATE_MARKER.search(candidate):
+	if _runs_as_code(candidate):
 		raise InvalidDraftError("template code")
 	# Plain text, not HTML: the Studio components print a prop with Vue `{{ }}`, which escapes it.
 	return candidate.strip()
@@ -114,7 +126,7 @@ def page_title(title, suffix):
 	The suffix keeps two drafts with the same title apart. Without it Studio refuses the second one
 	and names the hidden first one in its message.
 	"""
-	folder_safe = " ".join(re.sub(r"[/\\]", " ", title).split())
+	folder_safe = " ".join(re.sub(r"[/\\]", " ", title).split()) or "Screen"
 	return f"{folder_safe[: 139 - len(suffix)].rstrip()} {suffix}"
 
 
