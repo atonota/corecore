@@ -77,12 +77,29 @@ def execute_report(report_name: str, filters: dict) -> dict:
 
 
 def user_companies(user: str) -> list[str]:
-	"""The companies of the user: the "Company" user permissions and the user's default company."""
+	"""The companies of the user: global "Company" user permissions, or default when unrestricted."""
 	from frappe.permissions import get_user_permissions
 
-	companies = [row.get("doc") for row in get_user_permissions(user).get(COMPANY_DOCTYPE, [])]
+	entries = get_user_permissions(user).get(COMPANY_DOCTYPE, [])
+	if entries:
+		return [row["doc"] for row in entries if not row.get("applicable_for") and row.get("doc")]
 	default = frappe.defaults.get_user_default(COMPANY_DOCTYPE, user)
-	return [name for name in [*companies, default] if name]
+	return [default] if default else []
+
+
+def _company_subtree(target: str, permitted: set[str]) -> set[str]:
+	list_fn = getattr(frappe, "get_list", None)
+	if not callable(list_fn) or not frappe.has_permission(COMPANY_DOCTYPE, "read"):
+		return {target}
+	from platform_core.sdk.company_hierarchy import company_node_from_row, subtree_names
+
+	rows = list_fn(
+		COMPANY_DOCTYPE,
+		fields=["name", "company_name", "parent_company", "is_group", "lft", "rgt"],
+		order_by="lft asc",
+	)
+	subtree = subtree_names([company_node_from_row(row) for row in (rows or ())], target)
+	return (subtree & permitted) if subtree else {target}
 
 
 def company_bound(doctype: str | None) -> bool:
@@ -174,6 +191,7 @@ class PanelReportRunner:
 		name = _text(report_name, "report_name")
 		values = parse_filters(filters)
 		report = self.check(user, name)
+		self._requested_companies(user, name, values)
 		if getattr(report, "prepared_report", 0):
 			job_id = secrets.token_hex(16)
 			# The record is written before the job starts, so the worker always finds it.
@@ -221,17 +239,31 @@ class PanelReportRunner:
 		report_gate(report_name, user)
 		return report
 
+	def _requested_companies(self, user: str, report_name: str, filters: Mapping) -> set[str] | None:
+		if user == "Administrator":
+			return None
+		permitted = set(user_companies(user))
+		requested = filters.get(COMPANY_FIELD)
+		if requested in (None, ""):
+			return permitted
+		if not isinstance(requested, str) or not requested.strip() or requested.strip() not in permitted:
+			_refuse(frappe._("You may not run report {0}.", context=CONTEXT).format(report_name))
+		return _company_subtree(requested.strip(), permitted)
+
 	def report_rows(self, user: str, report, filters: dict) -> dict:
+		allowed = self._requested_companies(user, report.name, filters)
 		report_output = execute_report(report.name, filters) or {}
 		columns = list(report_output.get("columns") or [])
-		rows = self.narrow(user, report, columns, list(report_output.get("result") or []))
+		rows = self.narrow(user, report, columns, list(report_output.get("result") or []), allowed)
 		return {"columns": columns, "result": rows[:MAX_ROWS], "truncated": len(rows) > MAX_ROWS}
 
-	def narrow(self, user: str, report, columns: list, rows: list) -> list:
+	def narrow(
+		self, user: str, report, columns: list, rows: list, allowed: Iterable[str] | None = None
+	) -> list:
 		"""Only the rows of the user's companies. A company report without a company column is refused."""
 		if user == "Administrator":
 			return list(rows)
-		scope = CompanyScope(user_companies(user))
+		scope = CompanyScope(user_companies(user) if allowed is None else allowed)
 		if scope.company_column(columns) is None and company_bound(report.ref_doctype):
 			# The rows belong to companies, but nothing in them tells which one.
 			_refuse(
