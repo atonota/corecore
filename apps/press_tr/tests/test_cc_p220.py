@@ -18,7 +18,7 @@ import ast
 import sys
 import unittest
 
-from iyzico_stubs import APP_ROOT, load
+from iyzico_stubs import APP_ROOT, load_file
 from test_cc_p206 import StoredCardCase
 
 TRIAL_PLAN = "press-tr-trial"
@@ -67,8 +67,9 @@ class TrialUpgradeCase(StoredCardCase):
 		}
 		self.fake.commit()
 		self.roles = ["Press User"]
-		(self.trial_upgrade,) = load(self, self.fake, self.server, "press_tr.trial_upgrade")
-		# load() builds a new fake frappe module. The rule reads the caller's roles from it.
+		# StoredCardCase already installed Frappe and the payment providers. A second load()
+		# would give the trial rule and the checkout different provider classes.
+		self.trial_upgrade = load_file("press_tr/trial_upgrade.py")
 		self.rule_frappe = sys.modules["frappe"]
 		self.rule_frappe.get_roles = lambda user=None: list(self.roles)
 		# Frappe's extend_doctype_class puts the press_tr class before Press's class.
