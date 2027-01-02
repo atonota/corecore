@@ -258,16 +258,16 @@ class WebshopCartTest(unittest.TestCase):
 	def test_unrelated_or_cancelled_quotation_is_not_a_cart(self):
 		site, service = self.site()
 		doc = site.quotations["QTN-CART-1"]
-		for field, value in (("order_type", "Sales"), ("quotation_to", "Lead"), ("docstatus", 2)):
-			with self.subTest(field=field), patch.dict(doc, {field: value}):
+		for field, invalid_value in (("order_type", "Sales"), ("quotation_to", "Lead"), ("docstatus", 2)):
+			with self.subTest(field=field), patch.dict(doc, {field: invalid_value}):
 				with self.assertRaises(cart.CartAccessDeniedError):
 					service.update_line("QTN-CART-1", {"item_code": VARIANT, "qty": "1"})
 		self.assertEqual(site.calls, [])
 
 	def test_deleting_last_line_returns_an_empty_cart(self):
 		site, service = self.site()
-		result = service.update_line("QTN-CART-1", {"item_code": VARIANT, "qty": "0"})
-		self.assertEqual(result, cart.Cart("QTN-CART-1", "Demo Alice", ()))
+		empty_cart = service.update_line("QTN-CART-1", {"item_code": VARIANT, "qty": "0"})
+		self.assertEqual(empty_cart, cart.Cart("QTN-CART-1", "Demo Alice", ()))
 		self.assertNotIn("QTN-CART-1", site.quotations)
 
 	def test_new_key_after_checkout_and_key_reuse_on_a_second_cart_are_refused(self):
