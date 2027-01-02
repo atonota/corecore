@@ -6,7 +6,6 @@ import math
 import os
 import re
 import sys
-import time
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -25,6 +24,12 @@ from frappe.permissions import is_system_user
 from frappe.utils.synchronization import filelock
 
 from platform_core.shell.error_response import ErrorResponseService, error_response_service
+from platform_core.shell.module_circuit import (
+	ModuleCircuit,
+	ModuleTimeBudgetExceeded,
+	ModuleUnavailable,
+	MonotonicClock,
+)
 from platform_core import subscription
 from platform_core.market_gate import ModuleMarketGate, module_market_gate
 from platform_core.shell.native_metadata import website_method_allowed
@@ -439,19 +444,6 @@ DEFAULT_TIME_BUDGET_MS = 2000
 MAX_TIME_BUDGET_MS = 10000
 
 
-class MonotonicClock:
-	"""Production clock for time budgets. It never goes back when the system time changes."""
-
-	def seconds(self) -> float:
-		return time.monotonic()
-
-
-class ModuleTimeBudgetExceeded(frappe.ValidationError):
-	"""A module action ran longer than its budget. Its answer is not used."""
-
-	http_status_code = 504
-
-
 def time_budget_seconds(app: str, action: str, get_hooks=None) -> float:
 	"""Return the time budget of one module action in seconds."""
 	declared = (get_hooks or frappe.get_hooks)(TIME_BUDGET_HOOK, app_name=app)
@@ -474,6 +466,7 @@ class LocalModuleDispatcher:
 			raise MissingClockError("LocalModuleDispatcher needs a clock with a seconds() method.")
 		self._clock = clock
 		self._error_service = error_service if error_service is not None else error_response_service()
+		self._circuit = ModuleCircuit(frappe.cache)
 
 	def check_permission(self, command: ModuleCommand):
 		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
@@ -481,6 +474,7 @@ class LocalModuleDispatcher:
 
 	def run(self, module_action, command: ModuleCommand):
 		"""Call the checked handler directly with the command's values, within the action's budget."""
+		self._circuit.refuse_paused(command.module)
 		subscription.consume_module_action(command.module, command.action)
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
 		arguments = frappe.get_newargs(module_action, dict(command.params))
@@ -493,12 +487,15 @@ class LocalModuleDispatcher:
 
 	def within_budget(self, app: str, action: str, function):
 		"""Run one call with its own budget. Refuse the answer when the call ran over the budget."""
+		self._circuit.refuse_paused(app)
 		budget = time_budget_seconds(app, action)
 		started = self._clock.seconds()
 		answer = function()
 		if self._clock.seconds() - started > budget:
+			self._circuit.late(app)
 			# The late answer is dropped. The raised error makes Frappe roll back the request's writes.
 			raise ModuleTimeBudgetExceeded(_("The module did not answer within its time budget."))
+		self._circuit.answered(app)
 		return answer
 
 	def dispatch(self, command: ModuleCommand):

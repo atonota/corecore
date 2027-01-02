@@ -37,8 +37,10 @@ STATE = PARITY / ".state"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(DEPLOY))
 sys.path.insert(0, str(DEPLOY / "remote"))
+sys.path.insert(0, str(PARITY))
 
 import settings  # noqa: E402
+import source_inventory  # noqa: E402
 from brand import load_brand  # noqa: E402
 
 ENV = "parity"
@@ -277,6 +279,10 @@ def image_id(reference):
 
 
 def build(pin):
+    # The AGPL source record must match the pinned commits before an image is built (SU-13).
+    missing = source_inventory.problems(BACKEND)
+    if missing:
+        raise ParityError("; ".join(missing))
     environment = {**os.environ, "DOCKER_BUILDKIT": "1"}
     release_tag = f"{LOCAL_TAG}-release"
     docker("build", "--file", str(DEPLOY / "images/tenant.Dockerfile"), "--tag", release_tag,
