@@ -626,6 +626,75 @@ paths:
           description: Caller lacks read permission on the record or create permission on Email Campaign.
         "417":
           description: No Contact exists, the Contact unsubscribed, or the journey already runs.
+  /api/method/erpnext_bridge.api.consolidation.get_consolidated_financial_statement:
+    get:
+      tags: [accounting]
+      operationId: getConsolidatedFinancialStatement
+      summary: Reads permitted group company totals from ERPNext Consolidated Financial Statement without mixing inaccessible companies.
+      description: >-
+        CC-P677. Verifies the ERPNext 16 profile and role-based read and report permissions on
+        Company, Account, GL Entry and Report (Consolidated Financial Statement), runs ERPNext
+        Consolidated Financial Statement with accumulated_in_group_company pinned to zero so
+        subsidiary columns stay unmerged, keeps only companies the caller may read, computes
+        permitted_total from those permitted columns alone, omits group_total whenever any
+        subsidiary in the group tree is inaccessible so no misleading group total is produced, and
+        refuses with HTTP 403 when require_complete_group is true or no subsidiary is accessible.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Group or parent Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: true
+          description: ISO start date of the consolidation period.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: true
+          description: ISO end date of the consolidation period.
+          schema:
+            type: string
+            format: date
+        - name: statement
+          in: query
+          required: false
+          description: Financial statement kind executed inside Consolidated Financial Statement.
+          schema:
+            type: string
+            enum: [Profit and Loss Statement, Balance Sheet, Cash Flow]
+            default: Profit and Loss Statement
+        - name: currency
+          in: query
+          required: false
+          description: Optional 3-letter ISO 4217 presentation currency code.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
+        - name: require_complete_group
+          in: query
+          required: false
+          description: When true, refuses with HTTP 403 if any company in the group tree is inaccessible.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Permitted group financial statement rows and totals without inaccessible company amounts.
+        "403":
+          description: Caller is a guest, lacks role or company permission, or lacks complete group access when required.
+        "417":
+          description: Query parameters violate the consolidation read contract.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:
