@@ -2634,3 +2634,6 @@ Measure {0} has no version {1}.,{0} ölçüsünün {1} sürümü yok.,platform_c
 Insights is not installed on this site.,Insights bu sitede kurulu değil.,platform_core.sdk
 The period has more than {0} rows. Choose a shorter period.,Dönemde {0} satırdan fazla kayıt var. Daha kısa bir dönem seçin.,platform_core.sdk
 Measure {0} {1} gives different totals in its views.,{0} ölçüsünün {1} sürümü görünümlerde farklı toplam veriyor.,platform_core.sdk
+This tool does not read DocType {0}.,Bu araç {0} belge türünü okumaz.,platform_core.ai
+Create a draft quotation for customer {0}. It stays a draft until a person submits it.,{0} müşterisi için taslak teklif oluşturun. Bir kişi kesinleştirene kadar teklif taslak kalır.,platform_core.ai
+Send this reply to the customer of ticket {0} after your approval.,Onayınızdan sonra bu yanıtı {0} talebinin müşterisine gönderin.,platform_core.ai
