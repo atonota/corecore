@@ -26,6 +26,7 @@ app_module_actions = {
 	"get_party_account_summary": "erpnext_bridge.api.accounting.get_party_account_summary",
 	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
+	"match_bank_transaction": "erpnext_bridge.api.accounting.match_bank_transaction",
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",

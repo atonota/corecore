@@ -45,6 +45,7 @@ Read submitted Payment Entry summaries of an authorized company.,Yetkili şirket
 CRM Deal closure could not be turned on,CRM fırsat kapatma açılamadı,
 You do not have permission to verify team occupancy.,Ekip doluluğunu doğrulama izniniz yok.,
 "Verify team occupancy from ERPNext tasks, timesheets and country work calendars without scoring staff.","ERPNext görevleri, zaman çizelgeleri ve ülke iş takvimleriyle çalışanları puanlamadan ekip doluluğunu doğrulayın.",
+You do not have permission to reconcile this bank transaction.,Bu banka hareketini eşleme izniniz yok.,
 "No {0}/{1} exchange rate for {2}. Add a Currency Exchange record first.","{2} için {0}/{1} kuru yok. Önce bir Currency Exchange kaydı ekleyin.",
 You do not have permission to read consolidated group financial statements.,Konsolide grup mali tablolarını okuma izniniz yok.,
 Read permitted group company totals from ERPNext Consolidated Financial Statement without mixing inaccessible companies.,Erişilmeyen şirketleri karıştırmadan ERPNext Consolidated Financial Statement raporundan izinli grup şirketi toplamlarını okuyun.,
