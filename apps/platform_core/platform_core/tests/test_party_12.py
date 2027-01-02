@@ -103,6 +103,9 @@ class _Row(dict):
 		super().__init__(fields)
 		self.name = fields.get("name")
 
+	def set(self, field, field_value):
+		self[field] = field_value
+
 
 class _ContactDoc(dict):
 	doctype = "Contact"
