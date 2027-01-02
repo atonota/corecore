@@ -24,6 +24,11 @@ from platform_core.sdk.party_role import (
 	mark_as_supplier,
 	remove_customer_role,
 )
+from platform_core.sdk.person_affiliation import (
+	PersonAffiliation,
+	person_affiliations,
+	record_affiliation,
+)
 from platform_core.sdk.person_name import PersonName as PersonName
 
 # CC-P406: the SDK carries its own version, separate from the platform_core package version.
