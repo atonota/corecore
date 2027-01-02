@@ -612,6 +612,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.app_modules.run_extension_action",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.check_module_install",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",
@@ -2462,6 +2474,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.party_channels.add_contact_channel",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/party_channels.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.data_protection.country_rule",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/data_protection.py",
@@ -4274,6 +4298,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.approval_transition.apply_approval",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/approval_transition.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.pending_approvals.list_pending_approvals",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/pending_approvals.py",
@@ -4646,6 +4682,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.manufacturing.complete_work_order",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/manufacturing.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.occupancy.verify_team_occupancy",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/occupancy.py",
@@ -4786,6 +4834,18 @@
       "version": "0.1.0",
       "methods": [
         "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.setup.suite_mail.get_mail_dependencies",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/setup/suite_mail.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
       ],
       "access": "authenticated"
     },

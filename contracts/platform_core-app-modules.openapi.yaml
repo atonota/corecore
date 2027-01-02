@@ -401,6 +401,73 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.run_extension_action:
+    post:
+      tags: [modules]
+      operationId: runExtensionAction
+      summary: Runs the action of an action menu part on one record of the current site (CC-P779).
+      description: |
+        The endpoint needs an open Frappe session. The server reads the part from the module's `app_module_extensions` hook.
+        The part must be a valid `action_menu` part (CC-P778). The id is compared trimmed and in lower case.
+        At the time of the call the server checks again that the session user is an active member of the site's company.
+        It checks the part's role and read access to the part's record type.
+        The named record must exist on the current site, and the user must have write access to it.
+        Then the module action runs through the same checks as the `call` endpoint.
+        So a closed module, an undeclared action or a missing action permission also gets 403.
+        The server ignores every access field the panel sends, for example `allowed`, `permission`, `roles` or `site`.
+        The record type and record name in the action arguments come from the server. `params` cannot replace them.
+        Only POST is accepted. The limit is 120 requests per minute per signed-in user.
+      x-yikici: true
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, extension, name]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+                extension: {type: string, minLength: 1, description: Id of an `action_menu` part from the manifest.}
+                name: {type: string, minLength: 1, description: Name of the record the action runs on.}
+                params:
+                  type: object
+                  description: Extra keyword arguments for the module's function. A JSON string of an object is accepted too.
+                  additionalProperties: true
+            examples:
+              approve:
+                value: {module: demo_parts, extension: approve, name: ORD-0001, params: {note: checked}}
+      responses:
+        "200":
+          description: The value the module's function returned, in the `message` field.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {description: Module-defined result.}
+        "403":
+          description: No session, no active company membership, an unknown or non-action part, a missing role, a record that is not on this site or not writable, or a refused module action. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `params` value is not an object. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "504":
+          description: The action ran longer than its time budget (CC-66). The `exc_type` value is `ModuleTimeBudgetExceeded`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.set_module_state:
     post:
       tags: [modules]
@@ -1041,7 +1108,7 @@ paths:
                   message:
                     type: object
                     additionalProperties: false
-                    required: [module, enabled, read_only, doctype_count, record_count, doctypes]
+                    required: [module, enabled, read_only, doctype_count, record_count, doctypes, dependent_capabilities]
                     properties:
                       module: {type: string}
                       enabled: {type: boolean, description: False when the site has closed the module.}
@@ -1058,6 +1125,22 @@ paths:
                           properties:
                             doctype: {type: string}
                             records: {type: integer, minimum: 0}
+                      dependent_capabilities:
+                        type: array
+                        description: >-
+                          MOD-07. Required capabilities of other open modules whose chosen provider is this
+                          module. Each one has no provider once the module closes. A capability served by
+                          another open provider is not listed.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [module, capability, version, provider, reason]
+                          properties:
+                            module: {type: string, description: Open module that requires the capability.}
+                            capability: {type: string, description: Required action name.}
+                            version: {type: string, description: Version range the module requires.}
+                            provider: {type: string, description: Registry key of the provider that closes.}
+                            reason: {type: string, enum: [no_provider, no_compatible_version, provider_not_chosen, chosen_provider_unavailable]}
               examples:
                 notes:
                   value:
@@ -1070,6 +1153,7 @@ paths:
                       doctypes:
                         - {doctype: Note, records: 4}
                         - {doctype: Note Tag, records: 3}
+                      dependent_capabilities: []
         "403":
           description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
           content:
@@ -1563,7 +1647,7 @@ components:
         slot_version: {type: integer, const: 1}
         doctype: {type: string, minLength: 1, description: Record type the part belongs to.}
         field: {type: [string, "null"], description: Visible field of a record detail part. Null for other parts.}
-        action: {type: [string, "null"], description: Module action of an action menu part. The `call` endpoint checks it again.}
+        action: {type: [string, "null"], description: Module action of an action menu part. The `run_extension_action` endpoint checks it again.}
         permission: {type: [string, "null"], description: Full permission name the user needs. Null means no extra role.}
     RejectedScreen:
       type: object
