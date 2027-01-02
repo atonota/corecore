@@ -117,13 +117,13 @@ class TestParty10(unittest.TestCase):
 	def setUp(self):
 		self.site = FakeSite("party_10 company A")
 		self.other_site = FakeSite("party_10 company B")
-		self.site.add_contact("Ada Demir", "Ada", "Demir", "ada@party10.test", "+90 555 000 11 22")
+		self.site.add_contact("Ada Demir", "Ada", "Demir", "ada@party10.test", "+90 555 000 00 01")
 		self.site.add_contact("ADA DEMİR-2", "ADA", "DEMİR")
 		self.site.add_contact("Ada Demir Cyrillic", "Ада", "Демир")
 		self.site.add_contact("Adda Demirr", "Adda", "Demirr")
 		self.site.add_contact("Zeynep Ak", "Zeynep", "Ak", " ADA@party10.test ")
-		self.site.add_contact("Cem Sun", "Cem", "Sun", mobile_no="0090-555-000-1122")
-		self.site.add_contact("Bora Kaya", "Bora", "Kaya", "bora@party10.test", "+90 555 999 88 77")
+		self.site.add_contact("Cem Sun", "Cem", "Sun", mobile_no="0090-555-000-0001")
+		self.site.add_contact("Bora Kaya", "Bora", "Kaya", "bora@party10.test", "+90 555 000 00 09")
 		self.other_site.add_contact("Ada Demir", "Ada", "Demir", "ada@party10.test")
 		self.other_site.add_contact("Ada Demir-B", "Ada", "Demir")
 
