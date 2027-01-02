@@ -47,6 +47,14 @@ paths:
         `market_not_allowed`, `market_blocked` and `market_unknown` mean the market rule of the module refuses this tenant.
         `closed_by_site` means a site owner closed the module and the market rule allows it.
 
+        `extension_slots` lists the named panel places and their versions (CC-P778): `record_detail`, `list_selection` and `action_menu`.
+        Parts come from the `app_module_extensions` hook of each app. A part names `slot`, `slot_version` and `doctype`.
+        A `record_detail` part may name a `field`. An `action_menu` part must name an `action` of the same app.
+        A part with a conflicting id, a hidden field, an unknown record type, field or action, an unknown slot or another slot version is refused.
+        Every part that shares a conflicting id is refused. A refused part appears in `rejected_extensions` with a reason code.
+        A part is listed only when the user has its permission role and may read its record type. The server ignores access data the panel sends.
+        An app entry has `extensions` only when the app declares parts.
+
         The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
         Only GET is accepted. The request has no body.
         The optional `version` query parameter names the manifest version the client requires (CC-P464).
@@ -401,6 +409,11 @@ paths:
         Otherwise the server refuses the request with 422 and `ModuleMarketError`. The module stays closed and nothing is written.
         `module_market_error` in the response tells the reason and the codes the server compared.
         Closing a module is never refused by the market rule.
+        Required capabilities (MOD-04): a module may declare the actions it cannot work without in its
+        `app_module_required_capabilities` hook, for example `{"sign_document": ">=1.2.0,<2.0.0"}`.
+        Before the server opens the module, the provider selector of CC-P664 must choose an open provider for each action.
+        Otherwise the server refuses the request with 422 and `ModuleCapabilityError`. Nothing is written.
+        `module_capability_error.missing` names each missing capability. A module without the hook opens without a provider.
         The rule never opens a market. The `open_markets` setting of purchases is not read or changed.
         Only POST is accepted.
       x-yikici: false
@@ -447,16 +460,23 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "422":
-          description: The market rule of the module refuses the tenant's billing country or market. The `exc_type` value is `ModuleMarketError`.
+          description: >-
+            The market rule of the module refuses the tenant's billing country or market (`ModuleMarketError`),
+            or a required capability has no provider (`ModuleCapabilityError`).
           content:
             application/json:
               schema:
                 allOf:
                   - {$ref: "#/components/schemas/FrappeError"}
-                  - type: object
-                    required: [module_market_error]
-                    properties:
-                      module_market_error: {$ref: "#/components/schemas/ModuleMarketError"}
+                  - oneOf:
+                      - type: object
+                        required: [module_market_error]
+                        properties:
+                          module_market_error: {$ref: "#/components/schemas/ModuleMarketError"}
+                      - type: object
+                        required: [module_capability_error]
+                        properties:
+                          module_capability_error: {$ref: "#/components/schemas/ModuleCapabilityError"}
               examples:
                 refused:
                   value:
@@ -1367,7 +1387,7 @@ components:
     Manifest:
       type: object
       additionalProperties: false
-      required: [version, apps, closed_apps]
+      required: [version, apps, closed_apps, extension_slots]
       properties:
         version:
           type: integer
@@ -1394,6 +1414,16 @@ components:
                   `market_blocked`: a tenant code is in `blocked_markets`.
                   `market_unknown`: the module has `allowed_markets` and the tenant has no billing country or market.
                   `closed_by_site`: a site owner closed the module and the market rule allows it.
+        extension_slots:
+          type: array
+          description: Named panel places and the one version each supports, sorted by id (CC-P778).
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, version]
+            properties:
+              id: {type: string, enum: [action_menu, list_selection, record_detail]}
+              version: {type: integer, const: 1}
     ModuleMarketError:
       type: object
       additionalProperties: false
@@ -1406,6 +1436,26 @@ components:
         market: {type: [string, "null"], pattern: "^[A-Z]{2}$"}
         allowed_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
         blocked_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
+    ModuleCapabilityError:
+      type: object
+      additionalProperties: false
+      required: [code, module, missing, details]
+      properties:
+        code: {type: string, const: ModuleCapabilityError}
+        module: {type: string}
+        missing: {type: array, items: {type: string}, description: Names of the required capabilities without a provider.}
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [capability, version, reason]
+            properties:
+              capability: {type: string}
+              version: {type: [string, "null"]}
+              reason:
+                type: string
+                enum: [no_provider, no_compatible_version, provider_not_chosen, chosen_provider_unavailable, invalid_requirement]
     AppModule:
       type: object
       additionalProperties: false
@@ -1424,6 +1474,22 @@ components:
           type: array
           description: Screen declarations the server refused (CC-P404). The key is absent when nothing is refused.
           items: {$ref: "#/components/schemas/RejectedScreen"}
+        extensions:
+          type: array
+          description: Slot parts the user may see (CC-P778). The key is absent when the app declares none.
+          items: {$ref: "#/components/schemas/SlotPart"}
+        rejected_extensions:
+          type: array
+          description: Slot part declarations the server refused (CC-P778). The key is absent when nothing is refused.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, reason]
+            properties:
+              id: {type: string, description: Normalized id. Empty when the declaration has no id.}
+              reason:
+                type: string
+                enum: [invalid_id, invalid_title, duplicate_id, unknown_slot, unsupported_slot_version, invalid_permission, unknown_target, hidden_field]
         help_topics:
           type: array
           items: {$ref: "#/components/schemas/Entry"}
@@ -1469,6 +1535,20 @@ components:
         permission:
           type: [string, "null"]
           description: Full permission name the user needs. Null means every signed-in user sees the screen.
+    SlotPart:
+      type: object
+      description: A module part placed in a named panel slot (CC-P778).
+      additionalProperties: false
+      required: [id, title, slot, slot_version, doctype, field, action, permission]
+      properties:
+        id: {type: string, minLength: 1}
+        title: {type: string, minLength: 1}
+        slot: {type: string, enum: [action_menu, list_selection, record_detail]}
+        slot_version: {type: integer, const: 1}
+        doctype: {type: string, minLength: 1, description: Record type the part belongs to.}
+        field: {type: [string, "null"], description: Visible field of a record detail part. Null for other parts.}
+        action: {type: [string, "null"], description: Module action of an action menu part. The `call` endpoint checks it again.}
+        permission: {type: [string, "null"], description: Full permission name the user needs. Null means no extra role.}
     RejectedScreen:
       type: object
       additionalProperties: false

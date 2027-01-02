@@ -56,3 +56,12 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 ## Ekip doluluğu doğrulama ucu (CC-P443)
 
 - `verify_team_occupancy`: Şirketin iş takvimi (`PLT Work Calendar`), ERPNext `Project`, `Task`, `Task Depends On` ve onaylı `Timesheet` kayıtları ile kuruluysa Frappe HR izin ve vardiya kayıtlarını yetkiye göre okuyarak çalışanları puanlamadan ekip doluluğunu doğrular; süresi yazılmamış görevleri sıfır saymaz ve ayrı bildirir.
+
+## CRM fırsatının kazanılması (CC-P389)
+
+Frappe CRM 16.11, fırsattan açılan teklif siparişe çevrilip kesinleşince fırsatı kazanılmış yapar.
+Bu kural `crm.integrations.erpnext.deal_outcomes` modülündedir. Kural "ERPNext CRM Settings" içinde `close_deals_from_erpnext` açılınca çalışır.
+Köprü bu ayarı kurulumda ve güncellemede siteye bir kez yazar. İlk Won ve Lost aşamasını seçer. Kayıp nedeni olarak `Other` seçilir.
+Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse ya da ERPNext başka sitedeyse köprü ayara dokunmaz.
+Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
+Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.

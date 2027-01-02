@@ -87,6 +87,24 @@
       "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.restore_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P438 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
+      "route": "/api/method/platform_core.ai.studio_drafts_api.draft_screen",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P394 Studio screen drafts (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.ai.writer_assistant_api.apply_draft",
       "methods": [
         "POST"
@@ -1636,6 +1654,15 @@
       "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.shell.get_public_page_listing",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P619 (PUBLIC-02) lists only sanitized summaries of published guest-public pages and their total for the Listing Page. Drafts and internal fields never count. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.shell.get_public_page_source",
       "methods": [
         "GET"
@@ -1923,6 +1950,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods (docs/handoff/feature-gates.md). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
+    },
+    {
+      "route": "/api/method/tr_localization.api.e_invoice.cancel_invoice",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P424 cancel of a sent e-invoice; needs Sales Invoice cancel permission on the record (api/e_invoice.py, contracts/tr_localization.openapi.yaml). No panel or Desk caller found on 31 December 2026."
     },
     {
       "route": "/api/method/tr_localization.api.exchange.import_rates",

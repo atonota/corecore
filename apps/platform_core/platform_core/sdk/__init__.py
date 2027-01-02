@@ -16,6 +16,7 @@ from platform_core.sdk.organization_party import (
 	organization_party,
 	record_organization,
 )
+from platform_core.sdk.party_role import CustomerRole, mark_as_customer
 from platform_core.sdk.person_affiliation import (
 	PersonAffiliation,
 	person_affiliations,

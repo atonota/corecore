@@ -622,6 +622,8 @@ doc_events = {
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
+	# CC-P394: a renamed Studio App moves its pages without the page hook, so the drafts would open.
+	"Studio App": {"before_rename": ["platform_core.ai.studio_drafts_api.keep_app_name"]},
 	# CC-P621: a published page address is unique within its language and company site.
 	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
@@ -685,6 +687,8 @@ doc_events = {
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
 			"platform_core.party.sync_organization_reference",
+			# FLOW-09: a module record change runs its automation rules once after the commit.
+			"platform_core.sdk.automation.publish_record_change",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
@@ -933,10 +937,13 @@ permission_query_conditions = {
 	"*": "platform_core.access.hooks.query_conditions",
 	# CC-P399: a record-linked Writer document opens only through its record, never from a list.
 	"Writer Document": "platform_core.setup.writer_fields.query_conditions",
+	# CC-P394: an unpublished Corecore Studio draft is listed only to its owner and publishers.
+	"Studio Page": "platform_core.ai.studio_drafts_api.query_conditions",
 }
 has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
+	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
@@ -967,6 +974,10 @@ extend_doctype_class = {
 	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
 	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
 	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
+	# CC-P373: a Flow agent saves and runs with Corecore tools only; Flow's execute is an unknown tool.
+	"Flow Agent": ["platform_core.ai.flow_tool_guard.CorecoreFlowAgent"],
+	"Flow Model": ["platform_core.ai.flow_tool_guard.CorecoreFlowModel"],
+	"Flow Tool": ["platform_core.ai.flow_tool_guard.CorecoreFlowTool"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [

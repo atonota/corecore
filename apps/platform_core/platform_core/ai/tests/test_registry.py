@@ -34,6 +34,8 @@ def with_sample_tools():
 
 # Tests outside this layer that use it on purpose. A new one is added here by name.
 OUTSIDE_TESTS = (
+	"cc_114_sandbox.py",
+	"cc_114_stand_ins.py",
 	"cc_p253_site_sandbox.py",
 	"test_ai_record_rule_denials.py",
 	"test_cc_107.py",
@@ -50,6 +52,7 @@ OUTSIDE_TESTS = (
 	"test_cc_129.py",
 	"test_cc_178.py",
 	"test_cc_179.py",
+	"cc_179_support.py",
 	"test_cc_207.py",
 	"test_cc_208.py",
 	"test_cc_p324.py",

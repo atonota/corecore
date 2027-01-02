@@ -1,0 +1,131 @@
+/*
+ * Atonota account console keyboard focus indicators and motion rules.
+ * Loaded last through the "styles" property of account/theme.properties.
+ */
+
+/* ---------- Focus ---------- */
+
+/*
+ * There is no surrounding focus ring. The browser ring and the stock ring are switched off.
+ * One indicator replaces them: a straight line under the element that does not touch the corners.
+ * The indicator shows only while keyboard mode is on and the element matches :focus-visible.
+ * If the script does not load (no data-at-js attribute), the indicator still shows with :focus-visible.
+ */
+[data-page-id="account"] :focus,
+[data-page-id="account"] :focus-visible {
+  outline: 0;
+}
+
+/*
+ * Box-shaped controls: buttons, toggles, standalone fields and the brand link.
+ * The last selector is the fallback for anything else that can take focus, such as a scroll container.
+ */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  :is(button:not(.pf-m-inline, .pf-v5-c-menu__item, .pf-v5-c-nav__link), a[class*="c-button"]:not(.pf-m-inline), [role="button"], summary):focus-visible,
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not(.pf-v5-c-form-control > *, .pf-v5-c-text-input-group *):focus-visible,
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  :focus-visible:not(a, button, input, select, textarea, summary, [role="button"]) {
+  box-shadow:
+    0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-focus-gap-local, var(--at-color-bg-panel)),
+    0 calc(var(--at-radius) + var(--at-focus-gap) + var(--at-focus-indicator-size)) 0 calc(-1 * var(--at-radius)) var(--at-focus-local, var(--at-focus-indicator-color));
+}
+
+/*
+ * Brand link: the brand name gets a thick underline. The link itself stretches across the free space,
+ * so a line under the whole link would look like a divider.
+ * Without the script there is no brand name, so the link falls back to the line under the box.
+ */
+html[data-at-focus="keyboard"] [data-page-id="account"] a.pf-v5-c-masthead__brand:focus-visible::after {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-local, var(--at-focus-indicator-color));
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+html:not([data-at-js]) [data-page-id="account"] a.pf-v5-c-masthead__brand:focus-visible {
+  box-shadow:
+    0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-focus-gap-local, var(--at-color-bg-panel)),
+    0 calc(var(--at-radius) + var(--at-focus-gap) + var(--at-focus-indicator-size)) 0 calc(-1 * var(--at-radius)) var(--at-focus-local, var(--at-focus-indicator-color));
+}
+
+/*
+ * A field inside its wrapper: the line goes under the wrapper. A search field without a toggle, for example on the
+ * linked accounts page, has the text input group as its wrapper. The rule is separate because :has() is not everywhere. */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  :is(.pf-v5-c-form-control, .pf-v5-c-menu-toggle):has(> :is(input, select, textarea):focus-visible, .pf-v5-c-text-input-group input:focus-visible),
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  .pf-v5-c-text-input-group:not(.pf-v5-c-menu-toggle .pf-v5-c-text-input-group):has(input:focus-visible) {
+  box-shadow:
+    0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-focus-gap-local, var(--at-color-bg-panel)),
+    0 calc(var(--at-radius) + var(--at-focus-gap) + var(--at-focus-indicator-size)) 0 calc(-1 * var(--at-radius)) var(--at-focus-local, var(--at-focus-indicator-color));
+}
+
+/* A browser without :has() draws the line under the field itself, so keyboard focus is never invisible. */
+@supports not selector(:has(*)) {
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+    :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible {
+    box-shadow:
+      0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-focus-gap-local, var(--at-color-bg-panel)),
+      0 calc(var(--at-radius) + var(--at-focus-gap) + var(--at-focus-indicator-size)) 0 calc(-1 * var(--at-radius)) var(--at-focus-local, var(--at-focus-indicator-color));
+  }
+}
+
+/* Text-like controls: links, navigation entries, menu items and inline link buttons get a thick underline. */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  :is(a:not([class*="c-button"], .pf-v5-c-masthead__brand), .pf-v5-c-button.pf-m-inline, .pf-v5-c-nav__link):focus-visible,
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  .pf-v5-c-menu__item:focus-visible .pf-v5-c-menu__item-text {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-local, var(--at-focus-indicator-color));
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+/* Checkbox, radio and switch: a thick line under the label text. WebKit draws no shadow on a native checkbox. */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  input:is([type="checkbox"], [type="radio"]):focus-visible + label {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-indicator-color);
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+  label:has(input:is([type="checkbox"], [type="radio"]):focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-indicator-color);
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+@media (forced-colors: active) {
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])) [data-page-id="account"]
+    :focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+/* Every transition that comes from the stock theme also uses the approved curve. */
+/*
+ * The body prefix raises the specificity above single-class component rules that load later with lazy chunks.
+ * Rules with two classes still win, so the component transition variables are also bound to the tokens above.
+ */
+body[data-page-id="account"] *,
+body[data-page-id="account"] *::before,
+body[data-page-id="account"] *::after {
+  transition-timing-function: var(--at-motion-easing-standard);
+  animation-timing-function: var(--at-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page-id="account"] *,
+  body[data-page-id="account"] *::before,
+  body[data-page-id="account"] *::after {
+    /* !important: reduced motion must win over every transition in the base theme. */
+    transition-duration: var(--at-motion-duration-instant) !important;
+    animation-duration: var(--at-motion-duration-instant) !important;
+  }
+}
