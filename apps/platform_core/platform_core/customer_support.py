@@ -190,6 +190,7 @@ class CustomerSupportService:
 				customer_language=locale_profile.language,
 				customer_time_zone=locale_profile.time_zone,
 				support_queue=routing_decision.queue,
+				helpdesk_team=routing_decision.helpdesk_team,
 			)
 			return created_ticket.to_dict()
 
