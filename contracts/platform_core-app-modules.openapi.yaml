@@ -409,6 +409,11 @@ paths:
         Otherwise the server refuses the request with 422 and `ModuleMarketError`. The module stays closed and nothing is written.
         `module_market_error` in the response tells the reason and the codes the server compared.
         Closing a module is never refused by the market rule.
+        Required capabilities (MOD-04): a module may declare the actions it cannot work without in its
+        `app_module_required_capabilities` hook, for example `{"sign_document": ">=1.2.0,<2.0.0"}`.
+        Before the server opens the module, the provider selector of CC-P664 must choose an open provider for each action.
+        Otherwise the server refuses the request with 422 and `ModuleCapabilityError`. Nothing is written.
+        `module_capability_error.missing` names each missing capability. A module without the hook opens without a provider.
         The rule never opens a market. The `open_markets` setting of purchases is not read or changed.
         Only POST is accepted.
       x-yikici: false
@@ -455,16 +460,23 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "422":
-          description: The market rule of the module refuses the tenant's billing country or market. The `exc_type` value is `ModuleMarketError`.
+          description: >-
+            The market rule of the module refuses the tenant's billing country or market (`ModuleMarketError`),
+            or a required capability has no provider (`ModuleCapabilityError`).
           content:
             application/json:
               schema:
                 allOf:
                   - {$ref: "#/components/schemas/FrappeError"}
-                  - type: object
-                    required: [module_market_error]
-                    properties:
-                      module_market_error: {$ref: "#/components/schemas/ModuleMarketError"}
+                  - oneOf:
+                      - type: object
+                        required: [module_market_error]
+                        properties:
+                          module_market_error: {$ref: "#/components/schemas/ModuleMarketError"}
+                      - type: object
+                        required: [module_capability_error]
+                        properties:
+                          module_capability_error: {$ref: "#/components/schemas/ModuleCapabilityError"}
               examples:
                 refused:
                   value:
@@ -1424,6 +1436,26 @@ components:
         market: {type: [string, "null"], pattern: "^[A-Z]{2}$"}
         allowed_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
         blocked_markets: {type: array, items: {type: string, pattern: "^[A-Z]{2}$"}}
+    ModuleCapabilityError:
+      type: object
+      additionalProperties: false
+      required: [code, module, missing, details]
+      properties:
+        code: {type: string, const: ModuleCapabilityError}
+        module: {type: string}
+        missing: {type: array, items: {type: string}, description: Names of the required capabilities without a provider.}
+        details:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [capability, version, reason]
+            properties:
+              capability: {type: string}
+              version: {type: [string, "null"]}
+              reason:
+                type: string
+                enum: [no_provider, no_compatible_version, provider_not_chosen, chosen_provider_unavailable, invalid_requirement]
     AppModule:
       type: object
       additionalProperties: false
