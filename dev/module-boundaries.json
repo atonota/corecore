@@ -210,6 +210,7 @@
       "platform_core.shell.core_compatibility.core_compatibility",
       "platform_core.shell.http.require_session",
       "platform_core.shell.manifest_version.required_manifest_version",
+      "platform_core.shell.module_requirements.require_capabilities",
       "platform_core.shell.module_titles.ModuleTitleService"
     ]
   },
