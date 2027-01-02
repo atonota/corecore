@@ -580,6 +580,70 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.journal.submit_journal_entry:
+    post:
+      tags: [accounting]
+      operationId: submitJournalEntry
+      summary: Submits a balanced draft Journal Entry and checks its General Ledger rows.
+      description: >-
+        CC-P679. Requires a signed-in session with submit permission on the Journal Entry, read permission on its Company and read permission on GL Entry. An unbalanced entry is refused before ERPNext runs and the ledger stays untouched. After ERPNext submits the entry, the net GL Entry amount of each account must equal the entry lines. The bridge never writes a GL Entry row.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Journal Entry.
+      responses:
+        "200":
+          description: Journal Entry summary with the net General Ledger amount of each account.
+        "403":
+          description: Caller is a guest or lacks Journal Entry, Company or GL Entry permission.
+        "417":
+          description: Entry is unbalanced, in the wrong state, or the General Ledger does not match it.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.journal.cancel_journal_entry:
+    post:
+      tags: [accounting]
+      operationId: cancelJournalEntry
+      summary: Cancels a submitted Journal Entry and checks that the reverse General Ledger rows net to zero.
+      description: >-
+        CC-P679. Requires a signed-in session with cancel permission on the Journal Entry, read permission on its Company and read permission on GL Entry. ERPNext posts the reverse rows. The bridge then checks that every account of the voucher nets to zero.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Journal Entry.
+      responses:
+        "200":
+          description: Journal Entry summary with the net General Ledger amount of each account.
+        "403":
+          description: Caller is a guest or lacks Journal Entry, Company or GL Entry permission.
+        "417":
+          description: Entry is unbalanced, in the wrong state, or the General Ledger does not match it.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:
