@@ -2642,3 +2642,7 @@ Upload a PDF invoice.,PDF biçiminde bir fatura yükleyin.,platform_core.ai
 The invoice draft is incomplete.,Fatura taslağı eksik.,platform_core.ai
 No app opens invoice drafts on this site.,Bu sitede fatura taslağı açan bir uygulama yok.,platform_core.ai
 The address of {0} was changed.,{0} tarafının adresi değiştirildi.,platform_core.activity
+Choose two different contacts.,İki farklı kişi seçin.,platform_core.party
+Contacts cannot be merged on this site.,Bu sitede kişiler birleştirilemez.,platform_core.party
+Review the merge preview and confirm it.,Birleştirme önizlemesini inceleyin ve onaylayın.,platform_core.party
+The contacts changed after the preview. Preview the merge again.,Kişiler önizlemeden sonra değişti. Birleştirmeyi yeniden önizleyin.,platform_core.party

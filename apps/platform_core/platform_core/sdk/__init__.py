@@ -16,7 +16,13 @@ from platform_core.sdk.organization_party import (
 	organization_party,
 	record_organization,
 )
-from platform_core.sdk.party_duplicates import DuplicateCandidate, find_possible_duplicates
+from platform_core.sdk.party_duplicates import (
+	DuplicateCandidate,
+	MergePreview,
+	find_possible_duplicates,
+	merge_parties,
+	preview_party_merge,
+)
 from platform_core.sdk.party_reference import (
 	PartyRecordReference,
 	link_party_reference,

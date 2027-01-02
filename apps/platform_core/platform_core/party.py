@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""PARTY-01 (CC-P589), PARTY-02 (CC-P590), PARTY-06 (CC-P594) and PARTY-10 (CC-P598): counterparty parties.
+"""PARTY-01, -02, -06, -10 and -11 (CC-P589, CC-P590, CC-P594, CC-P598, CC-P599): counterparty parties.
 
 - PARTY-01: a person is a Frappe Contact without a login account or a second person table
   (frappe/contacts/doctype/contact/contact.py:54-63).
@@ -14,11 +14,14 @@
   Dynamic Link, so ending one role keeps the others and the Contact.
 - PARTY-10: possible duplicate people are read from the Contacts the user may see
   (`frappe.get_list`) and compared with the existing `sdk.name_match` keys. Nothing is merged.
+- PARTY-11: a person confirms a merge preview; Frappe's `rename_doc(merge=True)` then merges the
+  Contacts after the rows, fields and roles it would delete are moved to the kept Contact.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 from collections.abc import Mapping
 
@@ -36,7 +39,8 @@ from platform_core.sdk.organization_party import (
 	OrganizationProviderUnavailableError,
 	new_organization_id,
 )
-from platform_core.sdk.party_duplicates import DuplicateCandidate
+from platform_core.sdk.name_match import NameMatchError, site_name_match_key
+from platform_core.sdk.party_duplicates import DuplicateCandidate, MergePreview
 from platform_core.sdk.party_role import CustomerRole, SupplierRole
 
 NAME_FIELDS = ("salutation", "first_name", "middle_name", "last_name")
@@ -56,6 +60,15 @@ SUPPLIER_ROLE = "Supplier"
 DUPLICATE_FIELDS = ("name", *NAME_FIELDS[1:], "email_id", "mobile_no", "phone")
 DUPLICATE_SCAN_LIMIT = 2000
 MIN_PHONE_DIGITS = 7
+MERGE_CHILD_TABLES = {
+	"links": ("link_doctype", "link_name"),
+	"email_ids": ("email_id",),
+	"phone_nos": ("phone",),
+}
+# PARTY-03 (CC-P591) keeps the role and the dates of an organization link on the same row.
+MERGE_DETAILS = {"links": ("custom_plt_role", "custom_plt_valid_from", "custom_plt_valid_to")}
+MERGE_FIELDS = ("address", "user", "company_name")
+MERGE_SAVEPOINT = "plt_party_merge"
 
 
 def person_name(doc) -> PersonName:
@@ -550,3 +563,121 @@ def find_possible_duplicates(contact: str) -> tuple[DuplicateCandidate, ...]:
 		if reasons:
 			candidates.append(DuplicateCandidate(str(row["name"]), reasons))
 	return tuple(sorted(candidates, key=lambda candidate: -len(candidate.reasons)))
+
+
+def _merge_pair(source: str, target: str) -> tuple[str, str]:
+	"""Both Contacts exist for this user, who may write both and delete the merged one."""
+	_require_signed_in()
+	names = tuple(name.strip() if isinstance(name, str) else "" for name in (source, target))
+	if not all(names) or names[0] == names[1]:
+		frappe.throw(_("Choose two different contacts.", context=PARTY_CONTEXT), frappe.ValidationError)
+	for name in names:
+		_require_permission("Contact", "write", doc=name)
+	_require_permission("Contact", "delete", doc=names[0])
+	if not frappe.get_meta("Contact").allow_rename:
+		frappe.throw(
+			_("Contacts cannot be merged on this site.", context=PARTY_CONTEXT), frappe.ValidationError
+		)
+	return names
+
+
+def _kept_relations(source_doc, target_doc, roles) -> list[tuple[str, str, object]]:
+	"""Rows, fields and roles of `source` that `target` lacks. Frappe's merge deletes them otherwise."""
+	kept: list[tuple[str, str, object]] = []
+	for table, keys in MERGE_CHILD_TABLES.items():
+		details = MERGE_DETAILS.get(table, ())
+		present = {tuple(row.get(key) or None for key in keys + details) for row in target_doc.get(table) or []}
+		for row in source_doc.get(table) or []:
+			row_key = tuple(row.get(key) or None for key in keys + details)
+			if all(row_key[: len(keys)]) and row_key not in present:
+				present.add(row_key)
+				moved = {key: part for key, part in zip(keys + details, row_key, strict=True) if part}
+				kept.append((table, "/".join(map(str, moved.values())), moved))
+	kept += [
+		("fields", f, source_doc.get(f)) for f in MERGE_FIELDS if source_doc.get(f) and not target_doc.get(f)
+	]
+	return kept + [("roles", role, role) for role in sorted(roles)]
+
+
+def _source_roles(source: str) -> list[str]:
+	"""Read every role in a stable order so a page boundary cannot truncate the preview."""
+	roles = []
+	page_size = 100
+	while True:
+		page = frappe.get_all(
+			ROLE_DOCTYPE,
+			filters={"contact": source},
+			pluck="role",
+			order_by="name asc",
+			limit_start=len(roles),
+			limit_page_length=page_size,
+		)
+		roles.extend(page)
+		if len(page) < page_size:
+			return roles
+
+
+def _merge_plan(source: str, target: str):
+	source_doc, target_doc = frappe.get_doc("Contact", source), frappe.get_doc("Contact", target)
+	kept = _kept_relations(source_doc, target_doc, _source_roles(source))
+	state = [source, target, str(source_doc.get("modified")), str(target_doc.get("modified")), kept]
+	token = hashlib.sha256(json.dumps(state, sort_keys=True, default=str).encode()).hexdigest()
+	return (
+		target_doc,
+		kept,
+		MergePreview(source, target, tuple((kind, label) for kind, label, _moved in kept), token),
+	)
+
+
+def preview_party_merge(source: str, target: str) -> MergePreview:
+	"""Show the relations of `source` that a confirmed merge keeps on `target`. Nothing is written."""
+	return _merge_plan(*_merge_pair(source, target))[2]
+
+
+def merge_parties(source: str, target: str, preview_token: str) -> MergePreview:
+	"""Merge `source` into `target` with Frappe's merge after a person confirmed the current preview."""
+	source, target = _merge_pair(source, target)
+	flags = getattr(frappe, "flags", None)
+	if (
+		not isinstance(preview_token, str)
+		or not preview_token
+		or any(getattr(flags, flag, False) for flag in ("in_import", "in_patch", "in_migrate", "in_install"))
+	):
+		frappe.throw(
+			_("Review the merge preview and confirm it.", context=PARTY_CONTEXT), frappe.ValidationError
+		)
+	target_doc, kept, preview = _merge_plan(source, target)
+	if not secrets.compare_digest(preview.token, preview_token):
+		frappe.throw(
+			_("The contacts changed after the preview. Preview the merge again.", context=PARTY_CONTEXT),
+			frappe.TimestampMismatchError,
+		)
+	frappe.db.savepoint(MERGE_SAVEPOINT)
+	try:
+		for kind, label, moved in kept:
+			if kind in MERGE_CHILD_TABLES:
+				target_doc.append(kind, moved)
+			elif kind == "fields":
+				target_doc.set(label, moved)
+			else:
+				frappe.db.delete(ROLE_DOCTYPE, role_record_name(source, moved))
+				if not frappe.db.exists(ROLE_DOCTYPE, role_record_name(target, moved)):
+					frappe.get_doc(
+						{
+							"doctype": ROLE_DOCTYPE,
+							"name": role_record_name(target, moved),
+							"contact": target,
+							"role": moved,
+						}
+					).db_insert()
+		if any(kind != "roles" for kind, *_rest in kept):
+			target_doc.save()
+		frappe.rename_doc("Contact", source, target, merge=True)
+	except Exception:
+		try:
+			frappe.db.rollback(save_point=MERGE_SAVEPOINT)
+		except Exception:
+			frappe.db.rollback()
+		raise
+	frappe.db.release_savepoint(MERGE_SAVEPOINT)
+	return preview
