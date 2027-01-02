@@ -207,8 +207,9 @@ class HelpdeskTicketGateway(Protocol):
 		customer_language: str,
 		customer_time_zone: str,
 		support_queue: str,
+		helpdesk_team: str = "",
 	) -> SupportTicketRecord:
-		"""Persist a new company support ticket with customer locale and routed queue."""
+		"""Persist a new company support ticket with customer locale, routed queue and its Helpdesk team."""
 
 	def read_ticket(self, ticket_name: str) -> SupportTicketRecord | None:
 		"""Return ticket metadata for `ticket_name`, or `None` when absent."""

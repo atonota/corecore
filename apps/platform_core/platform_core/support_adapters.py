@@ -36,6 +36,7 @@ from platform_core.support_queue_config import (
 	TICKET_DOCTYPE,
 	CustomerLocaleProfile,
 	QueueRoutingDecision,
+	HELPDESK_TEAM_DOCTYPE,
 	SupportQueueConfig,
 	is_valid_time_zone,
 	normalize_language_tag,
@@ -262,6 +263,13 @@ class SupportQueueRouter:
 		if not isinstance(opened_at, datetime) or opened_at.tzinfo is None or opened_at.utcoffset() is None:
 			raise ValueError("SupportQueueRouter.route requires a timezone-aware opened_at datetime.")
 		config = self._config_source.load_config()
+		decision = self._select_queue(config, locale_profile, opened_at)
+		teams = {queue_rule.queue: queue_rule.helpdesk_team for queue_rule in config.queues}
+		return QueueRoutingDecision(decision.queue, decision.reason, teams.get(decision.queue, ""))
+
+	def _select_queue(
+		self, config: SupportQueueConfig, locale_profile: CustomerLocaleProfile, opened_at: datetime
+	) -> QueueRoutingDecision:
 		open_codes = self._language_directory.open_languages()
 		if locale_profile.base_language not in open_codes:
 			return QueueRoutingDecision(
@@ -479,6 +487,7 @@ class FrappeHelpdeskTicketGateway:
 		customer_language: str,
 		customer_time_zone: str,
 		support_queue: str,
+		helpdesk_team: str = "",
 	) -> SupportTicketRecord:
 		ticket_doc = frappe.get_doc(
 			{
@@ -493,6 +502,8 @@ class FrappeHelpdeskTicketGateway:
 				"custom_plt_customer_time_zone": customer_time_zone,
 				"custom_plt_support_queue": support_queue,
 				"custom_platform_version": platform_core.__version__,
+				# Set before the insert, so the team's `Assignment Rule` assigns the new ticket once.
+				"agent_group": self._enabled_team(helpdesk_team),
 			}
 		)
 		check_perm_fn = getattr(ticket_doc, "check_permission", None)
@@ -501,6 +512,14 @@ class FrappeHelpdeskTicketGateway:
 		inserted_doc = ticket_doc.insert()
 		persisted_doc = inserted_doc if inserted_doc is not None else ticket_doc
 		return self._snapshot_from_doc(persisted_doc)
+
+	@staticmethod
+	def _enabled_team(team_name: str) -> str | None:
+		"""Return `team_name` when that Helpdesk `HD Team` exists and is enabled."""
+		if not team_name:
+			return None
+		disabled = frappe.db.get_value(HELPDESK_TEAM_DOCTYPE, team_name, "disabled")
+		return team_name if disabled is not None and not int(disabled) else None
 
 	def read_ticket(self, ticket_name: str) -> SupportTicketRecord | None:
 		if not frappe.db.exists(TICKET_DOCTYPE, ticket_name):

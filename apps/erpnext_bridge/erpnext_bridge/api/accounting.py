@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import frappe
 
+from erpnext_bridge.cash_flow import ErpnextCashFlowService
 from erpnext_bridge.accounting import (
 	COMPANY_DOCTYPE,
 	PAYMENT_ENTRY_DOCTYPE,
@@ -34,6 +35,29 @@ def get_party_account_summary(
 		from_date=from_date,
 		to_date=to_date,
 		currency=currency,
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_cash_flow(
+	company: str,
+	from_date: str | None = None,
+	to_date: str | None = None,
+	periodicity: str | None = None,
+	forecast_to_date: str | None = None,
+) -> dict:
+	"""Read realized cash per period from ERPNext's Cash Flow report and open due dates as forecast."""
+	if not frappe.has_permission(COMPANY_DOCTYPE, "read"):
+		frappe.throw(
+			frappe._("You do not have permission to read company accounting summaries."),
+			frappe.PermissionError,
+		)
+	return ErpnextCashFlowService().get_cash_flow(
+		company=company,
+		from_date=from_date,
+		to_date=to_date,
+		periodicity=periodicity,
+		forecast_to_date=forecast_to_date,
 	)
 
 

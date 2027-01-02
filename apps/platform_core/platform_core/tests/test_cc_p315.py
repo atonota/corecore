@@ -117,6 +117,7 @@ class FakeQueueHelpdesk:
 		customer_language: str,
 		customer_time_zone: str,
 		support_queue: str,
+		helpdesk_team: str = "",
 	):
 		self.sequence += 1
 		ticket_id = f"HD-P315-{self.sequence:04d}"
@@ -247,6 +248,7 @@ def open_cc_p315_trial(
 	site_name: str = "cc-p315.example.test",
 	company_id: str = "org-cc-p315",
 	queue_config: dict[str, object] | None = None,
+	helpdesk: object | None = None,
 ):
 	"""Open an isolated `cc-p315` trial site with fake `tr` and `en` support queues."""
 	customer_support_mod = support_harness.customer_support
@@ -292,7 +294,7 @@ def open_cc_p315_trial(
 		response_headers: dict[str, str] = {}
 		# Monday 2026-12-28 11:00 in Europe/Istanbul (+03:00) is 08:00 UTC.
 		clock = MutableClock(datetime(2026, 12, 28, 8, 0, 0, tzinfo=UTC))
-		helpdesk = FakeQueueHelpdesk()
+		helpdesk = FakeQueueHelpdesk() if helpdesk is None else helpdesk
 
 		def db_get_value(doctype: str, filters: object, fieldname: object = None, **_unused_kwargs):
 			if doctype == "User" and isinstance(filters, str):

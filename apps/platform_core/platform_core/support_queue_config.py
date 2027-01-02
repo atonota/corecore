@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 TICKET_DOCTYPE = "HD Ticket"
 # Helpdesk is a separate app (CC-P385, docs/decisions/0048-helpdesk-telephony-trial.md); the core never requires it.
 HELPDESK_APP = "helpdesk"
+HELPDESK_TEAM_DOCTYPE = "HD Team"
 COMMUNICATION_DOCTYPE = "Communication"
 FILE_DOCTYPE = "File"
 TRANSLATION_CONTEXT = "platform_core.support"
@@ -54,6 +55,9 @@ TOP_LEVEL_QUEUE_CONFIG_KEYS = frozenset({"status", "default_queue", "fallback_la
 QUEUE_RULE_KEYS = frozenset(
 	{"queue", "description", "languages", "time_zone", "working_days", "start_time", "end_time"}
 )
+# CC-P707: the Helpdesk `HD Team` of a queue. Its own `Assignment Rule` assigns the ticket.
+OPTIONAL_QUEUE_RULE_KEYS = frozenset({"helpdesk_team"})
+MAX_HELPDESK_TEAM_LENGTH = 140
 
 
 class SupportQueueConfigError(ValueError):
@@ -135,6 +139,7 @@ class SupportQueueRule:
 	working_days: frozenset[str]
 	start_minutes: int
 	end_minutes: int
+	helpdesk_team: str = ""
 
 	def matches_language(self, language_code: str) -> bool:
 		lowered = language_code.lower()
@@ -178,6 +183,7 @@ class QueueRoutingDecision:
 
 	queue: str
 	reason: str
+	helpdesk_team: str = ""
 
 
 def check_support_queue_config(raw_config: object) -> SupportQueueConfig:
@@ -211,7 +217,7 @@ def check_support_queue_config(raw_config: object) -> SupportQueueConfig:
 	queue_rules: list[SupportQueueRule] = []
 	seen_queues: set[str] = set()
 	for rule_entry in raw_queues:
-		if not isinstance(rule_entry, Mapping) or set(rule_entry) != QUEUE_RULE_KEYS:
+		if not isinstance(rule_entry, Mapping) or set(rule_entry) - OPTIONAL_QUEUE_RULE_KEYS != QUEUE_RULE_KEYS:
 			raise SupportQueueConfigError(f"Each queue entry requires exact keys {sorted(QUEUE_RULE_KEYS)}.")
 		queue_id = rule_entry["queue"]
 		if not isinstance(queue_id, str) or not QUEUE_IDENTIFIER_PATTERN.fullmatch(queue_id):
@@ -259,6 +265,9 @@ def check_support_queue_config(raw_config: object) -> SupportQueueConfig:
 		end_minutes = _parse_clock_minutes(rule_entry["end_time"], allow_end_of_day=True)
 		if start_minutes == end_minutes:
 			raise SupportQueueConfigError(f"Queue {queue_id!r} cannot have equal start_time and end_time.")
+		team_name = rule_entry.get("helpdesk_team", "")
+		if not isinstance(team_name, str) or len(team_name.strip()) > MAX_HELPDESK_TEAM_LENGTH:
+			raise SupportQueueConfigError(f"Queue {queue_id!r} has an invalid helpdesk_team.")
 
 		queue_rules.append(
 			SupportQueueRule(
@@ -270,6 +279,7 @@ def check_support_queue_config(raw_config: object) -> SupportQueueConfig:
 				working_days=frozenset(seen_days),
 				start_minutes=start_minutes,
 				end_minutes=end_minutes,
+				helpdesk_team=team_name.strip(),
 			)
 		)
 
