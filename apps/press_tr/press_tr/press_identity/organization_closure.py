@@ -17,8 +17,10 @@ from frappe.utils import now_datetime
 
 from press_tr.press_identity.closure_periods import (
 	CONTRACT_MONTHS,
+	WITHDRAWAL_DAYS,
 	add_calendar_months,
 	deletion_date,
+	period_days,
 	withdrawal_end,
 	withdrawal_end_utc,
 )
@@ -164,7 +166,7 @@ class OrganizationClosure:
 		self.clock = clock
 
 	def close(self, team: str, organization_id: str) -> dict:
-		was_open = bool(frappe.db.get_value("Team", team, "enabled"))
+		was_open = bool(frappe.db.get_value("Team", team, "enabled", for_update=True))
 		frappe.db.set_value("Team", team, "enabled", 0)
 		revoked, kept = 0, 0
 		closed = frozenset({team})
@@ -182,8 +184,9 @@ class OrganizationClosure:
 		existing = frappe.db.get_value(
 			CLOSURE_DOCTYPE,
 			{"team": team},
-			["name", "revoked_session_count", "kept_member_count", "closed_at", "delete_on"],
+			["name", "revoked_session_count", "closed_at", "withdraw_until", "delete_on"],
 			as_dict=True,
+			for_update=True,
 		)
 		# A withdrawn closure has no deletion date. A later closure starts again from its own day.
 		if existing and not was_open and existing.delete_on:
@@ -195,7 +198,16 @@ class OrganizationClosure:
 					"revoked_session_count",
 					existing.revoked_session_count + revoked,
 				)
-			end = closure_dates(existing.closed_at)[1]
+			end = existing.withdraw_until
+			if not end:
+				# A broken setting can be repaired after closure. Never restart the clock.
+				delete_on, end = closure_dates(existing.closed_at)
+				if end:
+					frappe.db.set_value(
+						CLOSURE_DOCTYPE,
+						existing.name,
+						{"withdraw_until": end, "delete_on": max(existing.delete_on, delete_on)},
+					)
 			return self.summary(team, existing.name, revoked, kept, end, repeated=True)
 		closed_at = self.clock()
 		delete_on, end = closure_dates(closed_at)
@@ -210,6 +222,7 @@ class OrganizationClosure:
 		values = {
 			"organization_id": organization_id,
 			"closed_at": closed_at,
+			"withdraw_until": end,
 			"delete_on": delete_on,
 			"pending_backups": json.dumps(dict.fromkeys(sites)),
 			"revoked_session_count": revoked,
@@ -230,7 +243,7 @@ class OrganizationClosure:
 	def summary(team: str, record: str, revoked: int, kept: int, end, *, repeated: bool) -> dict:
 		# identity-sync passes withdraw_until to set_company_status, so the site uses Press's period.
 		return {
-			"withdraw_until": end,
+			"withdraw_until": withdrawal_end_utc(end) if end else None,
 			"team": team,
 			"closed": True,
 			"closure": record,
@@ -241,14 +254,15 @@ class OrganizationClosure:
 
 
 def closure_dates(closed_at) -> tuple:
-	"""The deletion date and the UTC end of the withdrawal period.
+	"""The deletion date and the local end of the withdrawal period.
 
 	A broken period must not stop the closure: access still closes. The site gets no end and keeps
 	the company out. The backups stay at least until the contract floor. The error is logged.
 	"""
 	try:
-		return deletion_date(closed_at), withdrawal_end_utc(closed_at)
-	except frappe.ValidationError:
+		end = withdrawal_end(closed_at)
+		return deletion_date(closed_at, end), end
+	except (frappe.ValidationError, OverflowError):
 		frappe.log_error(title=_("Organization closure period is invalid", context="press_tr"))
 		return add_calendar_months(closed_at.date(), CONTRACT_MONTHS), None
 
@@ -280,11 +294,11 @@ def reactivate_account() -> str:
 	if team.user != owner or team.enabled or team.parent_team:
 		deny()
 	closure = frappe.db.get_value(
-		CLOSURE_DOCTYPE, {"team": name}, ["closed_at", "delete_on"], as_dict=True, for_update=True
+		CLOSURE_DOCTYPE, {"team": name}, ["withdraw_until", "delete_on"], as_dict=True, for_update=True
 	)
 	closing = closure and closure.delete_on
 	if closing:
-		refuse_late_withdrawal(closure.closed_at)
+		refuse_late_withdrawal(closure.withdraw_until)
 
 	# As in press.api.account.reactivate_account, the disabled owner has no Team permissions.
 	# The team is already locked and verified. Restore the entire session even on failure.
@@ -317,18 +331,25 @@ def on_team_update(doc, method=None):
 	if not doc.enabled or not doc.has_value_changed("enabled"):
 		return
 	row = frappe.db.get_value(
-		CLOSURE_DOCTYPE, {"team": doc.name}, ["name", "closed_at", "delete_on"], as_dict=True
+		CLOSURE_DOCTYPE,
+		{"team": doc.name},
+		["name", "withdraw_until", "delete_on"],
+		as_dict=True,
+		for_update=True,
 	)
 	if not row:
 		return
 	if row.delete_on:
-		refuse_late_withdrawal(row.closed_at)
+		refuse_late_withdrawal(row.withdraw_until)
 		# list-limit: the suspended sites of one team.
 		suspended = frappe.get_all("Site", filters={"team": doc.name, "status": "Suspended"}, pluck="name")
 		now = now_datetime()
 		for site in suspended:
+			document = frappe.get_doc("Site", site, for_update=True)
+			if document.team != doc.name or document.status != "Suspended":
+				continue
 			if closure_suspension(site):
-				frappe.get_doc("Site", site).unsuspend(WITHDRAWAL_REASON)
+				document.unsuspend(WITHDRAWAL_REASON)
 			else:
 				# Press archives a site 21 days after its suspension. The customer, for example with
 				# an unpaid invoice, gets that time again from the withdrawal.
@@ -336,9 +357,11 @@ def on_team_update(doc, method=None):
 	frappe.db.set_value(CLOSURE_DOCTYPE, row.name, {"pending_backups": "{}", "delete_on": None})
 
 
-def refuse_late_withdrawal(closed_at) -> None:
+def refuse_late_withdrawal(end) -> None:
 	try:
-		ended = not closed_at or now_datetime() >= withdrawal_end(closed_at)
+		# A broken setting still blocks withdrawal. A valid change affects only new closures.
+		period_days(WITHDRAWAL_DAYS)
+		ended = not end or now_datetime() >= end
 	except frappe.ValidationError:
 		ended = True
 	if ended:
@@ -354,15 +377,14 @@ def closure_suspension(site: str) -> bool:
 	The customer may have disabled the account before the closure, so the date does not matter.
 	A site suspended for another reason, for example an unpaid invoice, stays suspended.
 	"""
-	# list-limit: the last suspension of one site.
-	last = frappe.get_all(
+	reason = frappe.db.get_value(
 		"Site Activity",
-		filters={"site": site, "action": "Suspend Site"},
-		fields=["reason"],
+		{"site": site, "action": "Suspend Site"},
+		"reason",
 		order_by="creation desc",
-		limit=1,
+		for_update=True,
 	)
-	return bool(last) and last[0].reason in CLOSURE_SUSPEND_REASONS
+	return reason in CLOSURE_SUSPEND_REASONS
 
 
 def waiting_sites(team: str, pending_backups) -> set[str]:
@@ -488,11 +510,11 @@ def start_due_archives() -> list[str]:
 	the period. A repeated run starts no second backup.
 	"""
 	now = now_datetime()
-	cutoff = now - (withdrawal_end(now) - now)
+	period_days(WITHDRAWAL_DAYS)
 	# list-limit: the closures whose withdrawal period ended.
 	rows = frappe.get_all(
 		CLOSURE_DOCTYPE,
-		filters={"closed_at": ["<=", cutoff], "delete_on": ["is", "set"]},
+		filters={"withdraw_until": ["<=", now], "delete_on": ["is", "set"]},
 		fields=["team", "pending_backups"],
 	)
 	queued = []
@@ -509,12 +531,13 @@ def process_site(team: str, site: str, start: bool = False):
 	"""Serialize with reopen and other file notifications. Only consume our own backup."""
 	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:
 		return
-	fields = ["name", "pending_backups", "closed_at", "delete_on"]
+	fields = ["name", "pending_backups", "closed_at", "withdraw_until", "delete_on"]
 	row = frappe.db.get_value(CLOSURE_DOCTYPE, {"team": team}, fields, as_dict=True, for_update=True)
-	if not row or now_datetime() < withdrawal_end(row.closed_at):
+	if not row or not row.delete_on or not row.withdraw_until or now_datetime() < row.withdraw_until:
 		# The customer may still withdraw. The site and its data stay in place, also for a backup
 		# that a closure started before CC-P762.
 		return
+	period_days(WITHDRAWAL_DAYS)
 	pending = json.loads(row.pending_backups or "{}")
 	if site not in pending or start != (pending[site] is None):
 		return
@@ -556,7 +579,7 @@ def deletion_after_archive(row):
 
 	try:
 		return archived_deletion_date(row.closed_at, now_datetime().date(), row.delete_on)
-	except frappe.ValidationError:
+	except (frappe.ValidationError, OverflowError):
 		frappe.log_error(title=_("Organization closure period is invalid", context="press_tr"))
 		return row.delete_on
 
