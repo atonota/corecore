@@ -580,6 +580,74 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.pick_list.get_pick_list_trace:
+    get:
+      tags: [logistics]
+      operationId: getPickListTrace
+      summary: Reads an ERPNext Pick List mapped to real Warehouse, Batch and Serial No records per row.
+      description: >-
+        CC-P698-A (HYB-LOG03). Reads one Pick List after checking session, Company, Pick List, Item,
+        Warehouse, Batch, Serial No and Serial and Batch Bundle read permissions, and maps every row
+        to its real Warehouse, Batch and Serial No trace records without raw table queries.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: pick_list
+          in: query
+          required: true
+          description: Name of the Pick List record on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Pick List with mapped Warehouse, Batch and Serial No trace rows.
+        "403":
+          description: Caller is a guest or lacks company or stock document read permission.
+        "417":
+          description: Request parameter or installed logistics profile is invalid.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.pick_list.complete_pick_list:
+    post:
+      tags: [logistics]
+      operationId: completePickList
+      summary: Completes a draft ERPNext Pick List after verifying that every serial belongs to its row warehouse.
+      description: >-
+        CC-P698-B (HYB-LOG03). Requires a signed-in human browser session with submit permission on
+        Pick List and read permission on its Company. Verifies expected_version and checks both
+        direct serial_no values and Serial and Batch Bundle entries against real Serial No and
+        Warehouse records before calling Pick List submit. Refuses completion when any serial or
+        bundle belongs to another warehouse.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pick_list, expected_version]
+              properties:
+                pick_list:
+                  type: string
+                  description: Name of the draft Pick List record.
+                expected_version:
+                  type: string
+                  description: Document modified timestamp observed when the Pick List was opened.
+      responses:
+        "200":
+          description: Completed Pick List with verified Warehouse, Batch and Serial No traces.
+        "403":
+          description: Caller is not a human session or lacks company or Pick List submit permission.
+        "409":
+          description: Pick List version changed since expected_version.
+        "417":
+          description: Serial number or bundle belongs to another warehouse or fails row validation.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:
