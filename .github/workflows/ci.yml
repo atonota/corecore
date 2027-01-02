@@ -27,9 +27,10 @@
 # deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
 # PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
-# dev-tests, deploy-tests and login-screens run on the own test machines while enough of them are idle
-# (dev/tests/test_b3d_routing.py). theme-tests stays here, because WebKit is too slow on the own machines.
-# The server sets B3D_IDLE. Set the repository variable B3D_CI to 0 to send every gate to GitHub again.
+# dev-tests, deploy-tests, login-screens and build-and-test run on the own test machines when GitHub has
+# no free machine (dev/tests/test_b3d_routing.py). theme-tests stays here, because WebKit is too slow on the own machines.
+# The server writes the gates that fit into B3D_JOBS. Set the repository variable B3D_CI to 0 to send
+# every gate to GitHub again. The code of the server is in atonota/ci-runners.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
@@ -125,8 +126,8 @@ jobs:
         run: dev/bin/ai-readiness
 
   dev-tests:
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, '|dev-tests|') && 'b3d-ci-v1' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,8 +189,8 @@ jobs:
 
   # Release manifest and remote script tests of the Jenkins deploy line. Stdlib and GNU tools only.
   deploy-tests:
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, '|deploy-tests|') && 'b3d-ci-v1' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -436,7 +437,7 @@ jobs:
   # contexts in a dev server. Chromium and WebKit only. Firefox is not tested (permanent project rule).
   # The archive needs JDK 21 and Maven. Both are on the GitHub image. The own machine installs them.
   login-screens:
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, '|login-screens|') && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     # Maven Central answers 429 to busy GitHub runners. Maven reads Google's mirror of Maven Central,
     # checks every checksum, and waits and tries again up to ten times.
@@ -582,7 +583,7 @@ jobs:
       - login-screens
       - press-install
       - identity-sync
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, '|build-and-test|') && 'b3d-ci-v1' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Every gate passed
