@@ -418,6 +418,11 @@ class SameSessionTest(RavenTrialTestCase):
 		self.assertEqual(self.site_a.role_desk_access["Raven Admin"], 1)
 		# Raven's own model calls stay off: no field data goes to a model outside the gateway.
 		self.assertEqual(set(self.site_a.raven_settings.values()), {0})
+		# CC-P398: the conductor's Raven channel opens only while every Raven model setting is off.
+		self.assertFalse(raven_access.model_calls_on())
+		self.site_a.raven_settings["enable_local_llm"] = 1
+		self.assertTrue(raven_access.model_calls_on())
+		self.site_a.raven_settings["enable_local_llm"] = 0
 		raven_access.apply_settings("helpdesk")
 
 	def test_other_methods_and_types_stay_closed_to_the_member(self) -> None:

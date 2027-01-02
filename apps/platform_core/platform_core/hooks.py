@@ -206,6 +206,8 @@ after_migrate = [
 	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 	"platform_core.access.tenant_customizations.restore_upgrade_customizations",
+	# CC-P409: module approval declarations become Frappe Workflows.
+	"platform_core.sdk.approval.install_workflows",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -215,11 +217,11 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
 # CC-P323: only the legal hold manager places or releases a legal hold.
 fixtures = [
-	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]]},
 	{
-		"dt": "Custom DocPerm",
-		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
+		"dt": "Role",
+		"filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]],
 	},
+	{"dt": "Custom DocPerm", "filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]]},
 ]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
@@ -290,6 +292,7 @@ ai_write_closed_doctypes = [
 	"PLT Country Review",
 	# CC-P433: delivery results are written only by the notification channels.
 	"PLT Notification Delivery",
+	"PLT Party Organization",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -330,11 +333,7 @@ user_data_fields = [
 		"redact_fields": ["pending_guardian_email"],
 		"clear_fields": ["pending_guardian_email"],
 	},
-	{
-		"doctype": "PLT Parental Consent",
-		"filter_by": "user",
-		"redact_fields": ["guardian_email"],
-	},
+	{"doctype": "PLT Parental Consent", "filter_by": "user", "redact_fields": ["guardian_email"]},
 ]
 # CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
 website_user_method_checks = [
@@ -500,6 +499,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.issue_agent_token",
 	# CC-P364: the end user talks to the conductor, the single AI assistant.
 	"platform_core.api.ai.ask_conductor",
+	# CC-P393: a panel account sees, corrects and deletes its own conductor memory.
+	"platform_core.api.ai.manage_memory",
 	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
 	"platform_core.ai.writer_assistant_api.open_document",
 	"platform_core.ai.writer_assistant_api.draft_document",
@@ -607,10 +608,7 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = [
-	"platform_core.shell.cache.clear_cache",
-	"platform_core.subscription.subscription_update_hook",
-]
+clear_cache = ["platform_core.shell.cache.clear_cache", "platform_core.subscription.subscription_update_hook"]
 
 # CC-P433: Frappe's Log Settings clean-up removes expired delivery results. This app adds no scheduled job.
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
@@ -622,6 +620,10 @@ doc_events = {
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
+	# CC-P621: a published page address is unique within its language and company site.
+	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -634,9 +636,12 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			# CC-P693: a child row changes only through its aggregate root.
+			"platform_core.sdk.aggregates.guard_document",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -646,9 +651,11 @@ doc_events = {
 			"platform_core.sdk.links.check_links",
 			# CC-80: a number outside the min_value and max_value of its field is never saved.
 			"platform_core.shell.number_bounds.check_document",
+			"platform_core.party.validate_organization",
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
@@ -665,24 +672,30 @@ doc_events = {
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			"platform_core.party.guard_organization_rename",
 		],
 		"after_rename": [
 			"platform_core.identity.impersonation.audit_impersonated_rename",
 			"platform_core.identity.support_link.audit_rename",
+			"platform_core.party.rename_organization_reference",
 		],
 		"on_change": [
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
+			"platform_core.party.sync_organization_reference",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
+			"platform_core.sdk.aggregates.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
 			"platform_core.privacy.legal_hold.guard_trash",
 			"platform_core.identity.impersonation.audit_impersonated_delete",
 			"platform_core.identity.support_link.audit_delete",
+			"platform_core.party.delete_organization_reference",
 		],
 	},
 	"User": {
@@ -711,11 +724,14 @@ doc_events = {
 			"platform_core.web_push.delete_user_subscriptions",
 		],
 	},
+	# CC-P373: Flow opens no session started by a Trigger or with Auto-approve.
+	# Without Flow the document type does not exist, so this entry never runs.
+	"Flow Session": {
+		"before_insert": ["platform_core.ai.flow_session_guard.refuse_unattended_session"],
+	},
 	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
 	# Without Helpdesk the document type does not exist, so this entry never runs.
-	"HD Ticket": {
-		"on_update": ["platform_core.support_escalation.on_ticket_update"],
-	},
+	"HD Ticket": {"on_update": ["platform_core.support_escalation.on_ticket_update"]},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
@@ -779,10 +795,7 @@ doc_events = {
 			"platform_core.access.rules.clear_cache",
 			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": [
-			"platform_core.access.rules.clear_cache",
-			"platform_core.subscription.meta_changed",
-		],
+		"after_rename": ["platform_core.access.rules.clear_cache", "platform_core.subscription.meta_changed"],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
@@ -880,12 +893,8 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
-	"System Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
-	"Domain Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
+	"System Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
+	"Domain Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
 	"Translation": {
 		# CC-P304: a critical message keeps its text on every path.
 		"validate": ["platform_core.access.term_overrides.guard_translation"],
@@ -893,9 +902,7 @@ doc_events = {
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	# CC-P399: a settings save cannot switch Suite Sheets' own model calls back on.
-	"Sheets AI Settings": {
-		"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"],
-	},
+	"Sheets AI Settings": {"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"]},
 }
 
 after_request = [
@@ -979,6 +986,4 @@ before_job = [
 ]
 
 # CC-P320: registered electronic signature verifiers. A site picks one with `signature_verifier`.
-signature_verifiers = {
-	"fake": "platform_core.signature_verification.FakeSignatureVerifier",
-}
+signature_verifiers = {"fake": "platform_core.signature_verification.FakeSignatureVerifier"}

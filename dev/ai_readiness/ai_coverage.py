@@ -14,8 +14,10 @@ import ast
 import copy
 import re
 
+from class_relations import describe, facts
+from field_semantics import LAYOUT_FIELDS, custom_fields, needs_description
+
 KINDS = ("field", "function", "class")
-LAYOUT_FIELDS = {"Section Break", "Column Break", "Tab Break"}
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # Purpose of a function by the role an `ai_tools` declaration gives it. Anything else is closed.
 PURPOSES = {
@@ -79,6 +81,8 @@ class Coverage:
     def __init__(self):
         self.counts = {kind: {"covered": 0, "total": 0, "skipped": 0} for kind in KINDS}
         self.functions = {}
+        self.classes = {}
+        self.names = ({}, set())
         self.roles = {}
 
     def add(self, kind, covered):
@@ -101,15 +105,17 @@ class Coverage:
             if not isinstance(field, dict):
                 self.skip("field")
             elif field.get("fieldtype") not in LAYOUT_FIELDS:
-                description = field.get("description")
-                self.add("field", isinstance(description, str) and description.strip())
+                self.add("field", not needs_description(field))
 
-    def module(self, tree, module=None, app=None):
+    def module(self, tree, module=None, app=None, aliases=None):
         """Count public top-level classes, functions and methods of one module.
 
-        With a module name, also record every function of the module in the inventory.
+        With a module name, also record every function and class of the module in the inventory.
+        `aliases` maps imported names to dotted names, so class relations resolve across modules.
         """
         if module is not None:
+            local = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
+            self.names = (aliases or {}, local)
             self.record(tree.body, module, app, module, module)
         for node in tree.body:
             if isinstance(node, FUNCTIONS) and public(node):
@@ -135,6 +141,8 @@ class Coverage:
                 self.record(node.body, module, app, name, f"{name}.<locals>")
             elif isinstance(node, ast.ClassDef):
                 name = f"{prefix}.{node.name}"
+                self.classes[name] = facts(node, module, *self.names)
+                self.classes[name]["owner"] = {"app": app, "module": module, "scope": scope}
                 self.record(node.body, module, app, name, name)
             elif isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case)):
                 # Functions under if, try, with, match or loop blocks belong to the same scope.
@@ -175,12 +183,19 @@ class Coverage:
             )
         return entries
 
+    def class_inventory(self, redact=lambda text: text):
+        """Return each class with its responsibility, relations and module dependencies."""
+        return describe(self.classes, redact)
+
     def json_file(self, path, document):
         """Count a parsed JSON file. None means the file could not be parsed."""
         if isinstance(document, dict) and document.get("doctype") == "DocType":
             self.doctype(document)
         elif document is None and "doctype" in path.parts:
             self.skip("field")
+        for field in custom_fields(document):
+            if field.get("fieldtype") not in LAYOUT_FIELDS:
+                self.add("field", not needs_description(field))
 
     def unreadable(self, path, test_source=False):
         """Count a file the gate could not read as skipped analysis."""
@@ -212,5 +227,6 @@ class Coverage:
                     for kind, count in self.report().items()
                 ),
                 f"ai_inventory.function: {len(self.functions)} (tools: {tools})",
+                f"ai_inventory.class: {len(self.classes)}",
             ]
         )

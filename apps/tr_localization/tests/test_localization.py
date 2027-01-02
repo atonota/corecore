@@ -250,10 +250,12 @@ class LocalizationTest(FrappeFixture):
         with (
             patch.object(module, "configure_currency") as currency,
             patch.object(module, "install_address_fields") as fields,
+            patch.object(module, "install_status_fields") as status_fields,
         ):
             module.after_install()
         currency.assert_called_once_with()
         fields.assert_called_once_with(first_install=True)
+        status_fields.assert_called_once_with()
 
 
 class ExchangeContractTest(FrappeFixture):

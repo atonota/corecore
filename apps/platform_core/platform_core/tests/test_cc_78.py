@@ -140,6 +140,8 @@ class SchemaEndpointCase(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			# The saved form layout (CC-P750) reads Frappe's user settings, which need a site.
+			patch.object(metadata, "saved_layout", return_value=None),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
 			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
@@ -152,8 +154,8 @@ class TestCC78(SchemaEndpointCase):
 		meta = FakeMeta(
 			"CC78 Two Field Sample",
 			[
-				{"fieldname": "title", "fieldtype": "Data", "label": "Title"},
-				{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount"},
+				{"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": False, "read_only": False},
+				{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount", "reqd": False, "read_only": False},
 			],
 		)
 
@@ -165,8 +167,8 @@ class TestCC78(SchemaEndpointCase):
 				"doctype": "CC78 Two Field Sample",
 				"schema_version": schema["schema_version"],
 				"fields": [
-					{"fieldname": "title", "fieldtype": "Data", "label": "Title"},
-					{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount"},
+					{"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": False, "read_only": False},
+					{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount", "reqd": False, "read_only": False},
 				],
 			},
 		)
@@ -174,7 +176,7 @@ class TestCC78(SchemaEndpointCase):
 		self.assertEqual(list(schema), ["doctype", "schema_version", "fields"])
 		self.assertRegex(schema["schema_version"], r"^[0-9a-f]{64}$")
 		for field in schema["fields"]:
-			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
+			self.assertEqual(list(field), ["fieldname", "fieldtype", "label", "reqd", "read_only"])
 		self.assertEqual(self.headers.get("Cache-Control"), "private, no-store")
 
 	def test_cc_78_b_hidden_system_field_stays_out_of_the_schema(self):
@@ -183,7 +185,7 @@ class TestCC78(SchemaEndpointCase):
 			"CC78 Hidden System Sample",
 			[
 				{"fieldname": "naming_series", "fieldtype": "Select", "label": "Series", "hidden": 1},
-				{"fieldname": "subject", "fieldtype": "Data", "label": "Subject"},
+				{"fieldname": "subject", "fieldtype": "Data", "label": "Subject", "reqd": False, "read_only": False},
 				{"fieldname": "sync_token", "fieldtype": "Data", "hidden": 1},
 				{"fieldname": "notes", "fieldtype": "Small Text"},
 			],
@@ -194,8 +196,8 @@ class TestCC78(SchemaEndpointCase):
 		self.assertEqual(
 			schema["fields"],
 			[
-				{"fieldname": "subject", "fieldtype": "Data", "label": "Subject"},
-				{"fieldname": "notes", "fieldtype": "Small Text", "label": ""},
+				{"fieldname": "subject", "fieldtype": "Data", "label": "Subject", "reqd": False, "read_only": False},
+				{"fieldname": "notes", "fieldtype": "Small Text", "label": "", "reqd": False, "read_only": False},
 			],
 		)
 		names = {field["fieldname"] for field in schema["fields"]}

@@ -450,6 +450,58 @@ paths:
         "403": {description: The request did not come from a human session.}
         "417": {description: The message or the history is not valid.}
 
+  /platform_core.api.ai.manage_memory:
+    post:
+      tags: [conductor]
+      operationId: manageConductorMemory
+      summary: Lists, turns on or off, saves or deletes the conductor's memory of the session user (CC-P393).
+      description: |
+        Memory holds facts the conductor keeps for the user's later conversations. It is off by default.
+        It belongs to the session user and the user's default company. No other user or company reads it.
+        While memory is on, every conductor model call carries the facts as data, not instructions.
+        `save` adds a fact, or corrects the fact named by `fact_id`. `delete` removes a fact from the store,
+        so the conductor never uses it again. `disable` keeps the facts but stops using them.
+        A fact lives `retention_days` (90) after its last save and is dropped on the next read.
+        A password, a key, a personal value that the masking dictionary finds or special category personal data is refused.
+      security: [{humanSession: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [list, enable, disable, save, delete], default: list}
+                fact_id: {type: string, maxLength: 16, description: "The fact to correct or delete."}
+                text: {type: string, minLength: 1, maxLength: 500, description: "The fact to save."}
+      responses:
+        "200":
+          description: The memory the user sees after the action.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [enabled, retention_days, facts]
+                    properties:
+                      enabled: {type: boolean}
+                      retention_days: {type: integer}
+                      facts:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, text, saved_on]
+                          properties:
+                            id: {type: string}
+                            text: {type: string}
+                            saved_on: {type: string, format: date-time}
+        "403": {description: The request did not come from a human session.}
+        "417": {description: "The action, the fact or its text is not valid, memory is off, or the text holds sensitive data."}
+
   /platform_core.ai.builder_assistant_api.draft_page:
     post:
       tags: [builder]
@@ -1361,6 +1413,7 @@ components:
                     name: {type: string}
                     label: {type: string}
                     link: {type: string, description: "Desk address on the current site, for example /app/sales-invoice/SINV-0001."}
+                    reason: {type: string, description: "Short plain reason the model gave for this source (CC-P486)."}
         details: {type: object, description: Extra data from the preview function of the application tool.}
 
     ApprovalOutcome:
@@ -1618,6 +1671,7 @@ x-mcp-tools:
               doctype: {type: string, minLength: 1}
               name: {type: string, minLength: 1}
               label: {type: string}
+              reason: {type: string, minLength: 1, maxLength: 200, description: "Optional (CC-P486). One short plain sentence on why this source supports the value. It is shown next to the verified source. Text over 200 characters, a line break or a link refuses the proposal with `source_not_verified`. Send no other model reasoning."}
   - name: plt_update_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
@@ -1645,6 +1699,7 @@ x-mcp-tools:
               doctype: {type: string, minLength: 1}
               name: {type: string, minLength: 1}
               label: {type: string}
+              reason: {type: string, minLength: 1, maxLength: 200, description: "Optional (CC-P486). One short plain sentence on why this source supports the value. It is shown next to the verified source. Text over 200 characters, a line break or a link refuses the proposal with `source_not_verified`. Send no other model reasoning."}
   - name: plt_submit_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
@@ -1937,6 +1992,7 @@ x-mcp-results:
                       name: {type: string}
                       label: {type: string}
                       link: {type: string}
+                      reason: {type: string, description: Short plain reason the model gave for this source (CC-P486).}
           details: {type: object, description: 'Extra facts of the tool for the human, as plain values.'}
       expires_at: {type: string, description: ISO 8601 with a UTC offset.}
       created_at: {type: string, description: ISO 8601 with a UTC offset.}
@@ -1994,6 +2050,7 @@ x-mcp-results:
                       name: {type: string}
                       label: {type: string}
                       link: {type: string}
+                      reason: {type: string, description: Short plain reason the model gave for this source (CC-P486).}
           details: {type: object, description: 'Extra facts of the tool for the human, as plain values.'}
       expires_at: {type: string, description: ISO 8601 with a UTC offset.}
       created_at: {type: string, description: ISO 8601 with a UTC offset.}
