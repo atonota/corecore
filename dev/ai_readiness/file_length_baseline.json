@@ -16,7 +16,6 @@
     "deploy/tests/test_remote.py": 1165,
     "dev/ai_readiness/gate.py": 1316,
     "dev/ai_readiness/test_gate.py": 1959,
-    "e2e/stack": 1440,
-    "identity/identity_sync/tests/test_server.py": 1779
+    "e2e/stack": 1440
   }
 }

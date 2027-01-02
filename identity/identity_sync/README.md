@@ -251,7 +251,7 @@ Anahtarını kaybeden kullanıcı Press'te kurtarma ister. Hesap sahibi olmayan 
 - Süre dolarsa servis kalan Keycloak çağrılarını yapmaz. Oturumlar da kapanmaz. Yanıt 502 olur. Günlük satırı `outcome=deadline_passed` yazar.
 - Günlük satırı yalnız inceleme kaydının adını yazar. Örnek: `execute operation=remove_recovery_keys azp=press-service request_id=<kayıt adı> outcome=done removed=2`.
 
-`tests.test_server.RecoveryKeyRemovalEndpointTest` ve `tests.test_keycloak_admin.RecoveryKeyRemovalTest` sınıfları bu kuralları sınar.
+`tests.test_server_accounts.RecoveryKeyRemovalEndpointTest` ve `tests.test_keycloak_admin.RecoveryKeyRemovalTest` sınıfları bu kuralları sınar.
 
 ## Hesap silme
 
@@ -556,14 +556,14 @@ Bu testler canlı ortam denemesinin yerine geçmez. Canlı ortam bu çalışma s
 ### Oturum kapatma
 
 `POST /v1/sessions/revoke` ucu uygulanmıştır. Sözleşme `contracts/identity_sync.openapi.yaml` dosyasındadır.
-`tests.test_server.SessionRevokeTest` sınıfı kendi üyeliğini, başka kiracıyı ve başka kullanıcının oturumunu sınar.
+`tests.test_server_accounts.SessionRevokeTest` sınıfı kendi üyeliğini, başka kiracıyı ve başka kullanıcının oturumunu sınar.
 Kapalı oturum için tekrar istek 200 alır. Başka kiracıya ait kullanıcı için istek 403 alır.
 
 ### Hesap silme
 
 `POST /v1/account-deletions` ucu uygulanmıştır. Yalnız Press bu uca erişir.
 Servis yeni giriş zamanını doğrular. İşi ilk yazmadan önce kaydeder.
-`tests.test_server.AccountDeletionEndpointTest` sınıfı bu kuralları sınar.
+`tests.test_server_accounts.AccountDeletionEndpointTest` sınıfı bu kuralları sınar.
 `tests.test_deletion_paths.DeletionPathsTest` sınıfı hata sonrası devam etmeyi ve tekrarlanan isteği sınar.
 
 ### Telefon kurulumlarını iptal etme
