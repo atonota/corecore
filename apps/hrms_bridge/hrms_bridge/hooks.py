@@ -18,7 +18,14 @@ sdk_modules = [
 		"version": "1.0.0",
 		"actions": ["hr_capabilities", "employee_onboarding_steps", "start_employee_onboarding"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
-	}
+	},
+	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.
+	{
+		"name": "attendance",
+		"version": "1.0.0",
+		"actions": ["record_checkin", "mark_shift_attendance"],
+		"module_class": "hrms_bridge.attendance.AttendanceModule",
+	},
 ]
 
 # CC-P672: an Employee record never creates a User or grants sign-in access without IDPass.
