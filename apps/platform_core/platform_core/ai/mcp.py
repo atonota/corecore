@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, injection, instruction_guard, oauth, page_context, policy, proposals, registry
+from platform_core.ai import access, agent_token, injection, instruction_guard, oauth, page_context, policy, proposals, registry, schema_check
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
 from platform_core.model_gateway.api import require_enabled
@@ -258,6 +258,7 @@ def call_tool(params: dict) -> dict:
 		except frappe.PermissionError as denial:
 			access.record_denial("call", "ai_disabled", tool=known_name, started=started)
 			raise _logged(McpError(protocol.INVALID_REQUEST, str(denial), status=403)) from denial
+		_refuse_undeclared_arguments(tool, raw)
 		try:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:
@@ -296,6 +297,8 @@ def call_tool(params: dict) -> dict:
 			if _is_specialist(tool)
 			else tool.handler(**arguments)
 		)
+		if not _is_specialist(tool):
+			_require_output_schema(tool, tool_output)
 		# A read tool cannot leave a permanent write. If it wrote, it is rolled back here.
 		frappe.db.rollback()
 		access.record("call", decision="allowed", **context)
@@ -321,6 +324,31 @@ def call_tool(params: dict) -> dict:
 		frappe.clear_messages()
 		access.record("call", decision="error", deny_reason="internal_error", **context)
 		return _error("internal_error", _("The tool failed. The error was recorded.", context=CONTEXT))
+
+
+def _refuse_undeclared_arguments(tool: Any, raw: Any) -> None:
+	"""AI-09: the published `inputSchema` forbids extra keys, so an undeclared argument is refused.
+
+	The argument model may ignore an extra key. The declared keys are the fields of that model.
+	"""
+	if not isinstance(raw, dict):
+		return
+	declared = {field.alias or name for name, field in tool.arguments.model_fields.items()}
+	if set(raw) - declared:
+		raise ToolDenied("invalid_arguments", _("The tool refused the input.", context=CONTEXT))
+
+
+def _require_output_schema(tool: Any, tool_output: Any) -> None:
+	"""AI-09: a read result that breaks the published `outputSchema` does not reach the client.
+
+	The check runs on the JSON the client would get. A read specialist is checked by the registry.
+	"""
+	if tool.output_schema is None:
+		return
+	structured = tool_output if isinstance(tool_output, dict) else {"result": tool_output}
+	sent = json.loads(json.dumps(structured, default=json_handler, allow_nan=False))
+	if schema_check.problems(sent, tool.output_schema, "output"):
+		raise ToolDenied("invalid_tool_output", _("The tool returned an invalid output.", context=CONTEXT))
 
 
 def _target(arguments: dict) -> dict:
