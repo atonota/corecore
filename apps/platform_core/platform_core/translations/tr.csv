@@ -2634,3 +2634,6 @@ Measure {0} has no version {1}.,{0} ölçüsünün {1} sürümü yok.,platform_c
 Insights is not installed on this site.,Insights bu sitede kurulu değil.,platform_core.sdk
 The period has more than {0} rows. Choose a shorter period.,Dönemde {0} satırdan fazla kayıt var. Daha kısa bir dönem seçin.,platform_core.sdk
 Measure {0} {1} gives different totals in its views.,{0} ölçüsünün {1} sürümü görünümlerde farklı toplam veriyor.,platform_core.sdk
+I don't know.,Bilmiyorum.,platform_core.ai
+"Source: {0}, section {1}","Kaynak: {0}, bölüm {1}",platform_core.ai
+The knowledge base search is not available.,Bilgi tabanı araması şu anda kullanılamıyor.,platform_core.ai
