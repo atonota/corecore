@@ -359,6 +359,12 @@ Aynı iş için iki çağrı aynı anda çalışmaz:
 
 Servis zamanlanmış iş kurmaz. Denemeler biterse iş kuyrukta kalır. İnsan o zaman hedefi denetler. Sonra işi `--include-unknown` ile yeniden işletir.
 
+Yayına alma sırası ve izleme kuralları şunlardır:
+
+- Servis ve kiracı uygulaması ayrı yayına alınıyorsa önce bu servis, sonra kiracı uygulaması güncellenir. Eski servis 409 `AnonymizationPending` yanıtını tanımaz ve 5 deneme hakkını tüketir.
+- Kiracıdaki güncelleme yavaşsa iş `unknown` durumunda ve `AnonymizationPending` hatasıyla kuyrukta bekler. Yeni bir olay ya da yeni silme isteği gelince iş kendiliğinden sürer.
+- Kuyrukta bekleyen `AnonymizationPending` işleri `GET /metrics` (`identity_sync_dead_letters{state="unknown"}`, `IdentitySyncDeadLetterBacklog`, `IdentitySyncDeadLetterStale`) ve `GET /v1/dead-letters` üzerinden izlenir.
+
 ## Hesap silme yolları
 
 Bu tablo silme akışının bütün yollarını gösterir. Her satırı `tests/test_deletion_paths.py` dosyasındaki bir test sınar. Testin adı `test_row_` ile ve satır numarasıyla başlar. Her test gerçek HTTP girişini kullanır.

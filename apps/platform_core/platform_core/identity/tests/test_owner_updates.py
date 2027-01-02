@@ -234,3 +234,29 @@ class TestOwnerUpdates(AnonymizationTestCase):
 		self.assertEqual(response.status_code, 200, response.data[:500])
 		h.refresh()
 		self.assertFalse(frappe.db.exists("User", DELETED))
+
+	def test_legacy_disabled_record_without_user_backfills_from_link(self):
+		anonymization.disable_step(h.ISSUER, SUBJECT)
+		frappe.db.set_value(DELETION, expected_hash(), "user", None, update_modified=False)
+		frappe.db.commit()
+
+		inspection = {row["identity_hash"]: row for row in anonymization.inspect_disabled_deletions()}
+		self.assertFalse(inspection[expected_hash()]["stuck"])
+		self.assertTrue(inspection[expected_hash()]["has_matching_link"])
+
+		response = self.call()
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.json["message"]["status"], "Anonymized")
+
+	def test_disabled_record_without_identity_link_completes_from_recorded_user(self):
+		anonymization.disable_step(h.ISSUER, SUBJECT)
+		frappe.db.delete(LINK, {"name": self.link.name})
+		frappe.db.commit()
+
+		inspection = {row["identity_hash"]: row for row in anonymization.inspect_disabled_deletions()}
+		self.assertFalse(inspection[expected_hash()]["stuck"])
+		self.assertTrue(inspection[expected_hash()]["has_user"])
+
+		response = self.call()
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.json["message"]["status"], "Anonymized")

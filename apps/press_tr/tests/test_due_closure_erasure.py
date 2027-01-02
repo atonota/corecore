@@ -186,6 +186,14 @@ class RealErasureSettingTest(unittest.TestCase):
 			"press_tr.press_identity.closure_periods",
 			erasure_base.APP / "press_identity" / "closure_periods.py",
 		)
+		erasure_base.load(
+			"press_tr.press_identity.sessions",
+			erasure_base.APP / "press_identity" / "sessions.py",
+		)
+		closure_mod = erasure_base.load(
+			"press_tr.press_identity.organization_closure",
+			erasure_base.APP / "press_identity" / "organization_closure.py",
+		)
 		migration = erasure_base.load(
 			"press_tr.patches.freeze_closure_deadlines",
 			erasure_base.APP / "patches" / "freeze_closure_deadlines.py",
@@ -195,10 +203,12 @@ class RealErasureSettingTest(unittest.TestCase):
 			settings["custom_ptr_closure_withdrawal_days"] = invalid
 			migration.execute()
 			self.assertNotIn("withdraw_until", closures[0])
+			self.assertEqual([row["name"] for row in closure_mod.open_closures_without_deadline()], ["pending"])
 		settings.clear()
 		migration.execute()
 		settings["custom_ptr_closure_withdrawal_days"] = 60
 		migration.execute()
+		self.assertEqual(closure_mod.open_closures_without_deadline(), [])
 		self.assertEqual(closures[0]["withdraw_until"], closed + timedelta(days=32))
 		self.assertEqual(closures[0]["delete_on"], later)
 		self.assertNotIn("withdraw_until", closures[1])

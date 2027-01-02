@@ -527,6 +527,18 @@ def start_due_archives() -> list[str]:
 	return queued
 
 
+def open_closures_without_deadline() -> list[dict]:
+	"""List open organization closures whose withdrawal deadline is empty after an invalid period setting."""
+	from press_tr.press_identity.tenant_erasure import pages
+
+	fields = ["name", "team", "organization_id", "closed_at", "delete_on"]
+	return [
+		{field: row.get(field) for field in fields}
+		for row in pages(CLOSURE_DOCTYPE, {}, [*fields, "withdraw_until"])
+		if row.get("delete_on") and not row.get("withdraw_until")
+	]
+
+
 def process_site(team: str, site: str, start: bool = False):
 	"""Serialize with reopen and other file notifications. Only consume our own backup."""
 	if frappe.db.get_value("Team", team, "enabled", for_update=True) != 0:

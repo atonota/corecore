@@ -23,7 +23,7 @@ REQUIRED = {
     "backup.md": ("RPO", "SHA256SUMS", "deploy/remote/backup"),
     "disaster-recovery.md": ("RTO", "tatbikat", "deploy/remote/restore"),
     "rollback.md": ("deploy/bin/rollback", "--restore-backup", "auto_rollback", "Keycloak"),
-    "alerts.md": ("deploy/monitoring/prometheus/alerts.rules.json",),
+    "alerts.md": ("deploy/monitoring/prometheus/alerts.rules.json", "AnonymizationPending"),
     "data-breach.md": ("72 saat", "Hukuk sorumlusu", "deploy/remote/backup"),
 }
 SECTIONS = ("Amaç", "Görev sahibi", "Ön koşullar", "Adımlar", "Doğrulama")
@@ -100,6 +100,14 @@ class RunbookTests(unittest.TestCase):
                 if "alert" in rule:
                     with self.subTest(alert=rule["alert"]):
                         self.assertIn(f"`{rule['alert']}`", text)
+
+    def test_rollout_notes_cover_identity_sync_order_and_migration_checks(self):
+        deploy_readme = (BACKEND / "deploy" / "README.md").read_text(encoding="utf-8")
+        sync_readme = (BACKEND / "identity" / "identity_sync" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("AnonymizationPending", deploy_readme)
+        self.assertIn("inspect_disabled_deletions", deploy_readme)
+        self.assertIn("open_closures_without_deadline", deploy_readme)
+        self.assertIn("AnonymizationPending", sync_readme)
 
 
 if __name__ == "__main__":

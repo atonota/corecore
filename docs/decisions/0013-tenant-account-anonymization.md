@@ -47,6 +47,8 @@ Sonraki istek görevi yeniden başlatır.
 Frappe 16.56 ile 16.61 arasında bu güncelleme ad değişirken biter.
 Bu sürümlerde ayrı görev gerekmez.
 
+Yayına alma sırasında önce `identity-sync`, sonra kiracı uygulaması güncellenir. Eski `identity-sync` sürümü `AnonymizationPending` yanıtını tanımaz ve beş denemesini tüketir. Geçişten önce `Disabled` durumundaki eski kayıtlar `platform_core.identity.anonymization.inspect_disabled_deletions` işleviyle denetlenir. Kimlik bağı duran eski kayıtta ilk deneme kullanıcı alanını bağdan doldurur. Kimlik bağı silinmiş ama kullanıcı alanı dolu kayıtta ikinci adım o adresi başka kimlik almadıysa tamamlanır. İkisi de eksik olan kayıt `stuck` olarak raporlanır.
+
 ### Kilit sırası
 
 Her yerde önce kimlik bağı, sonra silme kaydı kilitlenir. Giriş de aynı kilidi alır. Frappe oturum kaydını ekleyince commit eder (`frappe/sessions.py:301`). Bu yüzden giriş kilidi bundan sonra yeniden alır ve denetimi yineler. Silme araya girdiyse giriş kendi oturumunu kapatır.

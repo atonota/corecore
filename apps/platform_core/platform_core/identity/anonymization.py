@@ -57,6 +57,7 @@ FINISH_TIMEOUT_SECONDS = 36000
 # Three pending checks must fit in identity-sync's five-second settlement budget.
 FINISH_WAIT_SECONDS = 0.5
 FINISH_POLL_SECONDS = 0.1
+INSPECT_PAGE_SIZE = 500
 
 
 def identity_hash(issuer: str, subject: str) -> str:
@@ -73,7 +74,12 @@ def identity_hash(issuer: str, subject: str) -> str:
 
 
 def lock_identity(
-	issuer: str, subject: str, *, require_key: bool = True, candidate_user: str | None = None
+	issuer: str,
+	subject: str,
+	*,
+	require_key: bool = True,
+	candidate_user: str | None = None,
+	lock_user_link: bool = False,
 ) -> tuple[frappe._dict | None, frappe._dict | None]:
 	"""Locks the existing User, then the identity link, then the deletion record.
 
@@ -92,6 +98,8 @@ def lock_identity(
 	if link and link.user != locked_user:
 		# The optimistic lookup is only for lock ordering. Do not use a different link under this lock.
 		raise frappe.QueryDeadlockError("Identity link changed while acquiring locks")
+	if lock_user_link and not link and candidate_user:
+		frappe.db.get_value(provisioning.LINK, {"user": candidate_user}, "name", for_update=True)
 	if not require_key and not frappe.conf.get(KEY_SETTING):
 		return link, None
 	record = frappe.db.get_value(
@@ -284,6 +292,15 @@ def disable_step(issuer: str, subject: str) -> frappe._dict | None:
 	"""Step 1. Records the deletion and closes the account. Commits before any session is closed."""
 	link, record = lock_identity(issuer, subject)
 	if record:
+		if record.state == DISABLED and not record.user and link:
+			if link.user in PROTECTED_USERS:
+				frappe.throw(
+					_("This account cannot be anonymized.", context="platform_core.identity"),
+					IdentityConflict,
+				)
+			frappe.db.set_value(DELETION, record.name, "user", link.user, update_modified=False)
+			_close_account(link.user)
+			record = frappe._dict(record, user=link.user)
 		frappe.db.commit()
 		return record
 	if not link:
@@ -320,8 +337,10 @@ def _close_account(user: str) -> None:
 	frappe.cache.hdel("user_doc", user)
 
 
-def close_sessions(user: str, *, deletion: str | None = None) -> None:
+def close_sessions(user: str | None, *, deletion: str | None = None) -> None:
 	"""Closes every session page by page. Frappe returns at most 100 per query (frappe/sessions.py:76)."""
+	if not user:
+		return
 	while sids := get_sessions_to_clear(user=user, force=True):
 		# Another request may have finished the rename since the last page. Never close a
 		# replacement user's sessions. Check after reading the page, before touching its IDs.
@@ -334,17 +353,41 @@ def close_sessions(user: str, *, deletion: str | None = None) -> None:
 
 def anonymize_step(issuer: str, subject: str) -> None:
 	"""Step 2. Removes personal data, renames the user and deletes the identity link (raw `sub`)."""
-	link, record = lock_identity(issuer, subject)
+	candidate_user = (
+		frappe.db.get_value(DELETION, identity_hash(issuer, subject), "user")
+		if frappe.conf.get(KEY_SETTING)
+		else None
+	)
+	link, record = lock_identity(issuer, subject, candidate_user=candidate_user, lock_user_link=True)
 	if not record:
 		frappe.throw(
 			_("No user is linked to this identity.", context="platform_core.identity"), IdentityNotFound
 		)
 	if record.state in (RENAMED, ANONYMIZED):
 		return  # A second call finished this step while we waited for the lock.
-	if record.state != DISABLED or not link or link.user != record.user:
+	if not link and record.state == DISABLED and record.user != candidate_user:
+		raise frappe.QueryDeadlockError("Deletion user changed while acquiring locks")
+	if record.state != DISABLED or not record.user:
 		frappe.throw(
 			_("No user is linked to this identity.", context="platform_core.identity"), IdentityNotFound
 		)
+	if link:
+		if link.user != record.user:
+			frappe.throw(
+				_("No user is linked to this identity.", context="platform_core.identity"), IdentityNotFound
+			)
+	else:
+		if record.user in PROTECTED_USERS:
+			frappe.throw(
+				_("This account cannot be anonymized.", context="platform_core.identity"), IdentityConflict
+			)
+		if frappe.db.exists(provisioning.LINK, {"user": record.user}):
+			frappe.throw(
+				_("This e-mail is already linked to a different identity.", context="platform_core.identity"),
+				IdentityConflict,
+			)
+		if frappe.db.exists("User", record.user):
+			_close_account(record.user)
 	user = record.user
 	anon = _anonymous_name(record.name)
 	anonymization_scope.anonymize(user, anon, deletion=record.name)
@@ -352,7 +395,8 @@ def anonymize_step(issuer: str, subject: str) -> None:
 		_rename_user(user, anon)
 		# The Frappe rename writes an Edit comment that names the old address.
 		anonymization_scope.scrub_after_rename(user, anon)
-	_forget_link(link.name)
+	if link:
+		_forget_link(link.name)
 	# Frappe 16.56 through 16.61 updates both owner fields in User.after_rename itself.
 	if _inline_owner_update():
 		frappe.db.set_value(DELETION, record.name, {"state": ANONYMIZED, "user": anon}, update_modified=False)
@@ -433,3 +477,58 @@ def _anonymous_name(record_name: str) -> str:
 
 def _result(user: str) -> dict:
 	return {"user": user, "enabled": False, "status": ANONYMIZED, "anonymized": True, "found": True}
+
+
+def _paged_rows(doctype: str, filters: dict, fields: list[str]):
+	last = None
+	while True:
+		page_filters = dict(filters)
+		if last is not None:
+			page_filters["name"] = (">", last)
+		rows = frappe.get_all(
+			doctype, filters=page_filters, fields=fields, order_by="name asc", limit=INSPECT_PAGE_SIZE
+		)
+		yield from rows
+		if len(rows) < INSPECT_PAGE_SIZE:
+			return
+		last = rows[-1].name
+
+
+def inspect_disabled_deletions() -> list[dict]:
+	"""List `Disabled` deletion records and flag missing or conflicting links without personal data."""
+	disabled = list(_paged_rows(DELETION, {"state": DISABLED}, ["name", "user", "deleted_at"]))
+	if not disabled:
+		return []
+	targets = {row.name for row in disabled}
+	linked_by_hash: dict[str, str] = {}
+	owners_by_user: dict[str, set[str]] = {}
+	has_key = bool(frappe.conf.get(KEY_SETTING))
+	for link in _paged_rows(provisioning.LINK, {}, ["name", "issuer", "subject", "user"]):
+		digest = identity_hash(link.issuer, link.subject) if has_key else link.name
+		if digest in targets:
+			linked_by_hash[digest] = link.user
+		if link.user:
+			owners_by_user.setdefault(link.user, set()).add(digest)
+	report = []
+	for row in disabled:
+		matched_user = linked_by_hash.get(row.name)
+		has_user = bool(row.user)
+		has_matching_link = matched_user is not None and (not has_user or matched_user == row.user)
+		foreign_owners = owners_by_user.get(row.user, set()) - {row.name} if has_user else set()
+		conflicting_link = bool(
+			(matched_user and has_user and matched_user != row.user)
+			or (not has_matching_link and foreign_owners)
+		)
+		effective_user = matched_user if has_matching_link else row.user
+		stuck = bool(conflicting_link or not effective_user or effective_user in PROTECTED_USERS)
+		report.append(
+			{
+				"identity_hash": row.name,
+				"deleted_at": row.deleted_at,
+				"has_user": has_user,
+				"has_matching_link": has_matching_link,
+				"conflicting_link": conflicting_link,
+				"stuck": stuck,
+			}
+		)
+	return report

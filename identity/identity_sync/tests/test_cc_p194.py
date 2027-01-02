@@ -595,6 +595,58 @@ class MetricsEndpointTest(unittest.TestCase):
             self.assertNotIn("/metrics", template_text)
             self.assertNotIn("identity-sync", template_text)
 
+    def test_anonymization_pending_is_tracked_in_unknown_metrics_and_dead_letters(self) -> None:
+        """Pending tenant owner updates surface as `unknown` with `AnonymizationPending` until settled."""
+        issuer = f"{self.keycloak.url}/realms/{fakes.ISSUER_REALM}"
+        self.keycloak.add_user(fakes.keycloak_user(subject=FIRST_SUBJECT, email="pending@company-a.example.test"), [self.org_alpha])
+        self.press.seed_member(issuer, FIRST_SUBJECT, "pending@company-a.example.test", ORG_ALPHA_ID)
+        self.tenant_alpha.seed_user(issuer, FIRST_SUBJECT, "pending@company-a.example.test")
+        finish = self.tenant_alpha._defaults[("POST", fakes.TENANT_ANONYMIZE)]
+        self.tenant_alpha.on("POST", fakes.TENANT_ANONYMIZE, fakes.frappe_error(409, "AnonymizationPending"))
+
+        press_bearer = self._bearer_for("press-service")
+        deletion_body = json.dumps(
+            {"issuer": issuer, "subject": FIRST_SUBJECT, "reauthenticated_at": int(self.now) - 5}
+        ).encode("utf-8")
+        del_status, _headers, del_raw = self._raw_request(
+            "POST",
+            "/v1/account-deletions",
+            body=deletion_body,
+            headers={"Authorization": f"Bearer {press_bearer}", "Content-Type": "application/json"},
+        )
+        self.assertEqual(del_status, 200)
+        self.assertEqual(json.loads(del_raw.decode("utf-8"))["status"], "unknown")
+
+        operator_bearer = self._bearer_for("identity-sync-operator")
+        list_status, _headers, list_raw = self._raw_request(
+            "GET",
+            "/v1/dead-letters",
+            headers={"Authorization": f"Bearer {operator_bearer}"},
+        )
+        self.assertEqual(list_status, 200)
+        dead_letters = json.loads(list_raw.decode("utf-8"))["dead_letters"]
+        self.assertEqual(len(dead_letters), 1)
+        self.assertEqual(dead_letters[0]["state"], "unknown")
+        self.assertIn("AnonymizationPending", dead_letters[0]["error"])
+        self.assertNotIn(FIRST_SUBJECT, list_raw.decode("utf-8"))
+
+        self.now += 3700.0
+        pending_scrape = parse_prometheus_text(self._scrape_metrics()[2])
+        self.assertEqual(pending_scrape.dead_letters_count("unknown"), 1)
+        self.assertEqual(pending_scrape.dead_letters_count("failed"), 0)
+        self.assertGreater(pending_scrape.oldest_age_seconds(), 3600.0)
+
+        self.tenant_alpha.on("POST", fakes.TENANT_ANONYMIZE, finish)
+        self._deliver_event(
+            subject=SECOND_SUBJECT,
+            email="next@company-a.example.test",
+            first_name="Next",
+            last_name="Member",
+        )
+        settled_scrape = parse_prometheus_text(self._scrape_metrics()[2])
+        self.assertEqual(settled_scrape.open_dead_letters_total(), 0)
+        self.assertEqual(settled_scrape.oldest_age_seconds(), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

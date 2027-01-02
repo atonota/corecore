@@ -179,14 +179,16 @@ Bu uyarı bir şirket sitesinin yavaş yanıt verdiğini söyler. p95, istekleri
 ### `IdentitySyncDeadLetterBacklog`
 
 1. Operatör istemcisiyle `GET /v1/dead-letters` ucundan bekleyen olayların durumunu (`failed` ya da `unknown`) ve hata adımlarını okuyun.
-2. Hata veren Press ya da kiracı hedefinin ayakta olduğunu denetleyin.
-3. Hedef düzeldikten sonra `replay-dead-letters` önizlemesini alın ve onaylı yeniden işletmeyi çalıştırın.
+2. Hata metni `AnonymizationPending` ise kiracı sitesinde hesap silmenin arka plan güncellemesi sürüyordur. Zamanlayıcı olmadığı için iş yeni bir `/v1/events` olayı ya da yeni silme isteği gelene kadar `unknown` durumunda bekler.
+3. Hata veren Press ya da kiracı hedefinin ve kiracıdaki `long` kuyruk işçisinin ayakta olduğunu denetleyin.
+4. Hedef düzeldikten veya güncelleme bittikten sonra `replay-dead-letters` önizlemesini alın. `AnonymizationPending` kayıtları için onaylı `replay-dead-letters --include-unknown` akışını çalıştırın.
 
 ### `IdentitySyncDeadLetterStale`
 
-1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı ve durumunu inceleyin.
-2. Kayıt `unknown` durumundaysa önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
-3. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin.
+1. `IdentitySyncDeadLetterBacklog` adımlarıyla en eski açık olayı, durumunu ve hata metnini inceleyin.
+2. Kayıt `unknown` durumundaysa ve `AnonymizationPending` taşıyorsa kiracı sitesinde "PLT Identity Deletion" kaydının durumuna (`Renamed` ya da `Anonymized`), `long` kuyruk işçisine ve "Error Log" kayıtlarına bakın.
+3. Başka bir `unknown` kayıtta önce hedef sitede yazmanın tamamlanıp tamamlanmadığını doğrulayın.
+4. Hedefi doğruladıktan sonra onaylı `replay-dead-letters --include-unknown` ya da `reconcile` akışıyla kuyruğu temizleyin. Kiracıdaki iş kaybolduysa bu yeniden işletme işi tekrar başlatır.
 
 ### `PendingPaymentsTooMany`
 

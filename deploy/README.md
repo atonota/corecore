@@ -102,6 +102,15 @@ Bir ortam bir kipten ötekine kendiliğinden geçmez.
 Çalışan sürümün kipi yeni sürümün kipinden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
 
+### Ayrı dağıtımda geçiş sırası ve denetimler
+
+`identity-sync` ve kiracı uygulaması ayrı dağıtıldığında şu sırayı izleyin:
+
+1. Geçişten önce kiracı sitesinde `Disabled` durumunda kalan eski silme kayıtlarını denetleyin: `bench --site <site> execute platform_core.identity.anonymization.inspect_disabled_deletions`. Çıktıda `stuck: true` olan kayıt varsa önce kullanıcı bağını inceleyin.
+2. Önce `identity-sync` sürümünü yayına alın, sonra kiracı uygulamasını güncelleyin. Eski `identity-sync` HTTP 409 `AnonymizationPending` yanıtını tanımaz ve beş denemesini tüketir.
+3. Geçişten sonra yavaş silme işlerini `/metrics` ve `GET /v1/dead-letters` uçlarından izleyin. `AnonymizationPending` kayıtları yeni olay ya da yeni istek gelene kadar `unknown` durumunda bekler (`deploy/runbooks/alerts.md`).
+4. Press geçişinden sonra vazgeçme süresi son günü boş kalan açık kapanış kayıtlarını listeleyin: `bench --site <press-site> execute press_tr.press_identity.organization_closure.open_closures_without_deadline`. Liste doluysa Press Settings üzerindeki süreyi düzeltin ve `press_tr.patches.freeze_closure_deadlines.execute` adımını yeniden çalıştırın.
+
 ## Ön vekil sunucudaki vekilin arkasında
 
 Bazı sunucularda 80 ve 443 portlarını başka bir vekil kullanır.
