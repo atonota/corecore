@@ -2615,3 +2615,6 @@ A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır
 Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
 Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
 The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
+This tool does not read DocType {0}.,Bu araç {0} belge türünü okumaz.,platform_core.ai
+Create a draft quotation for customer {0}. It stays a draft until a person submits it.,{0} müşterisi için taslak teklif oluşturun. Bir kişi kesinleştirene kadar teklif taslak kalır.,platform_core.ai
+Send this reply to the customer of ticket {0} after your approval.,Onayınızdan sonra bu yanıtı {0} talebinin müşterisine gönderin.,platform_core.ai
