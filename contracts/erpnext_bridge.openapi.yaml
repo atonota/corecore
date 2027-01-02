@@ -827,6 +827,68 @@ paths:
           description: Serial number or bundle belongs to another warehouse or fails row validation.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.capacity.verify_workstation_capacity:
+    get:
+      tags: [capacity]
+      operationId: verifyWorkstationCapacity
+      summary: Verifies Work Order load against the holidays, working hours and production capacity of one ERPNext Workstation.
+      description: >-
+        CC-P687. Reads the Workstation Holiday List (or the company default holiday list that ERPNext
+        copies on insert), the enabled Workstation Working Hour rows and production_capacity, then
+        compares planned Work Order operations on that Workstation in the window. Operations on a
+        holiday or outside working hours are flagged. When more operations run at the same time than
+        production_capacity allows, the reply lists the conflicting Work Orders instead of silently
+        sharing the capacity. Project staff occupancy is not read or mixed into this result.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: workstation
+          in: query
+          required: true
+          description: ERPNext Workstation record name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: true
+          description: ISO start date of the capacity window.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: true
+          description: ISO end date of the capacity window.
+          schema:
+            type: string
+            format: date
+        - name: production_plan
+          in: query
+          required: false
+          description: Optional Production Plan name to limit the Work Orders.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Workstation calendar, available and booked hours, calendar issues and capacity conflicts.
+        "403":
+          description: Caller is a guest or lacks Company, Workstation, Holiday List or Work Order read permission.
+        "417":
+          description: Query parameters violate the capacity verification contract.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:

@@ -67,3 +67,5 @@ The stock entry does not match Work Order {0}. Nothing was posted.,Stok hareketi
 You do not have permission to complete a work order.,İş emrini tamamlama izniniz yok.,
 ERPNext is not installed on this site.,Bu sitede ERPNext kurulu değil.,
 You do not have permission to price a quotation.,Teklif fiyatı hesaplama izniniz yok.,
+You do not have permission to verify production capacity.,Üretim kapasitesini doğrulama izniniz yok.,
+"Verify Work Order operations against the holidays, working hours and capacity of one ERPNext Workstation.","İş emri operasyonlarını bir ERPNext iş istasyonunun tatil, çalışma saati ve kapasitesiyle doğrulayın.",
