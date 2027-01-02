@@ -27,7 +27,7 @@ Sürüm aralık dışındaysa ya da lisans farklıysa kurulum durur.
 Köprü SDK modülünü `sdk_modules` kancasıyla bildirir:
 
 ```python
-sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["hr_capabilities"],
+sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["hr_capabilities", "payroll_summary"],
 	"module_class": "hrms_bridge.profile.HrProfileModule"}]
 ```
 
@@ -41,11 +41,40 @@ Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
 İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
 
+## Bordro özeti
+
+`payroll_summary` eylemi oturumdaki kullanıcının bordro özetini verir (CC-P674).
+Kaynak, Frappe HR'ın `Salary Slip` kayıt türüdür. Bordroyu `Payroll Entry` ve `Salary Structure` ile Frappe HR hesaplar.
+Köprü ücret hesaplamaz. Gönderilmiş son 12 bordronun tutarlarını değiştirmeden verir.
+
+- Köprü yalnız `user_id` alanı oturumdaki kullanıcı olan çalışanı okur.
+- Kayıtlar `frappe.get_list` ile okunur. Bu yüzden kayıt ve kullanıcı izinleri uygulanır.
+- Başka çalışanın bordrosu yanıta girmez. Bütün bordroları okuyabilen İK kullanıcısı da yalnız kendisininkini görür.
+- `Salary Slip` okuma izni olmayan kullanıcı `permission` nedeniyle boş yanıt alır.
+- Köprü arama işlevi ve yapay zekâ aracı eklemez. Bordro kayıt türleri yapay zekânın genel yazma araçlarına kapalıdır.
+
+## Giriş çıkıştan puantaj
+
+Puantajı HRMS hesaplar (CC-P670). Köprü `hrms_bridge.attendance` modülünü bildirir. Modülün iki eylemi vardır:
+
+- `record_checkin`, bir `Employee Checkin` kaydı yazar. Aynı kayıt yeniden gelirse eski kaydı döndürür.
+- `mark_shift_attendance`, vardiya türünün `process_auto_attendance` yöntemini çalıştırır.
+
+Vardiya türünde otomatik puantaj açık olmalıdır. Giriş ve çıkış yalnız kayıt türünden okunmalıdır.
+Sıralı giriş ayarında HRMS son kaydı çıkış sayar. Bu yüzden eksik çıkış tahmini mesai yazabilir. Köprü bu ayarı reddeder.
+Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmış iş kurmaz.
+
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p674 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
 Gerçek Frappe HR sitesi bu testte yoktur. Kurulum ayrı deneme sitesinde sınanmalıdır.
+
+## Ayrılış ve idpass iptal talebi
+
+Üyeliğin tek sahibi idpass'tir. `hrms_bridge.separation` onaylanan ayrılıştan iptal talebi türetir (CC-P673).
+Taslak, iptal edilmiş ya da gelecek tarihli ayrılış talep üretmez. Talep yalnız sitenin kuruluşundaki üyeliği adlandırır.
+Durum, üyelik açıkken `requested`, `identity-sync` kapatınca `completed` olur. Ucu yalnız `System Manager` çağırır.

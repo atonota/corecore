@@ -334,4 +334,4 @@
 - term_tr: İş ortağı rolü
   code: plt_party_role
   doctype: PLT Party Role
-  definition_tr: Bu kayıt bir kişinin müşteri rolünü satış uygulaması olmadan da tek satırda saklar.
+  definition_tr: Bu kayıt bir kişinin müşteri ve tedarikçi rollerini satış uygulaması olmadan da ayrı satırlarda saklar.

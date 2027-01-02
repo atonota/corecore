@@ -161,6 +161,8 @@ class TestModuleRemovalPreview(TestCase):
 					{"doctype": "Kitap Kaydi", "records": 4},
 					{"doctype": "Kitap Odunc", "records": 3},
 				],
+				# MOD-07: no open module requires a capability of "kitap".
+				"dependent_capabilities": [],
 			},
 		)
 		# The preview only reads. It writes nothing in the database or in the site config.
