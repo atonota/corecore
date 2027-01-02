@@ -148,3 +148,15 @@ def manage_memory(action: str = "list", fact_id: str | None = None, text: str | 
 	"""List, turn on or off, save or delete the conductor's memory of the session user (CC-P393)."""
 	access.require_human("call", tool="ai_conductor_memory")
 	return memory.conductor_memory().run(action, fact_id, text)
+
+
+# Checked in `access.require_human` and `company_rules`. The rules belong to the session user's company.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def manage_company_rules(
+	action: str = "list", name: str | None = None, text: str | None = None, version: int | None = None
+) -> dict:
+	"""List, write or approve the conductor's company rules (CC-P391). Only a human approves a rule."""
+	from platform_core.ai import company_rules
+
+	access.require_human("call", tool=company_rules.TOOL_NAME)
+	return company_rules.company_rules().run(action, name, text, version)

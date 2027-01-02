@@ -40,17 +40,16 @@ import frappe
 
 from platform_core import conversation as conversation_correlation
 
-from . import access, injection, specialist_writes
+from . import access, company_rules, injection, specialist_writes
 from .conductor_budget import (
 	STOP_CODES,
-	STOP_COST,
 	STOP_STEPS,
-	STOP_TIME,
 	InvalidLimitsError,
 	RequestBudget,
 	RequestLimits,
 	read_site_limits,
 )
+from .conductor_notes import LIMIT_NOTES, REFUSAL_NOTES, STOP_MESSAGES, UNFINISHED_LIMIT_NOTES
 from .errors import CONTEXT, ToolDenied, log_tool_error
 
 CONDUCTOR_ROUTE_CONFIG_KEY = "ai_conductor_route"
@@ -125,31 +124,6 @@ PLAN_SCHEMA: dict[str, Any] = {
 			},
 		},
 	},
-}
-STOP_MESSAGES = {
-	STOP_STEPS: "The request stopped because it reached its step limit.",
-	STOP_TIME: "The request stopped because it reached its time limit.",
-	STOP_COST: "The request stopped because it reached its cost limit.",
-}
-LIMIT_NOTES = {
-	STOP_STEPS: "Task {0} was not run because the request reached its step limit.",
-	STOP_TIME: "Task {0} was not run because the request reached its time limit.",
-	STOP_COST: "Task {0} was not run because the request reached its cost limit.",
-}
-# The limit stopped a retry or the fallback of a task that had already run once.
-UNFINISHED_LIMIT_NOTES = {
-	STOP_STEPS: "Task {0} was not completed because the request reached its step limit.",
-	STOP_TIME: "Task {0} was not completed because the request reached its time limit.",
-	STOP_COST: "Task {0} was not completed because the request reached its cost limit.",
-}
-# A refused task names its real reason. A note never carries the refusal's own text, because that
-# text may hold a record name or a value.
-REFUSAL_NOTES = {
-	"suspicious_instruction": "Task {0} was stopped because its input contained a suspicious instruction.",
-	"invalid_arguments": "Task {0} was stopped because its input was not valid.",
-	"identity_changed": "Task {0} was stopped because specialist {1} tried to act as another user.",
-	"invalid_preview": "Task {0} was stopped because specialist {1} prepared an invalid preview.",
-	"unresolved_unknown": "Task {0} was stopped because the result of an earlier action is unknown. A person must check that action first.",
 }
 ANSWER_SCHEMA: dict[str, Any] = {
 	"type": "object",
@@ -368,6 +342,7 @@ class Conductor:
 		limits_reader: Callable[[], RequestLimits] | None = None,
 		clock: Callable[[], float] | None = None,
 		conversation_binder: Callable[..., Any] | None = None,
+		rules_reader: Callable[[], list[dict[str, Any]]] | None = None,
 	) -> None:
 		self._model = model
 		self._orchestrator = orchestrator
@@ -378,6 +353,7 @@ class Conductor:
 		self._limits_reader = limits_reader or (lambda: read_site_limits(lambda: frappe.conf))
 		self._clock = clock
 		self._conversation_binder = conversation_binder or _open_conversation_scope
+		self._rules_reader = rules_reader or list
 
 	# --- public entry -------------------------------------------------------------------
 
@@ -395,16 +371,20 @@ class Conductor:
 					MAX_MESSAGE_CHARS
 				)
 			)
+		# Approved company rules go to every model call and are named in the reply (CC-P391).
+		rules = company_rules.read_approved(self._rules_reader)
 		conversation = [*self._conversation(history), {"role": "user", "content": message.strip()}]
+		conversation = [*company_rules.rule_messages(rules), *conversation]
 		had_prior_writes = bool(getattr(getattr(frappe, "db", None), "transaction_writes", 0))
 		started_at = time.monotonic()
 		with self._conversation_binder() as conversation_id:
-			return self._answer_in_conversation(
+			reply = self._answer_in_conversation(
 				conversation,
 				conversation_id=str(conversation_id),
 				started_at=started_at,
 				commit_log=not had_prior_writes,
 			)
+		return {**reply, "rules": [{"name": rule["name"], "version": rule["version"]} for rule in rules]}
 
 	def _answer_in_conversation(
 		self,
@@ -1004,6 +984,7 @@ def conductor() -> Conductor:
 		model=GatewayConductorModel(),
 		orchestrator=registry.specialist_orchestrator(),
 		registry=registry.specialist_registry(),
+		rules_reader=company_rules.approved_rules,
 	)
 
 
