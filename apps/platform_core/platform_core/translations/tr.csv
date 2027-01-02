@@ -2615,3 +2615,8 @@ A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır
 Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
 Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
 The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
+The macro needs a name.,Makronun bir adı olmalıdır.,platform_core.ai
+A macro has between 1 and {0} steps.,Bir makroda 1 ile {0} arasında adım bulunur.,platform_core.ai
+Macro step {0} is not a registered tool.,Makronun {0}. adımı kayıtlı bir araç değil.,platform_core.ai
+Macro step {0} has invalid arguments.,Makronun {0}. adımındaki girdiler geçersiz.,platform_core.ai
+The macro stopped at step {0} ({1}). The later steps did not run.,Makro {0}. adımda ({1}) durdu. Sonraki adımlar çalışmadı.,platform_core.ai
