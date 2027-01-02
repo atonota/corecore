@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""PARTY-01 (CC-P589), PARTY-02 (CC-P590), PARTY-06 (CC-P594) and PARTY-07 (CC-P595): counterparties.
+"""PARTY-01 (CC-P589), PARTY-02 (CC-P590), PARTY-06 (CC-P594), PARTY-07 (CC-P595) and PARTY-10 (CC-P598): counterparties.
 
 - PARTY-01: a person is a Frappe Contact without a login account or a second person table
   (frappe/contacts/doctype/contact/contact.py:54-63).
@@ -12,6 +12,8 @@
   individual `Customer` through its Dynamic Link rows.
 - PARTY-07: the supplier role of an organization is one `PLT Party Role` row keyed by its
   organization ID. When ERPNext is open, one corporate `Supplier` shares that ID.
+- PARTY-10: possible duplicate people are read from the Contacts the user may see
+  (`frappe.get_list`) and compared with the existing `sdk.name_match` keys. Nothing is merged.
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ from platform_core.sdk.organization_party import (
 	OrganizationProviderUnavailableError,
 	new_organization_id,
 )
+from platform_core.sdk.name_match import NameMatchError, site_name_match_key
+from platform_core.sdk.party_duplicates import DuplicateCandidate
 from platform_core.sdk.party_role import CustomerRole, SupplierRole
 
 NAME_FIELDS = ("salutation", "first_name", "middle_name", "last_name")
@@ -49,6 +53,9 @@ CORPORATE_TYPE_FIELDS = {"Customer": "customer_type", "Supplier": "supplier_type
 ROLE_DOCTYPE = "PLT Party Role"
 CUSTOMER_ROLE = "Customer"
 SUPPLIER_ROLE = "Supplier"
+DUPLICATE_FIELDS = ("name", *NAME_FIELDS[1:], "email_id", "mobile_no", "phone")
+DUPLICATE_SCAN_LIMIT = 2000
+MIN_PHONE_DIGITS = 7
 
 
 def person_name(doc) -> PersonName:
@@ -516,3 +523,43 @@ def remove_supplier_role(organization_id: str) -> None:
 	role_name = role_record_name(organization_id, SUPPLIER_ROLE)
 	if frappe.db.exists(ROLE_DOCTYPE, role_name):
 		frappe.db.delete(ROLE_DOCTYPE, role_name)
+
+
+def _match_traits(matcher, row) -> dict[str, str]:
+	"""Comparable traits of a Contact row. A name the site cannot transliterate keeps its contacts."""
+	traits: dict[str, str] = {}
+	full_name = person_name(row).display_name()
+	try:
+		traits["same_name"] = matcher.key(full_name)
+		traits["similar_sound"] = matcher.phonetic_key(full_name)
+	except NameMatchError:
+		pass
+	traits["same_email"] = str(row.get("email_id") or "").strip().lower()
+	for field in ("mobile_no", "phone"):
+		digits = "".join(char for char in str(row.get(field) or "") if char.isdigit())
+		if len(digits) >= MIN_PHONE_DIGITS:
+			traits.setdefault("same_phone", digits[-10:])
+	return {reason: trait for reason, trait in traits.items() if trait}
+
+
+def find_possible_duplicates(contact: str) -> tuple[DuplicateCandidate, ...]:
+	"""List permitted Contacts that may be the same person, with reasons. Nothing is merged."""
+	_require_signed_in()
+	name = contact.strip() if isinstance(contact, str) else ""
+	if not name:
+		frappe.throw(_("Enter the contact.", context=PARTY_CONTEXT), frappe.ValidationError)
+	_require_permission("Contact", "read", doc=name)
+	matcher = site_name_match_key()
+	wanted = _match_traits(matcher, frappe.get_doc("Contact", name))
+	rows = frappe.get_list(
+		"Contact", fields=list(DUPLICATE_FIELDS), limit_page_length=DUPLICATE_SCAN_LIMIT, order_by="name asc"
+	)
+	candidates = []
+	for row in rows:
+		if str(row.get("name")) == name:
+			continue
+		traits = _match_traits(matcher, row)
+		reasons = tuple(reason for reason, trait in wanted.items() if traits.get(reason) == trait)
+		if reasons:
+			candidates.append(DuplicateCandidate(str(row["name"]), reasons))
+	return tuple(sorted(candidates, key=lambda candidate: -len(candidate.reasons)))
