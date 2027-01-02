@@ -580,6 +580,66 @@ paths:
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.fulfillment.get_sales_order_fulfillment:
+    get:
+      tags: [fulfillment]
+      operationId: getSalesOrderFulfillment
+      summary: Reads delivered, returned and open quantity of one Sales Order and its linked shipments.
+      description: >-
+        CC-P699. Requires read permission on the Sales Order. Quantities come only from ERPNext
+        Sales Order Item delivered_qty and returned_qty, which submitted Delivery Notes and return
+        notes maintain. Shipments are found through Shipment Delivery Note rows and each delivery
+        note is listed once. Unreadable or cancelled shipments are left out.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: sales_order
+          in: query
+          required: true
+          description: Sales Order record name on the current tenant site.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Per line qty, delivered_qty, returned_qty and open_qty as decimal text, delivery notes and shipments.
+        "403":
+          description: Caller is a guest or lacks read permission on the Sales Order.
+        "404":
+          description: The Sales Order does not exist on this site.
+  /api/method/erpnext_bridge.api.fulfillment.record_shipment_tracking:
+    post:
+      tags: [fulfillment]
+      operationId: recordShipmentTracking
+      summary: Records a carrier tracking status on a Shipment without changing any delivered quantity.
+      description: >-
+        CC-P699. Requires write permission on the Shipment. Sets only the ERPNext tracking_status
+        field. The same status again returns changed false and saves nothing, so a repeated event
+        never delivers twice. Cancelled shipments are refused.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shipment, tracking_status]
+              properties:
+                shipment:
+                  type: string
+                  description: Shipment record name on the current tenant site.
+                tracking_status:
+                  type: string
+                  enum: [In Progress, Delivered, Returned, Lost]
+                  description: ERPNext Shipment tracking status.
+      responses:
+        "200":
+          description: Shipment name, tracking status and whether the record changed.
+        "403":
+          description: Caller is a guest or lacks write permission on the Shipment.
+        "417":
+          description: Unknown tracking status or cancelled shipment.
   /api/method/erpnext_bridge.api.consolidation.get_consolidated_financial_statement:
     get:
       tags: [accounting]
