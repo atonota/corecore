@@ -12,6 +12,7 @@
   "company",
   "status",
   "reason_code",
+  "retry_count",
   "sent_at",
   "status_at",
   "expires_on",
@@ -74,6 +75,14 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "description": "Number of email retries of the failed recipient (CC-P712). The limit is 3.",
+   "fieldname": "retry_count",
+   "fieldtype": "Int",
+   "label": "Retry Count",
+   "read_only": 1
+  },
+  {
    "description": "Time of the delivery try.",
    "fieldname": "sent_at",
    "fieldtype": "Datetime",
@@ -103,7 +112,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-28 12:00:00.000000",
+ "modified": "2027-01-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SDK",
  "name": "PLT Notification Delivery",

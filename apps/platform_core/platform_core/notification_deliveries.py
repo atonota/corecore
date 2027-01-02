@@ -236,6 +236,14 @@ class FrappeDeliveryStore:
 	def update(self, name: str, values: Mapping[str, Any]) -> None:
 		_frappe(self._runtime).db.set_value(DOCTYPE, name, dict(values))
 
+	def for_event(self, event_key: str, channel: str) -> list[dict[str, Any]]:
+		"""The records of one event on one channel, for the email retry (CC-P712)."""
+		return _frappe(self._runtime).get_all(
+			DOCTYPE,
+			filters={"event_key": event_key, "channel": channel},
+			fields=["name", "delivery_id", "recipient", "retry_count", "status_at"],
+		)
+
 	def _has_one_company(self) -> bool:
 		"""With a single company a record without a company cannot belong to another company."""
 		database = _frappe(self._runtime).db
