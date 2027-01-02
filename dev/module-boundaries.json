@@ -528,6 +528,38 @@
           ]
         }
       },
+      "customer_onboarding": {
+        "entity": {
+          "not_applicable": "The module stores no record; Company and the owner's step records are the source."
+        },
+        "value_object": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p446.py::TestFirstInvoiceCompletesStep::test_cc_p446_a_first_submitted_invoice_completes_the_step_by_itself"
+          ]
+        },
+        "aggregate": {
+          "not_applicable": "Step progress is computed on read and has no child rows of its own."
+        },
+        "aggregate_root": {
+          "not_applicable": "Step progress is computed on read and has no child rows of its own."
+        },
+        "domain_service": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p446.py::TestWaitingStepIsListed::test_cc_p446_b_responsible_person_sees_the_long_waiting_step"
+          ]
+        },
+        "repository": {
+          "not_applicable": "The module reads the first record time through the Frappe query API and keeps no repository."
+        },
+        "domain_event": {
+          "not_applicable": "The module registers no document event; a real record completes a step on read."
+        },
+        "anti_corruption_layer": {
+          "evidence": [
+            "apps/platform_core/platform_core/tests/test_cc_p446.py::TestOtherCompanyIsRefused::test_cc_p446_c_steps_of_another_company_are_refused"
+          ]
+        }
+      },
       "erpnext_bridge": {
         "entity": {
           "not_applicable": "Purchasing documents are ERPNext entities; the bridge keeps only an operation log record."
