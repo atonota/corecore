@@ -92,6 +92,8 @@ if str(PACKAGE.parent) not in sys.path:
 hooks = importlib.import_module("platform_core.hooks")
 sdk = importlib.import_module("platform_core.sdk")
 sdk_links = importlib.import_module("platform_core.sdk.links")
+# Pin the SDK contract module so the product layer returns the same class the test compares with.
+STAND_INS["platform_core.sdk.party_reference"] = sys.modules["platform_core.sdk.party_reference"]
 
 
 class _Row(dict):
@@ -395,6 +397,7 @@ def on_site(site: FakeCompanySite):
 	try:
 		kept = {}
 		with patch.dict(sys.modules, STAND_INS):
+			sys.modules.pop("platform_core.party_reference", None)
 			for name in (
 				"platform_core.party",
 				"platform_core.record_identity",
