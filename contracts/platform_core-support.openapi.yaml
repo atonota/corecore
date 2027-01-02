@@ -25,8 +25,8 @@ paths:
         language and current working hours, falling back to the configured default queue when no
         matching queue is open or when the customer's language is not open in contracts/locales.json.
         When the selected queue names an enabled Helpdesk team (`helpdesk_team`), the ticket gets that
-        team as `agent_group` and the team's own Assignment Rule assigns it once. Helpdesk then shows
-        the ticket only to members of that team.
+        team as `agent_group` and the team's own Assignment Rule assigns it once. The agent endpoint
+        `platform_core.api.support_agent.get_agent_ticket` also requires membership in that team.
         The ticket stores the company, the site, the customer and the platform_core app version.
         Idempotency-Key is required. It prevents duplicate tickets and rechecks membership and ticket
         permissions on every replay.

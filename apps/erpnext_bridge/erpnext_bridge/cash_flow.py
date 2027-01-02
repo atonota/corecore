@@ -113,6 +113,29 @@ class ErpnextCashFlowService(ErpnextAccountingService):
 			"forecast": self._due_date_forecast(clean_company, period["from_date"], forecast_end),
 		}
 
+	def _open_invoices(self, doctype: str, party_field: str, company: str, start: str, end: str):
+		offset = 0
+		while True:
+			rows = self._frappe.get_list(
+				doctype,
+				filters={
+					"company": company,
+					"docstatus": 1,
+					"outstanding_amount": [">", 0],
+					"due_date": ["between", [start, end]],
+				},
+				fields=["name", "company", party_field, "due_date", "currency", "party_account_currency", "outstanding_amount"],
+				order_by="due_date asc, name asc",
+				limit_start=offset,
+				limit_page_length=MAX_PAGE_LIMIT,
+			)
+			if not rows:
+				return
+			yield from rows
+			if len(rows) < MAX_PAGE_LIMIT:
+				return
+			offset += len(rows)
+
 	def _due_date_forecast(self, company: str, from_date: str, to_date: str) -> list[dict]:
 		"""List open submitted invoices due in the window. Invoice types the caller cannot read are skipped."""
 		frappe = self._frappe
@@ -121,21 +144,10 @@ class ErpnextCashFlowService(ErpnextAccountingService):
 			invoice_doctype = spec["invoice_doctype"]
 			if not frappe.has_permission(invoice_doctype, "read", throw=False, ignore_share_permissions=True):
 				continue
-			rows = frappe.get_list(
-				invoice_doctype,
-				filters={
-					"company": company,
-					"docstatus": 1,
-					"outstanding_amount": [">", 0],
-					"due_date": ["between", [from_date, to_date]],
-				},
-				fields=["name", "company", spec["party_field"], "due_date", "currency", "party_account_currency", "outstanding_amount"],
-				order_by="due_date asc, name asc",
-				limit_page_length=MAX_PAGE_LIMIT,
-			)
-			for row in rows or []:
+			for row in self._open_invoices(invoice_doctype, spec["party_field"], company, from_date, to_date):
 				if row.get("company") != company:
 					continue
+				frappe.has_permission(invoice_doctype, "read", doc=row["name"], throw=True)
 				forecast.append(
 					{
 						"doctype": invoice_doctype,

@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
@@ -82,6 +84,65 @@ def _identity(rows) -> set:
 
 
 class ProviderSwitchTest(unittest.TestCase):
+	def test_invalid_provider_rows_are_never_collapsed_or_copied_between_tenants(self):
+		for invalid in ("duplicate", "foreign"):
+			for stage in ("source", "before", "after"):
+				old, new = _FakeProvider("old"), _FakeProvider("new")
+				switch = _switch(old, new)
+				provider = old if stage == "source" else new
+				read = provider.read_records
+
+				def invalid_rows(tenant_id):
+					rows = read(tenant_id)
+					if stage == "after" and not new.writes:
+						return rows
+					if invalid == "foreign":
+						return (*rows, replace(INVOICE, tenant_id=TENANT_B))
+					return (*rows, INVOICE, INVOICE)
+
+				provider.read_records = invalid_rows
+				with self.subTest(invalid=invalid, stage=stage), self.assertRaises(SwitchHaltedError):
+					switch.switch(TENANT_A, "new")
+				self.assertIs(switch.writer(TENANT_A), old)
+
+	def test_repeated_switch_does_not_replace_the_rollback_target(self):
+		switch = _switch(_FakeProvider("old"), _FakeProvider("new"))
+		switch.switch(TENANT_A, "new")
+		with self.assertRaises(SwitchHaltedError):
+			switch.switch(TENANT_A, "new")
+		self.assertEqual(switch.rollback(TENANT_A)["to"], "old")
+
+	def test_write_during_transfer_reaches_the_final_writer(self):
+		old, new = _FakeProvider("old"), _FakeProvider("new")
+		switch = _switch(old, new)
+		entered, resume, saving = Event(), Event(), Event()
+		put = new.put_record
+
+		def hold_transfer(record):
+			entered.set()
+			if not resume.wait(5):
+				raise TimeoutError("Transfer did not resume.")
+			return put(record)
+
+		def save_updated_invoice():
+			saving.set()
+			return switch.save(replace(INVOICE, version=4))
+
+		new.put_record = hold_transfer
+		with ThreadPoolExecutor(max_workers=2) as pool:
+			transfer = pool.submit(switch.switch, TENANT_A, "new")
+			try:
+				self.assertTrue(entered.wait(5))
+				write = pool.submit(save_updated_invoice)
+				self.assertTrue(saving.wait(5))
+			finally:
+				resume.set()
+			transfer.result()
+			write.result()
+		self.assertEqual(new.rows[TENANT_A, "invoice-1"].version, 4)
+		switch.rollback(TENANT_A)
+		self.assertEqual(old.rows[TENANT_A, "invoice-1"].version, 4)
+
 	def test_cc_p715_a_forward_and_rollback_keep_identity_links_roles_and_version(self) -> None:
 		old, new = _FakeProvider("old"), _FakeProvider("new")
 		switch = _switch(old, new)
@@ -138,7 +199,9 @@ class ProviderSwitchTest(unittest.TestCase):
 
 		for runtime in (
 			_trial_site("production"),
+			_trial_site("unknown"),
 			_trial_site(frappe_version="15.40.0"),
+			_trial_site(frappe_version="16.55.0"),
 			_trial_site(license_name="AGPL-3.0"),
 		):
 			new = _FakeProvider("new")

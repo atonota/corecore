@@ -62,6 +62,14 @@ class BomTrialSite(OccupancyTrialSite):
 
 
 class TestBillOfMaterialsRead(unittest.TestCase):
+	def test_child_bom_stays_within_the_requested_company_for_multi_company_reader(self):
+		for child in ("BOM-TOP-001", "BOM-LEG-OLD"):
+			site = BomTrialSite()
+			site.tables["BOM"][child]["company"] = COMPANY_BETA
+			with patch.object(site, "has_permission", return_value=True), self.subTest(child=child):
+				with self.assertRaises(FakePermissionError):
+					self.call_bom(site, company=COMPANY_ALPHA, item_code="TABLE")
+
 	def call_bom(self, site: BomTrialSite, **params) -> dict:
 		with patch.dict(sys.modules, site.runtime_modules()):
 			hooks = site.bridge_hooks()

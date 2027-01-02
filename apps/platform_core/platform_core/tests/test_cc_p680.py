@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import unittest
+from unittest.mock import patch
 
 from platform_core.tests.test_cc_p384 import (
 	ACCOUNTANT_ALPHA,
@@ -62,11 +63,14 @@ class CashFlowTrialSite(AccountingTrialSite):
 		"""Apply ERPNext's `[">", 0]` condition on `outstanding_amount`; the base site knows only equality."""
 		active_filters = dict(filters or {})
 		minimum = active_filters.pop("outstanding_amount", None)
-		rows = super().get_list(doctype, filters=active_filters, **options)
+		offset = options.pop("limit_start", 0)
+		limit = options.pop("limit_page_length", 20)
+		rows = super().get_list(doctype, filters=active_filters, limit_page_length=len(self.tables[doctype]), **options)
 		if minimum is None:
-			return rows
+			return rows[offset:offset + limit]
 		self.outstanding_conditions.append(minimum)
-		return [row for row in rows if float(row.get("outstanding_amount") or 0) > float(minimum[1])]
+		rows = [row for row in rows if float(row.get("outstanding_amount") or 0) > float(minimum[1])]
+		return rows[offset:offset + limit]
 
 	def run_erpnext_report(self, report_name, filters=None, ignore_prepared_report=False):
 		if report_name != "Cash Flow":
@@ -136,6 +140,20 @@ class CashFlowAcceptanceTest(AccountingTrialCase):
 		)
 		self.assertEqual(site.outstanding_conditions, [[">", 0], [">", 0]])
 		self.assertEqual(site.response_headers.get("Cache-Control"), "private, no-store")
+
+	def test_forecast_includes_the_second_page_and_checks_each_invoice_permission(self):
+		site = CashFlowTrialSite()
+		invoices = site.tables["Sales Invoice"]
+		original = invoices["ACC-SINV-2026-00001"]
+		for index in range(100):
+			name = f"EXTRA-{index:03}"
+			invoices[name] = original | {"name": name}
+		with patch.object(site, "has_permission", wraps=site.has_permission) as permissions:
+			flow = self.read(site, forecast_to_date="2027-01-31")
+		sales = {row["name"] for row in flow["forecast"] if row["doctype"] == "Sales Invoice"}
+		self.assertEqual(len(sales), 101)
+		for name in sales:
+			permissions.assert_any_call("Sales Invoice", "read", doc=name, throw=True)
 
 	def test_cc_p680_b_uncollected_amount_is_not_realized_cash(self):
 		site = CashFlowTrialSite()

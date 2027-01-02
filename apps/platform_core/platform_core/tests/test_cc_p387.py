@@ -220,7 +220,8 @@ class TestCcP387SupportAgentInvoiceAmounts(SupportAgentTrialCase):
 		# The accounting roles keep their access: the accountant still reads the same amount.
 		site.user = ACCOUNTANT_ALPHA
 		listed = self.call_bridge(
-			site, "list_invoices", company=COMPANY_ALPHA, party_kind="customer", party=CUSTOMER_ALPHA
+			site, "list_invoices", company=COMPANY_ALPHA, party_kind="customer", party=CUSTOMER_ALPHA,
+			from_date="2026-12-01", to_date="2026-12-31",
 		)
 		self.assertEqual(
 			[(row["name"], row["grand_total"]) for row in listed["invoices"]], [(SALES_INVOICE_ALPHA, "2500.00")]

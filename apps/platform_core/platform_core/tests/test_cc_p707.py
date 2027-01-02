@@ -128,6 +128,8 @@ class TeamRestrictedSite(SupportTrialSite):
 		for agent in (MEMBER, OUTSIDER):
 			self.roles[agent] = ["Agent"]
 			self.permissions[agent] = {"HD Ticket": {"read"}}
+		self.assigned = set()
+		self.unrestricted = set()
 
 	def has_permission(self, doctype, ptype="read", doc=None, user=None, throw=False, **_kwargs):
 		caller = user or self.user
@@ -138,7 +140,7 @@ class TeamRestrictedSite(SupportTrialSite):
 			team = doc.get("agent_group")
 			members = [row["user"] for row in self.tables["HD Team"].get(team, {}).get("users", [])]
 			open_unteamed = not team and settings["do_not_restrict_tickets_without_an_agent_group"]
-			allowed = bool(open_unteamed) or caller in members
+			allowed = bool(open_unteamed) or caller in members or caller in self.assigned or caller in self.unrestricted
 		if not allowed and throw:
 			raise FakePermissionError("Not permitted.")
 		return allowed
@@ -146,7 +148,12 @@ class TeamRestrictedSite(SupportTrialSite):
 	def runtime_modules(self):
 		modules = super().runtime_modules()
 		db = modules["frappe"].db
-		db.exists = lambda doctype, name=None: doctype == "DocType" and name in {"HD Ticket", "HD Settings"}
+		def exists(doctype, name=None):
+			if doctype == "HD Team Member":
+				return name == {"parenttype": "HD Team", "parentfield": "users", "parent": TR_TEAM, "user": MEMBER}
+			return doctype == "DocType" and name in {"HD Ticket", "HD Settings"}
+
+		db.exists = exists
 		db.get_single_value = lambda doctype, field: self.hd_settings[field]
 		db.set_single_value = lambda doctype, field, flag: self.hd_settings.__setitem__(field, flag)
 		custom_field = types.ModuleType("frappe.custom.doctype.custom_field.custom_field")
@@ -158,10 +165,22 @@ class TeamRestrictedSite(SupportTrialSite):
 
 
 class TestCcP707TeamBoundary(SupportAgentTrialCase):
+	def test_assignment_and_broad_helpdesk_permissions_do_not_replace_membership(self):
+		for permission in ("assigned", "unrestricted"):
+			site = TeamRestrictedSite()
+			site.user = OUTSIDER
+			site.hd_settings["restrict_tickets_by_agent_group"] = 1
+			getattr(site, permission).add(OUTSIDER)
+			self.assertTrue(site.has_permission("HD Ticket", doc=site.tables["HD Ticket"][TEAM_TICKET]))
+			with self.subTest(permission=permission), self.assertRaises(FakePermissionError):
+				self.open_ticket(site, TEAM_TICKET)
+
 	def test_cc_p707_b_agent_outside_the_team_cannot_open_the_ticket_or_customer(self):
 		site = TeamRestrictedSite()
 		site.user = OUTSIDER
-		self.assertEqual(self.open_ticket(site, TEAM_TICKET)["customer"], "Musteri A")
+		self.assertTrue(site.has_permission("HD Ticket", doc=site.tables["HD Ticket"][TEAM_TICKET]))
+		with self.assertRaises(FakePermissionError):
+			self.open_ticket(site, TEAM_TICKET)
 
 		with patch.dict(sys.modules, site.runtime_modules()):
 			importlib.reload(importlib.import_module("platform_core.setup.support")).ensure_fields("helpdesk")

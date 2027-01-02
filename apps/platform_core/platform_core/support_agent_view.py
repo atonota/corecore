@@ -96,6 +96,12 @@ class FrappeAgentTicketGateway:
 			return None
 		if not frappe.has_permission(TICKET_DOCTYPE, "read", doc=doc, user=user):
 			return None
+		team = doc.get("agent_group")
+		if team and not frappe.db.exists(
+			"HD Team Member",
+			{"parenttype": "HD Team", "parentfield": "users", "parent": team, "user": user},
+		):
+			return None
 		return {field: doc.get(field) for field in TICKET_FIELDS}
 
 	def customer_name(self, customer: str) -> str | None:

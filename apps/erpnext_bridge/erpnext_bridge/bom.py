@@ -85,10 +85,10 @@ class ErpnextBomService:
 			"quantity": _decimal_text(bom_doc.get("quantity")),
 			"uom": bom_doc.get("uom"),
 			"is_active": True,
-			"components": [self._component(row, path) for row in bom_doc.get("items") or ()],
+			"components": [self._component(row, path, bom_doc.get("company")) for row in bom_doc.get("items") or ()],
 		}
 
-	def _component(self, row, path: tuple[str, ...]) -> dict:
+	def _component(self, row, path: tuple[str, ...], company: str) -> dict:
 		entry = {
 			"item": row.get("item_code"),
 			"qty": _decimal_text(row.get("qty")),
@@ -105,6 +105,8 @@ class ErpnextBomService:
 		if child_name in path or len(path) >= MAX_DEPTH:
 			raise BusinessDocumentRequestError(self._frappe._("The bill of materials refers to itself or is too deep."))
 		child = self._read(BOM_DOCTYPE, child_name)
+		if child.get("company") != company:
+			raise self._refuse()
 		if _is_active(child):
 			entry["bom"] = self._node(child, (*path, child_name))
 		else:

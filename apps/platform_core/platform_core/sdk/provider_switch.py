@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
+from threading import RLock
 from typing import Protocol, runtime_checkable
 
 from platform_core.sdk import SDK_VERSION
 from platform_core.sdk import frappe_repository as profile_check
 
 TRIAL_ID = "sdk02"
+FRAPPE_RANGE = ">=16.56.0,<17.0.0"
 PERMITTED_ROLE = "SDK02 Provider Manager"
 UNPERMITTED_ROLE = "SDK02 Provider Viewer"
 
@@ -63,22 +65,30 @@ def verify_sdk02_trial_site(frappe_module=None) -> dict:
 	runtime = profile_check._frappe(frappe_module)
 	conf = getattr(runtime, "conf", None) or {}
 	site_env = str(conf.get("site_environment") or "").strip().lower()
-	in_test = bool(getattr(getattr(runtime, "flags", None), "in_test", False)) or bool(
-		conf.get("allow_tests")
-	)
-	if site_env in {"live", "prod", "production"} or (not site_env and not in_test):
+	if site_env not in {"trial", "test"}:
 		raise ProductionSwitchRefusedError("sdk02 provider switch cannot run on a production site.")
 	version = getattr(runtime, "__version__", None)
 	licenses = [profile_check._declared_license(runtime, app) for app in ("frappe", "platform_core")]
 	if not (
-		profile_check._version_in_range(version, profile_check.FRAPPE_RANGE)
+		profile_check._version_in_range(version, FRAPPE_RANGE)
 		and profile_check._version_in_range(SDK_VERSION, profile_check.SDK_RANGE)
 		and all(isinstance(lic, str) and lic.lower() in profile_check.ACCEPTED_LICENSES for lic in licenses)
 	):
 		raise ProductionSwitchRefusedError(
-			f"sdk02 requires Frappe {profile_check.FRAPPE_RANGE}, SDK {profile_check.SDK_RANGE} and MIT licence."
+			f"sdk02 requires Frappe {FRAPPE_RANGE}, SDK {profile_check.SDK_RANGE} and MIT licence."
 		)
 	return {"trial": TRIAL_ID, "frappe_version": version, "sdk_version": SDK_VERSION, "license": "MIT"}
+
+
+def _records(provider: ReferenceProvider, tenant_id: str) -> dict[str, ReferenceRecord]:
+	records = {}
+	for row in provider.read_records(tenant_id):
+		if row.tenant_id != tenant_id:
+			raise SwitchHaltedError("tenant_mismatch", "The provider returned another tenant's record.")
+		if not row.record_id or row.record_id in records:
+			raise SwitchHaltedError("invalid_identity", "The provider returned a missing or duplicate record ID.")
+		records[row.record_id] = row
+	return records
 
 
 def _compare(source: Mapping[str, ReferenceRecord], target: Mapping[str, ReferenceRecord]) -> None:
@@ -109,6 +119,7 @@ class ProviderSwitch:
 	) -> None:
 		self._providers = {provider.name: provider for provider in providers}
 		self._writers = dict(writers)
+		self._locks = {tenant: RLock() for tenant in self._writers}
 		self._previous: dict[str, str] = {}
 		self._roles = frozenset(roles)
 		self._runtime = runtime
@@ -118,7 +129,8 @@ class ProviderSwitch:
 
 	def save(self, record: ReferenceRecord) -> ReferenceRecord:
 		"""Writes go to the tenant's writer only."""
-		return self.writer(record.tenant_id).put_record(record)
+		with self._locks[record.tenant_id]:
+			return self.writer(record.tenant_id).put_record(record)
 
 	def _authorize(self) -> None:
 		if PERMITTED_ROLE not in self._roles:
@@ -126,16 +138,23 @@ class ProviderSwitch:
 
 	def rollback(self, tenant_id: str) -> dict:
 		self._authorize()
-		if tenant_id not in self._previous:
-			raise SwitchHaltedError("no_previous_provider", f"Tenant {tenant_id} has no switch to roll back.")
-		return self.switch(tenant_id, self._previous[tenant_id])
+		with self._locks[tenant_id]:
+			if tenant_id not in self._previous:
+				raise SwitchHaltedError("no_previous_provider", f"Tenant {tenant_id} has no switch to roll back.")
+			return self.switch(tenant_id, self._previous[tenant_id])
 
 	def switch(self, tenant_id: str, target_name: str) -> dict:
 		self._authorize()
+		with self._locks[tenant_id]:
+			return self._transfer(tenant_id, target_name)
+
+	def _transfer(self, tenant_id: str, target_name: str) -> dict:
 		profile = verify_sdk02_trial_site(self._runtime)
 		source, target = self.writer(tenant_id), self._providers[target_name]
-		source_rows = {row.record_id: row for row in source.read_records(tenant_id)}
-		before = {row.record_id: row for row in target.read_records(tenant_id)}
+		if source is target:
+			raise SwitchHaltedError("already_active", "The target is already the active writer.")
+		source_rows = _records(source, tenant_id)
+		before = _records(target, tenant_id)
 		unmatched = sorted(set(before) - set(source_rows))
 		if unmatched:
 			raise SwitchHaltedError(
@@ -146,7 +165,7 @@ class ProviderSwitch:
 				target.put_record(row)
 		except Exception as failure:
 			raise SwitchHaltedError("partial_transfer", f"Target write failed: {failure}.") from failure
-		copied = {row.record_id: row for row in target.read_records(tenant_id)}
+		copied = _records(target, tenant_id)
 		_compare(source_rows, copied)
 		self._previous[tenant_id], self._writers[tenant_id] = source.name, target.name
 		mapping = {rid: (row.reference, copied[rid].reference) for rid, row in source_rows.items()}
