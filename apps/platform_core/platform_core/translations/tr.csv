@@ -2603,6 +2603,7 @@ PLT Party Role,İş Ortağı Rolü,
 Contact,Kişi,PLT Party Role
 Role,Rol,PLT Party Role
 Customer,Müşteri,PLT Party Role
+Supplier,Tedarikçi,PLT Party Role
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
