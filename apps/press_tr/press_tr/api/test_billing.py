@@ -304,37 +304,3 @@ class PaddleWebhookAccessTests:
 
 		self.assertEqual(self.periods(), {})
 		self.assertEqual(self.payments()[other["conversation_id"]]["status"], "Pending")
-
-
-class YooKassaWebhookAccessTests:
-	"""CC-P344: access tests of the YooKassa notice endpoint.
-
-	``tests/test_cc_p344.py`` runs these tests. YooKassa's notice comes without a session, so the
-	``X-YooKassa-Signature`` header is the only proof of the caller.
-	"""
-
-	def test_yookassa_webhook_guest_denied(self):
-		# A guest without a valid signature is refused before anything is read or written.
-		form = self.checkout(market="RU", method="card")
-		raw = self.notice(form["conversation_id"])
-		wrong = ("", "t=1,v1=" + "0" * 64, self.sign(raw, self.OTHER_SECRET))
-
-		for signature in wrong:
-			with self.subTest(signature=signature), self.assertRaises(self.iyzico.InvalidSignatureError):
-				self.post_notice(raw, signature=signature)
-
-		self.assertEqual(self.payments()[form["conversation_id"]]["status"], "Pending")
-		self.assertEqual(self.periods(), {})
-
-	def test_yookassa_webhook_foreign_data_denied(self):
-		# A signed notice that names another payment's YooKassa id changes nothing.
-		form = self.checkout(market="RU", method="card")
-		other = self.checkout(key=self.OTHER_REQUEST_ID, market="RU", method="card")
-		body = json.loads(self.notice(form["conversation_id"]))
-		body["object"]["id"] = self.payments()[other["conversation_id"]]["token"]
-
-		with self.assertRaises(self.iyzico.PaymentMismatchError):
-			self.post_notice(json.dumps(body).encode())
-
-		self.assertEqual(self.periods(), {})
-		self.assertEqual(self.payments()[other["conversation_id"]]["status"], "Pending")

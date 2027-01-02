@@ -152,9 +152,6 @@ class FakeFrappe:
 				elif operator == "is" and operand == "set":
 					if actual in (None, ""):
 						return False
-				elif operator == "in":
-					if actual not in operand:
-						return False
 				elif operator == "<":
 					if actual is None or not actual < operand:
 						return False

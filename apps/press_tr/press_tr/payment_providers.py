@@ -15,8 +15,8 @@
 
 CC-P357: ``MethodCatalog`` also reads ``other_markets``: the methods of every other two letter
 market code. Paddle serves them as the merchant of record (``press_tr.paddle``). A market listed
-by name, for example ``TR`` (iyzico) or ``RU``, never falls into ``other_markets``. CC-P344: ``RU``
-is the market of YooKassa (``press_tr.yookassa``). It is closed while YooKassa is not set up.
+by name, for example ``TR`` (iyzico) or ``RU``, never falls into ``other_markets``. ``RU`` stays
+the market of YooKassa. Its list is empty until the YooKassa provider is ready, so it is closed.
 Each provider names the ``currency`` of its price. Paddle takes the US dollar price.
 The market of a payment is the ISO code of the team's "Country" (``team_market``). A team without
 a country pays only in ``TR``. A request with another market gets 422 ``PaymentMarketMismatch``, so
@@ -50,8 +50,6 @@ DEFAULT_PROVIDERS = {
 	DEFAULT_PROVIDER: "press_tr.payment_providers.IyzicoProvider",
 	# CC-P357: Paddle is the merchant of record outside Turkey.
 	"paddle": "press_tr.paddle.PaddleProvider",
-	# CC-P344: YooKassa takes roubles and Mir cards in Russia.
-	"yookassa": "press_tr.yookassa.YooKassaProvider",
 }
 # A market code is the two letter ISO 3166 country code, for example DE.
 MARKET_CODE = re.compile(r"[A-Z]{2}")
@@ -249,16 +247,11 @@ class MethodCatalog:
 			if any(ready is None or ready(provider) for _method, provider in rows)
 		)
 
-	def methods(self, market, ready=None, named_ready=None) -> tuple[str, list[tuple[str, str]]]:
-		"""``ready`` tells whether a provider is set up. Only ready providers serve ``other_markets``.
-
-		CC-P344: ``named_ready`` filters a named market, so ``RU`` stays closed without YooKassa.
-		"""
+	def methods(self, market, ready=None) -> tuple[str, list[tuple[str, str]]]:
+		"""``ready`` tells whether a provider is set up. Only ready providers serve ``other_markets``."""
 		code = market_code(market)
 		rows = self.markets.get(code)
-		if rows is not None:
-			rows = [row for row in rows if named_ready is None or named_ready(row[1])]
-		elif MARKET_CODE.fullmatch(code):
+		if rows is None and MARKET_CODE.fullmatch(code):
 			rows = [row for row in self.other_markets if ready is None or ready(row[1])]
 		if not rows:
 			refuse(
@@ -326,20 +319,13 @@ class PaymentService:
 		return cls(MethodCatalog.from_file(), ProviderRegistry.from_conf())
 
 	def methods(self, market) -> tuple[str, list[tuple[str, str]]]:
-		return self.catalog.methods(market, self.provider_ready, self.provider_not_disabled)
+		return self.catalog.methods(market, self.provider_ready)
 
 	def provider_ready(self, name: str) -> bool:
 		try:
 			return self.registry.get(name).ready()
 		except PaymentProviderUnavailableError:
 			return False
-
-	def provider_not_disabled(self, name: str) -> bool:
-		"""False only for a provider that loads and lacks its settings. A broken setting still gets 503."""
-		try:
-			return self.registry.get(name).ready()
-		except PaymentProviderUnavailableError:
-			return True
 
 	def market_ready(self, market) -> bool:
 		"""Whether a ready provider serves the market. A closed market is not ready."""
