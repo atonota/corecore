@@ -2636,3 +2636,6 @@ Measure {0} has no version {1}.,{0} ölçüsünün {1} sürümü yok.,platform_c
 Insights is not installed on this site.,Insights bu sitede kurulu değil.,platform_core.sdk
 The period has more than {0} rows. Choose a shorter period.,Dönemde {0} satırdan fazla kayıt var. Daha kısa bir dönem seçin.,platform_core.sdk
 Measure {0} {1} gives different totals in its views.,{0} ölçüsünün {1} sürümü görünümlerde farklı toplam veriyor.,platform_core.sdk
+The tool runs only for the signed-in owner of the Flow session.,Araç yalnız Flow oturumunun giriş yapmış sahibi için çalışır.,platform_core.ai
+Use corecore_read only with a Corecore read tool.,corecore_read aracını yalnız bir Corecore okuma aracıyla kullanın.,platform_core.ai
+Use corecore_propose only with a Corecore write tool.,corecore_propose aracını yalnız bir Corecore yazma aracıyla kullanın.,platform_core.ai
