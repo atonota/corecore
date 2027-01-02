@@ -717,6 +717,7 @@ def complete(
 	speech_locale=None,
 	audio_output=False,
 	max_tools=policy.MAX_TOOLS,
+	require_new_usage=False,
 ):
 	"""Complete a request on a route.
 
@@ -763,7 +764,9 @@ def complete(
 	# The answer is reused only after the route check, for the same company and access (CC-152).
 	# A large file chunk always reaches the provider, so its usage log stays complete.
 	# Translation caches only after output safety checks run in the translation task service.
-	slot = None if (tag or request.task == routing.TRANSLATION_TASK) else response_cache.Slot(route, request, provider_class)
+	# A caller auditing each request needs a new provider attempt and its usage log.
+	cacheable = not tag and request.task != routing.TRANSLATION_TASK and not require_new_usage
+	slot = response_cache.Slot(route, request, provider_class) if cacheable else None
 	try:
 		cached = slot.read() if slot else None
 		if cached is not None:

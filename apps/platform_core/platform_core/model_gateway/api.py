@@ -1,5 +1,7 @@
 """Public Python interface for the model gateway."""
 
+from functools import partial
+
 import frappe
 
 from platform_core import conversation
@@ -86,15 +88,17 @@ def complete(
 	speech_locale=None,
 	audio_output=False,
 	max_tools=None,
+	require_new_usage=False,
 ):
 	"""Complete a request on a configured route under the current user's permissions.
 
 	speech_locale names the language and region of the speech, such as de-CH or ar-SA.
 	The route then picks only a model that supports that locale (CC-P321).
+	For completions, require_new_usage skips the answer cache and charges normal provider usage.
 	"""
 	if task == routing.TRANSLATION_TASK:
-		# Translation masks text first. Speech cannot be masked, so the two are not combined.
-		if speech_locale is not None or audio_output is not False:
+		# Translation masks text and has its own cache. Speech and fresh usage apply only to completions.
+		if speech_locale is not None or audio_output is not False or require_new_usage:
 			raise policy.Denied(400, "invalid_request")
 		return translation.complete_translation(
 			route,
@@ -113,6 +117,8 @@ def complete(
 	if task != routing.COMPLETION_TASK or target_language is not None or source_language is not None:
 		raise policy.Denied(400, "invalid_request")
 	template_options = {}
+	if require_new_usage:
+		template_options["require_new_usage"] = True
 	if speech_locale is not None:
 		template_options["speech_locale"] = speech_locale
 	if audio_output is not False:
@@ -132,14 +138,15 @@ def complete(
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit, **template_options)
 
 
-def complete_responses(route, body, *, read_only=True, allowed_tools=None):
+def complete_responses(route, body, *, read_only=True, allowed_tools=None, require_new_usage=False):
 	"""Complete a Responses-format request on a route and answer in the same format (CC-P377).
 
-	The request runs through `complete`, so the gateway checks and records it as usual.
+	The request runs through `complete`, including its quota and permission checks.
+	Only an in-process caller can require new usage. The request body cannot opt out of caching.
 	In read-only mode only tools on the explicit allowlist are accepted before or after the model call.
 	"""
 	return responses_bridge.ResponsesTranslator(
-		complete,
+		partial(complete, require_new_usage=True) if require_new_usage else complete,
 		read_only=read_only,
 		allowed_tools=allowed_tools,
 	).complete(route, body)

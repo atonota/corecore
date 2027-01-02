@@ -166,7 +166,10 @@ def _now() -> datetime:
 def _gateway_responses(route: str, body: Mapping[str, Any]) -> dict[str, Any]:
 	from platform_core.model_gateway import api
 
-	return api.complete_responses(route, body, read_only=True, allowed_tools=ASK_ALYF_READ_TOOLS)
+	# Cached answers have no new usage record. This trial verifies one for each request.
+	return api.complete_responses(
+		route, body, read_only=True, allowed_tools=ASK_ALYF_READ_TOOLS, require_new_usage=True
+	)
 
 
 def _site_switch_store() -> SwitchStore:
