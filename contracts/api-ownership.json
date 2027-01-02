@@ -4238,6 +4238,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.approval_transition.apply_approval",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/approval_transition.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.pending_approvals.list_pending_approvals",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/pending_approvals.py",
