@@ -57,7 +57,8 @@ class SeparationRevocations:
 def _site_separations(today: date) -> list[dict]:
 	import frappe
 
-	# The action is for System Manager only. list-limit: a cut list would hide a request.
+	# The action is for System Manager only.
+	# list-limit: a cut list would hide a revocation request.
 	rows = frappe.get_all(
 		SEPARATION_DOCTYPE,
 		filters={"docstatus": SUBMITTED, "boarding_begins_on": ("<=", today.isoformat())},
