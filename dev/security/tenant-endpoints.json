@@ -5,6 +5,7 @@
     "tr_localization"
   ],
   "excluded_apps": {
+    "corecore_suite": "It is installed only on company sites that run Frappe Suite. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "erpnext_bridge": "It is installed only on company sites that run ERPNext. The tenant image does not install it, and it has no whitelisted endpoint.",
     "hrms_bridge": "It is installed only on a separate company site that runs ERPNext and Frappe HR. The tenant image does not install it, and it has no whitelisted endpoint; its module action runs through platform_core.api.app_modules.call_action.",
     "press_tr": "It runs on the Press control plane. The tenant image does not install it.",

@@ -275,6 +275,9 @@ jobs:
       # so a missing Turkish text fails here (AJA-5921).
       - name: Press translation contract
         run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
+      # The corecore_suite tests need only the standard library and platform_core (SU-03).
+      - name: Corecore Suite connector tests
+        run: python3.14 -B -m unittest discover -s apps/corecore_suite/tests -v
       # The press_tr_finance tests need only the standard library (CC-P210, CC-P235).
       - name: Press finance tests
         run: python3.14 -B -m unittest discover -s apps/press_tr_finance/tests
