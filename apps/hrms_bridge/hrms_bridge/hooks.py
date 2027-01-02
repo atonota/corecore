@@ -16,7 +16,7 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities"],
+		"actions": ["hr_capabilities", "assign_shift"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	}
 ]

@@ -41,10 +41,21 @@ Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
 İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
 
+## Vardiya atama
+
+`assign_shift` eylemi Frappe HR üzerinden bir vardiya atar (CC-P669).
+Parametreler `employee`, `shift_type`, `start_date` ve isteğe bağlı `end_date` olur.
+
+- Kullanıcının `shift_assignment` yeteneği listelenmeli ve `Shift Assignment` oluşturma izni olmalıdır.
+- Çalışan, kullanıcının şirketlerinden birine bağlı olmalıdır. Başka şirketin çalışanı reddedilir.
+- Gece vardiyası tek kayıtla atanır. Yanıttaki `shift_end` ertesi günü gösterir.
+- Aynı istek ikinci kez gelirse mevcut kayıt döner ve `created` değeri `false` olur.
+- Çakışan atamayı HRMS reddeder. Karar HR Settings içindeki `allow_multiple_shift_assignments` ayarına göre verilir.
+
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p669 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.

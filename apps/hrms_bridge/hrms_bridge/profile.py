@@ -220,9 +220,12 @@ def refuse_incompatible_profile() -> None:
 
 
 class HrProfileModule(Module):
-	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile and its capabilities."""
+	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile and its capabilities.
 
-	actions = ("hr_capabilities",)
+	`assign_shift` (CC-P669) also needs the listed `shift_assignment` capability and the "create" right.
+	"""
+
+	actions = ("hr_capabilities", "assign_shift")
 
 	def __init__(self, profile: HrmsProfile | None = None, session_user: Callable[[], str] | None = None) -> None:
 		self._profile = profile
@@ -237,7 +240,19 @@ class HrProfileModule(Module):
 
 	def permitted(self, action: str) -> bool:
 		user = self._user()
-		return isinstance(user, str) and bool(user) and user != "Guest"
+		if not isinstance(user, str) or not user or user == "Guest":
+			return False
+		if action != "assign_shift":
+			return True
+		import frappe
+
+		listed = {entry["id"] for entry in self.hr_capabilities()["capabilities"]}
+		return "shift_assignment" in listed and bool(frappe.has_permission("Shift Assignment", "create"))
 
 	def hr_capabilities(self) -> dict:
 		return (self._profile or site_profile()).hr_capabilities()
+
+	def assign_shift(self, employee: str, shift_type: str, start_date: str, end_date: str | None = None) -> dict:
+		from hrms_bridge.shift import site_desk
+
+		return site_desk().assign(employee, shift_type, start_date, end_date)
