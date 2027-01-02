@@ -280,7 +280,8 @@ class StandInSite:
 		return self._rows(doctype, filters, fields)
 
 	def get_all(self, doctype, filters, fields, order_by):
-		assert order_by == "creation desc"
+		if order_by != "creation desc":
+			raise AssertionError(order_by)
 		return self._rows(doctype, filters, fields)[::-1]
 
 	def releases(self, page):
