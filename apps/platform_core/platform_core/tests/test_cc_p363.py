@@ -609,6 +609,8 @@ class CcP363TrialSite:
 				delete_value=lambda *_a, **_k: None,
 			),
 			flags=SimpleNamespace(mute_messages=False, error_message=None),
+			# No user has a saved conductor memory (CC-P393).
+			defaults=SimpleNamespace(get_user_default=lambda *_a, **_k: None),
 			clear_messages=lambda: setattr(site.frappe.local, "message_log", []),
 			get_attr=self._resolve_attr,
 			get_hooks=read_hooks,

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from platform_core.shell.public_listing import DEFAULT_PAGE_LENGTH, MAX_LISTING_CANDIDATES, MAX_PAGE_LENGTH
+from platform_core.shell.public_listing import list_public_pages as list_published_public_pages
 from platform_core.shell.public_page import MAX_ROUTE_LENGTH
 from platform_core.shell.public_page import get_public_page as read_published_public_page
 from platform_core.shell.public_page import get_public_page_source as read_site_public_page_source
@@ -49,6 +51,34 @@ class GetPublicPageSourceArguments(BaseModel):
 	model_config = ConfigDict(strict=True, extra="forbid")
 
 
+class ListPublicPagesArguments(BaseModel):
+	"""Structured arguments for the `list_public_pages` AI read tool (CC-P619)."""
+
+	model_config = ConfigDict(strict=True, extra="forbid")
+
+	prefix: str = Field(
+		default="",
+		max_length=MAX_ROUTE_LENGTH,
+		description="Optional parent route whose child pages are listed.",
+	)
+	language: str | None = Field(
+		default=None, min_length=2, max_length=35, description="Optional open BCP 47 language tag."
+	)
+	start: int = Field(
+		default=0, ge=0, le=MAX_LISTING_CANDIDATES, description="Zero-based index of the first summary."
+	)
+	page_length: int = Field(
+		default=DEFAULT_PAGE_LENGTH, ge=1, le=MAX_PAGE_LENGTH, description="Number of summaries."
+	)
+
+
+def list_public_pages(
+	prefix: str = "", language: str | None = None, start: int = 0, page_length: int = DEFAULT_PAGE_LENGTH
+) -> dict[str, object]:
+	"""List permitted published page summaries of the active company site and their total."""
+	return list_published_public_pages(prefix=prefix, language=language, start=start, page_length=page_length)
+
+
 def read_public_page(route: str, language: str | None = None) -> dict[str, object]:
 	"""Read one published, sanitized public page projection for the active company site."""
 	return read_published_public_page(route=route, language=language)
@@ -72,6 +102,16 @@ def declare() -> list[dict[str, object]]:
 			"arguments": PATH + "ReadPublicPageArguments",
 			"kind": "read",
 			"handler": PATH + "read_public_page",
+		},
+		{
+			"name": "list_public_pages",
+			"description": (
+				"List summaries of published, guest-public pages on the active company site and their "
+				"total. Drafts, private pages and internal fields never enter the list or the total."
+			),
+			"arguments": PATH + "ListPublicPagesArguments",
+			"kind": "read",
+			"handler": PATH + "list_public_pages",
 		},
 		{
 			"name": "get_public_page_source",

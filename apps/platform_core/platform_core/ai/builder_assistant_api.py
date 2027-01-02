@@ -7,6 +7,7 @@ reads its DocTypes and calls its own methods only when it is installed. No Build
 
 import frappe
 from frappe import _
+from frappe.utils import get_url, now
 
 from platform_core.ai import access, store
 from platform_core.ai import builder_assistant as assistant
@@ -17,6 +18,9 @@ PAGE_DOCTYPE = "Builder Page"
 AI_SETTINGS = "PLT AI Settings"
 # Site setting that names the PLT AI Route of the assistant. Without it only the AI step waits.
 ROUTE_SETTING = "builder_assistant_route"
+# Key of the page release rows in Frappe "Version" data (CC-P438).
+RELEASE_KEY = "platform_core_builder_release"
+LINKS_SAVEPOINT = "builder_language_links"
 
 
 class SitePages:
@@ -50,6 +54,75 @@ class SitePages:
 		page.check_permission("write")
 		# Builder's own method moves the draft blocks live and records the publish time.
 		return page.publish()
+
+	def versions(self, name):
+		"""Pages with the same "<language>/<slug>" slug are the language versions of one page."""
+		slug = assistant.slug_of(frappe.get_doc(PAGE_DOCTYPE, name).route)
+		if slug is None:
+			return []
+		# list-limit: one row per language of one page; a partial list would drop hreflang links.
+		rows = frappe.get_list(
+			PAGE_DOCTYPE,
+			filters={"route": ["like", f"%/{slug}"]},
+			fields=["name", "route", "published"],
+		)
+		return [row for row in rows if assistant.slug_of(row["route"]) == slug]
+
+	def live_blocks(self, name):
+		return frappe.get_doc(PAGE_DOCTYPE, name).blocks
+
+	def set_live_blocks(self, name, blocks):
+		page = frappe.get_doc(PAGE_DOCTYPE, name)
+		# The same fields as Builder's own publish, which would put the draft blocks live instead.
+		page.blocks, page.published, page.staging, page.published_at = blocks, 1, 0, now()
+		page.save()
+		return page.route
+
+	def set_language_links(self, name, links):
+		"""Renew the links of one page. A page that cannot be saved keeps its old links.
+
+		The user may have no write right on another language page, or its validation may fail.
+		That must not undo the approved publish, so the error is logged and the publish goes on.
+		"""
+		messages = list(getattr(frappe.local, "message_log", None) or [])
+		frappe.db.savepoint(LINKS_SAVEPOINT)
+		queued = len(frappe.db.after_commit)
+		try:
+			self._save_language_links(name, links)
+		except frappe.QueryDeadlockError:
+			# MariaDB already dropped the transaction, and the publish with it.
+			raise
+		except Exception as failure:
+			# A rollback to a savepoint keeps the queued notices of the failed save.
+			frappe.db.after_commit.truncate(queued)
+			frappe.db.rollback(save_point=LINKS_SAVEPOINT)
+			frappe.local.message_log = messages
+			frappe.log_error(
+				title=_("The language links of a page could not be renewed.", context=CONTEXT),
+				message=type(failure).__name__,
+				reference_doctype=PAGE_DOCTYPE,
+				reference_name=name,
+			)
+		frappe.db.release_savepoint(LINKS_SAVEPOINT)
+
+	def _save_language_links(self, name, links):
+		page = frappe.get_doc(PAGE_DOCTYPE, name)
+		if not page.meta.has_field("head_html"):
+			return
+		head = assistant.with_language_links(page.head_html, links, get_url())
+		if head != (page.head_html or ""):
+			page.head_html = head
+			page.save()
+
+
+class SiteHistory:
+	"""Publish and restore rows of a page, kept as Frappe "Version" rows of the Builder Page."""
+
+	def append(self, page, entry):
+		return store.insert_page_release(PAGE_DOCTYPE, page, RELEASE_KEY, entry)
+
+	def entries(self, page):
+		return store.page_releases(PAGE_DOCTYPE, page, RELEASE_KEY)
 
 
 class SiteLedger:
@@ -93,7 +166,12 @@ def site_bob_call(messages):
 
 def service(route=None):
 	return assistant.BuilderAssistant(
-		pages=SitePages(), model=gateway_model(route), ledger=SiteLedger(), switch=SiteBobSwitch()
+		pages=SitePages(),
+		model=gateway_model(route),
+		ledger=SiteLedger(),
+		switch=SiteBobSwitch(),
+		history=SiteHistory(),
+		clock=now,
 	)
 
 
@@ -148,4 +226,20 @@ def publish_page(page):
 	if found is None:
 		frappe.throw(_("You cannot publish this page.", context=CONTEXT), frappe.PermissionError)
 	found.check_permission("write")
-	return {"route": service().publish(found.name, approved_by_human=True, can_publish=True)}
+	return service().publish(found.name, approved_by_human=True, can_publish=True, actor=frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+def restore_page(page, version):
+	"""Bring an earlier published version of one language page back live. The restore is recorded."""
+	access.require_human("builder_restore")
+	found = SitePages().get(page)
+	if found is None:
+		frappe.throw(_("You cannot publish this page.", context=CONTEXT), frappe.PermissionError)
+	found.check_permission("write")
+	try:
+		return service().restore(
+			found.name, version, approved_by_human=True, can_publish=True, actor=frappe.session.user
+		)
+	except assistant.InvalidDraftError:
+		frappe.throw(_("This page has no such published version.", context=CONTEXT), frappe.ValidationError)

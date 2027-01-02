@@ -10,6 +10,10 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 
+# CC-P389: turn on the Deal closure of Frappe CRM when the site also has CRM.
+after_install = "erpnext_bridge.crm_deals.after_install"
+after_migrate = "erpnext_bridge.crm_deals.after_migrate"
+
 app_module_actions = {
 	"create_request_for_quotation": "erpnext_bridge.api.purchasing.create_request_for_quotation",
 	"decide_request_for_quotation": "erpnext_bridge.api.purchasing.decide_request_for_quotation",

@@ -1436,6 +1436,7 @@ This site is under maintenance. Try saving again after the maintenance window.,S
 Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai
 Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit
 The module did not answer within its time budget.,Modül süre sınırı içinde yanıt vermedi.,platform_core.shell
+The module is paused after late answers. Try again in a minute.,Modül art arda geç yanıt verdiği için durduruldu. Bir dakika sonra yeniden deneyin.,platform_core.shell
 Access from this network is not allowed for this company.,Bu şirkete bu ağdan erişilemez.,platform_core.identity.network_policy
 Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
 Enter a valid date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde geçerli bir tarih girin.,platform_core.shell
@@ -2401,6 +2402,7 @@ Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
 "Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
 "User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+"Specialist {0} is under its acceptance limit, so it stays closed.",{0} uzmanı kabul sınırının altında. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
@@ -2480,7 +2482,14 @@ Expected a component list,Bileşen listesi bekleniyordu,platform_core.sdk
 The Builder assistant is closed on this site. Edit the page by hand.,Builder yardımcısı bu sitede kapalı. Sayfayı elle düzenleyin.,platform_core.ai
 You cannot create pages.,Sayfa oluşturamazsınız.,platform_core.ai
 The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
+You cannot create screens.,Ekran oluşturamazsınız.,platform_core.ai
+The screen assistant is waiting for a model. Build the screen in Studio by hand.,Ekran yardımcısı bir model bekliyor. Ekranı Studio'da elle kurun.,platform_core.ai
+The screen draft is not valid.,Ekran taslağı geçerli değil.,platform_core.ai
+The model gateway refused the draft. Build the screen in Studio by hand or try again later.,Model geçidi taslağı reddetti. Ekranı Studio'da elle kurun ya da daha sonra yeniden deneyin.,platform_core.ai
+You cannot rename this app.,Bu uygulamanın adını değiştiremezsiniz.,platform_core.ai
 You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
+This page has no such published version.,Bu sayfanın böyle bir yayımlanmış sürümü yok.,platform_core.ai
+The language links of a page could not be renewed.,Bir sayfanın dil bağlantıları yenilenemedi.,platform_core.ai
 You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
 PLT Notification Delivery,Bildirim Teslimi,
 Event Key,Olay Anahtarı,PLT Notification Delivery
@@ -2571,6 +2580,15 @@ The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform
 Unknown contact channel: {0},Bilinmeyen iletişim kanalı: {0},platform_core.party
 Enter a valid email address.,Geçerli bir e-posta adresi girin.,platform_core.party
 Enter a valid phone number.,Geçerli bir telefon numarası girin.,platform_core.party
+This module needs a capability that no open app on this site provides.,Bu modülün gerektirdiği bir yeteneği bu sitedeki açık uygulamaların hiçbiri sağlamıyor.,platform_core.module_requirements
+The memory action is not known.,Bellek işlemi bilinmiyor.,platform_core.ai
+The memory fact was not found.,Bellekteki bilgi bulunamadı.,platform_core.ai
+Turn the memory on before you save a fact.,Bilgi kaydetmeden önce belleği açın.,platform_core.ai
+A memory fact has 1 to {0} characters.,Bellekteki bilgi 1 ile {0} karakter arasında olur.,platform_core.ai
+"Passwords, keys and sensitive personal data are not stored in memory.","Parola, anahtar ve hassas kişisel veri belleğe kaydedilmez.",platform_core.ai
+The memory holds at most {0} facts.,Bellek en çok {0} bilgi tutar.,platform_core.ai
+"This public page address is already published in this language. Choose another address or language.",Bu herkese açık sayfa adresi bu dilde zaten yayında. Başka bir adres ya da dil seçin.,platform_core.shell.public_route
+Raven bots cannot change records.,Raven botları kayıt değiştiremez.,platform_core.ai
 PLT Party Organization,İş Ortağı Kuruluş,
 Organization ID,Kuruluş Kimliği,PLT Party Organization
 Provider Document Type,Sağlayıcı Belge Türü,PLT Party Organization
@@ -2583,7 +2601,20 @@ Only corporate counterparty providers are allowed.,Yalnız kurumsal karşı tara
 The organization ID cannot be changed.,Kuruluş kimliği değiştirilemez.,platform_core.party
 Invalid organization ID.,Kuruluş kimliği geçersiz.,platform_core.party
 A mapped organization cannot be changed to an individual.,Eşlenmiş bir kuruluş birey kaydına çevrilemez.,platform_core.party
+Enter the contact.,Kişiyi girin.,platform_core.party
+PLT Party Role,İş Ortağı Rolü,
+Contact,Kişi,PLT Party Role
+Role,Rol,PLT Party Role
+Customer,Müşteri,PLT Party Role
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
 A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
+"Flow may use only Corecore tools. Built-in, Script and Server tools are not allowed.","Flow yalnız Corecore araçlarını kullanabilir. Yerleşik, Script ve Server araçlarına izin verilmez.",platform_core.ai
+The request changed after you opened it. Reload it and try again.,Talep siz açtıktan sonra değişti. Talebi yeniden yükleyip tekrar deneyin.,platform_core.sdk.field_request
+The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
+The assignee is not a user of this site.,Atanan kişi bu sitenin kullanıcısı değil.,platform_core.sdk.field_request
+A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır.,platform_core.sdk.field_request
+Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
+Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
+The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
