@@ -40,7 +40,11 @@ before_request = [
 	# CC-P231: a background job that a support session starts keeps that session.
 	"platform_core.identity.support_jobs.install",
 ]
-on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
+on_session_creation = [
+	"platform_core.identity.session_policy.on_session_creation",
+	# PARTY-09 (CC-P597): an invited customer's first IDPass sign-in links its Contact.
+	"platform_core.party_portal.accept_portal_invitation",
+]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
 persistent_cache_keys = [

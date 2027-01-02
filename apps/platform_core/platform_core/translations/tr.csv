@@ -2646,3 +2646,7 @@ Choose two different contacts.,İki farklı kişi seçin.,platform_core.party
 Contacts cannot be merged on this site.,Bu sitede kişiler birleştirilemez.,platform_core.party
 Review the merge preview and confirm it.,Birleştirme önizlemesini inceleyin ve onaylayın.,platform_core.party
 The contacts changed after the preview. Preview the merge again.,Kişiler önizlemeden sonra değişti. Birleştirmeyi yeniden önizleyin.,platform_core.party
+Portal Invitation,Portal Daveti,PLT Party Role
+Only a customer can be invited to the portal.,Portala yalnız müşteri davet edilebilir.,platform_core.party
+This contact already has portal access.,Bu kişinin portal erişimi zaten var.,platform_core.party
+The contact has no e-mail address.,Kişinin e-posta adresi yok.,platform_core.party

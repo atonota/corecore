@@ -23,19 +23,19 @@
    "search_index": 1
   },
   {
-   "description": "Role of the person. One person has each role at most once.",
+   "description": "Role of the person. One person has each role at most once. \"Portal Invitation\" marks a sent IDPass portal invitation (PARTY-09).",
    "fieldname": "role",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Role",
-   "options": "Customer\nSupplier",
+   "options": "Customer\nSupplier\nPortal Invitation",
    "read_only": 1,
    "reqd": 1
   }
  ],
  "links": [],
- "modified": "2027-01-02 14:00:00.000000",
+ "modified": "2027-01-02 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SDK",
  "name": "PLT Party Role",

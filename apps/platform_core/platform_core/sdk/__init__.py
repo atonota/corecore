@@ -31,7 +31,9 @@ from platform_core.sdk.party_reference import (
 )
 from platform_core.sdk.party_role import (
 	CustomerRole,
+	PortalAccess,
 	SupplierRole,
+	invite_to_portal,
 	mark_as_customer,
 	mark_as_supplier,
 	remove_customer_role,
