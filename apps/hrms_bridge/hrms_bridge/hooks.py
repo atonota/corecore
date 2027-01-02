@@ -19,6 +19,13 @@ sdk_modules = [
 		"actions": ["hr_capabilities"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	},
+	# CC-P670: check-ins become Attendance through the HRMS Auto Attendance of a Shift Type.
+	{
+		"name": "attendance",
+		"version": "1.0.0",
+		"actions": ["record_checkin", "mark_shift_attendance"],
+		"module_class": "hrms_bridge.attendance.AttendanceModule",
+	},
 	# CC-P673: approved separations list idpass revocation requests of the site's organisation.
 	{
 		"name": "separation",
