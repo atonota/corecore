@@ -618,6 +618,9 @@ doc_events = {
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
+	# CC-P621: a published page address is unique within its language and company site.
+	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.

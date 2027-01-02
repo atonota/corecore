@@ -2568,6 +2568,7 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+"This public page address is already published in this language. Choose another address or language.",Bu herkese açık sayfa adresi bu dilde zaten yayında. Başka bir adres ya da dil seçin.,platform_core.shell.public_route
 Raven bots cannot change records.,Raven botları kayıt değiştiremez.,platform_core.ai
 PLT Party Organization,İş Ortağı Kuruluş,
 Organization ID,Kuruluş Kimliği,PLT Party Organization
