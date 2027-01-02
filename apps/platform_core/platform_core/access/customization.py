@@ -141,9 +141,18 @@ def _system_field(doctype: str, df) -> bool:
 	)
 
 
+def _guarded_field(df) -> bool:
+	"""A field whose hidden flag guards the server: above level 0, or it ignores user permissions.
+
+	Frappe's link search skips user permissions only for a shown field
+	(`frappe.desk.search.validate_ignore_user_permissions`), so showing it would widen access.
+	"""
+	return cint(df.permlevel) > 0 or bool(cint(df.get("ignore_user_permissions")))
+
+
 def _hidden_locked(doctype: str, df) -> bool:
-	"""A field above level 0 keeps its hidden flag. Its label may change."""
-	return _system_field(doctype, df) or cint(df.permlevel) > 0
+	"""A guarded field keeps its hidden flag. Its label may change."""
+	return _system_field(doctype, df) or _guarded_field(df)
 
 
 def _require_open_field(doctype: str, fieldname: str, prop: str):
@@ -223,7 +232,7 @@ def list_field_properties(doctype: str) -> dict:
 				"label": df.label,
 				"fieldtype": df.fieldtype,
 				"system": system,
-				"hidden_locked": system or cint(df.permlevel) > 0,
+				"hidden_locked": system or _guarded_field(df),
 			}
 		)
 	return {"doctype": doctype, "properties": properties, "fields": fields}
