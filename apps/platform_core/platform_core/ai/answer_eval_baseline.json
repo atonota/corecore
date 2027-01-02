@@ -1,0 +1,10 @@
+{
+  "$comment": "CC-P370 draft baseline: the first measurement of the 50 question set with fake replies. The product owner approves the questions and min_correct_answers. A later version must not have fewer correct_answers in any language. A new specialist listed in candidates stays closed while it has fewer than min_correct_answers in one language.",
+  "status": "draft",
+  "min_correct_answers": 45,
+  "languages": {
+    "en": {"correct_answers": 49, "correct_specialists": 50},
+    "tr": {"correct_answers": 50, "correct_specialists": 49}
+  },
+  "candidates": {}
+}

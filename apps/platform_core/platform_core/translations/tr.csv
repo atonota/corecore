@@ -2401,6 +2401,7 @@ Invalid name order.,Ad sırası geçerli değil.,platform_core.identity
 "Identity propagation is missing for specialist {0}, so it stays closed.",{0} uzmanında kimlik taşıma bilgisi eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
 "User identity cannot be carried to specialist {0}, so it stays closed.",Kullanıcı kimliği {0} uzmanına taşınamaz. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} is switched off.,{0} uzmanı kapalı.,platform_core.ai
+"Specialist {0} is under its acceptance limit, so it stays closed.",{0} uzmanı kabul sınırının altında. Bu yüzden uzman kapalı kalır.,platform_core.ai
 Specialist {0} exceeded its time limit.,{0} uzmanı süre sınırını aştı.,platform_core.ai
 Specialist {0} exceeded its cost limit.,{0} uzmanı maliyet sınırını aştı.,platform_core.ai
 Specialist {0} returned an invalid output.,{0} uzmanı geçersiz biçimde çıktı döndürdü.,platform_core.ai
@@ -2575,6 +2576,7 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+This module needs a capability that no open app on this site provides.,Bu modülün gerektirdiği bir yeteneği bu sitedeki açık uygulamaların hiçbiri sağlamıyor.,platform_core.module_requirements
 The memory action is not known.,Bellek işlemi bilinmiyor.,platform_core.ai
 The memory fact was not found.,Bellekteki bilgi bulunamadı.,platform_core.ai
 Turn the memory on before you save a fact.,Bilgi kaydetmeden önce belleği açın.,platform_core.ai
@@ -2595,6 +2597,11 @@ Only corporate counterparty providers are allowed.,Yalnız kurumsal karşı tara
 The organization ID cannot be changed.,Kuruluş kimliği değiştirilemez.,platform_core.party
 Invalid organization ID.,Kuruluş kimliği geçersiz.,platform_core.party
 A mapped organization cannot be changed to an individual.,Eşlenmiş bir kuruluş birey kaydına çevrilemez.,platform_core.party
+Enter the contact.,Kişiyi girin.,platform_core.party
+PLT Party Role,İş Ortağı Rolü,
+Contact,Kişi,PLT Party Role
+Role,Rol,PLT Party Role
+Customer,Müşteri,PLT Party Role
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party

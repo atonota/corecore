@@ -8,6 +8,7 @@ import { createFeaturesUser, createUser, ensureFeaturesRealm, FEATURES_REALM, KC
 // Tests of the Atonota account console theme.
 // The console is the stock Keycloak React application. The theme only adds styles, a focus script and messages.
 
+const accountThemePath = fileURLToPath(new URL('../../account/theme.properties', pathToFileURL(__filename)));
 const accountCssPath = fileURLToPath(new URL('../../account/resources/css/identity-account.css', pathToFileURL(__filename)));
 const loginCssPath = fileURLToPath(new URL('../../login/resources/css/identity.css', pathToFileURL(__filename)));
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
@@ -610,6 +611,16 @@ for (const percent of [125, 200]) {
 
 test.describe('account style source', () => {
   const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const accountStylePaths = () => {
+    const line = readFileSync(accountThemePath, 'utf8')
+      .split('\n')
+      .find((entry) => entry.trim().startsWith('styles='));
+    expect(line, 'styles property in account/theme.properties').toBeDefined();
+    const files = line!.slice(line!.indexOf('=') + 1).trim().split(/\s+/).filter(Boolean);
+    expect(files[0]).toBe('css/identity-account.css');
+    return files.map((file) => fileURLToPath(new URL(`../../account/resources/${file}`, pathToFileURL(__filename))));
+  };
+  const readAccountCss = () => accountStylePaths().map((path) => readFileSync(path, 'utf8')).join('\n');
   const tokenBlock = (path: string) => {
     const css = readFileSync(path, 'utf8');
     const start = css.indexOf('/* tokens:start */');
@@ -618,6 +629,16 @@ test.describe('account style source', () => {
     expect(end, `${path}: tokens:end marker`).toBeGreaterThan(start);
     return strip(css.slice(start, end)).replace(/\s+/g, ' ').trim();
   };
+
+  test('each account stylesheet stays within the 999-line limit', () => {
+    const paths = accountStylePaths();
+    expect(paths.length).toBeGreaterThan(1);
+    for (const path of paths) {
+      const text = readFileSync(path, 'utf8');
+      const lines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+      expect(lines, path).toBeLessThanOrEqual(999);
+    }
+  });
 
   test('design tokens are identical in the login and account themes', () => {
     // The dark mode class differs: the login theme renamed the stock class (AJA-5436, white label), the
@@ -637,7 +658,7 @@ test.describe('account style source', () => {
   });
 
   test('motion comes from central tokens only', () => {
-    const body = strip(readFileSync(accountCssPath, 'utf8'));
+    const body = strip(readAccountCss());
     expect(body.match(/transition\s*:\s*all/g) ?? []).toEqual([]);
     const declarations = body.match(/(transition|animation)(-timing-function|-duration)?\s*:[^;]+;/g) ?? [];
     const local = declarations.filter((line) => /\b(ease|ease-in|ease-out|ease-in-out|linear|steps)\b|\d+m?s\b/.test(line.replace(/var\([^)]*\)/g, '')));
@@ -645,7 +666,7 @@ test.describe('account style source', () => {
   });
 
   test('no accent line on a rounded box and no surrounding focus ring', () => {
-    const body = strip(readFileSync(accountCssPath, 'utf8'));
+    const body = strip(readAccountCss());
     const oneSide = body.match(/border-(left|right|top|bottom|inline|block)(-start|-end)?(-color|-width|-style)?\s*:\s*(?!0|none)[^;]+;/g) ?? [];
     expect(oneSide, 'one-sided line').toEqual([]);
     expect(body.match(/box-shadow\s*:[^;]*inset[^;]*;/g) ?? [], 'inset shadow bar').toEqual([]);

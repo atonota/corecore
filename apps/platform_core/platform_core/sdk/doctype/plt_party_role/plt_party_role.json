@@ -1,0 +1,56 @@
+{
+ "actions": [],
+ "autoname": "Prompt",
+ "creation": "2027-01-02 06:00:00.000000",
+ "description": "Role of a person (Contact) on this site. It is kept without the sales app and is never a second copy of the person (PARTY-06, CC-P594).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "contact",
+  "role"
+ ],
+ "fields": [
+  {
+   "description": "Person who has the role.",
+   "fieldname": "contact",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Contact",
+   "options": "Contact",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Role of the person. One person has each role at most once.",
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Role",
+   "options": "Customer",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2027-01-02 06:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SDK",
+ "name": "PLT Party Role",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}
