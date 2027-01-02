@@ -51,3 +51,5 @@ Read permitted group company totals from ERPNext Consolidated Financial Statemen
 Work Order {0} cannot take {1} more finished units. Remaining: {2}.,"{0} iş emri {1} birim daha bitmiş ürün alamaz. Kalan: {2}.",
 The stock entry does not match Work Order {0}. Nothing was posted.,Stok hareketi {0} iş emriyle uyuşmuyor. Hiçbir kayıt işlenmedi.,
 You do not have permission to complete a work order.,İş emrini tamamlama izniniz yok.,
+ERPNext is not installed on this site.,Bu sitede ERPNext kurulu değil.,
+You do not have permission to price a quotation.,Teklif fiyatı hesaplama izniniz yok.,
