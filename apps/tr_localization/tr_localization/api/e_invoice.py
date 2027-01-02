@@ -8,14 +8,17 @@ from tr_localization.e_invoice_cancel import DOCTYPE, EInvoiceCancelService, Fra
 
 
 def e_invoice_provider():
-    from platform_core.sdk.locale_providers import provider_for
+    from platform_core.sdk.locale_providers import ProviderNotFoundError, provider_for
 
-    return provider_for("e_invoice")
+    try:
+        return provider_for("e_invoice")
+    except ProviderNotFoundError:
+        frappe.throw(_("No e-invoice service is set up on this site. Ask your administrator."))
 
 
 @frappe.whitelist(methods=["POST"])
 def cancel_invoice(invoice: str, reason: str) -> dict:
-    """Cancel the invoice at Nilvera and reverse it in ERPNext, or change neither and say why."""
+    """Cancel the invoice at Nilvera and reverse it in ERPNext, or say why it is not cancelled."""
     if frappe.session.user == "Guest":
         frappe.throw(_("Sign in to cancel an e-invoice."), frappe.PermissionError)
     if not isinstance(invoice, str) or not frappe.db.exists(DOCTYPE, invoice):

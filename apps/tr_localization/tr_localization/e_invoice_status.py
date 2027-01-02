@@ -4,6 +4,11 @@
 A sent invoice is not final at once. `record_status_response` writes Nilvera's later answer to it.
 A rejection must carry a reason, and the reason is stored. The event key is derived from the
 status and the reason, so the same answer arriving twice updates the record once.
+A cancel is final: a late answer does not replace it, nor the mark of a cancel in progress (CC-P424).
+
+Only the system writes these fields, always with `db_set`. The sender of an invoice writes the UUID
+and the document type together. `protect_system_fields` refuses a change made through a form or API,
+because the UUID decides which Nilvera document a cancel request reaches.
 The codes in `NILVERA_STATUSES` wait for the provider's confirmation. Unknown codes are refused.
 """
 
@@ -18,8 +23,13 @@ STATUS_FIELD = "custom_trl_einvoice_status"
 REASON_FIELD = "custom_trl_einvoice_rejection_reason"
 EVENT_KEY_FIELD = "custom_trl_einvoice_last_event_key"
 UUID_FIELD = "custom_trl_einvoice_uuid"
-STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD, UUID_FIELD)
-STATUSES = ("Pending", "Accepted", "Rejected", "Cancelled")
+TYPE_FIELD = "custom_trl_einvoice_type"
+STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD, UUID_FIELD, TYPE_FIELD)
+CANCELLED = "Cancelled"
+CANCEL_PENDING = "Cancel Pending"
+STATUSES = ("Pending", "Accepted", "Rejected", CANCEL_PENDING, CANCELLED)
+E_ARCHIVE = "E-Archive"
+DOCUMENT_TYPES = ("E-Invoice", E_ARCHIVE)
 NILVERA_STATUSES = {
     "waiting": "Pending",
     "pending": "Pending",
@@ -27,8 +37,8 @@ NILVERA_STATUSES = {
     "accepted": "Accepted",
     "succeed": "Accepted",
     "rejected": "Rejected",
-    "canceled": "Cancelled",
-    "cancelled": "Cancelled",
+    "canceled": CANCELLED,
+    "cancelled": CANCELLED,
 }
 MAX_REASON_LENGTH = 1000
 
@@ -43,11 +53,18 @@ def _text(raw) -> str:
     return raw.strip() if isinstance(raw, str) else ""
 
 
+def status_code(response) -> str | None:
+    """The stored status of one Nilvera answer, or None when the answer names no known status."""
+    if not isinstance(response, Mapping):
+        return None
+    return NILVERA_STATUSES.get(_text(response.get("Status") or response.get("status")).lower())
+
+
 def parse_status_response(response: Mapping) -> tuple[str, str]:
     """Answer the status and the rejection reason of one Nilvera answer."""
     if not isinstance(response, Mapping):
         raise ValueError("The e-invoice status answer must be an object.")
-    status = NILVERA_STATUSES.get(_text(response.get("Status") or response.get("status")).lower())
+    status = status_code(response)
     if status is None:
         raise ValueError("The e-invoice status code is unknown.")
     reason = _text(response.get("Reason") or response.get("reason"))[:MAX_REASON_LENGTH]
@@ -67,11 +84,14 @@ class EInvoiceStatusService:
         self._store = store
 
     def record(self, invoice: str, response: Mapping) -> bool:
-        """Store the answer. Answer False when the record already holds the same event."""
+        """Store the answer. Answer False when the same event or a cancel is already on the record."""
         status, reason = parse_status_response(response)
         current = self._store.read(invoice)
         if current is None:
             raise LookupError(f"Sales Invoice {invoice} does not exist.")
+        held = current.get(STATUS_FIELD)
+        if held == CANCELLED or (held == CANCEL_PENDING and status != CANCELLED):
+            return False
         key = event_key(status, reason)
         if current.get(EVENT_KEY_FIELD) == key:
             return False
@@ -90,7 +110,7 @@ class FrappeSalesInvoiceStatusStore:
     def write(self, invoice: str, values: dict) -> None:
         import frappe
 
-        # db_set keeps the version history and needs allow_on_submit on submitted invoices.
+        # db_set skips the form checks, so it also writes to submitted and cancelled invoices.
         frappe.get_doc(DOCTYPE, invoice).db_set(values)
 
 
@@ -99,8 +119,25 @@ def record_status_response(invoice: str, response: Mapping, *, store: StatusStor
     return EInvoiceStatusService(store or FrappeSalesInvoiceStatusStore()).record(invoice, response)
 
 
+def protect_system_fields(doc, method=None) -> None:
+    """Keep the status fields out of reach of forms and the API (`validate` of Sales Invoice)."""
+    import frappe
+    from frappe import _
+
+    if doc.is_new():
+        # An amended or copied invoice brings the values of its source. It was not sent itself.
+        for field in STATUS_FIELDS:
+            doc.set(field, None)
+        return
+    stored = doc.get_doc_before_save()
+    if any((doc.get(field) or "") != (stored.get(field) or "") for field in STATUS_FIELDS):
+        frappe.throw(_("The system writes the e-invoice fields. They cannot be changed by hand."))
+
+
 def status_field_definitions() -> list[dict]:
-    common = {"allow_on_submit": 1, "read_only": 1, "no_copy": 1}
+    # Frappe refuses a change after submission only while allow_on_submit is 0. The explicit 0 also
+    # corrects the field on installed sites at the next migration.
+    common = {"allow_on_submit": 0, "read_only": 1, "no_copy": 1}
     return [
         {
             "fieldname": STATUS_FIELD,
@@ -133,7 +170,17 @@ def status_field_definitions() -> list[dict]:
             "label": "E-Invoice UUID",
             "fieldtype": "Data",
             "insert_after": EVENT_KEY_FIELD,
+            "unique": 1,
             "description": "UUID of the document at Nilvera. A cancel request names this document.",
+            **common,
+        },
+        {
+            "fieldname": TYPE_FIELD,
+            "label": "E-Document Type",
+            "fieldtype": "Select",
+            "options": "\n" + "\n".join(DOCUMENT_TYPES),
+            "insert_after": UUID_FIELD,
+            "description": "Type of the document at Nilvera. Nilvera cancels only e-Archive invoices.",
             **common,
         },
     ]

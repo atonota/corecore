@@ -145,8 +145,38 @@ msgstr "Faturanın Nilvera UUID değeri yok. Nilvera'da iptal edilecek belge bul
 msgid "Nilvera cannot cancel this invoice."
 msgstr "Nilvera bu faturayı iptal edemez."
 
-msgid "Nilvera refused to cancel the invoice."
-msgstr "Nilvera faturayı iptal etmedi."
+msgid "Nilvera refused to cancel the invoice. The cancel period may have ended."
+msgstr "Nilvera faturayı iptal etmedi. İptal süresi dolmuş olabilir."
+
+msgid "Nilvera has not confirmed the cancel yet. Send the cancel request again later."
+msgstr "Nilvera iptali henüz doğrulamadı. İptal isteğini daha sonra yeniden gönderin."
+
+msgid "The e-document type of this invoice is unknown. The cancel was not sent to Nilvera."
+msgstr "Bu faturanın e-belge türü bilinmiyor. İptal isteği Nilvera'ya gönderilmedi."
+
+msgid "The e-invoice was cancelled at Nilvera. Reason: {0}"
+msgstr "E-fatura Nilvera'da iptal edildi. Neden: {0}"
+
+msgid "The e-invoice cancel failed at Nilvera"
+msgstr "Nilvera'da e-fatura iptali başarısız oldu"
+
+msgid "No e-invoice service is set up on this site. Ask your administrator."
+msgstr "Bu sitede e-fatura hizmeti kurulu değil. Yöneticinize başvurun."
+
+msgid "The system writes the e-invoice fields. They cannot be changed by hand."
+msgstr "E-fatura alanlarını sistem yazar. Bu alanlar elle değiştirilemez."
+
+msgid "Cancel Pending"
+msgstr "İptal bekliyor"
+
+msgid "E-Document Type"
+msgstr "E-belge türü"
+
+msgid "E-Invoice"
+msgstr "E-fatura"
+
+msgid "E-Archive"
+msgstr "E-Arşiv"
 
 msgid "The invoice and its ledger entries were not changed. Create a return invoice (Credit Note) against this invoice to reverse it."
 msgstr "Fatura ve muhasebe kayıtları değişmedi. Faturayı tersine çevirmek için bu faturaya bağlı bir iade faturası (Credit Note) oluşturun."
