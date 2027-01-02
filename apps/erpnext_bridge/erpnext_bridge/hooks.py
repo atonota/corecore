@@ -25,6 +25,8 @@ app_module_actions = {
 	"list_invoices": "erpnext_bridge.api.accounting.list_invoices",
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"get_sales_order_fulfillment": "erpnext_bridge.api.fulfillment.get_sales_order_fulfillment",
+	"record_shipment_tracking": "erpnext_bridge.api.fulfillment.record_shipment_tracking",
 }
 
 website_user_allowed_methods = [
@@ -38,10 +40,13 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.list_invoices",
 	"erpnext_bridge.api.accounting.list_payments",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"erpnext_bridge.api.fulfillment.get_sales_order_fulfillment",
+	"erpnext_bridge.api.fulfillment.record_shipment_tracking",
 ]
 
 ai_tools = [
 	"erpnext_bridge.ai_tools.declarations",
 	"erpnext_bridge.accounting_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
+	"erpnext_bridge.fulfillment_ai_tools.declarations",
 ]
