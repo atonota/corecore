@@ -9,6 +9,9 @@ The tests call the migrate hook `platform_core.sdk.approval.install_workflows` o
 """
 
 import copy
+import importlib
+import sys
+import types
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -129,3 +132,117 @@ class TestApprovalDeclaration(unittest.TestCase):
 		site = Site(copy.deepcopy(APPROVAL), closed=["buying"])
 		migrate(site)
 		self.assertEqual(site.records, {})
+
+
+class _PermissionError(Exception):
+	pass
+
+
+class _ValidationError(Exception):
+	pass
+
+
+class _TimestampMismatchError(_ValidationError):
+	pass
+
+
+class _WorkflowTransitionError(_ValidationError):
+	pass
+
+
+class TrialSite:
+	"""The "cc-p409" trial site: one Purchase Request under the two-step workflow of part 1."""
+
+	def __init__(self, user, roles, writable=True):
+		self.session = SimpleNamespace(user=user, data={})
+		self.local = SimpleNamespace(site="cc-p409.localhost", session=self.session)
+		self.conf = {}
+		self.roles, self.writable, self.version = set(roles), writable, 1
+		self.record = {"name": "PR-0001", "workflow_state": "Draft", "owner": "requester@example.test"}
+		self.audit = []
+		self.db = SimpleNamespace(exists=lambda doctype, name: doctype == "Purchase Request",
+			get_value=lambda doctype, name, fields, for_update=False: (
+				self.modified(), self.record["workflow_state"]))
+		self.PermissionError, self.ValidationError = _PermissionError, _ValidationError
+		self.TimestampMismatchError = _TimestampMismatchError
+		vars(self)["_"] = lambda message, context=None: message
+
+	def modified(self):
+		return f"2026-12-28 12:00:0{self.version}"
+
+	def throw(self, message, exc):
+		raise exc(message)
+
+	def whitelist(self, methods=None):
+		return lambda function: function
+
+	def check_permission(self, ptype):
+		if not self.writable:
+			raise _PermissionError("No permission for Purchase Request")
+
+	def get_doc(self, *args, **record):
+		if record:
+			return SimpleNamespace(db_insert=lambda: self.audit.append(record))
+		if args[0] == "Workflow":
+			return SimpleNamespace(workflow_state_field="workflow_state", transitions=[
+				SimpleNamespace(**row) for row in APPROVAL["transitions"]])
+		return SimpleNamespace(doctype="Purchase Request", name="PR-0001", get=self.record.get,
+			modified=self.modified(), check_permission=self.check_permission)
+
+	def apply_workflow(self, doc, action):
+		"""Frappe's apply_workflow: reload the record and take the action only for an allowed role."""
+		state = self.record["workflow_state"]
+		for row in APPROVAL["transitions"]:
+			if row["state"] == state and row["action"] == action and row["allowed"] in self.roles:
+				self.record["workflow_state"], self.version = row["next_state"], self.version + 1
+				return self.get_doc("Purchase Request", "PR-0001")
+		raise _WorkflowTransitionError("Not a valid Workflow Action")
+
+	def approve(self, version):
+		workflow = types.ModuleType("frappe.model.workflow")
+		workflow.WorkflowTransitionError = _WorkflowTransitionError
+		workflow.apply_workflow = self.apply_workflow
+		workflow.get_workflow_name = lambda doctype: "buying.requests"
+		modules = {"frappe": self, "frappe.model": types.ModuleType("frappe.model"),
+			"frappe.model.workflow": workflow}
+		with patch.dict("sys.modules", modules):
+			sys.modules.pop("platform_core.approval_transition", None)
+			endpoint = importlib.import_module("platform_core.approval_transition")
+			return endpoint.apply_approval("Purchase Request", "PR-0001", "Approve", version)
+
+
+class TestApprovalTransition(unittest.TestCase):
+	"""CC-P409 (part 2), through the endpoint platform_core.approval_transition.apply_approval."""
+
+	def test_cc_p409_a_authorized_approval_moves_to_next_step_with_person_and_time(self):
+		site = TrialSite("manager@example.test", ["Purchase Manager"])
+		reply = site.approve("2026-12-28 12:00:01")
+		self.assertEqual((reply["state"], reply["modified"]), ("Manager Approved", "2026-12-28 12:00:02"))
+		self.assertEqual(site.record["workflow_state"], "Manager Approved")
+		log, activity = site.audit
+		self.assertEqual((log["user"], log["reference_name"]), ("manager@example.test", "PR-0001"))
+		self.assertIsNotNone(log["communication_date"])
+		self.assertEqual(activity["event_code"], "record.approval_step")
+		self.assertEqual(activity["parameters"], '["PR-0001", 1]')
+		self.assertEqual(reply["actor"], "manager@example.test")
+		self.assertEqual(reply["recorded_at"], str(log["communication_date"]))
+
+	def test_cc_p409_b_unauthorized_request_is_refused_and_record_is_unchanged(self):
+		for user, roles, writable in [
+			("requester@example.test", ["Requester"], True),
+			("director@example.test", ["Finance Director"], True),
+			("manager@example.test", ["Purchase Manager"], False),
+			("Guest", [], False),
+		]:
+			site = TrialSite(user, roles, writable)
+			with self.subTest(user=user, writable=writable), self.assertRaises(_PermissionError):
+				site.approve("2026-12-28 12:00:01")
+			self.assertEqual((site.record["workflow_state"], site.version, site.audit), ("Draft", 1, []))
+
+	def test_cc_p409_c_same_approval_twice_moves_once(self):
+		site = TrialSite("manager@example.test", ["Purchase Manager", "Finance Director"])
+		site.approve("2026-12-28 12:00:01")
+		with self.assertRaises(_TimestampMismatchError):
+			site.approve("2026-12-28 12:00:01")
+		self.assertEqual((site.record["workflow_state"], site.version), ("Manager Approved", 2))
+		self.assertEqual(len(site.audit), 2)

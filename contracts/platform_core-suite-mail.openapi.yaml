@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info:
+  title: platform_core Suite mail dependencies
+  version: 0.1.0
+  summary: A System Manager reads the state of each Suite mail dependency and of each Suite product.
+  description: |
+    This contract describes the Suite mail dependency check (SU-14).
+    Suite is pinned at commit 66a0209221d1eaee26042cdaadda8d26ff3a6f1a (docs/decisions/0053-suite-trial.md).
+    JMAP, Stalwart, Mailroom and Suite Cloud are reported apart.
+    A site without mail keeps Drive, Writer, Sheets, Slides and Draw available.
+    The check reads settings only. It opens no mail connection and sends no email.
+x-implementation-status: implemented
+security:
+  - frappeSession: []
+paths:
+  /api/method/platform_core.setup.suite_mail.get_mail_dependencies:
+    get:
+      tags: [suite]
+      operationId: getSuiteMailDependencies
+      summary: Read the state of JMAP, Stalwart, Mailroom and Suite Cloud and the Suite products they allow.
+      description: |
+        A failing Suite check is reported as `error` for that dependency only. Its text is not returned.
+        Without the Suite app every dependency is `not_installed` and no product is available.
+      responses:
+        "200":
+          description: Dependency states and product availability in the message object.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [suite_installed, suite_commit, dependencies, products]
+                    additionalProperties: false
+                    properties:
+                      suite_installed:
+                        type: boolean
+                        description: Whether the Suite app is installed on this site.
+                      suite_commit:
+                        type: string
+                        description: Suite commit whose mail requirements the check follows.
+                      dependencies:
+                        type: object
+                        description: State of each mail dependency.
+                        additionalProperties: false
+                        properties:
+                          jmap: {$ref: "#/components/schemas/State"}
+                          stalwart: {$ref: "#/components/schemas/State"}
+                          mailroom: {$ref: "#/components/schemas/State"}
+                          suite_cloud: {$ref: "#/components/schemas/State"}
+                      products:
+                        type: object
+                        description: Each Suite product, such as drive, mail or meet, and whether it can be used.
+                        additionalProperties:
+                          type: object
+                          required: [available, missing]
+                          properties:
+                            available:
+                              type: boolean
+                              description: Whether the product can be used now.
+                            missing:
+                              type: array
+                              description: Dependencies the product needs that are not ready.
+                              items: {type: string}
+        "403":
+          description: The caller has no System Manager role. Nothing is read.
+components:
+  schemas:
+    State:
+      type: string
+      enum: [ready, missing, error, not_installed]
+      description: State of one mail dependency.
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe session cookie of the signed-in user.

@@ -347,7 +347,7 @@ class Mod01CompanySite:
 		runtime_frappe = SimpleNamespace(
 			cache=SimpleNamespace(
 				get_value=self.cache.get,
-				set_value=lambda key, value, **_kw: self.cache.update({key: value}),
+				set_value=lambda key, count, **_kw: self.cache.update({key: count}),
 				delete_value=lambda key: self.cache.pop(key, None),
 			),
 			conf=self.config,

@@ -143,3 +143,75 @@ paths:
           description: Start or page_length is not a whole number, or the cursor is not valid.
         '429':
           description: More than 120 requests of the user in 60 seconds.
+  /platform_core.approval_transition.apply_approval:
+    post:
+      operationId: applyApproval
+      summary: Take one approval step on a record through Frappe Workflow
+      description: >-
+        CC-P409. The server takes the step with Frappe's apply_workflow. On
+        every request it checks again that the user may write the record,
+        that the record still has the version the user saw, and that Frappe
+        offers the action to the user's roles from the current state. The
+        record row is locked during the check, so the same approval sent twice
+        moves the record once. The second request receives 417. Each step is
+        appended to the audit history as record.approval_step with the user
+        and the time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctype, name, action, modified]
+              properties:
+                doctype:
+                  type: string
+                  maxLength: 140
+                  description: DocType of the record.
+                name:
+                  type: string
+                  maxLength: 140
+                  description: Name of the record.
+                action:
+                  type: string
+                  maxLength: 140
+                  description: Workflow action to take, for example Approve.
+                modified:
+                  type: string
+                  maxLength: 140
+                  description: The record's modified value that the user saw.
+      responses:
+        '200':
+          description: The step was taken and recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, name, state, modified, actor, recorded_at]
+                    properties:
+                      doctype:
+                        type: string
+                        description: DocType of the record.
+                      name:
+                        type: string
+                        description: Name of the record.
+                      state:
+                        type: string
+                        description: Workflow state after the step.
+                      modified:
+                        type: string
+                        description: New version of the record.
+                      actor:
+                        type: string
+                        description: User who took the step.
+                      recorded_at:
+                        type: string
+                        description: Site time of the audit entry.
+        '403':
+          description: No session, no write right, no workflow, or the action is not allowed to the user.
+        '417':
+          description: The fields are not valid text, or the record has changed since the user saw it.
