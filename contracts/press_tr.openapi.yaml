@@ -138,7 +138,7 @@ paths:
       operationId: reactivatePressAccount
       x-frappe-original: [press.api.account.reactivate_account]
       summary: Reactivate the signed-in owner's disabled Press account.
-      description: Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.
+      description: A valid Press session is required. Press blocks sign-in when an organization closure covers all of the owner's teams. Press selects the caller's only top-level account from the session. During a pending closure the owner can withdraw before the deadline. Sites suspended for independent reasons stay suspended. Accounts without a pending closure follow the normal Press reactivation flow.
       security:
         - pressSession: []
       parameters:
