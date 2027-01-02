@@ -2603,6 +2603,10 @@ PLT Party Role,İş Ortağı Rolü,
 Contact,Kişi,PLT Party Role
 Role,Rol,PLT Party Role
 Customer,Müşteri,PLT Party Role
+Portal Invitation,Portal Daveti,PLT Party Role
+Only a customer can be invited to the portal.,Portala yalnız müşteri davet edilebilir.,platform_core.party
+This contact already has portal access.,Bu kişinin portal erişimi zaten var.,platform_core.party
+The contact has no e-mail address.,Kişinin e-posta adresi yok.,platform_core.party
 Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
