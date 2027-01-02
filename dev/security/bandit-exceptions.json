@@ -5504,5 +5504,23 @@
     "reason": "Runs fixed argument lists (test, id, useradd, install, runuser cat, mktemp, mariadb, rm) without a shell. The prefix is always docker --context colima exec -i <container>; the container name must match fs-cc-p358-<service>-<index>, and ssh or other prefixes are not accepted. Secrets never appear in an argument: the site_config.json content and SQL go on stdin, and MariaDB passwords go in a 0600 option file that is removed after each call. Approved by the project owner on 2026-12-30.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-03-29"
+  },
+  {
+    "rule": "B404",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p416.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "platform-core-sdk",
+    "ignoreUntil": "2027-03-31"
+  },
+  {
+    "rule": "B603",
+    "file": "apps/platform_core/platform_core/tests/test_cc_p416.py",
+    "code": "done = subprocess.run([\"/bin/bash\", \"-euo\", \"pipefail\", \"-c\", block], cwd=bench, env=env,",
+    "statementSha256": "f0e4c571f42dc2db57175ae4d5a6e6ebf52e25f83f940b720795e9c2f9bfad8c",
+    "reason": "The guide test runs the guide's own shell blocks with /bin/bash in a temporary bench folder; a stand-in bench command is first on PATH.",
+    "owner": "platform-core-sdk",
+    "ignoreUntil": "2027-03-31"
   }
 ]
