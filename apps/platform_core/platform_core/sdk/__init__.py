@@ -16,6 +16,7 @@ from platform_core.sdk.organization_party import (
 	organization_party,
 	record_organization,
 )
+from platform_core.sdk.party_duplicates import DuplicateCandidate, find_possible_duplicates
 from platform_core.sdk.party_role import CustomerRole, PortalAccess, invite_to_portal, mark_as_customer
 from platform_core.sdk.person_name import PersonName as PersonName
 

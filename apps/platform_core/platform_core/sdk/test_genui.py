@@ -10,6 +10,8 @@ class ComponentSchemaTest(unittest.TestCase):
 		self.doc = object()
 		self.title = {"type": "text", "field": "title"}
 		self.schema = self.enterContext(patch("platform_core.sdk.genui.schema"))
+		# The pending AI job store needs a Frappe cache. test_ai_12 covers it.
+		self.pending = self.enterContext(patch("platform_core.sdk.genui.ai_pending"))
 		self.schema.return_value = [{"field":"title", "editable":True, "mode":"suggest"}]
 
 	def test_valid_component(self):

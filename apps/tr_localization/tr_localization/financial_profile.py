@@ -8,8 +8,11 @@ Frappe CRM and Helpdesk do the CRM and support work, so the ERPNext screens for 
 
 Closing uses settings and permissions only: field defaults (Property Setter), zeroed permission
 rows (Custom DocPerm) and hidden workspaces. ERPNext source is not changed and no record is deleted.
-A site leaves the profile with the site config key `trl_erpnext_profile`, for example for a
-logistics trial site (CC-P684). The rule runs only when ERPNext is installed on the site.
+A site leaves the profile only with a stock profile in the site config key `trl_erpnext_profile`,
+for example `logistics` on a separate trial site (CC-P684). An unknown value keeps stock closed.
+While the profile is active, a `validate` doc event refuses every stock movement, so a direct
+endpoint, an AI write or a re-granted permission cannot move stock either (CC-P684).
+The rule runs only when ERPNext is installed on the site.
 """
 
 from typing import Any
@@ -18,6 +21,12 @@ import frappe
 
 PROFILE_KEY = "trl_erpnext_profile"
 BASIC_PROFILE = "basic_financial"
+# Profiles that keep ERPNext stock open. Every other value means the basic financial profile.
+STOCK_PROFILES = ("logistics",)
+# Documents that write the stock ledger. Their `validate` doc event refuses them in the profile.
+STOCK_MOVEMENT_DOCTYPES = (
+    "Stock Entry", "Stock Reconciliation", "Stock Ledger Entry", "Delivery Note", "Purchase Receipt",
+)
 # Defaults written as settings. The doc events below also hold them for API writes.
 FIELD_DEFAULTS = (
     ("Item", "is_stock_item", "0"),
@@ -83,7 +92,7 @@ class BasicFinancialProfile:
     def is_active(self) -> bool:
         if "erpnext" not in set(self._gateway.installed_apps() or ()):
             return False
-        return (self._gateway.profile() or BASIC_PROFILE) == BASIC_PROFILE
+        return self._gateway.profile() not in STOCK_PROFILES
 
     def apply(self) -> None:
         if not self.is_active():
@@ -105,6 +114,11 @@ class BasicFinancialProfile:
         if self.is_active():
             doc.update_stock = 0
 
+    def refuse_stock_movement(self, doc: Any) -> None:
+        if self.is_active():
+            message = frappe._("Stock is closed on this site. {0} cannot move stock.")
+            frappe.throw(message.format(frappe._(doc.doctype)), frappe.PermissionError)
+
 
 def apply_basic_financial_profile() -> None:
     """Install step: write the profile settings and permissions."""
@@ -119,3 +133,8 @@ def keep_item_without_stock(doc, method=None) -> None:
 def keep_invoice_without_stock(doc, method=None) -> None:
     """Invoice `before_validate`: the invoice never updates stock."""
     BasicFinancialProfile(FrappeProfileGateway()).hold_invoice(doc)
+
+
+def refuse_stock_movement(doc, method=None) -> None:
+    """Stock document `validate`: no path moves stock while the profile is active."""
+    BasicFinancialProfile(FrappeProfileGateway()).refuse_stock_movement(doc)
