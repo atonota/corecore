@@ -134,6 +134,9 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
+# CC-P475: a module removal deletes its records only after a separate deletion approval.
+before_app_uninstall = ["platform_core.shell.module_data_deletion.refuse_unapproved_removal"]
+
 # CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
 # CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
 # CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.

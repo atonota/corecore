@@ -2295,6 +2295,15 @@
       "evidence": "System Manager only (CC-P271). Lists the open modules whose market rule no longer allows the tenant. Writes nothing. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.approve_module_data_deletion",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P475). Approves that one removal deletes the previewed record count. Stores site config only. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
       "methods": [
         "GET"
