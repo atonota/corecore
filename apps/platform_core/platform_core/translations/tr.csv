@@ -2445,6 +2445,10 @@ This page uses a template. The preview cannot show it.,Bu sayfa şablon kullanı
 Sign in to see your pending approvals.,Bekleyen onaylarınızı görmek için oturum açın.,platform_core.approvals
 The page start and page length must be whole numbers.,Sayfa başlangıcı ve sayfa uzunluğu tam sayı olmalıdır.,platform_core.approvals
 The page cursor is not valid. Open the list again.,Sayfa imleci geçerli değil. Listeyi yeniden açın.,platform_core.approvals
+Sign in to approve records.,Kayıtları onaylamak için oturum açın.,platform_core.approvals
+"The record, action and version must be valid text.","Kayıt, işlem ve sürüm geçerli metin olmalıdır.",platform_core.approvals
+You cannot take this approval step.,Bu onay adımını atamazsınız.,platform_core.approvals
+The record has changed since you opened it. Open it again.,Kayıt siz açtıktan sonra değişti. Kaydı yeniden açın.,platform_core.approvals
 Page not found.,Sayfa bulunamadı.,platform_core.shell.public_page
 No permission to read public page publication settings.,Herkese açık sayfa yayın ayarlarını okuma izniniz yok.,platform_core.shell.public_page
 Enter a valid public page route.,Geçerli bir herkese açık sayfa yolu girin.,platform_core.shell.public_page
@@ -2579,6 +2583,9 @@ SQL tools are closed on this gate.,SQL araçları bu kapıda kapalıdır.,platfo
 Write tools are closed on this gate.,Yazma araçları bu kapıda kapalıdır.,platform_core.ai
 The record could not be read.,Kayıt okunamadı.,platform_core.ai
 The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform_core.ai
+Unknown contact channel: {0},Bilinmeyen iletişim kanalı: {0},platform_core.party
+Enter a valid email address.,Geçerli bir e-posta adresi girin.,platform_core.party
+Enter a valid phone number.,Geçerli bir telefon numarası girin.,platform_core.party
 This module needs a capability that no open app on this site provides.,Bu modülün gerektirdiği bir yeteneği bu sitedeki açık uygulamaların hiçbiri sağlamıyor.,platform_core.module_requirements
 The required capabilities of these modules depend on each other in a cycle.,Bu modüllerin zorunlu yetenekleri birbirine döngüyle bağlı.,platform_core.module_requirements
 The memory action is not known.,Bellek işlemi bilinmiyor.,platform_core.ai
