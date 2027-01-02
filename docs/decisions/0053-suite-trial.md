@@ -24,6 +24,7 @@ CC-P399 işinde Corecore kaydına bağlı bir Writer belgesi aynı oturumla aç�
 
 - Suite, Frappe için `>=16.62.0,<18.0.0` ister. İmajdaki Frappe 16.68.0 sürümüdür.
 - Sabit Git kaydı `deploy/images/tenant-trial.Dockerfile`, `dev/Dockerfile.tenant` ve `deploy/parity/release.env` dosyalarında aynıdır.
+- Lisans, kaynak, Git kaydı, değişiklik durumu ve müşteriye açmadan önceki lisans incelemesi `deploy/parity/source_inventory.json` dosyasındadır. `parity.py build` eksik satırda durur (SU-13).
 - Python bağımlılıkları özetleriyle `deploy/images/tenant-trial-requirements.lock.txt` dosyasındadır.
 - JavaScript bağımlılıkları `pnpm install --frozen-lockfile` ile Suite'in kendi kilit dosyasından kurulur.
 
