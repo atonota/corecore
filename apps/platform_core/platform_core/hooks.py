@@ -626,6 +626,9 @@ doc_events = {
 	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
+	# CC-P711: a recipient who leaves after queueing is removed from the unsent Email Queue rows.
+	"Email Unsubscribe": {"after_insert": "platform_core.bulk_email_consent.drop_after_unsubscribe"},
+	"Email Group Member": {"on_update": "platform_core.bulk_email_consent.drop_after_member_leaves"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
