@@ -29,6 +29,8 @@ for app_path in (BRIDGE_APP.parent / "platform_core", BRIDGE_APP):
 
 TOOL = "erpnext.accounts.doctype.bank_reconciliation_tool.bank_reconciliation_tool"
 ACCOUNTANT, CLERK = "accountant@fin06.example.test", "clerk@fin06.example.test"
+# Accountant with write permission only on documents of company Beta.
+ACCOUNTANT_BETA = "accountant.beta@fin06.example.test"
 
 
 class FakePermissionError(Exception):
@@ -67,7 +69,8 @@ class TrialSite:
 		}
 
 	def has_permission(self, doctype, ptype="read", doc=None, throw=False, **_kwargs):
-		allowed = self.user == ACCOUNTANT or ptype == "read"
+		beta_only = self.user == ACCOUNTANT_BETA and (doc is None or doc.get("company") == "Beta")
+		allowed = self.user == ACCOUNTANT or beta_only or ptype == "read"
 		if not allowed and throw:
 			raise FakePermissionError(f"No {ptype} permission on {doctype}")
 		return allowed
@@ -134,22 +137,27 @@ class TrialSite:
 		return frappe
 
 
+def call_match(site, **params):
+	"""Call the bridge action registered in hooks.py, like a module does."""
+	tree = ast.parse((BRIDGE_APP / "erpnext_bridge" / "hooks.py").read_text(encoding="utf-8"))
+	hooks = {
+		node.targets[0].id: ast.literal_eval(node.value)
+		for node in tree.body
+		if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+	}
+	module_name, _dot, action = hooks["app_module_actions"]["match_bank_transaction"].rpartition(".")
+	with patch.dict(sys.modules, {"frappe": site.runtime()}):
+		module = importlib.reload(importlib.import_module(module_name))
+		return getattr(module, action)(
+			bank_transaction="BT-0001", from_date="2026-12-01", to_date="2026-12-31", **params
+		)
+
+
 class BankTransactionMatchingTest(unittest.TestCase):
 	"""Call the bridge action registered in hooks.py, like a module does."""
 
 	def match(self, site, **params):
-		tree = ast.parse((BRIDGE_APP / "erpnext_bridge" / "hooks.py").read_text(encoding="utf-8"))
-		hooks = {
-			node.targets[0].id: ast.literal_eval(node.value)
-			for node in tree.body
-			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-		}
-		module_name, _dot, action = hooks["app_module_actions"]["match_bank_transaction"].rpartition(".")
-		with patch.dict(sys.modules, {"frappe": site.runtime()}):
-			module = importlib.reload(importlib.import_module(module_name))
-			return getattr(module, action)(
-				bank_transaction="BT-0001", from_date="2026-12-01", to_date="2026-12-31"
-			)
+		return call_match(site, **params)
 
 	def test_single_payment_entry_matches_and_second_run_returns_same_result(self):
 		site = TrialSite()
