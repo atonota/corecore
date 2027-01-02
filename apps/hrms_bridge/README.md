@@ -53,6 +53,13 @@ Köprü ücret hesaplamaz. Gönderilmiş son 12 bordronun tutarlarını değişt
 - `Salary Slip` okuma izni olmayan kullanıcı `permission` nedeniyle boş yanıt alır.
 - Köprü arama işlevi ve yapay zekâ aracı eklemez. Bordro kayıt türleri yapay zekânın genel yazma araçlarına kapalıdır.
 
+## Departman değişikliği
+
+`employee_department` eylemi çalışanın departmanını Employee Transfer kayıtlarından okur (CC-P675).
+`module.call` ucu `employee` ve isteğe bağlı `on_date` değerini alır. Tarih verilmezse bugün kullanılır.
+Yalnız onaylı ve tarihi gelmiş aktarım departmanı değiştirir. Taslak ya da ileri tarihli aktarım bugünkü yanıtı değiştirmez.
+Yanıttaki `history` eski atamaları korur. Kullanıcı Employee kaydını okuyamıyorsa istek reddedilir.
+
 ## Giriş çıkıştan puantaj
 
 Puantajı HRMS hesaplar (CC-P670). Köprü `hrms_bridge.attendance` modülünü bildirir. Modülün iki eylemi vardır:
@@ -67,7 +74,7 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p674 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p674 platform_core.tests.test_cc_p675 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
