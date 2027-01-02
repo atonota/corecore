@@ -373,5 +373,64 @@ class BackupExportTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["stderr"], subprocess.DEVNULL)
 
 
+class SplitModuleTests(unittest.TestCase):
+    """CC-P520: the archive format lives in its own module behind the same public names."""
+
+    def test_split_files_stay_under_limit_and_keep_public_names(self):
+        archive_source = SOURCE.with_name("backup_archive.py")
+        for path in (SOURCE, archive_source):
+            with self.subTest(path=path.name):
+                self.assertLessEqual(len(path.read_text("utf-8").splitlines()), 999)
+        archive_module = sys.modules["backup_archive"]
+        self.assertEqual(Path(archive_module.__file__), archive_source)
+        for name in (
+            "ExportError",
+            "DEFAULT_MAX_BYTES",
+            "ARCHIVE_NAME_PATTERN",
+            "validate_archive_name",
+            "read_regular_bytes",
+            "build_archive_bytes",
+            "ArchiveWriter",
+            "ArchiveVerifier",
+        ):
+            with self.subTest(name=name):
+                self.assertIs(getattr(backup_export, name), getattr(archive_module, name))
+
+    def test_isolated_cli_archives_and_opens_latest_copy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            records = root / "size_cc_28.json"
+            records.write_text(
+                json.dumps([{"doctype": "Note", "name": "SIZE-CC-28", "title": "Sample"}]),
+                encoding="utf-8",
+            )
+            repository = str(root / "repository")
+
+            def run(*arguments):
+                return subprocess.run(
+                    [sys.executable, "-I", str(SOURCE), *arguments],
+                    capture_output=True,
+                    check=False,
+                    cwd=root,
+                    text=True,
+                    timeout=60,
+                )
+
+            created = run(
+                "archive", "--repository", repository, "--backup", "size-cc-28",
+                "--records", str(records),
+            )
+            self.assertEqual(created.returncode, 0, created.stderr)
+            self.assertEqual(json.loads(created.stdout)["record_count"], 1)
+            latest = run("latest", "--repository", repository)
+            self.assertEqual(latest.returncode, 0, latest.stderr)
+            opened = json.loads(latest.stdout)
+            self.assertEqual(opened["backup"], "size-cc-28")
+            self.assertEqual(opened["records"][0]["name"], "SIZE-CC-28")
+            rejected = run("latest", "--repository", str(root / "missing"))
+            self.assertEqual(rejected.returncode, 1)
+            self.assertIn("No verified backup", rejected.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

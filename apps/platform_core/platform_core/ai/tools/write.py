@@ -254,7 +254,12 @@ def preview_create(doctype: str, data: dict[str, Any], sources: list | None = No
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
 	check_data(meta, data, allow_name=True)
 	changes = [
-		{"fieldname": key, "label": getattr(meta.get_field(key), "label", None), "old": None, "new": value}
+		{
+			"fieldname": key,
+			"label": getattr(meta.get_field(key), "label", None),
+			"old": None,
+			"new": shown_value(meta, key, value),
+		}
 		for key, value in drafted(meta, data).items()
 	]
 	return _spec(
@@ -318,8 +323,11 @@ def restore_masked(meta, doc, submitted: dict[str, Any]) -> dict[str, Any]:
 
 
 def shown_value(meta, key: str, submitted: Any) -> Any:
-	"""The new value as the preview shows it. The preview goes back to the client (G-90)."""
+	"""The new value as the preview shows it. The preview goes back to the client and the model (G-90)."""
 	field = meta.get_field(key)
+	if field is None:
+		# A prompted name on create has no field. It is not personal data by class.
+		return submitted
 	if field.fieldtype in ("Table", "Table MultiSelect") and isinstance(submitted, list):
 		child_meta = frappe.get_meta(field.options)
 		return [fields.mask_row(row, child_meta) if isinstance(row, dict) else row for row in submitted]

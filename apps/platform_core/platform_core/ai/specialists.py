@@ -475,8 +475,10 @@ class SpecialistRegistry:
 		user_reader: Callable[[], str | None],
 		switch_store: SpecialistSwitchStore | None = None,
 		identity_policy: IdentityPropagationPolicy | None = None,
+		acceptance_blocks: Callable[[str], bool] | None = None,
 	) -> None:
 		self._tools_loader = tools_loader
+		self._acceptance_blocks = acceptance_blocks
 		self._roles_reader = roles_reader
 		self._user_reader = user_reader
 		self._switch_store = switch_store or SiteConfigSpecialistSwitchStore()
@@ -511,17 +513,13 @@ class SpecialistRegistry:
 					context=CONTEXT,
 				).format(tool.name),
 			)
-		if not profile.carries_user_identity() or not self._identity_policy.can_propagate(
-			self._user_reader(),
-			profile,
-		):
-			return (
-				"identity_not_propagated",
-				_(
-					"User identity cannot be carried to specialist {0}, so it stays closed.",
-					context=CONTEXT,
-				).format(tool.name),
-			)
+		user = self._user_reader()
+		if not profile.carries_user_identity() or not self._identity_policy.can_propagate(user, profile):
+			reason = _("User identity cannot be carried to specialist {0}, so it stays closed.", context=CONTEXT)
+			return ("identity_not_propagated", reason.format(tool.name))
+		if self._acceptance_blocks and self._acceptance_blocks(tool.name):
+			reason = _("Specialist {0} is under its acceptance limit, so it stays closed.", context=CONTEXT)
+			return ("acceptance_not_met", reason.format(tool.name))
 		if not self.is_switch_enabled(tool):
 			reason_getter = getattr(self._switch_store, "get_disable_reason", None)
 			stored_reason = reason_getter(tool.name) if callable(reason_getter) else None
@@ -533,10 +531,8 @@ class SpecialistRegistry:
 						context=CONTEXT,
 					).format(tool.name),
 				)
-			return (
-				"specialist_disabled",
-				_("Specialist {0} is switched off.", context=CONTEXT).format(tool.name),
-			)
+			reason = _("Specialist {0} is switched off.", context=CONTEXT)
+			return ("specialist_disabled", reason.format(tool.name))
 		return None
 
 	def has_required_role(self, tool: AiTool) -> bool:

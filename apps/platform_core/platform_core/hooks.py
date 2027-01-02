@@ -217,11 +217,11 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
 # CC-P323: only the legal hold manager places or releases a legal hold.
 fixtures = [
-	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]]},
 	{
-		"dt": "Custom DocPerm",
-		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
+		"dt": "Role",
+		"filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]],
 	},
+	{"dt": "Custom DocPerm", "filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]]},
 ]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
@@ -333,11 +333,7 @@ user_data_fields = [
 		"redact_fields": ["pending_guardian_email"],
 		"clear_fields": ["pending_guardian_email"],
 	},
-	{
-		"doctype": "PLT Parental Consent",
-		"filter_by": "user",
-		"redact_fields": ["guardian_email"],
-	},
+	{"doctype": "PLT Parental Consent", "filter_by": "user", "redact_fields": ["guardian_email"]},
 ]
 # CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
 website_user_method_checks = [
@@ -503,6 +499,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.issue_agent_token",
 	# CC-P364: the end user talks to the conductor, the single AI assistant.
 	"platform_core.api.ai.ask_conductor",
+	# CC-P393: a panel account sees, corrects and deletes its own conductor memory.
+	"platform_core.api.ai.manage_memory",
 	# CC-P399: a panel account opens, drafts and applies a Writer document; each checks its own rights.
 	"platform_core.ai.writer_assistant_api.open_document",
 	"platform_core.ai.writer_assistant_api.draft_document",
@@ -610,10 +608,7 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = [
-	"platform_core.shell.cache.clear_cache",
-	"platform_core.subscription.subscription_update_hook",
-]
+clear_cache = ["platform_core.shell.cache.clear_cache", "platform_core.subscription.subscription_update_hook"]
 
 # CC-P433: Frappe's Log Settings clean-up removes expired delivery results. This app adds no scheduled job.
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
@@ -625,6 +620,12 @@ doc_events = {
 	"Insights Dashboard v3": {"validate": "platform_core.access.insights_access.validate_dashboard"},
 	"Insights Data Source v3": {"validate": "platform_core.access.insights_access.validate_data_source"},
 	"Insights Alert": {"validate": "platform_core.access.insights_access.validate_alert"},
+	# CC-P394: a renamed Studio App moves its pages without the page hook, so the drafts would open.
+	"Studio App": {"before_rename": ["platform_core.ai.studio_drafts_api.keep_app_name"]},
+	# CC-P621: a published page address is unique within its language and company site.
+	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
+	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -637,6 +638,7 @@ doc_events = {
 		],
 		"before_validate": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
@@ -655,6 +657,7 @@ doc_events = {
 		],
 		"before_cancel": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
@@ -682,9 +685,12 @@ doc_events = {
 			"platform_core.identity.impersonation.audit_impersonated_write",
 			"platform_core.identity.support_link.audit_write",
 			"platform_core.party.sync_organization_reference",
+			# FLOW-09: a module record change runs its automation rules once after the commit.
+			"platform_core.sdk.automation.publish_record_change",
 		],
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
+			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.sdk.aggregates.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
@@ -729,9 +735,7 @@ doc_events = {
 	},
 	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
 	# Without Helpdesk the document type does not exist, so this entry never runs.
-	"HD Ticket": {
-		"on_update": ["platform_core.support_escalation.on_ticket_update"],
-	},
+	"HD Ticket": {"on_update": ["platform_core.support_escalation.on_ticket_update"]},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
@@ -795,10 +799,7 @@ doc_events = {
 			"platform_core.access.rules.clear_cache",
 			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": [
-			"platform_core.access.rules.clear_cache",
-			"platform_core.subscription.meta_changed",
-		],
+		"after_rename": ["platform_core.access.rules.clear_cache", "platform_core.subscription.meta_changed"],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
@@ -896,12 +897,8 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
-	"System Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
-	"Domain Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
+	"System Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
+	"Domain Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
 	"Translation": {
 		# CC-P304: a critical message keeps its text on every path.
 		"validate": ["platform_core.access.term_overrides.guard_translation"],
@@ -909,9 +906,7 @@ doc_events = {
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	# CC-P399: a settings save cannot switch Suite Sheets' own model calls back on.
-	"Sheets AI Settings": {
-		"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"],
-	},
+	"Sheets AI Settings": {"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"]},
 }
 
 after_request = [
@@ -940,10 +935,13 @@ permission_query_conditions = {
 	"*": "platform_core.access.hooks.query_conditions",
 	# CC-P399: a record-linked Writer document opens only through its record, never from a list.
 	"Writer Document": "platform_core.setup.writer_fields.query_conditions",
+	# CC-P394: an unpublished Corecore Studio draft is listed only to its owner and publishers.
+	"Studio Page": "platform_core.ai.studio_drafts_api.query_conditions",
 }
 has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
+	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
@@ -974,6 +972,10 @@ extend_doctype_class = {
 	"Insights Table v3": ["platform_core.access.insights_access.GuardedInsightsTable"],
 	"Insights Table Import Job": ["platform_core.access.insights_access.GuardedInsightsImportJob"],
 	"Insights Team": ["platform_core.access.insights_access.GuardedInsightsTeam"],
+	# CC-P373: a Flow agent saves and runs with Corecore tools only; Flow's execute is an unknown tool.
+	"Flow Agent": ["platform_core.ai.flow_tool_guard.CorecoreFlowAgent"],
+	"Flow Model": ["platform_core.ai.flow_tool_guard.CorecoreFlowModel"],
+	"Flow Tool": ["platform_core.ai.flow_tool_guard.CorecoreFlowTool"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
@@ -992,6 +994,4 @@ before_job = [
 ]
 
 # CC-P320: registered electronic signature verifiers. A site picks one with `signature_verifier`.
-signature_verifiers = {
-	"fake": "platform_core.signature_verification.FakeSignatureVerifier",
-}
+signature_verifiers = {"fake": "platform_core.signature_verification.FakeSignatureVerifier"}
