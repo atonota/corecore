@@ -835,6 +835,15 @@
       "evidence": "G-140 activation report for the System Manager; frappe.only_for guards it; no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.setup.suite_mail.get_mail_dependencies",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "SU-14 Suite mail dependency check for the System Manager; frappe.only_for and the System Settings read right guard it; no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.discovery.list_suggestions",
       "methods": [
         "POST"
