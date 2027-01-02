@@ -75,6 +75,11 @@ def _call_gated(
 	forwarded = frappe.get_newargs(target, kwargs)
 	try:
 		signature(target).bind(*args, **forwarded)
+		# Frappe 16.68 accepts missing code and state. Provider errors stay in the original request.
+		if original.startswith("frappe.integrations.oauth2_logins.") and not (
+			args or forwarded or kwargs.get("error")
+		):
+			raise ValueError("An empty OAuth callback cannot complete sign-in")
 		if any(not frappe.form_dict.get(field) for field in required_form_fields):
 			raise ValueError("A required form field is missing")
 	except (TypeError, ValueError):

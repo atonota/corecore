@@ -1,9 +1,12 @@
 """AU-19 (Keycloak-only sign-in) and A-7 (portal pages closed) tests."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import login_policy, provider_setup
+from platform_core.identity.exceptions import InvalidInput
 from platform_core.identity.tests import helpers as h
 
 
@@ -238,6 +241,48 @@ class TestKeycloakOnly(FrappeAPITestCase):
 						)
 						self.assertEqual(response.status_code, 400, response.data[:200])
 						self.assertEqual(response.json.get("exc_type"), "InvalidInput")
+
+	def test_empty_oauth_callback_is_invalid_with_both_frappe_signatures(self):
+		original = "frappe.integrations.oauth2_logins.login_via_google"
+
+		def required(code, state):
+			return code, state
+
+		def optional(code=None, state=None):
+			return code, state
+
+		with h.SiteSettings({"identity_keycloak_only": 0}):
+			for callback in (required, optional):
+				with self.subTest(callback=callback.__name__), patch(original, callback):
+					with self.assertRaises(InvalidInput):
+						login_policy._call_gated(original, (), {"cmd": original})
+					self.assertEqual(
+						login_policy._call_gated(original, ("sample", "pending"), {}), ("sample", "pending")
+					)
+					self.assertEqual(
+						login_policy._call_gated(original, (), {"code": "sample", "state": "pending"}),
+						("sample", "pending"),
+					)
+
+	def test_nonempty_oauth_requests_reach_the_optional_frappe_callback(self):
+		def callback(code=None, state=None):
+			return {"code": code, "state": state, "error": frappe.form_dict.get("error")}
+
+		original = "frappe.integrations.oauth2_logins.login_via_google"
+		with h.SiteSettings({"identity_keycloak_only": 0}), patch(original, callback):
+			for query in (
+				{"error": "access_denied"},
+				{"error": "server_error", "state": "pending"},
+				{"code": "sample"},
+				{"state": "pending"},
+			):
+				with self.subTest(query=query):
+					response = h.request(h.new_client().get, f"/api/method/{original}", query_string=query)
+					self.assertEqual(response.status_code, 200, response.data[:200])
+					self.assertEqual(
+						response.json["message"],
+						{"code": query.get("code"), "state": query.get("state"), "error": query.get("error")},
+					)
 
 	def test_gate_off_delegates_to_the_original_functions(self):
 		# With the gate off the wrappers must behave like Frappe: reset_password answers 200 for any address.
