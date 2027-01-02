@@ -70,6 +70,7 @@ class TestCC86(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			patch.object(metadata, "saved_layout", return_value=None),
 			# Label translation has its own test (CC-159). Here labels keep their source text.
 			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
@@ -85,7 +86,7 @@ class TestCC86(unittest.TestCase):
 	def test_cc_86_b_same_type_keeps_company_b_schema(self):
 		self.assertEqual(len(self.read(SITE_A, "get_schema")["fields"]), 2)
 		schema = self.read(SITE_B, "get_schema")
-		self.assertEqual(schema["fields"], [{"fieldname": "title", "fieldtype": "Data", "label": "Konu"}])
+		self.assertEqual(schema["fields"], [{"fieldname": "title", "fieldtype": "Data", "label": "Konu", "reqd": False, "read_only": False}])
 
 	def test_foreign_site_selector_is_denied_before_metadata_lookup(self):
 		for endpoint in ("get_doctype", "get_schema"):

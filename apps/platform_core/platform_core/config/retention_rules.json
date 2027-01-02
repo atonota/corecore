@@ -4,7 +4,8 @@
 		"invoice": {"days": 3650, "legal_basis": "PLATFORM-DEFAULT"},
 		"personal_data": {"days": 365, "legal_basis": "PLATFORM-DEFAULT"},
 		"audit_log": {"days": 730, "legal_basis": "PLATFORM-DEFAULT"},
-		"notification_delivery": {"days": 90, "legal_basis": "PLATFORM-DEFAULT"}
+		"notification_delivery": {"days": 90, "legal_basis": "PLATFORM-DEFAULT"},
+		"chat_message": {"days": 365, "legal_basis": "PLATFORM-DEFAULT"}
 	},
 	"countries": {
 		"TR": {
