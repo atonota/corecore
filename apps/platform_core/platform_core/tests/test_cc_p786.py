@@ -103,6 +103,7 @@ class FakeWebshop:
 		)
 		frappe = types.SimpleNamespace(
 			session=types.SimpleNamespace(user=user),
+			get_installed_apps=lambda: ["erpnext", "webshop", "erpnext_bridge"],
 			db=db,
 			get_doc=lambda doctype, name: self.quotations[name],
 			get_hooks=lambda hook: [PROVIDER_PATH] if hook == cart.PROVIDER_HOOK else [],

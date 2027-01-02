@@ -58,6 +58,25 @@ def _number(text: str) -> float:
 	return float(Decimal(text))
 
 
+def _store_operation(frappe, request: DraftRequest, doctype: str, document_name: str) -> None:
+	"""Record a successfully authorized document in the caller's transaction."""
+	operation = frappe.get_doc(
+		{
+			"doctype": OPERATION_DOCTYPE,
+			"operation_key": request.operation_key,
+			"record_kind": request.kind,
+			"module": request.module,
+			"request_digest": request.digest,
+			"document_type": doctype,
+			"document_name": document_name,
+		}
+	)
+	# ignore-permissions: internal operation key only. The caller checked document access before creation.
+	operation.insert(  # nosemgrep: frappe-ignore-permissions
+		ignore_permissions=True,
+	)
+
+
 class ErpnextValues:
 	"""Map canonical contract values to the fields of the ERPNext document."""
 
@@ -197,22 +216,8 @@ class ErpnextDocumentGateway:
 		document = build_document()
 		# insert() runs ERPNext validation and the user's create permission. It never submits.
 		document.insert()
-		operation = frappe.get_doc(
-			{
-				"doctype": OPERATION_DOCTYPE,
-				"operation_key": request.operation_key,
-				"record_kind": request.kind,
-				"module": request.module,
-				"request_digest": request.digest,
-				"document_type": doctype,
-				"document_name": document.name,
-			}
-		)
 		try:
-			# ignore-permissions: internal key row; the document insert above checked create permission.
-			operation.insert(  # nosemgrep: frappe-ignore-permissions
-				ignore_permissions=True,
-			)
+			_store_operation(frappe, request, doctype, document.name)
 		except frappe.DuplicateEntryError:
 			# A parallel request stored this key first. Its document wins; this one is undone.
 			frappe.db.rollback(save_point=SAVEPOINT)
