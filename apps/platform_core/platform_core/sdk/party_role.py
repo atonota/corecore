@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Open SDK contract for the customer role of a party (PARTY-06, CC-P594)."""
+"""Open SDK contract for the roles of a party (PARTY-06, CC-P594; PARTY-08, CC-P596)."""
 
 from __future__ import annotations
 
@@ -24,3 +24,30 @@ def mark_as_customer(contact: str) -> CustomerRole:
 	from platform_core import party
 
 	return party.mark_as_customer(contact)
+
+
+@dataclass(frozen=True, slots=True)
+class SupplierRole:
+	"""A person (Frappe Contact) with the supplier role, next to any other role it has.
+
+	`provider_doctype` and `provider_name` name the linked ERPNext Supplier. They are empty when
+	the site has no open sales app; the role is then kept in its `PLT Party Role` row alone.
+	"""
+
+	contact: str
+	provider_doctype: str | None = None
+	provider_name: str | None = None
+
+
+def mark_as_supplier(contact: str) -> SupplierRole:
+	"""Give the Contact the supplier role. A second call returns the same role and creates no copy."""
+	from platform_core import party
+
+	return party.mark_as_supplier(contact)
+
+
+def remove_customer_role(contact: str) -> None:
+	"""End the customer role of the Contact. The supplier role and the Contact itself stay."""
+	from platform_core import party
+
+	party.remove_customer_role(contact)
