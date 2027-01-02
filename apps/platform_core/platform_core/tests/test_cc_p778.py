@@ -22,11 +22,20 @@ SLOTS = [
 
 
 class _Meta:
-	def __init__(self, fields: dict[str, int]) -> None:
+	"""Fields map to (hidden, permlevel). `levels` are the read levels the session user's roles reach."""
+
+	def __init__(self, fields: dict[str, tuple[int, int]], levels: list[int]) -> None:
 		self._fields = fields
+		self._levels = levels
 
 	def get_field(self, name):
-		return SimpleNamespace(hidden=self._fields[name]) if name in self._fields else None
+		if name not in self._fields:
+			return None
+		hidden, permlevel = self._fields[name]
+		return SimpleNamespace(hidden=hidden, permlevel=permlevel)
+
+	def get_permlevel_access(self, permission_type="read", parenttype=None, *, user=None):
+		return list(self._levels) if permission_type == "read" else []
 
 
 def _part(**changes) -> dict:
@@ -52,17 +61,18 @@ TENANTS = {
 	"tenant-a.test": {"installed": [APP], "roles": [f"{APP}.read"], "readable": {"Demo Order"}},
 	"tenant-b.test": {"installed": [APP], "roles": [], "readable": set()},
 }
-METAS = {"Demo Order": _Meta({"customer": 0, "cost_note": 1})}
+# CC-P748: `margin` is a visible field at permission level 1.
+METAS = {"Demo Order": {"customer": (0, 0), "cost_note": (1, 0), "margin": (0, 1)}}
 
 
-def _meta(doctype):
+def _meta(doctype, levels=(0,)):
 	if doctype not in METAS:
 		raise frappe.DoesNotExistError(doctype)
-	return METAS[doctype]
+	return _Meta(METAS[doctype], list(levels))
 
 
 class SlotManifestCase(TestCase):
-	def manifest(self, site: str, parts: list[dict], request: dict | None = None) -> dict:
+	def manifest(self, site: str, parts: list[dict], request: dict | None = None, levels=(0,)) -> dict:
 		tenant = TENANTS[site]
 		hooks = {
 			"app_module_extensions": list(parts),
@@ -70,6 +80,8 @@ class SlotManifestCase(TestCase):
 		}
 		with (
 			patch("platform_core.api.app_modules.require_session"),
+			# A bench test run signs in as Administrator. The parts are built for a tenant member.
+			patch.object(frappe.local, "session", frappe._dict(user="member@example.test")),
 			patch("platform_core.api.app_modules.app_tool_references", return_value={}),
 			patch("platform_core.shell.app_modules.frappe.get_installed_apps", return_value=tenant["installed"]),
 			patch(
@@ -77,7 +89,10 @@ class SlotManifestCase(TestCase):
 				side_effect=lambda hook, **kwargs: hooks.get(hook, []) if kwargs.get("app_name") == APP else [],
 			),
 			patch("platform_core.shell.app_modules.frappe.get_roles", return_value=tenant["roles"]),
-			patch("platform_core.shell.app_modules.frappe.get_meta", side_effect=_meta),
+			patch(
+				"platform_core.shell.app_modules.frappe.get_meta",
+				side_effect=lambda doctype: _meta(doctype, levels),
+			),
 			patch(
 				"platform_core.shell.app_modules.frappe.has_permission",
 				side_effect=lambda doctype, ptype="read", **kwargs: doctype in tenant["readable"],
@@ -142,3 +157,15 @@ class TestNamedSlotsInManifest(SlotManifestCase):
 				app = self.app(self.manifest(site, parts, {"allowed": "1", "permission": "System Manager"}))
 				self.assertEqual(app["extensions"], [])
 				self.assertEqual(app["rejected_extensions"], expected)
+
+
+class TestRecordDetailFieldLevel(SlotManifestCase):
+	def test_cc_p748_record_detail_part_needs_read_access_to_its_field_level(self):
+		"""CC-P748: a part on a field above the user's read levels is left out, whatever the panel sends."""
+		parts = [_part(id="margin", field="margin"), _part()]
+		panel = {"allowed": "1", "permission": "System Manager", "levels": [0, 1]}
+		for levels, expected in (((0,), ["summary"]), ((0, 1), ["margin", "summary"])):
+			with self.subTest(levels=levels):
+				app = self.app(self.manifest("tenant-a.test", parts, panel, levels=levels))
+				self.assertEqual([part["id"] for part in app["extensions"]], expected)
+				self.assertNotIn("rejected_extensions", app)
