@@ -455,6 +455,15 @@ def count_usage_logs(user: str) -> int:
 	return frappe.db.count("PLT AI Usage Log", {"user": user})
 
 
+def stored_fields(doctype: str, name: str, fields: list[str]) -> dict | None:
+	"""The saved values of a row, read by the layer itself. None if the row does not exist.
+
+	A permission hook gets the document as the caller changed it. It compares with these values.
+	The caller of this function must not return them to the user.
+	"""
+	return frappe.db.get_value(doctype, name, fields, as_dict=True)
+
+
 def insert_page_release(doctype: str, name: str, key: str, entry: dict) -> str:
 	"""Record one publish or restore of a page as a Frappe "Version" row (CC-P438).
 
