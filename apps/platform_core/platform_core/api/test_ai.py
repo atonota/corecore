@@ -5,15 +5,39 @@
 Requests go through Frappe's WSGI application, so authentication runs on the real path.
 """
 
+from io import BytesIO
 from unittest.mock import patch
 
 import frappe
+from pypdf import PdfWriter
 
 from platform_core.ai.tests.base import DESK_USER, DOCTYPE, MANAGER, USER_A, USER_B, AiTestCase
 
 MCP_METADATA_METHOD = "mcp_resource_metadata"
 MCP_RESOURCE = "https://tenant.example.test/api/method/platform_core.api.ai.mcp"
 MCP_ISSUER = "https://identity.example.test/realms/platform"
+INVOICE_VALUES = {
+	"supplier": "Demo Stationery Ltd.",
+	"date": "15.12.2026",
+	"items": [{"description": "A4 Paper", "quantity": "3", "unit_price": "120,50"}],
+}
+
+
+def make_invoice_draft(values: dict):
+	"""Stand-in for the `ai_invoice_draft_maker` hook app: insert an unsubmitted test record as the session user."""
+	return frappe.get_doc({"doctype": DOCTYPE, "title": values["supplier"]}).insert()
+
+
+def hooks_with_draft_maker():
+	"""Point the draft hook at the test maker. Every other hook keeps its site value."""
+	real_get_hooks = frappe.get_hooks
+
+	def get_hooks(hook=None, *args, **kwargs):
+		if hook == "ai_invoice_draft_maker":
+			return ["platform_core.api.test_ai.make_invoice_draft"]
+		return real_get_hooks(hook, *args, **kwargs)
+
+	return patch.object(frappe, "get_hooks", side_effect=get_hooks)
 
 
 class TestAiEndpoints(AiTestCase):
@@ -231,6 +255,79 @@ class TestAiEndpoints(AiTestCase):
 
 		self.assertEqual(response.status_code, 200)
 		self.assertNotIn("Private to A", response.get_data(as_text=True))
+
+	# --- propose_invoice_draft ---
+
+	def invoice_file_of_a(self) -> str:
+		"""Upload a private PDF as user A. Return the File name."""
+		writer, stream = PdfWriter(), BytesIO()
+		writer.add_blank_page(width=72, height=72)
+		writer.write(stream)
+		frappe.set_user(USER_A)
+		try:
+			source = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": f"invoice-{frappe.generate_hash(length=8)}.pdf",
+					"content": stream.getvalue(),
+					"is_private": 1,
+				}
+			).insert()
+		finally:
+			frappe.set_user("Administrator")
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection
+		self.addCleanup(self.drop_file, source.name)
+		return source.name
+
+	def drop_file(self, name: str) -> None:
+		frappe.set_user("Administrator")
+		frappe.delete_doc("File", name, force=True)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test cleanup on a test site
+
+	def test_propose_invoice_draft_guest_denied(self):
+		file_name = self.invoice_file_of_a()
+
+		self.assertEqual(self.guest("POST", "propose_invoice_draft", body={"file": file_name}), 403)
+
+	def test_propose_invoice_draft_foreign_data_denied(self):
+		file_name = self.invoice_file_of_a()
+
+		response = self.human(self.login(USER_B), "POST", "propose_invoice_draft", body={"file": file_name})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("pending_approval", response.get_data(as_text=True))
+
+	# --- approve_invoice_draft ---
+
+	def test_approve_invoice_draft_guest_denied(self):
+		before = frappe.db.count(DOCTYPE)
+
+		with hooks_with_draft_maker():
+			status = self.guest("POST", "approve_invoice_draft", body={"values": INVOICE_VALUES})
+
+		self.assertEqual(status, 403)
+		self.assertEqual(frappe.db.count(DOCTYPE), before)
+
+	def test_approve_invoice_draft_foreign_data_denied(self):
+		"""User B cannot aim an approval at user A's record. The draft is a new record of user B."""
+		name = self.make_record(USER_A, title="Private to A")
+
+		with hooks_with_draft_maker():
+			response = self.human(
+				self.login(USER_B),
+				"POST",
+				"approve_invoice_draft",
+				body={"values": {**INVOICE_VALUES, "name": name}},
+			)
+
+		self.assertEqual(response.status_code, 200, "Invoice draft approval failed")
+		draft = response.json["message"]
+		self.addCleanup(self.drop_record, draft["name"])
+		self.assertNotEqual(draft["name"], name)
+		self.assertNotIn("Private to A", response.get_data(as_text=True))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, name, ["title", "owner"]), ("Private to A", USER_A))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, draft["name"], ["owner", "docstatus"]), (USER_B, 0))
+		self.assertEqual(draft["total"], "361.50")
 
 	# --- resolve_proposal ---
 

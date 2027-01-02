@@ -15,6 +15,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import (
 	access,
 	agent_token,
+	invoice_draft,
 	memory,
 	oauth,
 	proposals,
@@ -140,6 +141,24 @@ def set_specialist_enabled(specialist: str, enabled: bool) -> dict:
 		target_name=specialist,
 		target_field="enabled" if enabled else "disabled",
 	)
+
+
+# Checked in `invoice_draft.propose_file`: `access.require_human` and read permission on the File.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=30, seconds=60, user_based=True)
+def propose_invoice_draft(file: str) -> dict:
+	"""Read an uploaded PDF invoice into a proposal that waits for human approval (CC-P375)."""
+	return invoice_draft.propose_file(file)
+
+
+# Checked in `invoice_draft.approve_values`: `access.require_human`; the hook app inserts as the session user.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def approve_invoice_draft(values: dict | str) -> dict:
+	"""Open an unsubmitted draft from the invoice values a human approved (CC-P375)."""
+	# The hook path comes from the hooks.py of an installed app, not from the request.
+	hooks = frappe.get_hooks(invoice_draft.DRAFT_HOOK)
+	maker = frappe.get_attr(hooks[-1]) if hooks else None
+	return invoice_draft.approve_values(frappe.parse_json(values), maker)
 
 
 # Checked in `access.require_human`. The memory belongs to the session user and company.
