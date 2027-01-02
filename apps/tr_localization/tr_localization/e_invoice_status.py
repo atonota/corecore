@@ -27,7 +27,9 @@ TYPE_FIELD = "custom_trl_einvoice_type"
 STATUS_FIELDS = (STATUS_FIELD, REASON_FIELD, EVENT_KEY_FIELD, UUID_FIELD, TYPE_FIELD)
 CANCELLED = "Cancelled"
 CANCEL_PENDING = "Cancel Pending"
-STATUSES = ("Pending", "Accepted", "Rejected", CANCEL_PENDING, CANCELLED)
+# Nilvera gave no answer to the send (CC-P422). Its later status answer replaces this one.
+UNKNOWN = "Unknown"
+STATUSES = ("Pending", "Accepted", "Rejected", CANCEL_PENDING, CANCELLED, UNKNOWN)
 E_ARCHIVE = "E-Archive"
 DOCUMENT_TYPES = ("E-Invoice", E_ARCHIVE)
 NILVERA_STATUSES = {
@@ -191,6 +193,8 @@ def install_status_fields() -> None:
     import frappe
     from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+    from tr_localization.nilvera import account_field_definition
+
     # Same ERPNext check as the tax templates; ERPNext stays an optional app.
     if "erpnext" in set(frappe.get_installed_apps() or ()):
-        create_custom_fields({DOCTYPE: status_field_definitions()})
+        create_custom_fields({DOCTYPE: status_field_definitions(), "Company": [account_field_definition()]})

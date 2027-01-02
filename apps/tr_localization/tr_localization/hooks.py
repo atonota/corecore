@@ -18,6 +18,16 @@ doc_events = {
     },
 }
 
+# CC-P422: Nilvera sends the e-invoices of companies on Turkish sites.
+locale_providers = [
+    {
+        "kind": "e_invoice",
+        "name": "nilvera",
+        "regions": ["TR"],
+        "provider": "tr_localization.nilvera.NilveraEInvoiceProvider",
+    }
+]
+
 user_data_fields = [
     {
         "doctype": "Address",
