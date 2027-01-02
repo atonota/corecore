@@ -51,3 +51,8 @@ Read permitted group company totals from ERPNext Consolidated Financial Statemen
 Work Order {0} cannot take {1} more finished units. Remaining: {2}.,"{0} iş emri {1} birim daha bitmiş ürün alamaz. Kalan: {2}.",
 The stock entry does not match Work Order {0}. Nothing was posted.,Stok hareketi {0} iş emriyle uyuşmuyor. Hiçbir kayıt işlenmedi.,
 You do not have permission to complete a work order.,İş emrini tamamlama izniniz yok.,
+You do not have permission to read this bill of materials.,Bu ürün reçetesini okuma izniniz yok.,
+This item has no active default bill of materials.,Bu ürünün etkin varsayılan ürün reçetesi yok.,
+This bill of materials is not active.,Bu ürün reçetesi etkin değil.,
+The bill of materials refers to itself or is too deep.,Ürün reçetesi kendini içeriyor ya da çok derin.,
+Read the active ERPNext bill of materials of an item with quantities and units.,Bir ürünün etkin ERPNext ürün reçetesini miktar ve birimleriyle okuyun.,

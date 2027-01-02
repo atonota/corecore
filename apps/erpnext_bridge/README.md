@@ -67,6 +67,10 @@ Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse 
 Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
 Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.
 
+## Ürün reçetesi okuma ucu (CC-P685)
+
+- `get_bill_of_materials`: Ürünün etkin ERPNext ürün reçetesini (`BOM`) bütün seviyeleriyle yetkiye göre okur. Miktarı ve birimi ERPNext'teki gibi döndürür. Reçeteyi kopyalamaz. Pasif reçeteyi reddeder. Pasif alt reçeteyi açmaz ve `inactive_bom` alanında bildirir.
+
 ## Kupon ve kampanya önceliği (CC-P702)
 
 Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.
