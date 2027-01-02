@@ -194,7 +194,7 @@ class TestItemVariants(unittest.TestCase):
 		stock = call_action(site, "get_item_variant_stock", item_code="CLEANING-BLU-L")
 		self.assertEqual((stock["stock_required"], stock["warehouses"]), (False, []))
 
-	def test_cc_p661_c_role_without_item_create_and_guest_change_nothing(self):
+	def test_ensure_item_variant_guest_denied(self):
 		for caller in (SALES_USER, "Guest"):
 			site = TrialSite("tenant-a.example.test")
 			site.user, before = caller, copy.deepcopy(site.tables)
@@ -202,6 +202,27 @@ class TestItemVariants(unittest.TestCase):
 				call_action(site, "ensure_item_variant", template=SHIRT, attributes={"Color": "Red", "Size": "M"})
 			self.assertEqual(site.tables, before)
 
+	def test_ensure_item_variant_foreign_data_denied(self):
+		tenant_a, tenant_b = TrialSite("tenant-a.example.test"), TrialSite("tenant-b.example.test")
+		tenant_a.tables["Item"]["JACKET"] = {"item_code": "JACKET", "has_variants": 1, "is_stock_item": 1, "attributes": []}
+		before = copy.deepcopy(tenant_b.tables)
+		with self.assertRaises(FakeDoesNotExistError):
+			call_action(tenant_b, "ensure_item_variant", template="JACKET", attributes={"Color": "Red", "Size": "M"})
+		self.assertEqual(tenant_b.tables, before)
+
+	def test_get_item_variant_stock_guest_denied(self):
+		site = TrialSite("tenant-a.example.test")
+		call_action(site, "ensure_item_variant", template=SHIRT, attributes={"Color": "Red", "Size": "M"})
+		site.user = "Guest"
+		with self.assertRaises(FakePermissionError):
+			call_action(site, "get_item_variant_stock", item_code="SHIRT-RED-M")
+
+	def test_get_item_variant_stock_foreign_data_denied(self):
+		tenant_a, tenant_b = TrialSite("tenant-a.example.test"), TrialSite("tenant-b.example.test")
+		call_action(tenant_a, "ensure_item_variant", template=SHIRT, attributes={"Color": "Red", "Size": "M"})
+		tenant_a.tables["Bin"]["BIN-1"] = {"item_code": "SHIRT-RED-M", "warehouse": "Stores - A", "actual_qty": 7.0}
+		with self.assertRaises(FakeDoesNotExistError):
+			call_action(tenant_b, "get_item_variant_stock", item_code="SHIRT-RED-M")
 
 if __name__ == "__main__":
 	unittest.main()

@@ -85,6 +85,7 @@ class ItemVariantService:
 		reply = self._reply(variant, created=False)
 		reply.pop("created")
 		reply["stock_required"] = reply["is_stock_item"]
+		# list-limit: ERPNext keeps one Bin row per warehouse for this single item code.
 		reply["warehouses"] = (
 			frappe.get_list(BIN_DOCTYPE, filters={"item_code": variant.get("item_code")}, fields=BIN_FIELDS)
 			if reply["is_stock_item"]
