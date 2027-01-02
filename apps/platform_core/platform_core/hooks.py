@@ -711,6 +711,11 @@ doc_events = {
 			"platform_core.web_push.delete_user_subscriptions",
 		],
 	},
+	# CC-P373: Flow opens no session started by a Trigger or with Auto-approve.
+	# Without Flow the document type does not exist, so this entry never runs.
+	"Flow Session": {
+		"before_insert": ["platform_core.ai.flow_session_guard.refuse_unattended_session"],
+	},
 	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
 	# Without Helpdesk the document type does not exist, so this entry never runs.
 	"HD Ticket": {
