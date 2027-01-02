@@ -28,9 +28,8 @@ def is_publisher(user: str | None = None) -> bool:
 
 def publishes(doc) -> bool:
 	"""True when the save turns the item from hidden to published, or inserts it published."""
-	if not doc.get(PUBLISHED_FIELD):
-		return False
-	return doc.is_new() or doc.has_value_changed(PUBLISHED_FIELD)
+	# Frappe's `has_value_changed` is also true for a new record.
+	return bool(doc.get(PUBLISHED_FIELD)) and doc.has_value_changed(PUBLISHED_FIELD)
 
 
 def validate_website_item(doc, method: str | None = None) -> None:

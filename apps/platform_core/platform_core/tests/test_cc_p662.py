@@ -56,11 +56,8 @@ class WebsiteItem(dict):
 		self.before = before
 		self.flags = SimpleNamespace(ignore_permissions=False)
 
-	def is_new(self) -> bool:
-		return self.before is None
-
 	def has_value_changed(self, fieldname: str) -> bool:
-		return self.before.get(fieldname) != self.get(fieldname)
+		return self.before is None or self.before.get(fieldname) != self.get(fieldname)
 
 
 class CompanySite:
@@ -69,10 +66,9 @@ class CompanySite:
 	def __init__(self, roles: dict[str, list[str]]):
 		self.roles = roles
 		self.items = {"ITEM-OPEN": WebsiteItem("ITEM-OPEN", 1), "ITEM-HIDDEN": WebsiteItem("ITEM-HIDDEN", 0)}
-		self.hooks = _hook_values()
-		self.hooks["has_website_permission"] = {
-			"Website Item": [WEBSHOP_HOOK, *self.hooks.get("has_website_permission", {}).get("Website Item", [])],
-		}
+		self.app_hooks = _hook_values()
+		own_checks = self.app_hooks.get("has_website_permission", {}).get("Website Item", [])
+		self.permission_checks = [WEBSHOP_HOOK, *own_checks]
 		self.frappe = self._frappe()
 
 	def _frappe(self) -> types.ModuleType:
@@ -102,7 +98,7 @@ class CompanySite:
 		self.frappe.session.user = user
 		with patch.dict(sys.modules, {"frappe": self.frappe}):
 			sys.modules.pop(ADAPTER, None)
-			for path in self.hooks["doc_events"]["Website Item"]["validate"]:
+			for path in self.app_hooks["doc_events"]["Website Item"]["validate"]:
 				self.call(path, doc=doc, method="validate")
 		self.items[name] = doc
 
@@ -111,8 +107,8 @@ class CompanySite:
 		self.frappe.session.user = user
 		with patch.dict(sys.modules, {"frappe": self.frappe}):
 			sys.modules.pop(ADAPTER, None)
-			hooks = self.hooks["has_website_permission"]["Website Item"]
-			return all(self.call(path, doc=doc, ptype="read", user=user, verbose=False) for path in hooks)
+			checks = self.permission_checks
+			return all(self.call(path, doc=doc, ptype="read", user=user, verbose=False) for path in checks)
 
 	def shop_list(self, user: str) -> list[str]:
 		# Webshop's product query reads only published items.
