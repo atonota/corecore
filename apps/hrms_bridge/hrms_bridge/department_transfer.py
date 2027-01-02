@@ -101,6 +101,7 @@ class DepartmentTransfers:
 def _site_transfers(employee: str) -> list[dict]:
 	import frappe
 
+	# list-limit: the full history needs every submitted transfer of one employee, a short list.
 	rows = frappe.get_list(
 		TRANSFER_DOCTYPE,
 		filters={"employee": employee, "docstatus": 1},
