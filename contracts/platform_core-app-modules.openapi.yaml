@@ -1646,7 +1646,7 @@ components:
         slot: {type: string, enum: [action_menu, list_selection, record_detail]}
         slot_version: {type: integer, const: 1}
         doctype: {type: string, minLength: 1, description: Record type the part belongs to.}
-        field: {type: [string, "null"], description: Visible field of a record detail part. Null for other parts.}
+        field: {type: [string, "null"], description: Visible field of a record detail part. Only fields allowed by the record form's read and display rules are listed (CC-P748). Null for other parts.}
         action: {type: [string, "null"], description: Module action of an action menu part. The `run_extension_action` endpoint checks it again.}
         permission: {type: [string, "null"], description: Full permission name the user needs. Null means no extra role.}
     RejectedScreen:

@@ -5,6 +5,7 @@ A module declares its parts in the `app_module_extensions` hook. Each part names
 slot version it was written for and its target record type. The manifest lists the valid parts.
 A part with a conflicting id, a hidden field or an unknown target is refused with a reason.
 The panel never decides access: the server filters by the user's roles on every request.
+A record detail part is also left out when its field is above the user's read levels (CC-P748).
 """
 
 import logging
@@ -75,8 +76,17 @@ class ExtensionCatalog:
 					continue
 			if not self._site.has_permission(extension["doctype"], "read"):
 				continue
+			field = extension["field"]
+			if field is not None and not self._field_readable(extension["doctype"], field):
+				continue
 			extensions.append(extension)
 		return extensions, rejected
+
+	def _field_readable(self, doctype: str, fieldname: str) -> bool:
+		"""CC-P748: use the same read and display rules as the record form."""
+		from platform_core.shell.metadata import user_shown_fieldnames
+
+		return fieldname in user_shown_fieldnames(self._site.get_meta(doctype), self._site.session.user)
 
 	def _validated(self, app: str, entry_id: str, declaration: dict) -> dict:
 		title = declaration.get("title")
