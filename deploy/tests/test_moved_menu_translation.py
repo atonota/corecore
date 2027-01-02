@@ -1,12 +1,11 @@
 """G-73 menu translation moved from frappesetup PR 55 to the repository root (AJA-1673).
 
-The Frappe test in platform_core needs a bench. This test reads the same CSV row with the
+The Frappe test in platform_core needs a bench. This test reads the same PO entry with the
 standard library only:
 
     python3 -I -m unittest discover -s deploy/tests
 """
 
-import csv
 import sys
 import tempfile
 import unittest
@@ -14,7 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = ROOT / "apps/platform_core/platform_core/shell"
-CSV_PATH = ROOT / "apps/platform_core/platform_core/translations/tr.csv"
+CATALOG_PATH = ROOT / "apps/platform_core/platform_core/locale/tr.po"
+sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 READINESS = ROOT / "dev/ai_readiness"
 FRAPPE_TYPO = "Bağlı Uyulamalar"
 
@@ -34,8 +35,7 @@ class MenuTranslationLayoutTests(unittest.TestCase):
         self.assertFalse((ROOT / "backend").exists())
 
     def test_connected_app_row_has_the_fix_and_no_context(self):
-        with CSV_PATH.open(encoding="utf-8", newline="") as handle:
-            rows = [row for row in csv.reader(handle) if row and row[0] == "Connected App"]
+        rows = [row for row in translation_catalog.read_rows(CATALOG_PATH) if row[0] == "Connected App"]
         self.assertEqual(len(rows), 1, rows)
         _source, translation, *context = rows[0]
         self.assertEqual(translation, "Bağlı Uygulamalar")
@@ -60,9 +60,9 @@ class MenuTranslationLayoutTests(unittest.TestCase):
         def emit(_path, line, rule, _message):
             findings.append((line, rule))
 
-        translations.check_csv(CSV_PATH, {"Connected App": FRAPPE_TYPO}, emit)
+        translations.check_csv(CATALOG_PATH, {"Connected App": FRAPPE_TYPO}, emit)
         self.assertEqual(findings, [])
-        translations.check_csv(CSV_PATH, {"Connected App": "Bağlantılı Uygulama"}, emit)
+        translations.check_csv(CATALOG_PATH, {"Connected App": "Bağlantılı Uygulama"}, emit)
         self.assertEqual([rule for _line, rule in findings], ["translation-core"])
 
 

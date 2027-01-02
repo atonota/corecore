@@ -34,7 +34,7 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
-from platform_core import translation_drafts, translation_review  # noqa: E402
+from platform_core import translation_catalog, translation_drafts, translation_review  # noqa: E402
 
 PENDING = translation_drafts.REVIEW_PENDING
 SIGN_IN = "Sign-in failed. Check your e-mail and password."
@@ -62,10 +62,14 @@ def write_csv(path, rows):
 		csv.writer(handle, lineterminator="\n").writerows(rows)
 
 
+def write_po(path, rows):
+	translation_catalog.write_rows(path, rows, path.stem)
+
+
 def trial_app(folder):
 	"""The "cc-p429" trial app: a reviewed Turkish catalog and a German draft."""
 	app = Path(folder) / "cc_p429" / "cc_p429"
-	write_csv(app / "translations" / "tr.csv", SOURCE_ROWS)
+	write_po(app / "locale" / "tr.po", SOURCE_ROWS)
 	write_csv(app / "translations" / "drafts" / "de.csv", GERMAN_DRAFT)
 	return app
 
@@ -86,14 +90,9 @@ def approve(app, source, context, language="de"):
 
 def frappe_lookup(app, language, source, context=""):
 	"""Read a published file the way Frappe does: key "source:context", or the source alone."""
-	path = app / "translations" / f"{language}.csv"
-	if not path.is_file():
-		return source
 	table = {}
-	with path.open(encoding="utf-8", newline="") as handle:
-		for row in csv.reader(handle):
-			if len(row) >= 2 and row[0]:
-				table[f"{row[0]}:{row[2]}" if len(row) > 2 and row[2] else row[0]] = row[1]
+	for row in translation_catalog.read_rows(translation_catalog.catalog_path(app, language)):
+		table[f"{row[0]}:{row[2]}" if row[2] else row[0]] = row[1]
 	return table.get(f"{source}:{context}" if context else source, table.get(source, source))
 
 
@@ -112,7 +111,7 @@ class UnapprovedCriticalRowStops(unittest.TestCase):
 			self.assertIn("sign_in", output)
 			self.assertIn("waits for review", output)
 			# The command stops before it writes. Even the approved row is not published.
-			self.assertFalse((app / "translations" / "de.csv").exists())
+			self.assertFalse((app / "locale" / "de.po").exists())
 			self.assertEqual(frappe_lookup(app, "de", SIGN_IN, SIGN_IN_CONTEXT), SIGN_IN)
 
 	def test_promote_of_all_rows_skips_every_unapproved_row(self):
@@ -134,7 +133,7 @@ class ApprovedRowIsPublished(unittest.TestCase):
 	def test_approved_critical_row_shows_in_the_language_of_the_user(self):
 		with tempfile.TemporaryDirectory() as folder:
 			app = trial_app(folder)
-			write_csv(app / "translations" / "de.csv", [["Record {0} was approved.", "Datensatz {0} wurde genehmigt.", "x"]])
+			write_po(app / "locale" / "de.po", [["Record {0} was approved.", "Datensatz {0} wurde genehmigt.", "x"]])
 			self.assertEqual(approve(app, SIGN_IN, SIGN_IN_CONTEXT)[0], 0)
 
 			code, output = run("promote", str(app), "de", "--source", SIGN_IN, "--context", SIGN_IN_CONTEXT)
@@ -197,7 +196,7 @@ class SourceChangeDropsTheApproval(unittest.TestCase):
 			changed = "Sign-in failed. Check your e-mail address and password."
 			source_rows = [list(row) for row in SOURCE_ROWS]
 			source_rows[0][0] = changed
-			write_csv(app / "translations" / "tr.csv", source_rows)
+			write_po(app / "locale" / "tr.po", source_rows)
 			draft = [list(row) for row in GERMAN_DRAFT]
 			draft[0][0] = changed
 			write_csv(app / "translations" / "drafts" / "de.csv", draft)
@@ -224,13 +223,13 @@ class PublishedRowsNeedApproval(unittest.TestCase):
 		folder = tempfile.TemporaryDirectory()
 		self.addCleanup(folder.cleanup)
 		self.app = trial_app(folder.name)
-		self.published = self.app / "translations" / "de.csv"
+		self.published = self.app / "locale" / "de.po"
 
 	def approve_sign_in(self):
 		translation_review.approve(self.app, "de", SIGN_IN, SIGN_IN_CONTEXT, ROLE, REVIEWED_ON, today=TODAY)
 
 	def test_row_written_by_hand_fails_the_check(self):
-		write_csv(self.published, [[SIGN_IN, GERMAN_DRAFT[0][1], SIGN_IN_CONTEXT], [LABEL, "Kontoname", ""]])
+		write_po(self.published, [[SIGN_IN, GERMAN_DRAFT[0][1], SIGN_IN_CONTEXT], [LABEL, "Kontoname", ""]])
 		code, output = run("check", str(self.app))
 		self.assertEqual(code, 1)
 		self.assertIn(SIGN_IN, output)
@@ -241,7 +240,7 @@ class PublishedRowsNeedApproval(unittest.TestCase):
 		self.approve_sign_in()
 		translation_review.promote(self.app, "de")
 		self.assertEqual(run("check", str(self.app))[0], 0)
-		write_csv(self.published, [[SIGN_IN, "Anmeldung erfolgreich.", SIGN_IN_CONTEXT]])
+		write_po(self.published, [[SIGN_IN, "Anmeldung erfolgreich.", SIGN_IN_CONTEXT]])
 		self.assertEqual(run("check", str(self.app))[0], 1)
 
 	def test_changed_source_fails_the_check_until_promote_removes_the_text(self):
@@ -250,7 +249,7 @@ class PublishedRowsNeedApproval(unittest.TestCase):
 		translation_review.approve(
 			self.app, "de", SIGN_IN, SIGN_IN_CONTEXT, ROLE, REVIEWED_ON, "Anmeldung nicht möglich.", TODAY
 		)
-		write_csv(self.app / "translations" / "tr.csv", SOURCE_ROWS[1:])
+		write_po(self.app / "locale" / "tr.po", SOURCE_ROWS[1:])
 		self.assertEqual(run("check", str(self.app))[0], 1)
 		self.assertEqual(translation_review.promote(self.app, "de"), (0, 1))
 		self.assertEqual(run("check", str(self.app))[0], 0)

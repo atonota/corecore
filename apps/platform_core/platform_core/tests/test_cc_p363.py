@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import csv
 import importlib
 import importlib.util
 import inspect
@@ -57,7 +56,7 @@ def _has_real_module(module_name: str) -> bool:
 	return importlib.util.find_spec(module_name) is not None
 
 
-TRANSLATION_CSV = APP_ROOT / "platform_core" / "translations" / "tr.csv"
+TRANSLATION_CATALOG = APP_ROOT / "platform_core" / "locale" / "tr.po"
 REAL_FRAPPE = _has_real_module("frappe")
 REAL_PYDANTIC = _has_real_module("pydantic")
 REAL_WERKZEUG = _has_real_module("werkzeug")
@@ -70,12 +69,9 @@ RESTRICTED_EMAIL = "viewer@cc-p363.example.test"
 
 
 def _load_turkish_catalog() -> dict[tuple[str, str], str]:
-	catalog: dict[tuple[str, str], str] = {}
-	with TRANSLATION_CSV.open(encoding="utf-8-sig", newline="") as stream:
-		for row in csv.reader(stream):
-			if len(row) >= 3:
-				catalog[(row[0], row[2])] = row[1]
-	return catalog
+	from platform_core import translation_catalog
+
+	return {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(TRANSLATION_CATALOG)}
 
 
 def _make_module(module_name: str, **attributes) -> types.ModuleType:

@@ -1,5 +1,5 @@
 {
-  "$comment": "CC-P297. The approved terms and the names that stay untranslated. dev/check_translations.py checks every tr.csv row against this file. A source term matches as a whole word, case-insensitive. A forbidden form matches as a whole word in the translation, case-insensitive with Turkish rules. Text inside quotation marks is not checked for forbidden forms, because screen and record names stay as written. Add each inflected form you forbid. A source term may list other spellings under variants. Code names joined with an underscore, such as change_email, are not words and do not match. A name in do_not_translate must appear in the translation exactly as written whenever it appears in the source. A pending row is a row that breaks the file today. The owner of the row fixes it and removes the entry. A stale entry fails the check. The writing rules are in docs/standards/yazim-kilavuzu.md.",
+  "$comment": "CC-P297. The approved terms and the names that stay untranslated. dev/check_translations.py checks every tr.po row against this file. A source term matches as a whole word, case-insensitive. A forbidden form matches as a whole word in the translation, case-insensitive with Turkish rules. Text inside quotation marks is not checked for forbidden forms, because screen and record names stay as written. Add each inflected form you forbid. A source term may list other spellings under variants. Code names joined with an underscore, such as change_email, are not words and do not match. A name in do_not_translate must appear in the translation exactly as written whenever it appears in the source. A pending row is a row that breaks the file today. The owner of the row fixes it and removes the entry. A stale entry fails the check. The writing rules are in docs/standards/yazim-kilavuzu.md.",
   "version": 1,
   "source_language": "en-GB",
   "target_language": "tr",
@@ -49,8 +49,8 @@
     "idpass"
   ],
   "pending": [
-    {"file": "apps/platform_core/platform_core/translations/tr.csv", "source": "Fixed name of the MCP client if the layer knows it, otherwise \"other\". The client's own text is not stored.", "rule": "MCP"},
-    {"file": "apps/platform_core/platform_core/translations/tr.csv", "source": "MCP identity provider unavailable.", "rule": "MCP"},
-    {"file": "apps/platform_core/platform_core/translations/tr.csv", "source": "email must be an e-mail address.", "rule": "e-mail"}
+    {"file": "apps/platform_core/platform_core/locale/tr.po", "source": "Fixed name of the MCP client if the layer knows it, otherwise \"other\". The client's own text is not stored.", "rule": "MCP"},
+    {"file": "apps/platform_core/platform_core/locale/tr.po", "source": "MCP identity provider unavailable.", "rule": "MCP"},
+    {"file": "apps/platform_core/platform_core/locale/tr.po", "source": "email must be an e-mail address.", "rule": "e-mail"}
   ]
 }

@@ -11,7 +11,6 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p217.
 """
 
 import ast
-import csv
 import importlib
 import sys
 import unittest
@@ -20,6 +19,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from rate_stubs import APP_ROOT, TODAY, FakeFrappe, Rejected, load
+sys.path.insert(0, str(APP_ROOT.parents[1] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 HOOKS = APP_ROOT / "press_tr" / "hooks.py"
 SETTINGS = "Press Settings"
@@ -261,8 +262,7 @@ class TeamLimitSchemaTest(unittest.TestCase):
 	def test_labels_have_turkish_translations(self):
 		self.schema.sync_invoice_fields()
 		fields = self.fields.call_args.args[0]
-		with (APP_ROOT / "press_tr" / "translations" / "tr.csv").open(encoding="utf-8", newline="") as src:
-			keys = {(row[0], row[2]) for row in csv.reader(src)}
+		keys = {(row[0], row[2]) for row in translation_catalog.read_rows(APP_ROOT / "press_tr" / "locale" / "tr.po")}
 		for doctype in (SETTINGS, "Team"):
 			for field in fields[doctype]:
 				if field["fieldname"] == "vat_percentage":

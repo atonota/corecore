@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Machine drafts of the server translations that wait for human review (CC-P355).
 
-The Turkish catalog `translations/tr.csv` of an app is the only reviewed server translation.
-Its first column is the English source. A draft for another language lives in
-`translations/drafts/<language>.csv`. Frappe reads only `translations/<language>.csv`, so a
+The Turkish catalog `locale/tr.po` of an app is the only reviewed server translation (CC-P425).
+Its msgid is the English source. A draft for another language lives in
+`translations/drafts/<language>.csv`. Frappe reads only `locale/<language>.po`, so a
 draft never reaches users. A reviewer moves approved rows into that file.
 
 A draft row has four columns: source, draft translation, context and review state. Every row
@@ -25,8 +25,10 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from platform_core import translation_catalog
+
 REVIEW_PENDING = "needs_review"
-SOURCE_CATALOG = Path("translations") / "tr.csv"
+SOURCE_CATALOG = Path(translation_catalog.CATALOG_FOLDER) / "tr.po"
 DRAFT_FOLDER = Path("translations") / "drafts"
 DRAFT_LANGUAGES = (
 	"ru",
@@ -128,14 +130,10 @@ def is_legal_text(source, context=""):
 def source_rows(app):
 	"""Return (source, context) pairs of the reviewed catalog in file order, without duplicates."""
 	rows, seen = [], set()
-	with (Path(app) / SOURCE_CATALOG).open(encoding="utf-8", newline="") as handle:
-		for row in csv.reader(handle):
-			if not row or not row[0]:
-				continue
-			key = (row[0], row[2] if len(row) > 2 else "")
-			if key not in seen:
-				seen.add(key)
-				rows.append(key)
+	for source, _translation, context in translation_catalog.read_rows(Path(app) / SOURCE_CATALOG):
+		if (source, context) not in seen:
+			seen.add((source, context))
+			rows.append((source, context))
 	return rows
 
 

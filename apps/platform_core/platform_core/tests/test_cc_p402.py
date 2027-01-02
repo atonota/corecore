@@ -19,7 +19,6 @@ Expected behaviour from task CC-P402:
 
 from __future__ import annotations
 
-import csv
 from html.parser import HTMLParser
 import importlib
 import importlib.util
@@ -44,7 +43,7 @@ PACKAGE_ROOT = APP_ROOT / "platform_core"
 PANEL_HTML = PACKAGE_ROOT / "www" / "panel.html"
 PANEL_CSS = PACKAGE_ROOT / "public" / "panel" / "panel.bundle.css"
 PANEL_SCRIPT = PACKAGE_ROOT / "public" / "panel" / "panel-focus.bundle.js"
-TR_CATALOG = PACKAGE_ROOT / "translations" / "tr.csv"
+TR_CATALOG = PACKAGE_ROOT / "locale" / "tr.po"
 
 VALID_MANIFEST = {
 	"index.html": {
@@ -75,12 +74,9 @@ REAL_FRAPPE = _has_real_frappe()
 
 
 def _turkish_catalog() -> dict[str, str]:
-	translations: dict[str, str] = {}
-	with TR_CATALOG.open(encoding="utf-8", newline="") as stream:
-		for row in csv.reader(stream):
-			if len(row) >= 2 and row[0]:
-				translations[row[0]] = row[1]
-	return translations
+	from platform_core import translation_catalog
+
+	return {row[0]: row[1] for row in translation_catalog.read_rows(TR_CATALOG)}
 
 
 class _StartupHtmlInspector(HTMLParser):

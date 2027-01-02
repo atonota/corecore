@@ -1,0 +1,842 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "identity_sync.openapi.yaml: components.parameters.Limit.description"
+msgid "The largest number of records in the response. The default is 100. A value outside 1 to 500 returns 400."
+msgstr "Yanıttaki en çok kayıt sayısı. Varsayılan değer 100'dür. 1 ile 500 arasında olmayan değer 400 döner."
+
+msgctxt "identity_sync.openapi.yaml: components.parameters.Offset.description"
+msgid "The number of records to skip. The default is 0. The order is stable, so pages do not overlap."
+msgstr "Atlanacak kayıt sayısı. Varsayılan değer 0'dır. Sıra kararlıdır, bu yüzden sayfalar çakışmaz."
+
+msgctxt "identity_sync.openapi.yaml: components.responses.Forbidden.description"
+msgid "The token is valid but the client has no permission for this operation. The error code is `forbidden`.\nFor example, a client in the preview list asked for execution.\nA tenant site client also gets this response when it asks for work in the organization of another tenant.\n"
+msgstr "Belirteç geçerli ama istemcinin bu işe izni yok. Hata kodu `forbidden` olur.\nÖrneğin önizleme listesindeki istemci yürütme istedi.\nKiracı sitesinin istemcisi başka kiracının kuruluşunda iş isterse de bu yanıtı alır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.responses.PreviewChanged.description"
+msgid "The service executed no operation. A new preview and a new approval are needed. There can be two reasons.\nIf the error code is `preview_changed`, the plan changed after the preview.\nIf the error code is `approval_used`, this `approval_id` was used before.\n"
+msgstr "Servis hiçbir işi yürütmedi. Yeni önizleme ve yeni onay gerekir. İki neden olabilir.\nHata kodu `preview_changed` ise plan önizlemeden sonra değişti.\nHata kodu `approval_used` ise bu `approval_id` daha önce kullanıldı.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.responses.Unauthorized.description"
+msgid "The service token is missing or invalid. The error code is `unauthorized`."
+msgstr "Servis belirteci yok ya da geçersiz. Hata kodu `unauthorized` olur."
+
+msgctxt "identity_sync.openapi.yaml: components.responses.UpstreamFailed.description"
+msgid "Keycloak, Press or the tenant site did not respond or rejected the request."
+msgstr "Keycloak, Press ya da kiracı sitesi yanıt vermedi ya da isteği reddetti."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.AccountDeletionRequest.properties.issuer.description"
+msgid "The issuer of the realm. It must be equal to the issuer in the service settings."
+msgstr "Realm'in yayıncı adresi. Servis ayarındaki yayıncı adresine eşit olmalıdır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.AccountDeletionRequest.properties.reauthenticated_at.description"
+msgid "The time when Press authenticated the customer again in Keycloak. The unit is seconds since 1970-01-01 00.00 UTC (Unix time). It is the `auth_time` value of the token."
+msgstr "Press'in müşteriyi Keycloak'ta yeniden doğruladığı zaman. Birim 1970-01-01 00.00 UTC anından beri geçen saniyedir (Unix zamanı). Değer belirteçteki `auth_time` değeridir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.AccountDeletionResult.properties.actions.description"
+msgid "The names of the steps that finished with definite success in this call."
+msgstr "Bu çağrıda kesin başarıyla biten adımların adları."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.AccountDeletionResult.properties.request_id.description"
+msgid "The id of the request. It is a keyed digest of the account, so it does not show the user."
+msgstr "İsteğin kimliği. Hesabın anahtarlı özetidir, bu yüzden kullanıcıyı göstermez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.AccountDeletionResult.properties.status.description"
+msgid "`processed` shows that every step that was left finished.\n`dead_lettered` shows that a step failed and the request waits in the queue.\n`unknown` shows that the result of a step is not known.\n`duplicate` shows that the request for this account finished before.\n"
+msgstr "`processed` değeri kalan bütün adımların bittiğini gösterir.\n`dead_lettered` değeri bir adımın başarısız olduğunu ve isteğin kuyrukta beklediğini gösterir.\n`unknown` değeri bir adımın sonucunun bilinmediğini gösterir.\n`duplicate` değeri bu hesabın isteğinin daha önce bittiğini gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TrialSignupResult.properties.status.description"
+msgid "`created` shows that a new account was opened and its link was sent.\n`resent` shows that an unverified account got the link again.\n`skipped` shows that another account exists, for example a verified, disabled or invited one. Nothing was sent.\nPress does not show this value to the person.\n"
+msgstr "`created` yeni hesabın açıldığını ve bağlantısının gönderildiğini söyler.\n`resent` doğrulanmamış hesabın bağlantıyı yeniden aldığını söyler.\n`skipped` başka bir hesabın var olduğunu söyler. Örneğin hesap doğrulanmış, kapalı ya da davet edilmiş olabilir. Hiçbir şey gönderilmedi.\nPress bu değeri kişiye göstermez.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ApprovalId.description"
+msgid "The id of the approval record in the approval layer.\nThe service writes this value to the operation log. The approval layer checks the validity of the value.\n"
+msgstr "Onay katmanındaki onay kaydının kimliği.\nServis bu değeri işlem günlüğüne yazar. Değerin geçerliliğini onay katmanı denetler.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.attempts.description"
+msgid "How many times the event failed."
+msgstr "Olayın kaç kez başarısız olduğu."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.error.description"
+msgid "The failed steps and their status codes. The steps are separated by semicolons.\nThe response body is not stored. An example is `tenant.provision kiraci1: HTTP 503`.\n"
+msgstr "Başarısız adımlar ve durum kodları. Adımlar noktalı virgülle ayrılır.\nYanıt gövdesi saklanmaz. Örnek: `tenant.provision kiraci1: HTTP 503`.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.first_failed_at.description"
+msgid "The time of the first failure. The unit is seconds since 1970-01-01 00.00 UTC (Unix time)."
+msgstr "İlk hatanın zamanı. Birim 1970-01-01 00.00 UTC anından beri geçen saniyedir (Unix zamanı)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.last_failed_at.description"
+msgid "The time of the last failure. The unit is seconds since 1970-01-01 00.00 UTC (Unix time)."
+msgstr "Son hatanın zamanı. Birim 1970-01-01 00.00 UTC anından beri geçen saniyedir (Unix zamanı)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeadLetter.properties.state.description"
+msgid "`failed` shows that the target rejected the operation or could not be reached.\nIf the attempt count is 0, the service accepted the event but stopped before it could start the work.\n`unknown` shows that it is not known whether the operation finished.\nIf the process stopped after a write, the state is also `unknown`.\n"
+msgstr "`failed` değeri hedefin işi reddettiğini ya da ulaşılamadığını gösterir.\nDeneme sayısı 0 ise servis olayı kabul etti ama işe başlayamadan durdu.\n`unknown` değeri işin bitip bitmediğinin bilinmediğini gösterir.\nSüreç bir yazmadan sonra durduysa durum yine `unknown` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.description"
+msgid "One difference between Keycloak and a target.\nA difference of the `deleted_in_keycloak` kind carries `job_id` and no `subject`.\nEvery other kind carries `subject` and no `job_id`.\n"
+msgstr "Keycloak ile bir hedef arasındaki bir fark.\n`deleted_in_keycloak` türündeki fark `job_id` taşır, `subject` taşımaz.\nÖteki bütün türler `subject` taşır, `job_id` taşımaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.properties.job_id.description"
+msgid "Returned only for an account that is deleted in Keycloak. It is the id of the deletion job of that account.\nThe id is a keyed digest. The raw id of a deleted account does not leave the service.\n"
+msgstr "Yalnız Keycloak'ta silinen hesap için döner. O hesabın silme işinin kimliğidir.\nKimlik anahtarlı bir özettir. Silinen hesabın ham kimliği servisten çıkmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.properties.kind.description"
+msgid "`missing` shows that the user has no link in the tenant.\n`disabled` shows that the expected user is disabled at the target.\n`email_mismatch` shows that the email at the target is different.\n`closed_in_keycloak` shows this. The user is disabled in Keycloak and enabled at the target.\n`deleted_in_keycloak` shows this. Keycloak no longer has the user but the target still has the record.\nThe record can be enabled or disabled. The repair is the deletion job of the account.\n`unexpected` shows that the user is enabled in the tenant but is not a member of the tenant's organization.\n`unverified_in_keycloak` shows that the user is enabled in the tenant but the email in Keycloak is not verified.\n`missing_team_membership` shows a team membership that is missing in Press.\n`unexpected_team_membership` shows an extra team membership in Press.\n`foreign_issuer` shows that the record belongs to another identity server.\n"
+msgstr "`missing` değeri kullanıcının kiracıda bağı olmadığını gösterir.\n`disabled` değeri beklenen kullanıcının hedefte kapalı olduğunu gösterir.\n`email_mismatch` değeri hedefteki e-postanın farklı olduğunu gösterir.\n`closed_in_keycloak` değeri şunu gösterir: kullanıcı Keycloak'ta kapalı, hedefte açık.\n`deleted_in_keycloak` değeri şunu gösterir: kullanıcı Keycloak'ta artık yok ama hedefte kaydı duruyor.\nKayıt açık ya da kapalı olabilir. Onarım, hesabın silme işidir.\n`unexpected` değeri kullanıcının kiracıda açık olduğunu ama kiracının kuruluşuna üye olmadığını gösterir.\n`unverified_in_keycloak` değeri kullanıcının kiracıda açık ama Keycloak'taki e-postasının doğrulanmamış olduğunu gösterir.\n`missing_team_membership` değeri Press'te eksik takım üyeliğini gösterir.\n`unexpected_team_membership` değeri Press'te fazla takım üyeliğini gösterir.\n`foreign_issuer` değeri kaydın başka bir kimlik sunucusuna ait olduğunu gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.properties.organization_id.description"
+msgid "Returned only in team membership differences. It is the id of the organization in Keycloak."
+msgstr "Yalnız takım üyeliği farklarında döner. Keycloak'taki kuruluşun kimliğidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.properties.subject.description"
+msgid "The Keycloak id of the user (`sub`). It is not returned for an account that is deleted in Keycloak."
+msgstr "Kullanıcının Keycloak kimliği (`sub`). Keycloak'ta silinen hesap için dönmez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Difference.properties.target.description"
+msgid "The place where the difference was seen. The value is `press` or the name of the tenant."
+msgstr "Farkın görüldüğü yer. Değer `press` ya da kiracının adıdır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.description"
+msgid "The service envelope. It carries no personal data."
+msgstr "Servis zarfı. Kişisel veri taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.properties.id.description"
+msgid "The unique id of the event. The service does not process the same id a second time."
+msgstr "Olayın tekil kimliği. Servis aynı kimliği ikinci kez işlemez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.properties.kind.description"
+msgid "`user` shows work that the user did personally.\n`admin` shows work that an admin or the Admin API did.\n"
+msgstr "`user` değeri kullanıcının kendi yaptığı işi gösterir.\n`admin` değeri yöneticinin ya da Admin API'nin yaptığı işi gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.properties.realm.description"
+msgid "The realm name. If it is not the same as the realm name in the settings, the service ignores the event."
+msgstr "Realm adı. Ayardaki realm adıyla aynı değilse servis olayı yok sayar."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.properties.time.description"
+msgid "The time of the event. The unit is milliseconds."
+msgstr "Olayın zamanı. Birim milisaniyedir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Event.properties.type.description"
+msgid "The service processes the following types.\nFor `user` they are REGISTER, VERIFY_EMAIL, UPDATE_EMAIL and DELETE_ACCOUNT.\nFor `admin` they are USER_CREATE, USER_UPDATE, USER_DELETE,\nORGANIZATION_MEMBERSHIP_CREATE and ORGANIZATION_MEMBERSHIP_DELETE.\nThe service ignores any other type and returns `ignored`.\n"
+msgstr "Servisin işlediği türler şunlardır.\n`user` için REGISTER, VERIFY_EMAIL, UPDATE_EMAIL ve DELETE_ACCOUNT.\n`admin` için USER_CREATE, USER_UPDATE, USER_DELETE,\nORGANIZATION_MEMBERSHIP_CREATE ve ORGANIZATION_MEMBERSHIP_DELETE.\nServis başka türü yok sayar ve `ignored` döner.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.EventResult.properties.actions.description"
+msgid "The names of the actions that finished with definite success."
+msgstr "Kesin başarıyla biten eylemlerin adları."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.EventResult.properties.previews.description"
+msgid "Returned only in the `preview` status."
+msgstr "Yalnız `preview` durumunda döner."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.EventResult.properties.status.description"
+msgid "`processed` shows that all actions finished with definite success.\n`duplicate` shows that the event was processed before.\n`ignored` shows that the service does not process this event type or this realm.\n`dead_lettered` shows that the event went into the dead-letter queue.\nGoing into the queue is not success. The service still tries all steps.\nFor example, the user is disabled in the tenants even if Press does not respond.\n`unknown` shows that a target did not give a definite success response.\nThe event waits in the queue in the `unknown` state. The service does not count the event as processed.\nIn a replay response, `unknown` shows that the event was skipped.\n`preview` shows that only a preview was produced.\n`failed` shows that the preview could not be produced. For example, Keycloak did not respond.\n"
+msgstr "`processed` değeri bütün eylemlerin kesin başarıyla bittiğini gösterir.\n`duplicate` değeri olayın daha önce işlendiğini gösterir.\n`ignored` değeri servisin bu olay türünü ya da realm'i işlemediğini gösterir.\n`dead_lettered` değeri olayın bekleme kuyruğuna girdiğini gösterir.\nKuyruğa girmek başarı değildir. Servis yine de bütün adımları dener.\nÖrneğin Press yanıt vermese de kullanıcı kiracılarda kapanır.\n`unknown` değeri bir hedefin kesin başarı yanıtı vermediğini gösterir.\nOlay kuyrukta `unknown` durumuyla bekler. Servis olayı işlenmiş saymaz.\nYeniden işleme yanıtında `unknown` değeri olayın atlandığını gösterir.\n`preview` değeri yalnız önizleme üretildiğini gösterir.\n`failed` değeri önizlemenin üretilemediğini gösterir. Örneğin Keycloak yanıt vermedi.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.InvitationExecuteRequest.description"
+msgid "An execute request. Only the approval layer can send it.\nThe invitation fields must be the same as the fields in the preview. Otherwise the digest does not match.\n"
+msgstr "Yürütme isteği. Yalnız onay katmanı gönderebilir.\nDavet alanları önizlemedeki alanlarla aynı olmalıdır. Yoksa özet tutmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.InvitationPreviewRequest.description"
+msgid "A preview request. The service only reads."
+msgstr "Önizleme isteği. Servis yalnız okur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.InvitationRequest.description"
+msgid "The caller must write the `dry_run` field explicitly. One of two forms is valid."
+msgstr "Çağıran `dry_run` alanını açıkça yazmalıdır. İki biçimden biri geçerlidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.InvitationResult.properties.subject.description"
+msgid "The Keycloak id of the user (`sub`).\nIn a preview the value is null if the user does not exist yet.\n"
+msgstr "Kullanıcının Keycloak kimliği (`sub`).\nÖnizlemede kullanıcı henüz yoksa değer boştur.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.KeycloakAdminEvent.description"
+msgid "The Keycloak admin event representation (Keycloak 26.8.2, AdminEventRepresentation).\nThe service reads the id of the user and of the Organization from the `resourcePath` field.\nIf the `id` field is missing, the service derives a stable id from the event.\n"
+msgstr "Keycloak'ın yönetici olayı gösterimi (Keycloak 26.8.2, AdminEventRepresentation).\nServis kullanıcının ve Organization'ın kimliğini `resourcePath` alanından okur.\n`id` alanı yoksa servis olaydan kararlı bir kimlik türetir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.KeycloakAdminEvent.properties.realmId.description"
+msgid "The internal id of the realm. It is not the realm name."
+msgstr "Realm'in iç kimliği. Realm adı değildir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.KeycloakAdminEvent.properties.resourcePath.description"
+msgid "For example, `users/<user>` or `organizations/<organization>/members/<user>`."
+msgstr "Örneğin `users/<kullanıcı>` ya da `organizations/<kuruluş>/members/<kullanıcı>`."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.KeycloakUserEvent.description"
+msgid "The Keycloak user event representation (Keycloak 26.8.2, EventRepresentation).\nThe service uses only the fields below. It drops the other fields.\n"
+msgstr "Keycloak'ın kullanıcı olayı gösterimi (Keycloak 26.8.2, EventRepresentation).\nServis yalnız aşağıdaki alanları kullanır. Öteki alanları atar.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.KeycloakUserEvent.properties.realmId.description"
+msgid "The internal id of the realm. It is not the realm name."
+msgstr "Realm'in iç kimliği. Realm adı değildir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.NextOffset.description"
+msgid "Returned only when more records exist. Send this value as `offset` to read the next page."
+msgstr "Yalnız başka kayıt varsa döner. Sonraki sayfayı okumak için bu değeri `offset` olarak gönderin."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Operation.description"
+msgid "One interrupted multi-step operation. It carries no email."
+msgstr "Yarıda kalan çok adımlı bir iş. E-posta taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Operation.properties.state.description"
+msgid "`failed` shows that a step failed for certain.\n`unknown` shows that the result of a step is not known. For example, the process stopped during a write.\n"
+msgstr "`failed` değeri bir adımın kesin olarak başarısız olduğunu gösterir.\n`unknown` değeri bir adımın sonucunun bilinmediğini gösterir. Örneğin süreç yazma sırasında durdu.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Operation.properties.steps.items.properties.status.description"
+msgid "`pending` shows that the step never started.\n`done` shows that the step finished.\n`failed` shows that Keycloak rejected the step.\n`unknown` shows that the step started but its result is not known.\n"
+msgstr "`pending` değeri adımın hiç başlamadığını gösterir.\n`done` değeri adımın bittiğini gösterir.\n`failed` değeri Keycloak'ın adımı reddettiğini gösterir.\n`unknown` değeri adımın başladığını ama sonucunun bilinmediğini gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Operation.properties.steps.items.properties.step.description"
+msgid "The name of the step. For example, `keycloak.send_execute_actions_email`."
+msgstr "Adımın adı. Örneğin `keycloak.send_execute_actions_email`."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Operation.properties.subject.description"
+msgid "The Keycloak id of the user. It is null if the user is not created yet."
+msgstr "Kullanıcının Keycloak kimliği. Kullanıcı henüz açılmadıysa boştur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.PlanDigest.description"
+msgid "Returned only in the `preview` status. It is the keyed digest of the plan of this event (HMAC-SHA256).\nThe digest covers the name, the target and all field values of every operation.\nThe value is a hash. The email and the name cannot be read from this value.\n"
+msgstr "Yalnız `preview` durumunda döner. Bu olayın planının anahtarlı özetidir (HMAC-SHA256).\nÖzet her işin adını, hedefini ve bütün alan değerlerini kapsar.\nDeğer bir karmadır. E-posta ve ad bu değerden okunamaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Preview.description"
+msgid "The preview of one write operation. It carries no email and no secret."
+msgstr "Bir yazma işinin önizlemesi. E-posta ve sır taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Preview.properties.destructive.description"
+msgid "True if the operation is destructive.\n`press.remove_team_member` is always destructive.\nFor a deleted or disabled user this operation covers all teams.\nPress then also disables the user and invalidates the API keys.\n`tenant.set_enabled` is destructive if it disables the user.\n"
+msgstr "İş yıkıcıysa doğrudur.\n`press.remove_team_member` her zaman yıkıcıdır.\nSilinen ya da kapatılan kullanıcı için bu iş bütün takımları kapsar.\nPress o zaman kullanıcıyı da kapatır ve API anahtarlarını geçersiz yapar.\n`tenant.set_enabled` kullanıcıyı kapatıyorsa yıkıcıdır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Preview.properties.operation.description"
+msgid "The name of the operation."
+msgstr "İşin adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Preview.properties.summary.description"
+msgid "An English sentence that describes the operation. It refers to the user by the `sub` id."
+msgstr "İşi anlatan İngilizce cümle. Kullanıcıyı `sub` kimliğiyle anar."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.Preview.properties.target.description"
+msgid "The target of the operation. For example, the name of the tenant."
+msgstr "İşin hedefi. Örneğin kiracının adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.PreviewDigest.description"
+msgid "The keyed digest of the preview (HMAC-SHA256). The approval is bound to this digest.\nThe execute request must carry the same digest.\n"
+msgstr "Önizlemenin anahtarlı özeti (HMAC-SHA256). Onay bu özete bağlanır.\nYürütme isteği aynı özeti taşımalıdır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.QueuedEvent.description"
+msgid "One record in the dead-letter queue. The record can be a Keycloak event or the service's own request.\nIf the `kind` value is `request`, the record is the deletion job of one account.\nThen the `type` value is `ACCOUNT_DELETION`, or `ACCOUNT_REMOVAL` when Keycloak no longer has the user.\nThe id of such a record is the id of the job. The record does not show the `user_id` field.\nA Keycloak delete event (`USER_DELETE` or `DELETE_ACCOUNT`) does not show the `user_id` field either.\nThe `request` kind cannot come from the event endpoint. The service itself produces it.\n"
+msgstr "Bekleme kuyruğundaki bir kayıt. Kayıt bir Keycloak olayı ya da servisin kendi isteği olabilir.\n`kind` değeri `request` ise kayıt bir hesabın silme işidir.\nO zaman `type` değeri `ACCOUNT_DELETION` olur. Kullanıcı Keycloak'ta artık yoksa `ACCOUNT_REMOVAL` olur.\nBöyle bir kaydın kimliği işin kimliğidir. Kayıt `user_id` alanını göstermez.\nKeycloak silme olayı da (`USER_DELETE` ya da `DELETE_ACCOUNT`) `user_id` alanını göstermez.\n`request` türü olay ucundan gelemez. Onu servis kendisi üretir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcileExecuteRequest.description"
+msgid "A repair request. Only the approval layer can send it."
+msgstr "Düzeltme isteği. Yalnız onay katmanı gönderebilir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcilePreviewRequest.description"
+msgid "A preview request. The service changes no record."
+msgstr "Önizleme isteği. Servis hiçbir kaydı değiştirmez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcileReport.properties.count.description"
+msgid "The number of differences."
+msgstr "Fark sayısı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcileReport.properties.previews.description"
+msgid "Returned only in a preview. It is the preview of the operations that will remove the differences."
+msgstr "Yalnız önizlemede döner. Farkları giderecek işlerin önizlemesidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcileReport.properties.results.description"
+msgid "Returned only in a repair. It is the result of every operation."
+msgstr "Yalnız düzeltmede döner. Her işin sonucudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReconcileRequest.description"
+msgid "The caller must write the `dry_run` field explicitly. One of two forms is valid."
+msgstr "Çağıran `dry_run` alanını açıkça yazmalıdır. İki biçimden biri geçerlidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RepairResult.properties.error.description"
+msgid "The failed step and its status code. It carries no response body."
+msgstr "Başarısız adım ve durum kodu. Yanıt gövdesi taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RepairResult.properties.operation.description"
+msgid "The name of the operation. For example, `tenant.set_enabled`.\nThe value `account_deletion` is the deletion job of one account that Keycloak no longer has.\n"
+msgstr "İşin adı. Örneğin `tenant.set_enabled`.\n`account_deletion` değeri, Keycloak'ta artık olmayan bir hesabın silme işidir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RepairResult.properties.status.description"
+msgid "`done` shows that the target gave a definite success response.\n`failed` shows that the target rejected the operation or could not be reached.\n`unknown` shows that it is not known whether the operation finished.\n"
+msgstr "`done` değeri hedefin kesin başarı yanıtı verdiğini gösterir.\n`failed` değeri hedefin işi reddettiğini ya da ulaşılamadığını gösterir.\n`unknown` değeri işin bitip bitmediğinin bilinmediğini gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RepairResult.properties.target.description"
+msgid "The target of the operation. The value is `press` or the name of the tenant.\nFor the `account_deletion` operation it is the id of the job.\n"
+msgstr "İşin hedefi. Değer `press` ya da kiracının adıdır.\n`account_deletion` işinde değer işin kimliğidir.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReplayExecuteRequest.description"
+msgid "An execute request. Only the approval layer can send it."
+msgstr "Yürütme isteği. Yalnız onay katmanı gönderebilir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReplayExecuteRequest.properties.include_unknown.description"
+msgid "It must be the same as the value in the preview. Otherwise the digest does not match."
+msgstr "Önizlemedeki değerle aynı olmalıdır. Yoksa özet tutmaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReplayPreviewRequest.description"
+msgid "A preview request. The service changes no record."
+msgstr "Önizleme isteği. Servis hiçbir kaydı değiştirmez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReplayPreviewRequest.properties.include_unknown.description"
+msgid "If true, the service also adds the events in the `unknown` state to the plan.\nThe default value is false.\n"
+msgstr "Doğruysa servis `unknown` durumundaki olayları da plana katar.\nVarsayılan değer yanlıştır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ReplayRequest.description"
+msgid "The caller must write the `dry_run` field explicitly. One of two forms is valid."
+msgstr "Çağıran `dry_run` alanını açıkça yazmalıdır. İki biçimden biri geçerlidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.ResourceId.description"
+msgid "An id that goes into the address path. It carries only letters, digits, hyphens and underscores."
+msgstr "Adres yoluna giren kimlik. Yalnız harf, rakam, tire ve alt çizgi taşır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.SessionRevokeResult.properties.revoked.description"
+msgid "The session no longer exists."
+msgstr "Oturum artık yok."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.SessionRevokeResult.properties.sid.description"
+msgid "The id of the ended session."
+msgstr "Kapanan oturumun kimliği."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetAnonymizeUserResult.description"
+msgid "The response expected from the `platform_core.api.identity.anonymize_user` and `press_tr.api.identity.anonymize_user` endpoints.\nThe names of the endpoints are in the shared contract (`docs/sozlesmeler.md`), sections 5 and 6.\nThe shared contract defines the response: 200 with the `anonymized` and `found` fields.\nThe endpoint disables the user and anonymizes the fields that identify the person. It does not delete business records.\nThe endpoint in Press also invalidates the API keys.\nThe request carries the `issuer` and `subject` fields. A repeated call gets the same response.\nIf the endpoint does not know the identity, it returns 200 with `found` false. The service counts this response as success.\nA 404 is not a result (project record O-43). The service keeps the job `unknown` and does not delete the Keycloak user.\nThe endpoint returns 409 for a lock conflict or a timeout. The service then tries the request again.\nIf a field is missing, the service does not know the result and does not continue with the next step.\n"
+msgstr "`platform_core.api.identity.anonymize_user` ve `press_tr.api.identity.anonymize_user` uçlarından beklenen yanıt.\nUçların adı ortak sözleşmenin 5. ve 6. bölümündedir.\nOrtak sözleşme yanıtı tanımlar: 200 ile `anonymized` ve `found` alanları.\nUç kullanıcıyı kapatır ve kişiyi gösteren alanları anonim yapar. İş kayıtlarını silmez.\nPress'teki uç API anahtarlarını da geçersiz yapar.\nİstek `issuer` ve `subject` alanlarını taşır. Tekrar çağrı aynı yanıtı alır.\nUç kimliği tanımıyorsa 200 ile `found` yanlış döner. Servis bu yanıtı başarı sayar.\n404 cevabı sonuç değildir (proje kaydı O-43). Servis işi `unknown` bırakır ve Keycloak kullanıcısını silmez.\nUç kilit çakışmasında ya da zaman aşımında 409 döner. Servis o zaman isteği yeniden dener.\nBir alan eksikse servis sonucu bilmez ve sonraki adıma geçmez.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetAnonymizeUserResult.properties.message.properties.anonymized.description"
+msgid "True when the personal fields are anonymized or there was nothing to anonymize."
+msgstr "Kişisel alanlar anonim yapıldıysa ya da anonim yapılacak bir şey yoksa doğrudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetAnonymizeUserResult.properties.message.properties.found.description"
+msgid "False when the endpoint does not know the identity."
+msgstr "Uç kimliği tanımıyorsa yanlıştır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetChangeEmailResult.description"
+msgid "The definite success response expected from the `platform_core.api.identity.change_email` endpoint.\nThe source is the `platform_core` identity contract in the `contracts/` folder.\nThe service also compares the `user` value with the new email it sent.\n"
+msgstr "`platform_core.api.identity.change_email` ucundan beklenen kesin başarı yanıtı.\nKaynak `contracts/platform_core-kimlik.openapi.yaml` dosyasıdır.\nServis `user` değerini gönderdiği yeni e-postayla da karşılaştırır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetEnsureTeamResult.description"
+msgid "The definite success response expected from the `press_tr.api.identity.ensure_team` endpoint.\nThis schema is not an endpoint of this service. It is the response the service expects from Press.\nThe source is the `contracts/press_tr.openapi.yaml` file.\n"
+msgstr "`press_tr.api.identity.ensure_team` ucundan beklenen kesin başarı yanıtı.\nBu şema bu servisin ucu değildir. Servisin Press'ten beklediği yanıttır.\nKaynak `contracts/press_tr.openapi.yaml` dosyasıdır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetEnsureTeamResult.properties.message.properties.created.description"
+msgid "True if the team was created in this request."
+msgstr "Takım bu istekte açıldıysa doğrudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetEnsureTeamResult.properties.message.properties.team.description"
+msgid "The name of the team in Press."
+msgstr "Press'teki takımın adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetIdentityList.description"
+msgid "The response expected from the `list_identities` endpoints. This schema is not an endpoint of this service.\nThe shared contract (`docs/sozlesmeler.md`, section 7) names the endpoints and the fields.\nEvery row carries the `issuer` and `subject` fields and whether the account is enabled.\nA Press row also carries `email` and `organization_ids` (CC-P184). The service compares them with Keycloak.\nA row without one of these fields says nothing about it. Then the service does not compare that field.\nThe request takes `start` and `page_length`. The `page_length` value is at most 500. The order is `subject`, ascending.\nThe service reads every page. It computes the differences only after the last page.\nIf the response has another shape or the paging does not end, the service reports an error and concludes nothing.\n"
+msgstr "`list_identities` uçlarından beklenen yanıt. Bu şema bu servisin bir ucu değildir.\nOrtak sözleşmenin 7. bölümü uçları ve alanları adlandırır.\nHer satır `issuer` ve `subject` alanlarını ve hesabın açık olup olmadığını taşır.\nPress satırı `email` ve `organization_ids` alanlarını da taşır (CC-P184). Servis bu alanları Keycloak ile karşılaştırır.\nSatırda bu alanlardan biri yoksa satır o alan için bilgi vermez. O zaman servis o alanı karşılaştırmaz.\nİstek `start` ve `page_length` alır. `page_length` en çok 500 olur. Sıra `subject` değerine göre artandır.\nServis bütün sayfaları okur. Farkları ancak son sayfadan sonra hesaplar.\nYanıt başka biçimdeyse ya da sayfalama bitmiyorsa servis hata bildirir ve hiçbir sonuç çıkarmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetIdentityList.properties.message.properties.has_next_page.description"
+msgid "True when more records exist after this page."
+msgstr "Bu sayfadan sonra başka kayıt varsa doğrudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetProvisionResult.description"
+msgid "The definite success response expected from the `platform_core.api.identity.provision` endpoint.\nThe source is the `platform_core` identity contract in the `contracts/` folder.\nThe service also compares the `enabled` value with the value it asked for.\n"
+msgstr "`platform_core.api.identity.provision` ucundan beklenen kesin başarı yanıtı.\nKaynak `contracts/platform_core-kimlik.openapi.yaml` dosyasıdır.\nServis `enabled` değerini istediği değerle de karşılaştırır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetProvisionResult.properties.message.properties.user.description"
+msgid "The name of the user in the tenant. This name is the email."
+msgstr "Kullanıcının kiracıdaki adı. Bu ad e-postadır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetRemoveTeamMemberResult.description"
+msgid "The definite success response expected from the `press_tr.api.identity.remove_team_member` endpoint.\nThe source is the `contracts/press_tr.openapi.yaml` file.\n"
+msgstr "`press_tr.api.identity.remove_team_member` ucundan beklenen kesin başarı yanıtı.\nKaynak `contracts/press_tr.openapi.yaml` dosyasıdır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetRemoveTeamMemberResult.properties.message.properties.member.description"
+msgid "The user is no longer a member."
+msgstr "Kullanıcı artık üye değil."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetRemoveTeamMemberResult.properties.message.properties.team.description"
+msgid "The name of the team. It is null in a request for all teams or if there is no team."
+msgstr "Takımın adı. Bütün takımlar için istekte ya da takım yoksa boştur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetRevokeUserInstallationsResult.description"
+msgid "The response expected from the `platform_core.api.mobile.revoke_user_installations` endpoint.\nThe name of the endpoint is in the shared contract (`docs/sozlesmeler.md`), section 5. Its owner is the platform-core-mobil job.\nThe shared contract does not define the response body. This schema follows the code of the platform-core-mobil job.\nThe endpoint deletes all phone installations and notification links of the user.\nThe request carries the `issuer` and `subject` fields. The endpoint must be safe to repeat.\nIf there is no link, the endpoint returns 404 and `IdentityNotFound`. The service counts this response as success.\n"
+msgstr "`platform_core.api.mobile.revoke_user_installations` ucundan beklenen yanıt.\nUcun adı ortak sözleşmenin 5. bölümündedir. Sahibi platform-core-mobil işidir.\nOrtak sözleşme yanıt gövdesini tanımlamaz. Bu şema platform-core-mobil işinin kodunu izler.\nUç kullanıcının bütün telefon kurulumlarını ve bildirim bağlarını siler.\nİstek `issuer` ve `subject` alanlarını taşır. Uç tekrar edilebilir olmalıdır.\nBağ yoksa uç 404 ve `IdentityNotFound` döner. Servis bu yanıtı başarı sayar.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetRevokeUserInstallationsResult.properties.message.properties.revoked.description"
+msgid "The number of installations deleted in this request. It is 0 if no installation is left."
+msgstr "Bu istekte silinen kurulum sayısı. Kurulum kalmadıysa 0 olur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TargetSetEnabledResult.description"
+msgid "The definite success response expected from the `platform_core.api.identity.set_enabled` endpoint.\nThe source is the `platform_core` identity contract in the `contracts/` folder.\nThe service also compares the `enabled` value with the value it asked for.\n"
+msgstr "`platform_core.api.identity.set_enabled` ucundan beklenen kesin başarı yanıtı.\nKaynak `contracts/platform_core-kimlik.openapi.yaml` dosyasıdır.\nServis `enabled` değerini istediği değerle de karşılaştırır.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.securitySchemes.serviceToken.description"
+msgid "The Keycloak service token. The rules are in the shared contract (`docs/sozlesmeler.md`), section 3.\nThis token is the token of the requests that come to the service.\nThe token the service uses when it goes to the Keycloak Admin API is a separate one.\nThat token is requested with `scope=admin-api kc-admin-api` (the shared contract, `docs/sozlesmeler.md`, section 2).\nThe Keycloak roles of the service account go only into that token.\nThe roles are `view-users`, `query-users`, `manage-users`, `view-identity-providers` and the minimum role needed for organizations.\nThe token that goes to the tenant and to Press does not carry these roles.\nThe service verifies the token with the shared `oidc_verify` library.\nThe `aud` value of the token must be only `identity-sync`.\nThe `azp` value of the token must be in one of five lists.\nThe `IDENTITY_SYNC_PREVIEW_AZP` list gives permission to preview invitations.\nThe `IDENTITY_SYNC_EXECUTE_AZP` list gives permission to execute within the caller tenant organization.\nThe `IDENTITY_SYNC_SESSION_AZP` list opens only `/v1/sessions/revoke`, `/v1/login-providers`, `/v1/linked-accounts` and `/v1/linked-accounts/unlink`.\nThe OPERATOR list alone opens platform reconciliation, replay and queue lists.\nThe DELETION list opens only global account deletion for Press.\nEXECUTE and SESSION contain the same tenant clients. All other lists are disjoint.\nIf all lists are empty, the service rejects every token request.\nIf the library is not installed, the service also rejects every request.\nIf the request also carries a cookie, the service rejects the request.\n"
+msgstr "Keycloak servis belirteci. Kurallar ortak sözleşmenin 3. bölümündedir.\nBu belirteç servise gelen isteklerin belirtecidir.\nServisin Keycloak Admin API'ye giderken kullandığı belirteç ayrıdır.\nO belirteç `scope=admin-api kc-admin-api` ile istenir (ortak sözleşme, 2. bölüm).\nServis hesabının Keycloak rolleri yalnız o belirtece girer.\nRoller `view-users`, `query-users`, `manage-users`, `view-identity-providers` ve kuruluş için gereken en az roldür.\nKiracıya ve Press'e giden belirteç bu rolleri taşımaz.\nServis belirteci ortak `oidc_verify` kitaplığıyla doğrular.\nBelirtecin `aud` değeri yalnız `identity-sync` olmalıdır.\nBelirtecin `azp` değeri beş listeden birinde olmalıdır.\n`IDENTITY_SYNC_PREVIEW_AZP` listesi davet önizleme izni verir.\n`IDENTITY_SYNC_EXECUTE_AZP` listesi yalnız çağıran kiracının kuruluşunda yürütme izni verir.\n`IDENTITY_SYNC_SESSION_AZP` listesi yalnız `/v1/sessions/revoke`, `/v1/login-providers`, `/v1/linked-accounts` ve `/v1/linked-accounts/unlink` uçlarını açar.\nOPERATOR listesi platform mutabakatını, yeniden işletmeyi ve kuyruk listelerini açar.\nDELETION listesi Press için genel hesap silmeyi açar.\nEXECUTE ve SESSION aynı kiracı istemcilerini taşır. Diğer listeler birbirinden ayrıdır.\nBütün listeler boşsa servis belirteçli istekleri reddeder.\nKitaplık kurulu değilse servis yine her isteği reddeder.\nİstek çerez de taşıyorsa servis isteği reddeder.\n"
+
+msgctxt "identity_sync.openapi.yaml: components.securitySchemes.webhookSignature.description"
+msgid "The value has the form `sha256=<hex digest>`.\nThe digest is produced with HMAC-SHA256. The key is in the `IDENTITY_SYNC_WEBHOOK_SECRET` environment variable.\n\nThe signed content has three parts, `<timestamp>.<mode>.<raw body>`.\nThe timestamp is the value in the `X-Identity-Sync-Timestamp` header.\nThe mode is `execute` or `preview`. The mode of a `dry_run=true` request is `preview`.\n\nThe service makes these three checks.\nThe timestamp can differ from the clock of the service by at most 300 seconds.\nThe same signature is accepted only once. A second use gets 401.\nA preview signature is not accepted for execution. An execution signature is not accepted for a preview either.\n\nIf the sender will send the same event again, it signs again with a new timestamp.\n"
+msgstr "Değer `sha256=<onaltılık özet>` biçimindedir.\nÖzet HMAC-SHA256 ile üretilir. Anahtar `IDENTITY_SYNC_WEBHOOK_SECRET` ortam değişkenindedir.\n\nİmzalanan içerik üç parçadır: `<zaman damgası>.<kip>.<ham gövde>`.\nZaman damgası `X-Identity-Sync-Timestamp` başlığındaki değerdir.\nKip `execute` ya da `preview` olur. `dry_run=true` isteğinin kipi `preview` olur.\n\nServis şu üç denetimi yapar.\nZaman damgası servisin saatinden en çok 300 saniye farklı olabilir.\nAynı imza yalnız bir kez geçer. İkinci kullanım 401 alır.\nÖnizleme imzası yürütmede geçmez. Yürütme imzası da önizlemede geçmez.\n\nGönderen aynı olayı yeniden gönderecekse yeni zaman damgasıyla yeniden imzalar.\n"
+
+msgctxt "identity_sync.openapi.yaml: info.description"
+msgid "This service carries user changes from Keycloak to Press and to the tenant sites (G-81).\n\nThe service receives the event. Then it reads the current state of the user from Keycloak.\nIt chooses the actions from this current state. So the result does not change even if the same event arrives twice.\n\n## Request id\n\nEvery endpoint accepts an optional `X-Request-Id` request header (CC-P196).\nThe tenant site sends the id that the edge gave to its own request.\nThe service writes the id at the end of each log line for that request.\nThe value has only letters, digits and hyphens, up to 128 characters. The service ignores any other value.\nThe header never changes the answer.\n\n## Endpoint markers\n\nThe status extension key tells whether the endpoint exists in code. It is the `x-` key that takes the value below.\n`uygulandi` means the endpoint is implemented in code. Every endpoint in this file is implemented.\n\n`x-yikici` tells whether the endpoint can do destructive work.\nDestructive work is work that disables a user or removes a membership.\nNo endpoint does paid work.\n\n`x-yurutme` tells who can execute the endpoint. It takes four values.\nThe value that names the approval layer means this. Only the approval layer starts the real execution.\n`otomatik` means the endpoint needs no human approval. For example, the event endpoint is like this.\n`yalniz-okur` means the endpoint changes no record.\n`press-only` means only the Press service client starts the work. The account deletion endpoint is like this.\n\n`x-ai-tool: false` means the endpoint is never offered to the AI layer as a tool. The trial endpoint is like this.\n\n## AI and human approval\n\nThe rules are in section 10 of `docs/sozlesmeler.md`.\n\nAI cannot execute the write endpoints of this service directly.\nThe AI agent only reads and asks for a preview. A preview changes no record.\nTenant execution comes from its approval layer inside `platform_core`.\nPlatform reconciliation and replay instead require a separate operator approval client (O-38).\nThe approval layer calls with its own service token after a human approves.\n\nThe flow is as follows.\n\n1. The agent or the approval layer calls the endpoint with `dry_run: true`.\n2. The service returns the operations that would run and a `preview_digest` value.\n3. The approval layer shows the operations to the human. The approval is bound to this digest.\n4. The human approves. The approval layer calls the endpoint with `dry_run: false`.\n5. The request carries the `preview_digest` and `approval_id` fields.\n6. The service records the approval id as single-use. This record is written before the first external write.\n   If the same `approval_id` arrives a second time, the service returns 409 and `approval_used`.\n7. The service computes the plan again. If the digest does not match, it returns 409 and `preview_changed`.\n8. The service writes the caller, the approval id, the digest and the result to the log.\n\nThe digest covers everything that will be written. It covers the name, the target and all field values of every operation.\nFor example, if the email or the name changes after the preview, the digest does not match.\nThe digest is a keyed hash value, HMAC-SHA256. The key is in the `IDENTITY_SYNC_DIGEST_KEY` environment secret.\nOnly the service knows the key. So someone who sees the digest cannot compare an email guess with the digest.\nThe digest in the log is the same keyed value. The preview text carries no email and no name.\nFor an operation that creates an organization or adds a member to an organization, the digest also covers the real Keycloak id of the organization.\nThe service looks up the organization during planning. It does not look it up again during execution.\nIf the organization was created after the preview, or a different organization was found, the digest does not match.\n\nOne request can cover more than one event. If the plan of any event changed, the whole request returns 409.\nThe service writes no event in that request.\nThe service computes the plan once more at execution time. If the plan is not exactly the same, the operation does not run.\n\nThe service keeps six client lists (O-38).\n`IDENTITY_SYNC_EXECUTE_AZP` and `IDENTITY_SYNC_SESSION_AZP` hold the same configured tenant service clients.\nA tenant client executes approved invitations and resolves operations only for its own organization.\nIt can also revoke sessions of its own members. Another organization's invitation or operation returns 403.\n`_require_own_organization` checks the organization against the tenant selected by the verified `azp`.\nFor operation resolution, the organization comes from the stored operation, never from the request body.\nOnly `IDENTITY_SYNC_OPERATOR_AZP` clients can use POST /v1/reconcile, POST /v1/dead-letters/replay,\nGET /v1/dead-letters and GET /v1/operations, including their preview modes. Tenant clients get 403.\nOperator execution still requires the human approval id and the matching preview digest.\n`IDENTITY_SYNC_PREVIEW_AZP` clients may preview invitations but cannot execute or access platform queues.\nOperator, preview and deletion lists must be disjoint from each other and from the tenant lists.\nThese three lists cannot contain a client starting with `site-`, including an unregistered site.\nInvalid settings prevent startup. An empty operator list disables platform endpoints.\nThis service opens no client in Keycloak. The job that owns the realm opens the client of a new tenant with a command a human starts.\nA client in the `IDENTITY_SYNC_DELETION_AZP` list can only request an account deletion. It is the Press client.\nThe same client can also remove the old keys of a user after an approved recovery. That is a narrower permission than a deletion.\nA client in the `IDENTITY_SYNC_TRIAL_AZP` list can only ask for a trial account (G-79). It is the Press client too.\nThe trial list may share a client with the deletion list. It never shares one with the other lists.\nOnly a trusted service client goes into the execute list.\nThe agent token and the model identity do not go into this list.\nThe trust boundary is this. Only the client of the approval layer can call execution.\nThis service does not give approval. The approval layer checks the lifetime of the approval.\nThe approval id is bound to the digest it was first used with and cannot be used again.\nA request rejected because the plan changed also consumes the approval. A new plan needs a new approval.\n\n## Account deletion and disabled accounts\n\nThe source of the account deletion flow is the shared contract (`docs/sozlesmeler.md`), section 7, and project record O-27.\nThe flow has five steps and the order is fixed.\n\n1. The service disables the Keycloak user. It does not delete the user in this step.\n2. The service sends an `all_organizations: true` request to Press. Press disables the user and invalidates the API keys.\n3. The service disables the user in every tenant. Then it has the phone installations and the notification links deleted.\n4. The service has the fields that identify the person anonymized in Press and in every tenant. Business records are not deleted.\n5. The service deletes the Keycloak user.\n\nOnly Press starts this flow, with the `POST /v1/account-deletions` endpoint.\nThe customer asks for the deletion on Press. Press authenticates the customer again in Keycloak before it calls the service.\nThe `delete_account` action of Keycloak itself is switched off. That action deletes the user in the first step.\n\nEvery step can be repeated. The steps depend on each other.\nIf a step fails, the service executes no later step and the request goes into the dead-letter queue.\nThe service stores how many steps are finished. A replay continues from the first step that is not finished.\nA human replays the request with the `POST /v1/dead-letters/replay` endpoint. Press can also send the same request again.\nThe id of the request is a keyed digest of the account. So one account is always one request.\nWhen the work is done, only this id stays in the service record. The record carries no email and no user id.\nThe service processes the user by the `sub` id. It never stores the email.\n\nAn administrator can delete a user on the Keycloak admin screen. The event listener then sends the `USER_DELETE` event.\nThe service confirms that Keycloak no longer has the user. Then it executes steps 2, 3 and 4 in the same order.\n\nThe Press request and the Keycloak delete event are one job for one account. The id of the job is the keyed digest of the account.\nStep 5 deletes the Keycloak user, so the event listener reports that delete too. That event finds the finished job and starts nothing.\nIf the Press request stopped at a step, the delete event continues the same job. The service does not call a finished step again.\nA preview and the dead-letter list show the id of the job. They do not show the id of the account.\nThe same holds for a Keycloak delete event that waits in the queue, whatever Keycloak answers about the user.\nWhen the job is done, the service records the end and removes the id of the account from its records in one storage transaction.\nIf that write fails, the job is not done. A retry writes to no target and only completes the record.\nAfter the job is done, the service knows the account only by the keyed digest of the job.\nA later event of that account returns `duplicate`. The service does not execute it and does not record it.\nA replay asks the storage before every event whether the record is still in the queue.\n\nIf the delete event is lost, the reconcile command finds the deleted user. Its difference kind is `deleted_in_keycloak`.\nThe reconcile preview shows the steps of the job that are left. After the human approves, these steps are executed in order.\nThis also works when the local account is already disabled.\n\nFor a user disabled in Keycloak, the service also has the phone installations revoked.\nThis operation is part of the disable plan.\n\nSteps 3 and 4 call three endpoints in the tenant and in Press. The names are in the shared contract (`docs/sozlesmeler.md`), sections 5, 6 and 7.\nThe endpoints are named `platform_core.api.mobile.revoke_user_installations`,\n`platform_core.api.identity.anonymize_user` and `press_tr.api.identity.anonymize_user`.\nThe shared contract defines the response of the two anonymize endpoints: 200 with the `anonymized` and `found` fields.\nThese endpoints return 409 for a lock conflict or a timeout. The service then tries the request again.\nThe responses the service expects are in the `Target` schemas at the end of this file.\n\n### Timeout of an anonymize call (H-5)\n\nAn anonymize call takes longer than the other calls. The tenant renames the user and closes every session.\nThe `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` setting is the wait for this call. The default is 30 seconds, at most 80.\nThe other calls use `IDENTITY_SYNC_HTTP_TIMEOUT`, 10 seconds by default.\n\nA deletion request carries one deadline, `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` after it starts.\nName lookups, connections and TLS handshakes end at that deadline.\nSo do the wait for the work lock, every database wait, every network read and every retry pause.\nA database wait has three parts: the shared connection, the start of the write and its commit.\nTogether they end at the deadline. Without time left the write is rolled back.\nThe outcome records share one later end, 5 seconds after the deadline. All of them together stay within it.\nSo the service answers within `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` plus 5 seconds: 35 seconds by default, 85 at most.\nPress waits at most 90 seconds. When Press stops waiting, it tells the customer that the deletion is in progress.\nWhen the work lock does not come free in time, the reply is 503 `busy` and the job does not start.\n\nA step can stop halfway, for example when a reply is late. The job then waits in the dead-letter queue.\nIts state is `unknown` when the result is not known.\nEvery step of the deletion job can be repeated. A repeated call for the same identity gets the same reply.\nSo the service calls the unfinished step again. It never concludes a result from an identity list.\nAn anonymize step is done only on HTTP 200 with `anonymized` and `found`, both booleans.\nThe step is done when `anonymized` is true, or `found` is false. An unknown identity gets 200 with `found` false.\nA 404 is not a result (project record O-43). The job stays `unknown` and the Keycloak user is not deleted.\nA reply with a missing field or a wrong type also keeps the job `unknown`.\nWhen the step is done, the job goes on from the next step. Step 5 deletes the Keycloak user.\n\nThe service continues the job in two places: the next `POST /v1/account-deletions` request for the account,\nand every event handled by `POST /v1/events`.\nBoth places keep a count and spacing limit, also after a definite failure.\nOne job is tried at most 5 times. The timed-out request counts as one try. Two tries are at least 30 seconds apart.\nWhen a limit is reached, the service calls no target. The reply gives the queue state: `dead_lettered` or `unknown`.\nA human replay with `include_unknown` and an approved reconcile skip the limits.\nWhen every step is finished and only the final record is missing, no limit applies: no target is called.\n\nThe event path has one deadline too, 5 seconds after the event is handled.\nThe queue read, the claims, the connections, every network read and every retry pause end at that deadline.\nThe outcome records share the same later end as in a deletion request.\nThe database picks only jobs that may be tried now, at most 3 per event. A long queue is never read in full.\nThe queue query itself stops at the deadline, even when it finds no job.\nThe service does not hold the work lock while it calls a target. Other processes, for example a replay command, do not wait.\nThe service handles write requests one at a time, so the 5-second limit also bounds the wait of the next write.\nRead requests do not wait for writes (CC-P191).\n\nTwo calls for the same job never run at the same time. Before each try the service claims the job.\nThe claim and the completion check are one database step. A job another process finished is not run again.\nWhen another process holds the claim, the service leaves the job alone and replies with the queue state.\nBefore every external write the service extends the claim to `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` plus 30 seconds from that moment.\nEvery retry of a step, for example after a 409, is a new write and extends the claim again.\nSo the claim also covers a last call that starts late in the request.\nAfter an unknown outcome the claim stays: the target may still work on the last call. No second call goes out meanwhile.\nThe claim ends by itself at that time, so a crashed process cannot keep it.\nIf a target works even longer, a second call may rarely go out. It does not damage data:\nthe target returns the same result for the same identity and takes a row lock.\nThere is no scheduled job. When the tries are used up, the job stays in the queue.\nA human then checks the target and replays the job with `include_unknown`.\n\n## Common errors of all endpoints\n\nThese errors are not written separately on every endpoint.\nAn unknown path returns 404 and `not_found`.\nA wrong method returns 405 and `method_not_allowed`.\nA body larger than 65,536 bytes returns 413 and `too_large`.\nOne client address can send a limited number of requests in one minute. The default is 600.\nOver the limit the service returns 429 and `rate_limited` and does not read the body. The caller waits one minute.\nThe limit also covers the endpoints that need no token. These are the health check and the event endpoint.\nAn invalid `Content-Length` header also returns 413. The service does not support a chunked body.\nA storage file error returns 500 and `storage_failed`.\nIf another process is handling an event, the service waits at most 10 seconds.\nIf the time runs out, the service returns 503 and `busy`. The caller must send the request again.\nEach request runs in its own thread, at most 16 at once (CC-P191). Extra requests wait in the connection queue.\nThese endpoints only read: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,\n`GET /v1/dead-letters`, `GET /v1/operations` and `GET /v1/deletion-outcomes`. They run side by side.\nEvery other endpoint writes. Writes run one at a time. At most 64 writes wait for their turn.\nA further write returns 503 and `busy`, and so does a waiting write while the service shuts down.\nOn the event endpoint, a resend needs a new timestamp and a new signature.\nThe connection of a request that does not complete its headers and body within 10 seconds is closed.\n\n## Definite success response of the target endpoints\n\nThe service calls the write endpoints of Press and of the tenant.\nThese endpoints are named `press_tr.api.identity.*` and `platform_core.api.identity.*`.\nThe contracts of these endpoints are the Press contract `contracts/press_tr.openapi.yaml` (0.1.0) and\nthe `platform_core` identity contract in the same `contracts/` folder (0.2.0).\nThe service counts only this response as success. It is HTTP 200 with a body that fits the result schema of that endpoint.\nThe schemas are at the end of this file and start with `Target`.\nThe service also compares the final state in the response with the state it asked for.\nFor example, if it disabled the user, `enabled` must be false in the response.\nThe target must have finished the work before it responds.\nA 202, an empty body or a body that does not fit the schema is not success.\n\nFor a user with no tenant link, the tenant returns 404 and `IdentityNotFound`.\nThe service counts this response as success in two operations. They are disabling the user and changing the email.\nThe reason is that without a link there is no record to disable or to rename.\nThe anonymize call is not one of them. There a 404 is not a result (project record O-43).\nIf the `exc_type` field is not `IdentityNotFound`, a 404 is an error. A wrong address also returns 404.\n\nIn the tenant the service calls `change_email` first and `provision` after it.\nThe reason is that the tenant rejects the `provision` request with `EmailMismatch` while the link shows the old email.\nThe service writes such an event to the dead-letter queue with the `unknown` state.\nThe service does not count this event as processed and does not retry it by itself.\nIf the same event arrives again, the service does not repeat the write and returns `unknown` again.\nA human checks the target. Then the human replays the event with the `include_unknown` option.\nIf the request reached the target but the response could not be read, the result is also `unknown`.\nThe 502 and 504 responses also count as `unknown`. The reason is that the server in between may have forwarded the request.\nIf the connection could not be made at all, the result is not `unknown`. In this case the service retries.\n\n## Interrupted work\n\nThe service writes an accepted event to the dead-letter queue before it starts the work.\nThis record is in the `failed` state and its attempt count is 0.\nThe service sets the record to `unknown` just before the first external write.\nIf the process stops midway, the record stays in the queue.\nIf no write started, the event is replayed by hand.\nIf a write started, the result is not known. A human checks the target and replays with `include_unknown`.\nWhen the event finishes with success, the record leaves the queue.\n\n## Disabled and deleted accounts\n\nA user disabled or deleted in Keycloak is disabled everywhere.\nThis plan does not depend on the membership list or on the Organization record.\nThe service sends the disable requests even if those reads fail.\nThe service sends a single `all_organizations: true` request to Press.\nPress then disables the user and invalidates the API keys.\n"
+msgstr "Bu servis Keycloak'taki kullanıcı değişikliklerini Press'e ve kiracı sitelerine taşır (G-81).\n\nServis olayı alır. Sonra kullanıcının güncel durumunu Keycloak'tan okur.\nEylemleri bu güncel duruma göre seçer. Bu yüzden aynı olay iki kez gelse de sonuç değişmez.\n\n## İstek kimliği\n\nHer uç isteğe bağlı bir `X-Request-Id` başlığı kabul eder (CC-P196).\nKiracı sitesi, kenar vekilinin kendi isteğine verdiği kimliği gönderir.\nHizmet bu kimliği o isteğin her günlük satırının sonuna yazar.\nDeğer yalnız harf, rakam ve tire içerir. Değer en çok 128 karakter olur. Hizmet başka değerleri yok sayar.\nBaşlık yanıtı hiç değiştirmez.\n\n## Uçların işaretleri\n\n`x-durum` alanı ucun kodda olup olmadığını söyler.\n`uygulandi` değeri ucun kodda olduğunu gösterir. Bu dosyadaki bütün uçlar koddadır.\n\n`x-yikici` alanı ucun yıkıcı iş yapıp yapamadığını söyler.\nYıkıcı iş, kullanıcıyı kapatan ya da üyeliği kaldıran iştir.\nHiçbir uç ücretli iş yapmaz.\n\n`x-yurutme` alanı ucu kimin yürütebildiğini söyler. Alan dört değer alır.\n`yalniz-onay-katmani` değeri şunu söyler: gerçek yürütmeyi yalnız onay katmanı başlatır.\n`otomatik` değeri ucun insan onayı istemediğini söyler. Örneğin olay ucu böyledir.\n`yalniz-okur` değeri ucun hiçbir kaydı değiştirmediğini söyler.\n`press-only` değeri işi yalnız Press servis istemcisinin başlattığını söyler. Hesap silme ucu böyledir.\n\n`x-ai-tool: false` değeri ucun yapay zekâ katmanına araç olarak hiç sunulmadığını söyler. Deneme ucu böyledir.\n\n## Yapay zekâ ve insan onayı\n\nKurallar `docs/sozlesmeler.md` dosyasının 10. bölümündedir.\n\nYapay zekâ bu servisin yazma uçlarını doğrudan yürütemez.\nYapay zekâ aracısı yalnız okur ve önizleme ister. Önizleme hiçbir kaydı değiştirmez.\nKiracı işlemini `platform_core` içindeki onay katmanı başlatır.\nPlatform mutabakatı ve kuyruk işlemleri ayrı operatör onayı ister (O-38).\nOnay katmanı insan onayladıktan sonra kendi servis belirteciyle çağırır.\n\nAkış şudur:\n\n1. Aracı ya da onay katmanı ucu `dry_run: true` ile çağırır.\n2. Servis çalışacak işleri ve bir `preview_digest` değeri döner.\n3. Onay katmanı işleri insana gösterir. Onay bu özete bağlanır.\n4. İnsan onaylar. Onay katmanı ucu `dry_run: false` ile çağırır.\n5. İstek `preview_digest` ve `approval_id` alanlarını taşır.\n6. Servis onay kimliğini tek kullanımlık olarak kaydeder. Bu kayıt ilk dış yazmadan önce yazılır.\n   Aynı `approval_id` ikinci kez gelirse servis 409 ve `approval_used` döner.\n7. Servis planı yeniden hesaplar. Özet tutmazsa 409 ve `preview_changed` döner.\n8. Servis çağıranı, onay kimliğini, özeti ve sonucu günlüğe yazar.\n\nÖzet yazılacak her şeyi kapsar: her işin adını, hedefini ve bütün alan değerlerini.\nÖrneğin e-posta ya da ad önizlemeden sonra değişirse özet tutmaz.\nÖzet anahtarlı bir karma değerdir: HMAC-SHA256. Anahtar `IDENTITY_SYNC_DIGEST_KEY` ortam sırrındadır.\nAnahtarı yalnız servis bilir. Bu yüzden özeti gören biri bir e-posta tahminini özetle karşılaştıramaz.\nGünlükteki özet de aynı anahtarlı değerdir. Önizleme metni e-posta ve ad taşımaz.\nÖzet, kuruluş açan ya da kuruluşa üye ekleyen işte kuruluşun gerçek Keycloak kimliğini de kapsar.\nServis kuruluşu plan sırasında arar. Yürütmede yeniden aramaz.\nKuruluş önizlemeden sonra oluştuysa ya da başka bir kuruluş bulunduysa özet tutmaz.\n\nBir istek birden çok olay kapsayabilir. Herhangi bir olayın planı değiştiyse bütün istek 409 döner.\nServis o istekte hiçbir olayı yazmaz.\nServis yürütme anında planı bir kez daha hesaplar. Plan birebir aynı değilse iş yürümez.\n\nServis altı istemci listesi tutar (O-38).\n`IDENTITY_SYNC_EXECUTE_AZP` ve `IDENTITY_SYNC_SESSION_AZP` aynı kayıtlı kiracı istemcilerini taşır.\nKiracı istemcisi kendi kuruluşuna onaylı davet gönderir. Yalnız kendi kuruluşunun işlemini sonuçlandırır.\nKendi üyelerinin oturumlarını da kapatabilir. Başka kuruluş için yanıt 403 olur.\n`_require_own_organization` kuruluşu doğrular. Kiracı, doğrulanmış belirtecin `azp` değerinden bulunur.\nİşlem sonuçlandırılırken kuruluş işlem kaydından alınır. İstek gövdesi bu kuruluşu seçemez.\nŞu uçları yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri kullanabilir: POST /v1/reconcile, POST /v1/dead-letters/replay,\nGET /v1/dead-letters ve GET /v1/operations. Bu kural önizlemeleri de kapsar. Kiracı istemcisi 403 alır.\nOperatörün yürütme isteği insan onayını ve eşleşen önizleme özetini taşımalıdır.\n`IDENTITY_SYNC_PREVIEW_AZP` istemcileri davetleri önizleyebilir. İş yürütemez ve platform kuyruklarına erişemez.\nOperatör, önizleme ve silme listeleri birbirinden ve kiracı listelerinden ayrıdır.\nBu üç listede `site-` ile başlayan istemci bulunamaz. Kayıtsız kiracı adları da yasaktır.\nHatalı ayarla servis açılmaz. Operatör listesi boşsa platform uçları kapalıdır.\nBu servis Keycloak'ta istemci açmaz. Yeni kiracının istemcisini kimlik-realm işi açar. O komutu insan başlatır.\n`IDENTITY_SYNC_DELETION_AZP` listesindeki istemci yalnız hesap silme isteyebilir. Bu istemci Press istemcisidir.\nAynı istemci, onaylı kurtarmadan sonra kullanıcının eski anahtarlarını da silebilir. Bu yetki hesap silmeden daha dardır.\n`IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci yalnız deneme hesabı isteyebilir (G-79). Bu istemci de Press istemcisidir.\nDeneme listesi silme listesiyle istemci paylaşabilir. Öteki listelerle istemci paylaşamaz.\nYürütme listesine yalnız güvenilir servis istemcisi girer.\nAracı belirteci ve model kimliği bu listeye girmez.\nGüven sınırı şudur: yürütmeyi yalnız onay katmanının istemcisi çağırabilir.\nBu servis onay vermez. Onayın süresini onay katmanı denetler.\nOnay kimliği ilk kullanıldığı özete bağlıdır ve bir daha kullanılamaz.\nPlan değiştiği için reddedilen istek de onayı tüketir. Yeni plan yeni onay ister.\n\n## Hesap silme ve kapalı hesap\n\nHesap silme akışının kaynağı ortak sözleşmenin 7. bölümü ve proje kaydının O-27 kararıdır.\nAkış beş adımdır ve sırası sabittir.\n\n1. Servis Keycloak kullanıcısını kapatır. Bu adımda kullanıcıyı silmez.\n2. Servis Press'e `all_organizations: true` isteği gönderir. Press kullanıcıyı kapatır ve API anahtarlarını geçersiz yapar.\n3. Servis kullanıcıyı her kiracıda kapatır. Sonra telefon kurulumlarını ve bildirim bağlarını sildirir.\n4. Servis kişiyi gösteren alanları Press'te ve her kiracıda anonim yaptırır. İş kayıtları silinmez.\n5. Servis Keycloak kullanıcısını siler.\n\nBu akışı yalnız Press başlatır. Press `POST /v1/account-deletions` ucunu çağırır.\nMüşteri silme isteğini Press'te verir. Press servisi çağırmadan önce müşteriyi Keycloak'ta yeniden doğrular.\nKeycloak'ın kendi `delete_account` eylemi kapalıdır. O eylem kullanıcıyı ilk adımda siler.\n\nHer adım tekrar edilebilir. Adımlar birbirine bağlıdır.\nBir adım başarısız olursa servis sonraki adımları yürütmez ve istek bekleme kuyruğuna girer.\nServis kaç adımın bittiğini saklar. Yeniden işletme, bitmemiş ilk adımdan sürer.\nİnsan isteği `POST /v1/dead-letters/replay` ucuyla yeniden işletir. Press de aynı isteği yeniden gönderebilir.\nİsteğin kimliği hesabın anahtarlı özetidir. Bu yüzden bir hesap her zaman tek istektir.\nİş bitince servisin kaydında yalnız bu kimlik kalır. Kayıt e-posta ve kullanıcı kimliği taşımaz.\nServis kullanıcıyı `sub` kimliğiyle işler. E-postayı hiç saklamaz.\n\nYönetici bir kullanıcıyı Keycloak yönetim ekranından silebilir. Olay dinleyici o zaman `USER_DELETE` olayını gönderir.\nServis kullanıcının Keycloak'ta artık olmadığını doğrular. Sonra 2., 3. ve 4. adımı aynı sırayla yürütür.\n\nPress isteği ve Keycloak silme olayı bir hesap için tek iştir. İşin kimliği hesabın anahtarlı özetidir.\n5. adım Keycloak kullanıcısını siler. Olay dinleyici bu silmeyi de bildirir. O olay bitmiş işi bulur ve hiçbir iş başlatmaz.\nPress isteği bir adımda durduysa silme olayı aynı işi sürdürür. Servis bitmiş adımı yeniden çağırmaz.\nÖnizleme ve bekleme kuyruğu listesi işin kimliğini gösterir. Hesabın kimliğini göstermez.\nKuyrukta bekleyen Keycloak silme olayı için de böyledir. Keycloak kullanıcı hakkında ne yanıt verirse versin sonuç değişmez.\nİş bitince servis bitişi kaydeder ve hesabın kimliğini kayıtlarından siler. İkisi tek kayıt işlemidir.\nBu yazma başarısız olursa iş bitmiş sayılmaz. Yeniden deneme hiçbir hedefe yazmaz, yalnız kaydı tamamlar.\nİş bitince servis hesabı yalnız işin anahtarlı özetinden bilir.\nO hesabın sonradan gelen olayı `duplicate` döner. Servis o olayı yürütmez ve kaydetmez.\nYeniden işletme her olaydan önce kaydın hâlâ kuyrukta olduğunu kayıttan sorar.\n\nSilme olayı kaybolursa mutabakat komutu silinen kullanıcıyı bulur. Bu farkın türü `deleted_in_keycloak` olur.\nMutabakat önizlemesi işin kalan adımlarını gösterir. İnsan onay verince bu adımlar sırayla yürür.\nYerel hesap önceden kapalı olsa da bu yol çalışır.\n\nKeycloak'ta kapatılan kullanıcı için servis telefon kurulumlarını da iptal ettirir.\nBu iş kapatma planının parçasıdır.\n\n3. ve 4. adım kiracıda ve Press'te üç ucu çağırır. Adlar ortak sözleşmenin 5., 6. ve 7. bölümündedir.\nUçlar `platform_core.api.mobile.revoke_user_installations`,\n`platform_core.api.identity.anonymize_user` ve `press_tr.api.identity.anonymize_user` adını taşır.\nOrtak sözleşme iki anonim yapma ucunun yanıtını tanımlar: 200 ile `anonymized` ve `found` alanları.\nBu uçlar kilit çakışmasında ya da zaman aşımında 409 döner. Servis o zaman isteği yeniden dener.\nServisin beklediği yanıtlar bu dosyanın sonundaki `Target` şemalarındadır.\n\n### Anonim yapma çağrısında zaman aşımı (H-5)\n\nAnonim yapma çağrısı öteki çağrılardan uzun sürer. Kiracı kullanıcının adını değiştirir ve bütün oturumlarını kapatır.\nBu çağrının bekleme süresi `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` ayarındadır. Varsayılan değer 30 saniyedir, en çok 80 saniyedir.\nÖteki çağrılar `IDENTITY_SYNC_HTTP_TIMEOUT` ayarını kullanır. Bu ayarın varsayılanı 10 saniyedir.\n\nSilme isteği tek bir son an taşır. Son an istek başladıktan `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` sonra gelir.\nAdres çözümü, bağlantı kurulumu ve TLS kurulumu bu son anı aşmaz.\nİş kilidi beklemesi, veritabanı beklemeleri, ağ okumaları ve yeniden deneme araları da bu son anı aşmaz.\nVeritabanı beklemesi üç parçadan oluşur: ortak bağlantı, yazmanın başlaması ve yazmanın kaydı.\nÜç bekleme birlikte bu son anı aşmaz. Süre kalmadıysa yazma geri alınır.\nSonuç kayıtları ortak ve daha geç bir son an kullanır. Bu son an ilk son andan 5 saniye sonra gelir. Bütün kayıtlar birlikte bu süreyi aşmaz.\nBu yüzden servis en geç `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` artı 5 saniyede cevap verir. Bu süre varsayılan olarak 35, en çok 85 saniyedir.\nPress en çok 90 saniye bekler. Press beklemeyi bırakınca müşteriye silmenin sürdüğünü söyler.\nİş kilidi zamanında boşalmazsa cevap 503 ve `busy` olur. İş o zaman başlamaz.\n\nBir adım yarıda kalabilir. Örneğin bir cevap gecikir. İş o zaman bekleme kuyruğunda bekler.\nSonuç belli değilse durum `unknown` olur.\nSilme işinin her adımı tekrar edilebilir. Aynı kimlik için yinelenen çağrı aynı cevabı alır.\nServis bu yüzden bitmemiş adımı yeniden çağırır. Servis kimlik listesinden sonuç çıkarmaz.\nAnonim yapma adımı yalnız HTTP 200 cevabıyla biter. Cevap `anonymized` ve `found` alanlarını mantıksal değer olarak taşır.\nAdım, `anonymized` doğru ya da `found` yanlış olunca biter. Bilinmeyen kimlik 200 ile `found` yanlış alır.\n404 cevabı sonuç değildir (proje kaydı O-43). İş `unknown` kalır ve Keycloak kullanıcısı silinmez.\nAlanı eksik ya da türü yanlış cevap da işi `unknown` bırakır.\nAdım bitince iş sonraki adımdan sürer. 5. adım Keycloak kullanıcısını siler.\n\nServis işi iki yerde sürdürür: hesabın bir sonraki `POST /v1/account-deletions` isteğinde\nve `POST /v1/events` ucunun işlediği her olayda.\nİki yerde de sayı ve ara sınırı vardır. Sınır kesin bir hatadan sonra da geçerlidir.\nBir iş en çok 5 kez denenir. Zaman aşımına uğrayan istek de bir deneme sayılır. İki deneme arasında en az 30 saniye geçer.\nSınır dolunca servis hedefi çağırmaz. Cevap işin kuyruktaki durumunu verir: `dead_lettered` ya da `unknown`.\n`include_unknown` ile yapılan insan işletmesi ve onaylı mutabakat sınırları uygulamaz.\nBütün adımlar bitmiş ve yalnız son kayıt eksikse sınır yoktur. Bu durumda hedefe çağrı gitmez.\n\nOlay yolunun da tek bir son anı vardır. Son an olay işlendikten 5 saniye sonra gelir.\nKuyruk okuması, iş ayırma, bağlantılar, ağ okumaları ve yeniden deneme araları bu son anı aşmaz.\nSonuç kayıtları silme isteğindeki gibi ortak ve daha geç bir son an kullanır.\nVeritabanı yalnız şu anda denenebilecek işleri seçer. Bir olay en çok 3 iş okur. Uzun kuyruk baştan sona okunmaz.\nKuyruk sorgusu da son anda durur. Uygun iş bulamasa bile süreyi aşmaz.\nServis hedefi çağırırken iş kilidini tutmaz. Öteki süreçler, örneğin yeniden işletme komutu, beklemez.\nServis yazma isteklerini sırayla işler. Bu yüzden 5 saniyelik sınır sonraki yazmanın beklemesini de sınırlar.\nOkuma istekleri yazmaları beklemez (CC-P191).\n\nAynı iş için iki çağrı aynı anda çalışmaz. Servis her denemeden önce işi kendine ayırır.\nAyırma ve tamamlanma denetimi aynı veritabanı adımıdır. Başka bir sürecin bitirdiği iş yeniden çalışmaz.\nİşi başka bir süreç ayırdıysa servis işe dokunmaz. Cevap işin kuyruktaki durumunu verir.\nServis her dış yazmadan önce ayırmayı uzatır. Ayırma o andan `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` artı 30 saniye sürer.\nBir adımın her yeniden denemesi de yeni bir yazmadır. Örneğin 409 cevabından sonraki deneme ayırmayı yeniden uzatır.\nBöylece ayırma, istekte geç başlayan son çağrıyı da kapsar.\nSonuç belirsizse ayırma kalkmaz. Hedef son çağrı üzerinde hâlâ çalışıyor olabilir. Bu sürede ikinci çağrı gitmez.\nAyırma bu sürenin sonunda kendiliğinden biter. Böylece çöken süreç işi tutamaz.\nHedef bundan da uzun çalışırsa nadiren ikinci bir çağrı gidebilir. Bu çağrı veriyi bozmaz.\nHedef aynı kimlik için aynı sonucu verir ve satır kilidi alır.\nZamanlanmış iş yoktur. Denemeler biterse iş kuyrukta kalır.\nİnsan o zaman hedefi denetler. Sonra işi `include_unknown` ile yeniden işletir.\n\n## Bütün uçların ortak hataları\n\nBu hatalar her uçta ayrıca yazılmadı.\nBilinmeyen yol 404 ve `not_found` döner.\nYanlış yöntem 405 ve `method_not_allowed` döner.\n65.536 bayttan büyük gövde 413 ve `too_large` döner.\nBir istemci adresi bir dakikada sınırlı sayıda istek gönderebilir. Varsayılan sınır 600'dür.\nSınır aşılınca servis 429 ve `rate_limited` döner ve gövdeyi okumaz. Çağıran bir dakika bekler.\nSınır belirteç istemeyen uçları da kapsar. Bunlar sağlık denetimi ve olay ucudur.\nGeçersiz `Content-Length` başlığı da 413 döner. Servis parçalı gövdeyi desteklemez.\nKayıt dosyası hatası 500 ve `storage_failed` döner.\nBaşka bir süreç bir olayı işliyorsa servis en çok 10 saniye bekler.\nSüre dolarsa servis 503 ve `busy` döner. Çağıran isteği yeniden göndermelidir.\nHer istek kendi iş parçacığında çalışır. Aynı anda en çok 16 istek çalışır (CC-P191). Fazla istekler bağlantı kuyruğunda bekler.\nŞu uçlar yalnız okur: `/healthz`, `GET /v1/login-providers`, `POST /v1/linked-accounts`,\n`GET /v1/dead-letters`, `GET /v1/operations` ve `GET /v1/deletion-outcomes`. Bu uçlar aynı anda çalışır.\nÖteki bütün uçlar yazar. Yazmalar sırayla çalışır. Sırasını en çok 64 yazma bekler.\nFazladan gelen yazma 503 ve `busy` döner. Servis kapanırken bekleyen yazma da 503 ve `busy` döner.\nOlay ucunda yeniden gönderim yeni zaman damgası ve yeni imza ister.\nBaşlığını ve gövdesini 10 saniyede tamamlamayan isteğin bağlantısı kapanır.\n\n## Hedef uçların kesin başarı yanıtı\n\nServis Press'in ve kiracının yazma uçlarını çağırır.\nBu uçlar `press_tr.api.identity.*` ve `platform_core.api.identity.*` adlarını taşır.\nBu uçların sözleşmeleri `contracts/press_tr.openapi.yaml` (0.1.0) ve\n`contracts/platform_core-kimlik.openapi.yaml` (0.2.0) dosyalarındadır.\nServis yalnız şu yanıtı başarı sayar: HTTP 200 ve o ucun sonuç şemasına uyan gövde.\nŞemalar bu dosyanın sonundadır ve `Target` ile başlar.\nServis yanıttaki son durumu istediği durumla da karşılaştırır.\nÖrneğin kullanıcıyı kapattıysa yanıtta `enabled` yanlış olmalıdır.\nHedef işi yanıt vermeden önce bitirmiş olmalıdır.\n202, boş gövde ya da şemaya uymayan gövde başarı değildir.\n\nKiracı bağı olmayan kullanıcı için 404 ve `IdentityNotFound` döner.\nServis bu yanıtı iki işte başarı sayar: kullanıcıyı kapatma ve e-postayı değiştirme.\nÇünkü bağ yoksa kapatılacak ya da adı değişecek kayıt yoktur.\nAnonim yapma çağrısı bunlardan biri değildir. Orada 404 sonuç sayılmaz (proje kaydı O-43).\n`exc_type` alanı `IdentityNotFound` değilse 404 bir hatadır. Yanlış adres de 404 döner.\n\nServis kiracıda önce `change_email`, sonra `provision` çağırır.\nÇünkü kiracı, bağ eski e-postayı gösterirken `provision` isteğini `EmailMismatch` ile reddeder.\nServis böyle bir olayı `unknown` durumuyla bekleme kuyruğuna yazar.\nServis bu olayı işlenmiş saymaz ve kendiliğinden yeniden denemez.\nAynı olay yeniden gelirse servis yazmayı tekrarlamaz ve yine `unknown` döner.\nİnsan hedefi denetler. Sonra olayı `include_unknown` seçeneğiyle yeniden işletir.\nİstek hedefe gitti ama yanıt okunamadıysa sonuç yine `unknown` olur.\n502 ve 504 yanıtları da `unknown` sayılır. Çünkü aradaki sunucu isteği iletmiş olabilir.\nBağlantı hiç kurulamadıysa sonuç `unknown` değildir. Servis bu durumda yeniden dener.\n\n## Yarıda kalan iş\n\nServis kabul ettiği olayı işe başlamadan önce bekleme kuyruğuna yazar.\nBu kayıt `failed` durumundadır ve deneme sayısı 0 olur.\nServis ilk dış yazmadan hemen önce kaydı `unknown` yapar.\nSüreç yarıda durursa kayıt kuyrukta kalır.\nYazma başlamadıysa olay elle yeniden işlenir.\nYazma başladıysa sonuç bilinmez. İnsan hedefi denetler ve `include_unknown` ile yeniden işletir.\nOlay başarıyla bitince kayıt kuyruktan çıkar.\n\n## Kapalı ve silinen hesap\n\nKeycloak'ta kapatılan ya da silinen kullanıcı her yerde kapanır.\nBu plan üyelik listesine ve Organization kaydına bağlı değildir.\nO okumalar başarısız olsa da servis kapatma isteklerini gönderir.\nServis Press'e tek bir `all_organizations: true` isteği gönderir.\nPress o zaman kullanıcıyı kapatır ve API anahtarlarını geçersiz yapar.\n"
+
+msgctxt "identity_sync.openapi.yaml: info.summary"
+msgid "Endpoints of the user sync service"
+msgstr "Kullanıcı eşitleme servisinin uçları"
+
+msgctxt "identity_sync.openapi.yaml: paths./healthz.get.description"
+msgid "This endpoint only reads. It needs no authentication. It returns no personal data."
+msgstr "Bu uç yalnız okur. Kimlik istemez. Kişisel veri dönmez."
+
+msgctxt "identity_sync.openapi.yaml: paths./healthz.get.responses.200.description"
+msgid "The service is up."
+msgstr "Servis ayakta."
+
+msgctxt "identity_sync.openapi.yaml: paths./healthz.get.summary"
+msgid "Tells that the service is up."
+msgstr "Servisin ayakta olduğunu söyler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/account-deletions.post.description"
+msgid "The source is the shared contract (`docs/sozlesmeler.md`), section 7, and project record O-27.\nA customer asks for the deletion of the customer's own account on Press. Press then calls this endpoint.\nThe service records the request and executes the five steps in order.\nThe steps are in the \"Account deletion and disabled accounts\" section at the top of this file.\n\nThis endpoint is destructive and cannot be undone. The user is disabled everywhere and deleted from Keycloak.\nThe fields that identify the person are anonymized. Business records are not deleted.\n\nOnly Press can call the endpoint. The token carries `azp=press-service` and `aud=identity-sync`.\nThe allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting. Clients in the other lists get 403.\nThis endpoint has no preview and no approval id. The consent is the fresh login of the account owner.\nPress authenticates the customer again in Keycloak and sends the time of that login in `reauthenticated_at`.\nThe service refuses a login that is older than 300 seconds. It also refuses a time that is in the future.\n\nThe service records the request before it starts the work. The id of the request is a keyed digest of the account.\nIf a step fails, the response is still 200 and the status is `dead_lettered` or `unknown`. No later step is executed.\nThe request is then in the dead-letter queue. A human replays the request with `POST /v1/dead-letters/replay`.\nPress can also send the same request again. The service continues from the first step that is not finished.\nThe service answers within `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` plus 5 seconds: 35 seconds by default, 85 at most. Press waits at most 90 seconds.\nA step that did not finish in that time stays queued. A later request or event continues the job.\nThe rules are in the section \"Timeout of an anonymize call\" at the start of this file.\n"
+msgstr "Kaynak ortak sözleşmenin 7. bölümü ve proje kaydının O-27 kararıdır.\nMüşteri kendi hesabının silinmesini Press'te ister. Press o zaman bu ucu çağırır.\nServis isteği kaydeder ve beş adımı sırayla yürütür.\nAdımlar bu dosyanın başındaki “Hesap silme ve kapalı hesap” bölümündedir.\n\nBu uç yıkıcıdır ve geri alınamaz. Kullanıcı her yerde kapanır ve Keycloak'tan silinir.\nKişiyi gösteren alanlar anonim yapılır. İş kayıtları silinmez.\n\nUcu yalnız Press çağırabilir. Belirteç `azp=press-service` ve `aud=identity-sync` taşır.\nİzinli istemciler `IDENTITY_SYNC_DELETION_AZP` ayarındadır. Öteki listelerdeki istemciler 403 alır.\nBu uçta önizleme ve onay kimliği yoktur. Onay, hesap sahibinin yeni girişidir.\nPress müşteriyi Keycloak'ta yeniden doğrular ve bu girişin zamanını `reauthenticated_at` alanında gönderir.\nServis 300 saniyeden eski girişi reddeder. Gelecekteki bir zamanı da reddeder.\n\nServis isteği işe başlamadan önce kaydeder. İsteğin kimliği hesabın anahtarlı özetidir.\nBir adım başarısız olursa yanıt yine 200 olur ve durum `dead_lettered` ya da `unknown` olur. Sonraki adımlar yürümez.\nİstek o zaman bekleme kuyruğundadır. İnsan isteği `POST /v1/dead-letters/replay` ile yeniden işletir.\nPress de aynı isteği yeniden gönderebilir. Servis bitmemiş ilk adımdan sürdürür.\nServis en geç `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` artı 5 saniyede cevap verir. Bu süre varsayılan olarak 35, en çok 85 saniyedir. Press en çok 90 saniye bekler.\nBu sürede bitmeyen adım kuyrukta kalır. Sonraki bir istek ya da olay işi sürdürür.\nKurallar bu dosyanın başındaki \"Anonim yapma çağrısında zaman aşımı\" bölümündedir.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/account-deletions.post.responses.200.description"
+msgid "The result of the request. The status is `processed`, `dead_lettered`, `unknown` or `duplicate`."
+msgstr "İsteğin sonucu. Durum `processed`, `dead_lettered`, `unknown` ya da `duplicate` olur."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/account-deletions.post.responses.400.description"
+msgid "The body is invalid. For example, a field is missing, the body carries another field or `issuer` is not the issuer of the realm."
+msgstr "Gövde geçersiz. Örneğin bir alan eksiktir, gövde başka bir alan taşır ya da `issuer` realm'in yayıncı adresi değildir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/account-deletions.post.responses.403.description"
+msgid "The client is not in the deletion list. The error code is `forbidden`.\nOr the login in `reauthenticated_at` is older than 300 seconds. The error code is `reauthentication_required`.\nPress then authenticates the customer again and sends a new request.\n"
+msgstr "İstemci silme listesinde değildir. Hata kodu `forbidden` olur.\nYa da `reauthenticated_at` alanındaki giriş 300 saniyeden eskidir. Hata kodu `reauthentication_required` olur.\nPress o zaman müşteriyi yeniden doğrular ve yeni istek gönderir.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/account-deletions.post.summary"
+msgid "Requests the deletion of one account and executes the flow."
+msgstr "Bir hesabın silinmesini ister ve akışı yürütür."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters.get.description"
+msgid "This endpoint is the HTTP counterpart of the `dead-letters` command.\nThe endpoint only reads. The records carry no email.\nOnly clients in IDENTITY_SYNC_OPERATOR_AZP can call this endpoint. Tenant and preview clients get 403.\nThe list is cut at the `limit` value. If more records exist, the response carries `next_offset`.\n"
+msgstr "Bu uç `dead-letters` komutunun HTTP karşılığıdır.\nUç yalnız okur. Kayıtlar e-posta taşımaz.\nYalnız `IDENTITY_SYNC_OPERATOR_AZP` listesindeki istemciler bu ucu çağırabilir. Kiracı ve önizleme istemcileri 403 alır.\nListe `limit` değerinde kesilir. Başka kayıt varsa yanıt `next_offset` taşır.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters.get.responses.200.description"
+msgid "The waiting events. The oldest event comes first."
+msgstr "Bekleyen olaylar. En eski olay ilk sıradadır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters.get.summary"
+msgid "Lists the events in the dead-letter queue."
+msgstr "Bekleme kuyruğundaki olayları listeler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters/replay.post.description"
+msgid "This endpoint is the HTTP counterpart of the `replay-dead-letters` command.\nThis endpoint can do destructive work. A waiting event can disable a user.\n\nOnly IDENTITY_SYNC_OPERATOR_AZP clients may preview or execute this queue operation.\nOnly the approval layer starts the real execution.\nThe execute request must carry the `preview_digest` and `approval_id` fields.\nIf the plan changed after the preview, the service returns 409 and processes no event.\n\nThe service executes the whole request under the work lock.\nThe service first computes the plan of all events and checks the digest.\nIf the plan of any event differs from the approved plan, the service returns 409. No event is written.\nIf the digest matches, the service writes exactly those plans. It does not read again between the check and the write.\nAn event whose preview cannot be produced is not executed. The result of this event is `failed`.\nIf an event created an Organization, the following operations need a new preview and a new approval.\nThat event stays in the queue.\n\nA successful event leaves the queue. An event that fails again stays in the queue.\nThe service skips an event in the `unknown` state. The reason is that no blind repeat is made against the same target.\n`include_unknown: true` replays these events too. Check the target first.\n"
+msgstr "Bu uç `replay-dead-letters` komutunun HTTP karşılığıdır.\nBu uç yıkıcı iş yapabilir. Bekleyen olay bir kullanıcıyı kapatabilir.\n\nBu kuyruk işlemini yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri önizleyebilir ve yürütebilir.\nGerçek yürütmeyi yalnız onay katmanı başlatır.\nYürütme isteği `preview_digest` ve `approval_id` alanlarını taşımalıdır.\nPlan önizlemeden sonra değiştiyse servis 409 döner ve hiçbir olayı işlemez.\n\nServis bütün isteği iş kilidi altında yürütür.\nServis önce bütün olayların planını hesaplar ve özeti denetler.\nHerhangi bir olayın planı onaylanan plandan farklıysa servis 409 döner. Hiçbir olay yazılmaz.\nÖzet tutarsa servis tam o planları yazar. Denetim ile yazma arasında yeniden okuma yapmaz.\nÖnizlemesi üretilemeyen olay yürütülmez. Bu olayın sonucu `failed` olur.\nBir olay Organization açtıysa sonraki işler yeni bir önizleme ve yeni bir onay ister.\nO olay kuyrukta kalır.\n\nBaşarılı olay kuyruktan çıkar. Yine başarısız olan olay kuyrukta kalır.\nServis `unknown` durumundaki olayı atlar. Çünkü aynı hedefe kör tekrar yapılmaz.\n`include_unknown: true` bu olayları da işletir. Önce hedefi denetleyin.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters/replay.post.responses.200.description"
+msgid "The result of every event. In a preview it also returns `preview_digest`."
+msgstr "Her olayın sonucu. Önizlemede `preview_digest` de döner."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters/replay.post.responses.400.description"
+msgid "The body is invalid. For example, `dry_run` is missing or the approval fields are missing in an execution."
+msgstr "Gövde hatalı. Örneğin `dry_run` yok ya da yürütmede onay alanları eksik."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/dead-letters/replay.post.summary"
+msgid "Replays the events in the dead-letter queue once."
+msgstr "Bekleme kuyruğundaki olayları bir kez yeniden işler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.description"
+msgid "The event source is the event listener plugin installed in Keycloak (`docs/sozlesmeler.md`, section 7).\nThe Keycloak realm job installs the plugin. The plugin sends user events and admin events to this endpoint, signed.\nOur own operations can also call this endpoint.\nAn event can get lost. The backup path is the reconcile that is started by hand. That endpoint is `/v1/reconcile`.\n\nThe service processes the event in the same request. If an action fails, the event goes into the dead-letter queue.\nIn this case the response is still 202. The reason is that the service now keeps the event.\n\nThis endpoint can do destructive work. For example, if the user was disabled in Keycloak,\nthe service disables the user in all tenants and removes the Press membership.\nThis endpoint needs no human approval. The reason is that the event carries a change that already happened in Keycloak.\n\nThe service does not choose the action from the content of the event. It chooses from the current state of the user in Keycloak.\n\nThe body can be one of two formats.\nThe first format is the service envelope. Its schema is named `Event`.\nThe second format is the native Keycloak event format.\nIts schemas are named `KeycloakUserEvent` and `KeycloakAdminEvent`.\n\nKeycloak writes the internal id of the realm to the `realmId` field. It does not write the realm name.\nThe service compares this id with the `IDENTITY_SYNC_REALM_ID` setting.\nIf the id does not match, the service ignores the event. If the setting is empty, the service rejects the Keycloak format with 400.\n\nThere is one exception. Keycloak 26.8.2 does not give the id of the user in the member-add event.\nThe service cannot process this event in the Keycloak format and returns `ignored`.\nTo report a member add, send the envelope with the `user_id` field.\n"
+msgstr "Olay kaynağı Keycloak'a kurulan olay dinleyici eklentisidir (`docs/sozlesmeler.md`, 7. bölüm).\nEklentiyi kimlik-realm işi kurar. Eklenti kullanıcı ve yönetim olaylarını imzalı olarak bu uca gönderir.\nBizim işlemlerimiz de bu ucu çağırabilir.\nOlay kaybolabilir. Yedek yol elle başlatılan mutabakattır. O uç `/v1/reconcile` adresidir.\n\nServis olayı aynı istekte işler. Eylem başarısız olursa olay bekleme kuyruğuna girer.\nBu durumda yanıt yine 202 olur. Çünkü olayı artık servis saklar.\n\nBu uç yıkıcı iş yapabilir. Örneğin kullanıcı Keycloak'ta kapatıldıysa\nservis kullanıcıyı bütün kiracılarda kapatır ve Press üyeliğini kaldırır.\nBu uç insan onayı istemez. Çünkü olay Keycloak'ta zaten olmuş bir değişikliği taşır.\n\nServis eylemi olayın içeriğinden seçmez. Kullanıcının Keycloak'taki güncel durumundan seçer.\n\nGövde iki biçimden biri olabilir.\nBirinci biçim servis zarfıdır. Şeması `Event` adını taşır.\nİkinci biçim Keycloak'ın kendi olay biçimidir.\nŞemaları `KeycloakUserEvent` ve `KeycloakAdminEvent` adını taşır.\n\nKeycloak `realmId` alanına realm'in iç kimliğini yazar. Realm adını yazmaz.\nServis bu kimliği `IDENTITY_SYNC_REALM_ID` ayarıyla karşılaştırır.\nKimlik tutmazsa servis olayı yok sayar. Ayar boşsa servis Keycloak biçimini 400 ile reddeder.\n\nBir istisna vardır. Keycloak 26.8.2 üye ekleme olayında kullanıcının kimliğini vermez.\nServis Keycloak biçimindeki bu olayı işleyemez ve `ignored` döner.\nÜye eklemeyi bildirmek için zarfı `user_id` alanıyla gönderin.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.parameters[0].description"
+msgid "If the value is `true`, the service changes no record.\nThe service only returns the preview of the operations that would run. The response code is 200.\nIf the parameter is missing, the value counts as `false`.\nAny other value or a repeated parameter returns 400. The service does not execute that request.\nThe signature covers this choice. A preview signature is not accepted for execution.\n"
+msgstr "Değer `true` ise servis hiçbir kaydı değiştirmez.\nServis yalnız çalışacak işlerin önizlemesini döner. Yanıt kodu 200 olur.\nParametre yoksa değer `false` sayılır.\nBaşka değer ya da yinelenen parametre 400 döner. Servis o isteği yürütmez.\nİmza bu seçimi kapsar. Önizleme imzası yürütmede geçmez.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.parameters[1].description"
+msgid "The moment the signature was produced. The unit is seconds (Unix time)."
+msgstr "İmzanın üretildiği an. Birim saniyedir (Unix zamanı)."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.requestBody.content.application/json.examples.epostaDogrulandi.summary"
+msgid "The user verified the email."
+msgstr "Kullanıcı e-postasını doğruladı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.requestBody.content.application/json.examples.keycloakKullaniciOlayi.summary"
+msgid "A user event in the native Keycloak format."
+msgstr "Keycloak'ın kendi biçiminde bir kullanıcı olayı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.requestBody.content.application/json.examples.keycloakYoneticiOlayi.summary"
+msgid "An admin event in the native Keycloak format."
+msgstr "Keycloak'ın kendi biçiminde bir yönetici olayı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.requestBody.content.application/json.examples.uyelikSilindi.summary"
+msgid "An admin removed the user from the Organization membership."
+msgstr "Yönetici kullanıcıyı Organization üyeliğinden çıkardı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.responses.200.description"
+msgid "The response of a preview request. The service changed no record.\nThe status is `preview`, `ignored` or `failed`.\n"
+msgstr "Önizleme isteğinin yanıtı. Servis hiçbir kaydı değiştirmedi.\nDurum `preview`, `ignored` ya da `failed` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.responses.202.description"
+msgid "The service received the event."
+msgstr "Servis olayı aldı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.responses.400.description"
+msgid "The body is not JSON, a required field is missing or the `dry_run` value is invalid."
+msgstr "Gövde JSON değil, zorunlu alan eksik ya da `dry_run` değeri geçersiz."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.responses.401.description"
+msgid "The signature is missing, wrong, expired or already used.\nThe error code is `bad_signature`.\n"
+msgstr "İmza yok, yanlış, süresi geçmiş ya da daha önce kullanılmış.\nHata kodu `bad_signature` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/events.post.summary"
+msgid "Receives and processes one Keycloak event."
+msgstr "Bir Keycloak olayını alır ve işler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/invitations.post.description"
+msgid "Press calls this endpoint from inside `press_tr.api.team.invite` (G-16, G-79).\nIf the user does not exist, the service creates the user in Keycloak. Then it adds the user to the Organization.\nThen it sends the invitation email with `execute-actions-email`.\nThe actions in the email are UPDATE_PASSWORD and CONFIGURE_TOTP.\nThis endpoint deletes no record and disables no user. But a sent email cannot be taken back.\n\nThe preview is open to both lists. A client in either list can send the `dry_run: true` request.\nThe preview only reads.\nOnly the approval layer starts the real execution.\nThe execute request must carry the `preview_digest` and `approval_id` fields.\nThe digest also covers the fields of the request. The approval of one invitation is not accepted for another invitation.\n\nThe service executes only the approved plan. If the plan changed in between, the service returns 409.\nFor example, if the user was created after the preview, the plan has changed.\nA second invitation does not create a second user. But it needs a new preview and a new approval.\nA second invitation sends the email again.\nIf an invitation is cut off midway, a new preview shows the remaining operations.\n"
+msgstr "Press bu ucu `press_tr.api.team.invite` içinden çağırır (G-16, G-79).\nServis kullanıcı yoksa kullanıcıyı Keycloak'ta açar. Sonra kullanıcıyı Organization'a ekler.\nSonra `execute-actions-email` ile davet e-postasını gönderir.\nE-postadaki işler UPDATE_PASSWORD ve CONFIGURE_TOTP olur.\nBu uç kayıt silmez ve kullanıcı kapatmaz. Ama gönderilen e-posta geri alınamaz.\n\nÖnizleme herkese açıktır: `dry_run: true` isteğini iki listedeki istemci de gönderebilir.\nÖnizleme yalnız okur.\nGerçek yürütmeyi yalnız onay katmanı başlatır.\nYürütme isteği `preview_digest` ve `approval_id` alanlarını taşımalıdır.\nÖzet isteğin alanlarını da kapsar. Bir davetin onayı başka davette geçmez.\n\nServis yalnız onaylanan planı yürütür. Plan arada değiştiyse servis 409 döner.\nÖrneğin kullanıcı önizlemeden sonra açıldıysa plan değişmiştir.\nİkinci davet ikinci kullanıcı açmaz. Ama yeni önizleme ve yeni onay ister.\nİkinci davet e-postayı yeniden gönderir.\nDavet yarıda kesilirse yeni önizleme kalan işleri gösterir.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/invitations.post.responses.200.description"
+msgid "The invitation was sent or the preview was produced."
+msgstr "Davet gönderildi ya da önizleme üretildi."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/invitations.post.responses.400.description"
+msgid "The body is invalid. For example, `dry_run` is missing or the approval fields are missing in an execution."
+msgstr "Gövde hatalı. Örneğin `dry_run` yok ya da yürütmede onay alanları eksik."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/invitations.post.summary"
+msgid "Invites a user."
+msgstr "Kullanıcıyı davet eder."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations.get.description"
+msgid "This endpoint is the HTTP counterpart of the `operations` command. The endpoint only reads.\nAn invitation writes to Keycloak in three steps. It creates the user, makes the user a member and sends an email.\nThe service records every step before it writes it. When the step is done, it updates the record.\nIf the process stops midway, the record shows which step stayed uncertain.\nFinished operations do not appear in the list. The record carries no email.\nOnly clients in IDENTITY_SYNC_OPERATOR_AZP can call this endpoint. Tenant and preview clients get 403.\nThe list is cut at the `limit` value. If more records exist, the response carries `next_offset`.\n"
+msgstr "Bu uç `operations` komutunun HTTP karşılığıdır. Uç yalnız okur.\nDavet Keycloak'a üç adımda yazar: kullanıcıyı açar, üye yapar ve e-posta gönderir.\nServis her adımı yazmadan önce kaydeder. Adım bitince kaydı günceller.\nSüreç yarıda durursa kayıt hangi adımın belirsiz kaldığını gösterir.\nBiten işler listede görünmez. Kayıt e-posta taşımaz.\nYalnız `IDENTITY_SYNC_OPERATOR_AZP` listesindeki istemciler bu ucu çağırabilir. Kiracı ve önizleme istemcileri 403 alır.\nListe `limit` değerinde kesilir. Başka kayıt varsa yanıt `next_offset` taşır.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations.get.responses.200.description"
+msgid "The interrupted operations. The oldest operation comes first."
+msgstr "Yarıda kalan işler. En eski iş ilk sıradadır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations.get.summary"
+msgid "Lists the multi-step operations that were interrupted."
+msgstr "Yarıda kalan çok adımlı işleri listeler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.description"
+msgid "This endpoint is the HTTP counterpart of the `resolve-operation` command.\nA human checks the target first. For example, the human looks whether the user was created in Keycloak.\nThen the human closes the operation with the `completed` or the `abandoned` resolution.\n`completed` means the operation was completed at the target. `abandoned` means the operation was given up.\nThis endpoint changes only the service's own record. It does not write to the target.\nOnly a tenant execute client can resolve an operation recorded for its own organization.\nThe stored organization is checked before any update. Another organization returns 403.\nThe service writes the caller and the result to the log.\n"
+msgstr "Bu uç `resolve-operation` komutunun HTTP karşılığıdır.\nİnsan önce hedefi denetler. Örneğin Keycloak'ta kullanıcının açılıp açılmadığına bakar.\nSonra işi `completed` ya da `abandoned` sonucuyla kapatır.\n`completed` değeri işin hedefte tamamlandığını söyler. `abandoned` değeri işten vazgeçildiğini söyler.\nBu uç yalnız servisin kendi kaydını değiştirir. Hedefe yazmaz.\nKiracı istemcisi yalnız kendi kuruluşunun işlemini sonuçlandırabilir.\nServis yazmadan önce kaydın kuruluşunu denetler. Başka kuruluş için yanıt 403 olur.\nServis çağıranı ve sonucu günlüğe yazar.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.parameters[0].description"
+msgid "The id of the operation. This value is the `approval_id` value of the approval that started the operation."
+msgstr "İşin kimliği. Bu değer işi başlatan onayın `approval_id` değeridir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.responses.200.description"
+msgid "The operation is closed."
+msgstr "İş kapandı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.responses.400.description"
+msgid "The body is invalid. For example, the `resolution` value is invalid."
+msgstr "Gövde hatalı. Örneğin `resolution` değeri geçersiz."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.responses.404.description"
+msgid "There is no interrupted operation with this id. The error code is `not_found`."
+msgstr "Bu kimlikle yarıda kalan bir iş yok. Hata kodu `not_found` olur."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/operations/{operation_id}/resolve.post.summary"
+msgid "Closes one interrupted operation."
+msgstr "Yarıda kalan bir işi kapatır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/reconcile.post.description"
+msgid "This endpoint is the HTTP counterpart of the reconcile command. The command is named `reconcile`.\nThe endpoint is not scheduled. It runs only when it is called.\nKeycloak is the source of truth.\n\nA preview request carries `dry_run: true`. The service only reads.\nThe response carries the differences, the preview of the repair operations and the `preview_digest` value.\nThe response carries no email. It refers to the user by the `sub` id.\nOnly clients in IDENTITY_SYNC_OPERATOR_AZP can preview or execute this platform operation.\n\nA repair request carries `dry_run: false`. Only the approval layer starts the repair.\nThe request must carry the `preview_digest` and `approval_id` fields.\nThe service computes the plan again under the work lock.\nIf the plan is not exactly the same as the approved plan, the service returns 409 and writes nothing.\nThis endpoint can do destructive work. For example, it disables in the tenant a user who is disabled in Keycloak.\n\nThe service tries every operation and reports the result of each operation separately.\nThe result is `done`, `failed` or `unknown`. An uncertain result is not retried.\nA remaining difference shows up again in the next preview.\n\nSome differences have no safe repair. The service only reports them.\nThe examples are a disabled user in Press, a different email in Press,\nan unverified email and a record of another identity server.\n\nFor the comparison the service asks Press and the tenant for a user list.\nThese endpoints are named `press_tr.api.identity.list_identities` and\n`platform_core.api.identity.list_identities`. The response is in the `TargetIdentityList` schema.\nThese two endpoints do not exist yet in the contracts of Press and of the tenant.\n"
+msgstr "Bu uç mutabakat komutunun HTTP karşılığıdır. Komut `reconcile` adını taşır.\nUç zamanlanmaz. Yalnız çağrılınca çalışır.\nKeycloak doğruluk kaynağıdır.\n\nÖnizleme isteği `dry_run: true` taşır. Servis yalnız okur.\nYanıt farkları, düzeltme işlerinin önizlemesini ve `preview_digest` değerini taşır.\nYanıt e-posta taşımaz. Kullanıcıyı `sub` kimliğiyle anar.\nBu platform işlemini yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri önizleyebilir ve yürütebilir.\n\nDüzeltme isteği `dry_run: false` taşır. Düzeltmeyi yalnız onay katmanı başlatır.\nİstek `preview_digest` ve `approval_id` alanlarını taşımalıdır.\nServis planı iş kilidi altında yeniden hesaplar.\nPlan onaylanan planla birebir aynı değilse servis 409 döner ve hiçbir şey yazmaz.\nBu uç yıkıcı iş yapabilir. Örneğin Keycloak'ta kapalı kullanıcıyı kiracıda kapatır.\n\nServis her işi dener ve her işin sonucunu ayrı bildirir.\nSonuç `done`, `failed` ya da `unknown` olur. Belirsiz sonuç yeniden denenmez.\nKalan fark bir sonraki önizlemede yine görünür.\n\nBazı farkların güvenli bir düzeltmesi yoktur. Servis bunları yalnız raporlar.\nÖrnekler şunlardır: Press'te kapalı kullanıcı, Press'teki farklı e-posta,\ndoğrulanmamış e-posta ve başka kimlik sunucusunun kaydı.\n\nServis karşılaştırma için Press'ten ve kiracıdan kullanıcı listesi ister.\nBu uçların adı `press_tr.api.identity.list_identities` ve\n`platform_core.api.identity.list_identities` olur. Yanıt `TargetIdentityList` şemasındadır.\nBu iki uç Press'in ve kiracının sözleşmelerinde henüz yoktur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/reconcile.post.responses.200.description"
+msgid "In a preview it returns the difference report and the repair preview.\nIn a repair it returns the differences and the result of every operation.\n"
+msgstr "Önizlemede fark raporu ve düzeltme önizlemesi döner.\nDüzeltmede farklar ve her işin sonucu döner.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/reconcile.post.responses.400.description"
+msgid "The body is invalid. For example, `dry_run` is missing or the approval fields are missing in a repair."
+msgstr "Gövde hatalı. Örneğin `dry_run` yok ya da düzeltmede onay alanları eksik."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/reconcile.post.summary"
+msgid "Compares Keycloak, Press and tenant users and repairs the difference."
+msgstr "Keycloak, Press ve kiracı kullanıcılarını karşılaştırır ve farkı düzeltir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/sessions/revoke.post.description"
+msgid "The source is the shared contract (`docs/sozlesmeler.md`), section 7.\nWhen a user revokes a phone installation, `platform_core` calls this endpoint.\nThe phone installation stores the `sid` value of the token at registration time. The body carries this value and the id of the user.\n\nThe service limits the caller to its own tenant. It finds the tenant from the `azp` value of the token and the tenant list.\nThe body cannot choose the tenant. The service reads two facts from the Keycloak Admin API before it deletes anything.\nFirst, the user must be a member of the organization of the calling tenant. If not, the service returns 403.\nSecond, the session must be in the session list of that user. The service deletes only such a session.\nWhen the session is deleted, the refresh token also becomes invalid.\n\nThe endpoint can be repeated. If the session is already ended, the service still returns 200.\nIf the session is not in the list of the user, the service deletes nothing and returns 200.\n\nOnly a client in the `IDENTITY_SYNC_SESSION_AZP` list can call the endpoint.\nThis list carries the service clients of the `platform_core` sites. An example is `site-tenant1-service`.\nA tenant has two clients. The `site-<tenant>` client is only for browser login and has no service account.\nThe service refuses a token whose `azp` value is the browser client.\nThe site requests the token with the `aud-identity-sync` scope (the shared contract, `docs/sozlesmeler.md`, section 2).\nClients in the other lists cannot call this endpoint.\nThis endpoint needs no human approval. The reason is that the user's own revoke action starts the work.\nThis endpoint is destructive. An ended session cannot be opened again. The user logs in again.\n"
+msgstr "Kaynak ortak sözleşmenin 7. bölümüdür.\nKullanıcı bir telefon kurulumunu iptal edince `platform_core` bu ucu çağırır.\nTelefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Gövde bu değeri ve kullanıcının kimliğini taşır.\n\nServis çağıranı kendi kiracısıyla sınırlar. Kiracıyı belirtecin `azp` değerinden ve kiracı listesinden bulur.\nGövde kiracıyı seçemez. Servis bir şey silmeden önce Keycloak Admin API'den iki bilgiyi okur.\nBirincisi: kullanıcı, çağıran kiracının kuruluşuna üye olmalıdır. Değilse servis 403 döner.\nİkincisi: oturum o kullanıcının oturum listesinde olmalıdır. Servis yalnız böyle bir oturumu siler.\nOturum silinince yenileme belirteci de geçersiz olur.\n\nUç tekrar edilebilir. Oturum zaten kapalıysa servis yine 200 döner.\nOturum kullanıcının listesinde yoksa servis hiçbir şey silmez ve 200 döner.\n\nUcu yalnız `IDENTITY_SYNC_SESSION_AZP` listesindeki istemci çağırabilir.\nBu liste `platform_core` sitelerinin servis istemcilerini taşır. Örnek: `site-tenant1-service`.\nBir kiracının iki istemcisi vardır. `site-<kiracı>` istemcisi yalnız tarayıcı girişi içindir ve servis hesabı yoktur.\nServis, `azp` değeri tarayıcı istemcisi olan belirteci reddeder.\nSite belirteci `aud-identity-sync` kapsamıyla ister (ortak sözleşme, 2. bölüm).\nÖteki listelerdeki istemciler bu ucu çağıramaz.\nBu uç insan onayı istemez. Çünkü işi kullanıcının kendi iptal işlemi başlatır.\nBu uç yıkıcıdır: kapanan oturum geri açılamaz. Kullanıcı yeniden giriş yapar.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/sessions/revoke.post.responses.200.description"
+msgid "The session is ended. If the session was ended before this request, the response is still this one."
+msgstr "Oturum kapalı. Oturum bu istekten önce kapalıysa yanıt yine budur."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/sessions/revoke.post.responses.400.description"
+msgid "The body is invalid. For example, `sid` or `subject` is missing or invalid."
+msgstr "Gövde geçersiz. Örneğin `sid` ya da `subject` eksik ya da geçersizdir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/sessions/revoke.post.responses.403.description"
+msgid "The client is not in the session list, or no tenant in the tenant list belongs to the client.\nThe response is the same when the user is not a member of the organization of the calling tenant.\nThe error code is `forbidden`.\n"
+msgstr "İstemci oturum listesinde değildir ya da kiracı listesindeki hiçbir kiracı bu istemciye ait değildir.\nKullanıcı çağıran kiracının kuruluşuna üye değilse de yanıt aynıdır.\nHata kodu `forbidden` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/sessions/revoke.post.summary"
+msgid "Ends one Keycloak session."
+msgstr "Bir Keycloak oturumunu kapatır."
+
+msgctxt "identity_sync.openapi.yaml: servers[0].description"
+msgid "Development environment. The port is the `PANE_PORT` value plus 5."
+msgstr "Geliştirme ortamı. Port, `PANE_PORT` değerinin 5 fazlasıdır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/login-providers.get.summary"
+msgid "Lists the sign-in platforms that the calling tenant may show."
+msgstr "Çağıran kiracının gösterebileceği giriş platformlarını listeler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/login-providers.get.description"
+msgid "The source is the security review of the sign-in product (AJA-458) and the panel contract, G-159.\nThe login page of a `platform_core` site shows one button for each platform in this list.\nThe request names no person and has no body.\n\nThe service finds the tenant from the `azp` value of the token and the tenant list. The request cannot choose the tenant.\nThe list has two kinds of platforms. The first kind is a general platform that is enabled and not hidden on the login page.\nThe second kind is a platform that belongs to the Organization of the calling tenant.\nA platform of another tenant is never in the list. A platform without a stored secret is never in the list.\nA disabled platform and a platform that only links accounts are not in the list either.\n\nThe reply is built from an allow list. It carries only `alias` and `display_name`.\nIt never carries `config`, a secret, or a Keycloak id.\nThe service may keep the platform list of the realm for 30 seconds. The list holds no personal data.\n\nOnly a client in the `IDENTITY_SYNC_SESSION_AZP` list can call the endpoint. These are the service clients of the tenant sites.\nOperator, preview and deletion clients get 403. The service needs the `view-identity-providers` role in Keycloak.\nThe endpoint only reads. It writes nothing in Keycloak or on a target.\n"
+msgstr "Kaynak giriş ürününün güvenlik incelemesi (AJA-458) ve panel sözleşmesinin G-159 maddesidir.\n`platform_core` sitesinin giriş sayfası bu listedeki her platform için bir düğme gösterir.\nİstek hiçbir kişiyi adlandırmaz ve gövde taşımaz.\n\nServis kiracıyı belirtecin `azp` değerinden ve kiracı listesinden bulur. İstek kiracıyı seçemez.\nListede iki tür platform vardır. Birinci tür açık ve giriş sayfasında gizli olmayan genel platformdur.\nİkinci tür çağıran kiracının kuruluşuna bağlı platformdur.\nBaşka kiracının platformu listede hiç yer almaz. Sırrı kayıtlı olmayan platform da listede yer almaz.\nKapalı platform ve yalnız hesap bağlayan platform da listede yoktur.\n\nYanıt izin listesiyle kurulur. Yanıt yalnız `alias` ve `display_name` taşır.\nYanıt `config`, sır ya da Keycloak kimlik numarası taşımaz.\nServis realm'in platform listesini 30 saniye tutabilir. Liste kişisel veri taşımaz.\n\nBu ucu yalnız `IDENTITY_SYNC_SESSION_AZP` listesindeki istemci çağırabilir. Bunlar kiracı sitelerinin servis istemcileridir.\nOperatör, önizleme ve silme istemcileri 403 alır. Servisin Keycloak'ta `view-identity-providers` rolüne ihtiyacı vardır.\nUç yalnız okur. Keycloak'a ve hedeflere bir şey yazmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/login-providers.get.responses.200.description"
+msgid "The platforms the calling tenant may show, in the order of the realm."
+msgstr "Çağıran kiracının gösterebileceği platformlar. Sıra realm'deki sıradır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/login-providers.get.responses.400.description"
+msgid "The request has a body. This endpoint takes no body."
+msgstr "İstek gövde taşıyor. Bu uç gövde almaz."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/login-providers.get.responses.403.description"
+msgid "The client is not in the session list, or no tenant in the tenant list belongs to the client.\nThe error code is `forbidden`.\n"
+msgstr "İstemci oturum listesinde değildir ya da kiracı listesinde istemciye ait kiracı yoktur.\nHata kodu `forbidden` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts.post.summary"
+msgid "Lists the linked platforms and the local sign-in ways of one member."
+msgstr "Bir üyenin bağlı platformlarını ve yerel giriş yollarını listeler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts.post.description"
+msgid "The source is the security review of the sign-in product (AJA-458) and the panel contract, G-160.\nThe account page of a `platform_core` site shows which platforms the signed-in user has linked.\nThe site takes the id of the user from its own session and identity link. The body carries this id.\nThe method is POST so that the id of the user is not in the address. The endpoint still only reads.\n\nThe service finds the tenant from the `azp` value of the token. The body cannot choose the tenant.\nThe user must be a member of the Organization of the calling tenant. If not, the service returns 403.\nAn unknown user gets the same 403. So the reply does not tell whether a person exists.\n\nThe platform list is the same list as in `GET /v1/login-providers`. Each platform carries a `linked` flag.\nA link to a platform outside this list is left out of the reply.\n`local_sign_in_methods` is the number of sign-in ways without a platform. Examples are a password and a passkey.\nA second factor, such as a one-time code, is not counted.\n\nThe reply is built from an allow list. It never carries the outside user name, credential data, or a Keycloak id.\nThe reply is never kept. The log names the endpoint, the caller and the result. It never names the person.\n\nOnly a client in the `IDENTITY_SYNC_SESSION_AZP` list can call the endpoint.\nOperator, preview and deletion clients get 403.\nRemaining risk: a taken-over tenant site can read the linked platforms of its own members.\nIt cannot read the members of another tenant. The decision record is `docs/decisions/0003-keycloak-extensions.md`.\n"
+msgstr "Kaynak giriş ürününün güvenlik incelemesi (AJA-458) ve panel sözleşmesinin G-160 maddesidir.\n`platform_core` sitesinin hesap sayfası, oturumu açık kullanıcının bağladığı platformları gösterir.\nSite kullanıcının kimliğini kendi oturumundan ve kimlik bağından alır. Gövde bu kimliği taşır.\nYöntem POST'tur. Böylece kullanıcının kimliği adrese girmez. Uç yine de yalnız okur.\n\nServis kiracıyı belirtecin `azp` değerinden bulur. Gövde kiracıyı seçemez.\nKullanıcı çağıran kiracının kuruluşunun üyesi olmalıdır. Üye değilse servis 403 döner.\nBilinmeyen kullanıcı da aynı 403 yanıtını alır. Böylece yanıt kişinin var olup olmadığını söylemez.\n\nPlatform listesi `GET /v1/login-providers` ucundaki listeyle aynıdır. Her platform bir `linked` bayrağı taşır.\nBu listenin dışındaki platforma kurulan bağ yanıttan çıkarılır.\n`local_sign_in_methods` platform dışındaki giriş yollarının sayısıdır. Örnekler parola ve geçiş anahtarıdır.\nTek kullanımlık kod gibi ikinci adım sayılmaz.\n\nYanıt izin listesiyle kurulur. Yanıt dış hesap adını, kimlik bilgisi verisini ve Keycloak kimlik numarasını taşımaz.\nYanıt hiç saklanmaz. Kayıt uç adını, çağıranı ve sonucu yazar. Kayıt kişiyi hiç adlandırmaz.\n\nBu ucu yalnız `IDENTITY_SYNC_SESSION_AZP` listesindeki istemci çağırabilir.\nOperatör, önizleme ve silme istemcileri 403 alır.\nKalan risk şudur: ele geçirilmiş bir kiracı sitesi kendi üyelerinin bağlı platformlarını okuyabilir.\nSite başka kiracının üyelerini okuyamaz. Karar kaydı `docs/decisions/0003-keycloak-extensions.md` dosyasıdır.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts.post.responses.200.description"
+msgid "The linked platforms of the member and the number of local sign-in ways."
+msgstr "Üyenin bağlı platformları ve yerel giriş yollarının sayısı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts.post.responses.400.description"
+msgid "The body is invalid. For example, `subject` is missing or invalid, or the body has another field."
+msgstr "Gövde geçersizdir. Örneğin `subject` eksik ya da geçersizdir veya gövdede başka bir alan vardır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts.post.responses.403.description"
+msgid "The client is not in the session list, or no tenant in the tenant list belongs to the client.\nThe response is the same when the user is unknown or is not a member of the Organization of the calling tenant.\nThe error code is `forbidden`.\n"
+msgstr "İstemci oturum listesinde değildir ya da kiracı listesinde istemciye ait kiracı yoktur.\nKullanıcı bilinmiyorsa ya da çağıran kiracının kuruluşunun üyesi değilse yanıt aynıdır.\nHata kodu `forbidden` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.summary"
+msgid "Removes one platform link of a member and returns the new list."
+msgstr "Bir üyenin tek bir platform bağını kaldırır ve yeni listeyi döner."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.description"
+msgid "The source is the panel contract, G-160, and the security review of the sign-in product (AJA-458). The work item is AJA-473.\nThe account page of a `platform_core` site lets the signed-in user remove a linked platform.\nThe site takes the id of the user from its own session and identity link. The body carries this id and the platform alias.\n\nThe service finds the tenant from the `azp` value of the token. The body cannot choose the tenant.\nThe user must be a member of the Organization of the calling tenant. If not, the service returns 403.\nAn unknown user gets the same 403. So the reply does not tell whether a person exists.\nThe platform must be in the list of `GET /v1/login-providers` for this tenant.\nA platform of another tenant and an unknown platform get the same 400.\n\nThe service never removes the last way to sign in. The answer is then 409 with the code `last_sign_in_method`.\nA local credential counts as a way in. Examples are a password and a passkey.\nA link counts only when its platform is in the tenant list. A second factor does not count.\nA platform that is not linked changes nothing. The reply is then 200 with the current list.\n\nThe reply has the shape of `POST /v1/linked-accounts`. It is built from an allow list.\nThe log names the endpoint, the caller and the result. It never names the person or the platform.\n\nOnly a client in the `IDENTITY_SYNC_SESSION_AZP` list can call the endpoint.\nThis endpoint needs no human approval. The reason is that the user's own action starts the work.\nThis endpoint is destructive. The user links the platform again to undo it.\nRemaining risk: two removals at the same moment can each see one other way in. The user may then have to use account recovery.\n"
+msgstr "Kaynak panel sözleşmesinin G-160 bölümüdür. Giriş ürününün güvenlik incelemesi (AJA-458) de kaynaktır. İş kaydı AJA-473'tür.\nBir `platform_core` sitesinin hesap sayfasında oturum açmış kullanıcı bağlı bir platformu kaldırabilir.\nSite kullanıcının kimliğini kendi oturumundan ve kimlik bağından alır. Gövde bu kimliği ve platformun adını taşır.\n\nServis kiracıyı belirtecin `azp` değerinden bulur. Gövde kiracıyı seçemez.\nKullanıcı çağıran kiracının kuruluşunun üyesi olmalıdır. Üye değilse servis 403 döner.\nBilinmeyen kullanıcı da aynı 403 yanıtını alır. Böylece yanıt bir kişinin var olup olmadığını söylemez.\nPlatform bu kiracının `GET /v1/login-providers` listesinde olmalıdır.\nBaşka kiracının platformu ve bilinmeyen platform aynı 400 yanıtını alır.\n\nServis son giriş yolunu hiçbir zaman kaldırmaz. Bu durumda yanıt 409 olur. Hata kodu `last_sign_in_method` olur.\nYerel giriş bilgisi bir giriş yolu sayılır. Örnek olarak parola ve geçiş anahtarı sayılır.\nBir bağ yalnız platformu kiracının listesindeyse sayılır. İkinci doğrulama adımı sayılmaz.\nBağlı olmayan bir platform hiçbir şeyi değiştirmez. Yanıt o zaman 200 olur ve güncel listeyi taşır.\n\nYanıt `POST /v1/linked-accounts` yanıtıyla aynı biçimdedir. Yanıt izin listesinden kurulur.\nKayıt satırı ucu, çağıranı ve sonucu yazar. Kişiyi ve platformu hiçbir zaman yazmaz.\n\nBu ucu yalnız `IDENTITY_SYNC_SESSION_AZP` listesindeki istemci çağırabilir.\nBu uç insan onayı istemez. Çünkü işi kullanıcının kendi eylemi başlatır.\nBu uç yıkıcıdır. Kullanıcı platformu yeniden bağlayarak işi geri alır.\nKalan risk şudur: aynı anda yapılan iki kaldırma, her biri diğer giriş yolunu görebilir. Kullanıcı o zaman hesap kurtarmayı kullanmak zorunda kalabilir.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.responses.200.description"
+msgid "The link is gone, or it did not exist. The reply is the new list."
+msgstr "Bağ kaldırıldı ya da hiç yoktu. Yanıt yeni listedir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.responses.400.description"
+msgid "The body is invalid, or the platform is not in the tenant list.\nFor example, `provider` is missing, has another form, or the body has another field. The error code is `bad_request`.\n"
+msgstr "Gövde geçersizdir ya da platform kiracının listesinde yoktur.\nÖrneğin `provider` eksiktir, başka biçimdedir ya da gövdede başka bir alan vardır. Hata kodu `bad_request` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.responses.403.description"
+msgid "The client is not in the session list, or no tenant in the tenant list belongs to the client.\nThe response is the same when the user is unknown or is not a member of the Organization of the calling tenant.\nThe error code is `forbidden`.\n"
+msgstr "İstemci oturum listesinde değildir ya da kiracı listesinde istemciye ait kiracı yoktur.\nKullanıcı bilinmiyorsa ya da çağıran kiracının kuruluşunun üyesi değilse yanıt aynıdır.\nHata kodu `forbidden` olur.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/linked-accounts/unlink.post.responses.409.description"
+msgid "The link is the last way to sign in. Nothing changed. The error code is `last_sign_in_method`."
+msgstr "Bağ son giriş yoludur. Hiçbir şey değişmedi. Hata kodu `last_sign_in_method` olur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LoginProvider.properties.alias.description"
+msgid "The alias of the platform in Keycloak. An example is `google`."
+msgstr "Platformun Keycloak'taki takma adı. Örnek: `google`."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LoginProvider.properties.display_name.description"
+msgid "The name of the platform on the button. If Keycloak has no display name, it is the alias."
+msgstr "Düğmedeki platform adı. Keycloak'ta görünen ad yoksa takma ad kullanılır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LinkedProvider.properties.alias.description"
+msgid "The alias of the platform in Keycloak."
+msgstr "Platformun Keycloak'taki takma adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LinkedProvider.properties.display_name.description"
+msgid "The name of the platform on the account page."
+msgstr "Hesap sayfasındaki platform adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.UnlinkAccountRequest.properties.provider.description"
+msgid "The alias of the platform in Keycloak."
+msgstr "Platformun Keycloak'taki adı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LinkedProvider.properties.linked.description"
+msgid "True when the member has linked an account of this platform."
+msgstr "Üye bu platformun bir hesabını bağladıysa değer doğrudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.LinkedAccounts.properties.local_sign_in_methods.description"
+msgid "The number of sign-in ways without a platform. Only a password and a passkey count."
+msgstr "Platform dışındaki giriş yollarının sayısı. Yalnız parola ve geçiş anahtarı sayılır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/recovery-key-removals.post.summary"
+msgid "Removes the old strong keys of a user after an approved recovery."
+msgstr "Onaylı kurtarmadan sonra kullanıcının eski güçlü anahtarlarını siler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/recovery-key-removals.post.description"
+msgid "The source is task AJA-420 and the design in task AJA-426.\nA user who lost a key asks for recovery on Press. A reviewer who is not the account owner approves the request.\nThen a person with review permission calls Press, and Press calls this endpoint.\n\nThe service removes the strong keys of the user. These are the `webauthn-passwordless` and `webauthn` types.\nIt removes only keys whose Keycloak `createdDate` is before `approved_at`. A key the user set up later stays.\nThe password, one-time codes and recovery codes stay.\nThen the service ends every Keycloak session of the user. The sites end their sessions through back-channel logout.\nAfter this the user signs in with the first key flow and sets up a new key.\n\nThis endpoint is destructive and cannot be undone. A removed key is gone.\nOnly Press can call the endpoint. The token carries `azp=press-service` and `aud=identity-sync`.\nThe allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting. Clients in the other lists get 403.\nThis endpoint has no preview and no approval id. The consent is the approval on the Press review record.\n\nThe call is repeatable. A key that is already gone counts as removed. A user missing in Keycloak has no keys.\nA repeated call returns 200 with `removed` 0.\nWhen Keycloak fails, the reply is 502 and the sessions stay. Press records the failure and the call can be sent again.\nThe service log names only the review record, never the person.\n"
+msgstr "Kaynak AJA-420 görevidir. Tasarım AJA-426 görevindedir.\nAnahtarını kaybeden kullanıcı Press'te kurtarma ister. Hesap sahibi olmayan bir inceleyici isteği onaylar.\nSonra inceleme yetkisi olan bir kişi Press'i çağırır. Press bu ucu çağırır.\n\nServis kullanıcının güçlü anahtarlarını siler. Bunlar `webauthn-passwordless` ve `webauthn` türleridir.\nServis yalnız Keycloak `createdDate` değeri `approved_at` zamanından önce olan anahtarları siler. Kullanıcının sonra kurduğu anahtar kalır.\nParola, tek kullanımlık kodlar ve kurtarma kodları kalır.\nSonra servis kullanıcının bütün Keycloak oturumlarını kapatır. Siteler kendi oturumlarını arka kanal bildirimiyle kapatır.\nBundan sonra kullanıcı ilk anahtar yoluyla girer ve yeni anahtar kurar.\n\nBu uç yıkıcıdır ve geri alınamaz. Silinen anahtar geri gelmez.\nUcu yalnız Press çağırabilir. Belirteç `azp=press-service` ve `aud=identity-sync` taşır.\nİzinli istemciler `IDENTITY_SYNC_DELETION_AZP` ayarındadır. Öteki listelerdeki istemciler 403 alır.\nBu ucun önizlemesi ve onay kimliği yoktur. Onay, Press inceleme kaydındaki onaydır.\n\nÇağrı tekrarlanabilir. Zaten silinmiş anahtar silinmiş sayılır. Keycloak'ta olmayan kullanıcının anahtarı yoktur.\nTekrarlanan çağrı 200 döner ve `removed` değeri 0 olur.\nKeycloak hata verirse yanıt 502 olur ve oturumlar açık kalır. Press hatayı kaydeder ve çağrı yeniden gönderilebilir.\nServis günlüğü yalnız inceleme kaydını anar, kişiyi hiç anmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/recovery-key-removals.post.responses.200.description"
+msgid "The old keys are removed and the sessions ended."
+msgstr "Eski anahtarlar silindi ve oturumlar kapandı."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/recovery-key-removals.post.responses.400.description"
+msgid "The body is invalid. For example, a field is missing, the body carries another field or `approved_at` is in the future."
+msgstr "Gövde geçersizdir. Örneğin bir alan eksiktir, gövdede başka bir alan vardır ya da `approved_at` gelecektedir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/trial-signups.post.summary"
+msgid "Opens a trial account without a password, or sends its link again."
+msgstr "Parolasız bir deneme hesabı açar ya da hesabın bağlantısını yeniden gönderir."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/trial-signups.post.description"
+msgid "The source is requirement G-79, the design in task AJA-3547 and the decision in task AJA-3554.\nKeycloak registration is closed. A person without a session asks Press for a trial.\nPress calls this endpoint from a background job. No other caller exists.\n\nThe service looks up the email in Keycloak.\nIf the address is unknown, the service creates a user without a password, role, group or Organization.\nThe email of this user is not verified. Keycloak applies the user profile rules, so a disposable domain is refused.\nThen the service asks Keycloak to send an `execute-actions-email` message with `VERIFY_EMAIL` and `UPDATE_PASSWORD`.\nThe request always gives `lifespan`. The default is 3600 seconds, set by `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN`.\nWhen `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives that `redirect_uri` and the Press client from `IDENTITY_SYNC_TRIAL_CLIENT_ID`. The default client is `press`.\n\nAn existing account is never changed.\nAn enabled account with an unverified email, no Organization and no credential only gets the link again. The status is `resent`.\nAny other account gets nothing. The status is `skipped`.\nFor example, an invited account is a member of an Organization. Its invitation link also asks for a one-time code, so a trial link would skip that step.\nPress shows the same answer to the person in every case. So the person does not learn whether an account exists.\n\nThis endpoint does not pass the approval layer. The approval is the email owner opening the link.\nThe exception is in section 10 of `docs/contracts.md`, next to the account deletion exception.\nOnly a client in `IDENTITY_SYNC_TRIAL_AZP` can call the endpoint. The default is `press-service`.\nThat list may share a client with the deletion list. It never shares one with the execute, preview, session or operator lists.\nThe service refuses to start when it does.\nThe endpoint is not an AI tool. Only the Press background job calls it.\n\nThe body carries only `email` and `request_id`. Any other field gets 400.\nA repeated `request_id` does no work again. The service returns the first result for one day.\nA failed request is not remembered, so Press can send it again. Press tries again after 502, 503 and 504.\nThe log names the request and a keyed digest of the email. It never names the address.\n"
+msgstr "Kaynak G-79 gereksinimi, AJA-3547 işindeki tasarım ve AJA-3554 işindeki karardır.\nKeycloak kayıt sayfası kapalıdır. Oturumu olmayan kişi Press'ten deneme ister.\nPress bu ucu arka plan işinden çağırır. Başka çağıran yoktur.\n\nServis e-postayı Keycloak'ta arar.\nAdres yoksa servis bir kullanıcı açar. Kullanıcının parolası, rolü, grubu ve Organization üyeliği yoktur.\nKullanıcının e-postası doğrulanmamıştır. Keycloak kullanıcı profili kurallarını uygular. Bu yüzden geçici e-posta alan adı reddedilir.\nSonra servis Keycloak'tan bir `execute-actions-email` iletisi ister. İletide `VERIFY_EMAIL` ve `UPDATE_PASSWORD` adımları vardır.\nİstek `lifespan` değerini her zaman verir. Varsayılan değer 3600 saniyedir. Değeri `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN` ayarı verir.\n`IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa istek bu `redirect_uri` değerini de verir. İstek Press istemcisini de verir. İstemciyi `IDENTITY_SYNC_TRIAL_CLIENT_ID` ayarı verir. Varsayılan istemci `press` olur.\n\nServis var olan hesabı hiç değiştirmez.\nE-postası doğrulanmamış açık hesap yalnız bağlantıyı yeniden alır. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Durum `resent` olur.\nÖteki hesaplar hiçbir şey almaz. Durum `skipped` olur.\nÖrneğin davet edilen hesap bir Organization üyesidir. Davet bağlantısı tek kullanımlık kod da ister. Deneme bağlantısı bu adımı atlatırdı.\nPress kişiye her durumda aynı yanıtı gösterir. Böylece kişi bir hesabın var olup olmadığını öğrenmez.\n\nBu uç onay katmanından geçmez. Onay, e-posta sahibinin bağlantıyı açmasıdır.\nİstisna `docs/contracts.md` dosyasının 10. bölümündedir. Hesap silme istisnası da oradadır.\nUcu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.\nBu liste silme listesiyle istemci paylaşabilir. Yürütme, önizleme, oturum ve operatör listeleriyle istemci paylaşamaz.\nPaylaşırsa servis açılmaz.\nUç bir yapay zekâ aracı değildir. Ucu yalnız Press'in arka plan işi çağırır.\n\nGövde yalnız `email` ve `request_id` alanlarını taşır. Başka alan gelirse yanıt 400 olur.\nAynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis bir gün boyunca ilk sonucu döner.\nBaşarısız istek saklanmaz. Böylece Press isteği yeniden gönderebilir. Press 502, 503 ve 504 yanıtından sonra yeniden dener.\nGünlük isteği ve e-postanın anahtarlı özetini yazar. Günlük adresi hiç yazmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/trial-signups.post.responses.200.description"
+msgid "The account was created, the link was sent again, or nothing was needed."
+msgstr "Hesap açıldı, bağlantı yeniden gönderildi ya da iş gerekmedi."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/trial-signups.post.responses.400.description"
+msgid "The body is invalid. For example, a field is missing, the body carries another field or the email is malformed."
+msgstr "Gövde geçersizdir. Örneğin bir alan eksiktir, gövde başka alan taşır ya da e-posta bozuktur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalRequest.properties.issuer.description"
+msgid "The issuer of the realm. It must be equal to the issuer in the service settings."
+msgstr "Realm'in yayıncısıdır. Servis ayarlarındaki yayıncıyla aynı olmalıdır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalRequest.properties.approved_at.description"
+msgid "The time when the reviewer approved the recovery. The unit is seconds since 1970-01-01 00.00 UTC (Unix time)."
+msgstr "İnceleyicinin kurtarmayı onayladığı zamandır. Birim 1970-01-01 00.00 UTC zamanından bu yana geçen saniyedir (Unix zamanı)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalResult.properties.status.description"
+msgid "The old keys are gone and the sessions of the user ended."
+msgstr "Eski anahtarlar silindi ve kullanıcının oturumları kapandı."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.RecoveryKeyRemovalResult.properties.removed.description"
+msgid "The number of keys this call removed. A repeated call returns 0."
+msgstr "Bu çağrının sildiği anahtar sayısıdır. Tekrarlanan çağrı 0 döner."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.summary"
+msgid "Lists the completed account deletion outcomes of one company team."
+msgstr "Bir kurum takımının tamamlanmış hesap silme sonuçlarını listeler."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.description"
+msgid "The source is task CC-P185 and the Press deletion history contract (`apps/press_tr/press_tr/press_identity/deletion_history.py`).\nPress calls this endpoint to pull the completed deletion outcomes of one company team and record each operation once in `PTR Deletion History`.\n\nThe `team` query parameter is required. The service returns only the completed account deletion outcomes recorded for that team, oldest first.\nAn incomplete deletion job waiting in the dead-letter queue is not included until every step of the deletion flow finishes.\n\nEach entry in `outcomes` carries only `operation_id`, `team`, `deleted_at` and `deleted_count`.\n`operation_id` is the keyed digest of the deletion job (`del-...`).\nThe reply never carries an email, a person name, a Keycloak user id or a business record name.\n\nOnly Press can call the endpoint. The allowed clients are in the `IDENTITY_SYNC_DELETION_AZP` setting.\nTenant, preview and operator clients get 403. The endpoint only reads and is not an AI tool.\n"
+msgstr "Kaynak CC-P185 görevi ve Press silme geçmişi sözleşmesidir (`apps/press_tr/press_tr/press_identity/deletion_history.py`).\nPress bir kurum takımının tamamlanmış silme sonuçlarını çekmek ve her işlemi `PTR Deletion History` içine bir kez kaydetmek için bu ucu çağırır.\n\n`team` sorgu alanı zorunludur. Servis yalnız bu takım için kayıtlı tamamlanmış hesap silme sonuçlarını en eskiden başlayarak döner.\nBekleme kuyruğunda duran yarım kalmış silme işi, silme akışının bütün adımları bitene kadar listeye girmez.\n\n`outcomes` içindeki her kayıt yalnız `operation_id`, `team`, `deleted_at` ve `deleted_count` alanlarını taşır.\n`operation_id`, silme işinin anahtarlı özetidir (`del-...`).\nYanıt e-posta, kişi adı, Keycloak kullanıcı kimliği ya da iş kaydı adı taşımaz.\n\nUcu yalnız Press çağırabilir. İzinli istemciler `IDENTITY_SYNC_DELETION_AZP` ayarındadır.\nKiracı, önizleme ve operatör istemcileri 403 alır. Uç yalnız okur ve yapay zekâ aracı değildir.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.parameters[0].description"
+msgid "The name of the company team in Press whose completed deletion outcomes are requested."
+msgstr "Tamamlanmış silme sonuçları istenen Press kurum takımının adıdır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.responses.200.description"
+msgid "The completed deletion outcomes of the requested team, oldest first."
+msgstr "İstenen takımın tamamlanmış silme sonuçları. En eski kayıt ilk sıradadır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletion-outcomes.get.responses.400.description"
+msgid "The request is invalid. For example, `team` is missing, blank or repeated, another query parameter is present, or the request has a body."
+msgstr "İstek geçersizdir. Örneğin `team` eksiktir, boştur ya da tekrarlanmıştır, başka bir sorgu alanı vardır veya istek gövde taşır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.TeamName.description"
+msgid "The name of a company team in Press. It is between 1 and 140 printable characters without outer spaces."
+msgstr "Press'teki bir kurum takımının adıdır. Dış boşluk taşımayan 1 ile 140 arası görünür karakterden oluşur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionOutcome.description"
+msgid "One completed account deletion outcome for one company team. It carries no email, name or record content."
+msgstr "Bir kurum takımı için tamamlanmış tek hesap silme sonucudur. E-posta, ad ya da kayıt içeriği taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.operation_id.description"
+msgid "The identifier of the completed deletion job. It is a keyed digest and does not reveal the user."
+msgstr "Tamamlanmış silme işinin kimliğidir. Anahtarlı özettir ve kullanıcıyı açık etmez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_at.description"
+msgid "The completion time of the deletion job in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+msgstr "Silme işinin UTC zaman dilimindeki tamamlanma anıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionOutcome.properties.deleted_count.description"
+msgid "The number of deleted records for this team in this operation."
+msgstr "Bu işlemde bu takım için silinen kayıtların sayısıdır."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionOutcomeList.properties.outcomes.description"
+msgid "The completed deletion outcomes of the requested team."
+msgstr "İstenen takımın tamamlanmış silme sonuçlarıdır."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletions/replay.post.summary"
+msgid "Replays completed account deletions from the deletion ledger since a given UTC time."
+msgstr "Silme defterindeki tamamlanmış hesap silmelerini verilen UTC anından itibaren yeniden uygular."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletions/replay.post.description"
+msgid "The source is task CC-P186. This endpoint is the HTTP counterpart of the `replay-deletions` command.\nCompleted account deletions are appended to a separate deletion ledger file outside the SQLite database.\nEach ledger line holds only `issuer`, `subject`, `team` and `deleted_at`, and carries no email.\n\nWhen the system is restored from an older backup, accounts deleted after the backup reappear in Keycloak, Press and the tenants.\nAn operator runs this endpoint with `since` set to the backup timestamp in UTC.\nThe service reads every ledger entry for the configured issuer whose `deleted_at` is at or after `since`.\n\nA preview request carries `dry_run: true`. The service changes no record and returns the planned steps and `preview_digest`.\nAn execute request carries `dry_run: false`, `preview_digest` and `approval_id`.\nOnly `IDENTITY_SYNC_OPERATOR_AZP` clients can preview or execute this operation. Other clients get 403.\nIf the plan changed after the preview, the service returns 409 and executes nothing.\nRunning the command a second time with the same ledger skips finished jobs as `duplicate` and changes nothing.\n"
+msgstr "Kaynak CC-P186 görevidir. Bu uç `replay-deletions` komutunun HTTP karşılığıdır.\nTamamlanan hesap silmeleri SQLite veritabanının dışında duran ayrı bir silme defteri dosyasına eklenir.\nHer defter satırı yalnız `issuer`, `subject`, `team` ve `deleted_at` alanlarını tutar ve e-posta taşımaz.\n\nSistem eski bir yedekten döndüğünde yedekten sonra silinen hesaplar Keycloak, Press ve kiracılarda yeniden ortaya çıkar.\nOperatör `since` alanına yedeğin UTC zaman damgasını vererek bu ucu çalıştırır.\nServis yapılandırılmış yayıncı için `deleted_at` değeri `since` anında veya sonrasında olan her defter kaydını okur.\n\nÖnizleme isteği `dry_run: true` taşır. Servis hiçbir kaydı değiştirmez; planlanan adımları ve `preview_digest` değerini döner.\nYürütme isteği `dry_run: false`, `preview_digest` ve `approval_id` alanlarını taşır.\nBu işlemi yalnız `IDENTITY_SYNC_OPERATOR_AZP` istemcileri önizleyebilir ve yürütebilir. Diğer istemciler 403 alır.\nPlan önizlemeden sonra değiştiyse servis 409 döner ve hiçbir iş yürütmez.\nKomut aynı defterle ikinci kez çalıştırıldığında tamamlanmış işleri `duplicate` olarak atlar ve hiçbir şeyi değiştirmez.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletions/replay.post.responses.200.description"
+msgid "The replay outcome of each selected deletion ledger entry. In a preview it also returns `preview_digest`."
+msgstr "Seçilen her silme defteri kaydının yeniden uygulama sonucudur. Önizlemede `preview_digest` alanı da döner."
+
+msgctxt "identity_sync.openapi.yaml: paths./v1/deletions/replay.post.responses.400.description"
+msgid "The body is invalid. For example, `dry_run` or `since` is missing, `since` is not a UTC timestamp, or the approval fields are missing in an execution."
+msgstr "Gövde geçersizdir. Örneğin `dry_run` ya da `since` eksiktir, `since` geçerli bir UTC zaman damgası değildir veya yürütmede onay alanları eksiktir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.UtcTimestamp.description"
+msgid "A timestamp in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+msgstr "UTC zaman diliminde bir zaman damgasıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayRequest.description"
+msgid "The caller must write the `dry_run` and `since` fields explicitly. One of two forms is valid."
+msgstr "Çağıran `dry_run` ve `since` alanlarını açıkça yazmalıdır. İki biçimden biri geçerlidir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayPreviewRequest.description"
+msgid "A preview request for replaying completed deletions from the ledger. The service changes no record."
+msgstr "Defterden tamamlanmış silmeleri yeniden uygulamak için önizleme isteğidir. Servis hiçbir kaydı değiştirmez."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayExecuteRequest.description"
+msgid "An execute request for replaying completed deletions from the ledger. Only the operator approval client can send it."
+msgstr "Defterden tamamlanmış silmeleri yeniden uygulamak için yürütme isteğidir. Yalnız operatör onay istemcisi gönderebilir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayReport.properties.results.description"
+msgid "The replay status of each deletion ledger entry at or after `since`."
+msgstr "`since` anında veya sonrasındaki her silme defteri kaydının yeniden uygulama durumudur."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.description"
+msgid "The replay result of one deletion ledger entry. It carries the keyed job id and no email or raw user id."
+msgstr "Bir silme defteri kaydının yeniden uygulama sonucudur. Anahtarlı iş kimliğini taşır; e-posta ya da ham kullanıcı kimliği taşımaz."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.event_id.description"
+msgid "The keyed digest identifier of the account deletion job (`del-...`)."
+msgstr "Hesap silme işinin anahtarlı özet kimliğidir (`del-...`)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.deleted_at.description"
+msgid "The ledger deletion time in UTC (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+msgstr "Defterdeki UTC silme zamanıdır (ISO 8601, YYYY-MM-DDTHH:MM:SSZ)."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.DeletionReplayEntryResult.properties.team.description"
+msgid "The team recorded in the deletion ledger, or an empty string when the account had no team."
+msgstr "Silme defterine kaydedilen takımdır; hesabın takımı yoksa boş metindir."
+
+msgctxt "identity_sync.openapi.yaml: paths./metrics.get.summary"
+msgid "Returns dead-letter backlog and reconciliation metrics in Prometheus text format."
+msgstr "Bekleme kuyruğu birikmesini ve mutabakat ölçümlerini Prometheus metin biçiminde döner."
+
+msgctxt "identity_sync.openapi.yaml: paths./metrics.get.description"
+msgid "The source is task CC-P194. Monitoring scrapes this endpoint to observe undelivered events waiting in `dead_letters` and the freshness of reconciliation.\n\nThe response uses the Prometheus text exposition format (`text/plain; version=0.0.4; charset=utf-8`) and exposes three gauges:\n`identity_sync_dead_letters` with label `state` (`failed` and `unknown`) gives the current number of open undelivered events in each state.\n`identity_sync_dead_letter_oldest_age_seconds` gives the age in seconds of the oldest open event in `dead_letters`, or `0` when the queue is empty.\n`identity_sync_reconcile_last_success_timestamp_seconds` gives the Unix timestamp in seconds (UTC) of the last approved `reconcile` execution that finished without failed or unknown actions, or `0` when none has succeeded yet.\n\nThe endpoint takes no query parameter and no request body. It changes no record and returns no personal data, user identifier, email or team name.\n\nOnly clients in `IDENTITY_SYNC_OPERATOR_AZP` can call this endpoint. Unauthenticated requests get 401. Tenant, preview and Press clients get 403. The endpoint stays on the internal service network and is never exposed on the public edge proxy.\n"
+msgstr "Kaynak CC-P194 görevidir. İzleme sistemi, `dead_letters` tablosunda bekleyen teslim edilemeyen olayları ve mutabakatın güncelliğini görmek için bu ucu okur.\n\nYanıt Prometheus metin sunum biçimini (`text/plain; version=0.0.4; charset=utf-8`) kullanır ve üç ölçüm verir:\n`state` (`failed` ve `unknown`) etiketli `identity_sync_dead_letters`, her durumdaki açık teslim edilemeyen olay sayısını verir.\n`identity_sync_dead_letter_oldest_age_seconds`, `dead_letters` tablosundaki en eski açık olayın saniye cinsinden yaşını verir; kuyruk boşsa `0` döner.\n`identity_sync_reconcile_last_success_timestamp_seconds`, başarısız ya da belirsiz adım bırakmadan biten son onaylı `reconcile` yürütmesinin saniye cinsinden Unix zamanını (UTC) verir; henüz başarılı mutabakat yoksa `0` döner.\n\nUç sorgu alanı ve istek gövdesi almaz. Hiçbir kaydı değiştirmez ve kişisel veri, kullanıcı kimliği, e-posta ya da takım adı döndürmez.\n\nUcu yalnız `IDENTITY_SYNC_OPERATOR_AZP` listesindeki istemciler çağırabilir. Belirteçsiz istekler 401 alır. Kiracı, önizleme ve Press istemcileri 403 alır. Uç iç servis ağında kalır ve genel kenar vekiline açılmaz.\n"
+
+msgctxt "identity_sync.openapi.yaml: paths./metrics.get.responses.200.description"
+msgid "Current dead-letter counts by state, oldest open event age and last successful reconciliation timestamp in Prometheus text format."
+msgstr "Durumlarına göre güncel teslim edilemeyen olay sayıları, en eski açık olayın yaşı ve son başarılı mutabakat zamanı (Prometheus metin biçiminde)."
+
+msgctxt "identity_sync.openapi.yaml: paths./metrics.get.responses.400.description"
+msgid "The request is invalid. For example, a query parameter or a request body was sent."
+msgstr "İstek geçersizdir. Örneğin sorgu alanı ya da istek gövdesi gönderilmiştir."
+
+msgctxt "identity_sync.openapi.yaml: components.schemas.PrometheusMetrics.description"
+msgid "Prometheus text exposition document (version 0.0.4) carrying the dead-letter count gauges by state, the oldest open dead-letter age in seconds and the last successful reconciliation Unix timestamp in seconds (UTC)."
+msgstr "Durumlarına göre teslim edilemeyen olay sayısı ölçümlerini, en eski açık olayın saniye cinsinden yaşını ve son başarılı mutabakatın saniye cinsinden Unix zamanını (UTC) taşıyan Prometheus metin belgesi (sürüm 0.0.4)."

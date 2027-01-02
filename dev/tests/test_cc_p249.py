@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import ast
 import contextlib
-import csv
 import importlib
 import io
 import json
@@ -29,7 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/press-ai"))
+sys.path.insert(0, str(ROOT / "apps/platform_core"))
 
+from platform_core import translation_catalog  # noqa: E402
 from press_ai.cli import main as press_ai_main  # noqa: E402
 
 APP = "cc_p249"
@@ -48,7 +49,7 @@ REQUIRED_FILES = (
     f"{APP}/modules.txt",
     f"{APP}/patches.txt",
     f"{APP}/install.py",
-    f"{APP}/translations/tr.csv",
+    f"{APP}/locale/tr.po",
     f"{APP}/{APP}/__init__.py",
     f"{APP}/tests/__init__.py",
     f"{APP}/tests/test_install.py",
@@ -167,11 +168,10 @@ class ScaffoldCommandTest(unittest.TestCase):
         self.assertNotIn("scheduler_events", hooks)
         self.assertEqual((self.app / APP / "modules.txt").read_text(encoding="utf-8").split(), TITLE.split())
 
-        with (self.app / APP / "translations/tr.csv").open(encoding="utf-8", newline="") as handle:
-            rows = list(csv.reader(handle))
+        rows = translation_catalog.read_rows(self.app / APP / "locale/tr.po")
         self.assertTrue(rows)
         for row in rows:
-            self.assertEqual(len(row), 2, row)
+            self.assertEqual(row[2], "", row)
             self.assertNotEqual(row[0], row[1], row)
         self.assertIn(f"{TITLE} Manager", {row[0] for row in rows})
 

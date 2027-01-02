@@ -15,9 +15,9 @@ Run: python3 -I -m unittest discover -s contracts/tests -v
 from __future__ import annotations
 
 import ast
-import csv
 import json
 import re
+import sys
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +28,8 @@ LOCALES = CONTRACTS / "locales.json"
 CURRENCIES = CONTRACTS / "currencies.json"
 FORMATS_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "locale_formats.json"
 MEASUREMENT_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "measurement_systems.json"
+sys.path.insert(0, str(ROOT / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 CURRENCIES_COPY = ROOT / "apps" / "platform_core" / "platform_core" / "config" / "currencies.json"
 CRITICAL = CONTRACTS / "critical_messages.json"
 TERMS = CONTRACTS / "terms_acceptance.schema.json"
@@ -76,9 +78,8 @@ def read_properties(path: Path) -> dict[str, str]:
     return messages
 
 
-def read_frappe_csv(path: Path) -> list[list[str]]:
-    with path.open(encoding="utf-8", newline="") as handle:
-        return [row for row in csv.reader(handle) if row and not row[0].startswith("#")]
+def read_frappe_catalog(path: Path) -> list[list[str]]:
+    return translation_catalog.read_rows(path)
 
 
 def source_files(app_dir: Path) -> list[Path]:
@@ -373,11 +374,11 @@ class CriticalMessagesTest(unittest.TestCase):
                                 )
                                 self.assertTrue(found, f"English source text is not in {place['app']}")
                             continue
-                        path = app_dir / "translations" / f"{language}.csv"
+                        path = translation_catalog.catalog_path(app_dir, language)
                         self.assertTrue(path.is_file(), f"{path} is missing")
-                        csv_rows = read_frappe_csv(path)
+                        catalog_rows = read_frappe_catalog(path)
                         for source, context in required_texts:
-                            rows = [row for row in csv_rows if row[0] == source]
+                            rows = [row for row in catalog_rows if row[0] == source]
                             if context:
                                 rows = [row for row in rows if len(row) > 2 and row[2] == context]
                             self.assertTrue(

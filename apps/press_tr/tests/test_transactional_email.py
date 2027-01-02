@@ -1,7 +1,6 @@
 """G-17's seven mail kinds must preserve their facts and use the Turkish brand set."""
 # ruff: noqa: RUF001  # Expected Turkish text contains the dotless i on purpose.
 
-import csv
 import importlib
 import re
 import runpy
@@ -15,6 +14,8 @@ from jinja2 import DebugUndefined, FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
 
 APP_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 sys.path.insert(0, str(APP_ROOT))
 
 from press_tr.outbound_email.messages import KINDS, prepare, subject_for
@@ -27,8 +28,8 @@ OLD_NAME = "".join(("ato", "nota"))
 
 class TransactionalEmailTest(unittest.TestCase):
 	def setUp(self):
-		with (APP_ROOT / "press_tr/translations/tr.csv").open(newline="") as source:
-			self.translations = {(row[0], row[2]): row[1] for row in csv.reader(source)}
+		rows = translation_catalog.read_rows(APP_ROOT / "press_tr/locale/tr.po")
+		self.translations = {(row[0], row[2]): row[1] for row in rows}
 		frappe = types.ModuleType("frappe")
 		frappe._ = self.translate
 		self.enterContext(patch.dict(sys.modules, {"frappe": frappe}))

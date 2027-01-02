@@ -16,7 +16,7 @@ SUITE = Path(__file__).resolve().parents[1]
 COMMAND = SUITE / "bin" / "merge-preview"
 ORDER = (SUITE / "preview" / "branches.txt").read_text().split()
 HOOKS = Path("apps/platform_core/platform_core/hooks.py")
-TRANSLATIONS = HOOKS.parent / "translations/tr.csv"
+TRANSLATIONS = HOOKS.parent / "locale/tr.po"
 
 
 class MergePreviewTest(unittest.TestCase):
@@ -176,7 +176,7 @@ class MergePreviewTest(unittest.TestCase):
 
     def test_rejects_conflicting_translations_in_the_final_tree(self):
         self.git("switch", ORDER[0])
-        self.commit_file(TRANSLATIONS, "Open,Aç\nOpen,Başlat\n")
+        self.commit_file(TRANSLATIONS, 'msgid "Open"\nmsgstr "Aç"\n\nmsgid "Open"\nmsgstr "Başlat"\n')
         self.git("switch", "backend")
         result, report = self.preview()
         self.assertEqual(result.returncode, 1)

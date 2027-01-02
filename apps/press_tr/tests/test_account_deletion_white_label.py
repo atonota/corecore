@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0
 """White-label HTML scan and CSRF header checks for the account deletion page (AJA-5456)."""
 
-import csv
 import hashlib
 import html
 import importlib
@@ -20,11 +19,13 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
 APP_ROOT = ROOT / "apps" / "press_tr"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 WWW_DIR = APP_ROOT / "press_tr" / "www"
 TEMPLATE_PATH = WWW_DIR / "account-deletion.html"
 SCRIPT_PATH = WWW_DIR / "account-deletion.js"
 STYLE_PATH = WWW_DIR / "account-deletion.css"
-TRANSLATIONS_PATH = APP_ROOT / "press_tr" / "translations" / "tr.csv"
+TRANSLATIONS_PATH = APP_ROOT / "press_tr" / "locale" / "tr.po"
 HASHES_PATH = ROOT / "dev" / "name_guard" / "hashes.json"
 
 SEPARATORS = ("", " ", "-", "_", ".")
@@ -157,10 +158,8 @@ def page_problems(document_html: str, digest_to_family: dict[str, str] | None = 
 @cache
 def load_turkish_translations() -> dict[tuple[str, str], str]:
 	mapping: dict[tuple[str, str], str] = {}
-	with TRANSLATIONS_PATH.open(encoding="utf-8", newline="") as stream:
-		for row in csv.reader(stream):
-			if len(row) == 3:
-				mapping[(row[0], row[2])] = row[1]
+	for row in translation_catalog.read_rows(TRANSLATIONS_PATH):
+		mapping[(row[0], row[2])] = row[1]
 	return mapping
 
 

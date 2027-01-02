@@ -2,6 +2,7 @@
 """CC-P303: the translation check finds catalog rows whose text left the code."""
 
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -36,7 +37,7 @@ class ExampleRepository:
     def __init__(self, directory: str):
         self.root = Path(directory)
         self.app = self.root / "apps" / "example_app" / "example_app"
-        (self.app / "translations").mkdir(parents=True)
+        (self.app / "locale").mkdir(parents=True)
         (self.app / "rules" / "doctype" / "plt_example_rule").mkdir(parents=True)
         (self.root / "contracts").mkdir()
         (self.root / "contracts" / "locales.json").write_text(
@@ -50,9 +51,8 @@ class ExampleRepository:
         (self.app / "service.py").write_text(source, encoding="utf-8")
 
     def write_catalog(self, *rows: str):
-        (self.app / "translations" / "tr.csv").write_text(
-            "".join(row + "\n" for row in rows), encoding="utf-8"
-        )
+        text = CHECKER.translation_catalog.format_rows(csv.reader(rows), "tr")
+        (self.app / "locale" / "tr.po").write_text(text, encoding="utf-8")
 
     def run(self) -> tuple[int, str]:
         output = io.StringIO()
@@ -83,7 +83,7 @@ class TestCcP303(unittest.TestCase):
             code, output = repository.run()
         self.assertEqual(code, 1)
         self.assertIn(
-            "apps/example_app/example_app/translations/tr.csv:9: orphan translation row: Rule removed.",
+            "apps/example_app/example_app/locale/tr.po:37: orphan translation row: Rule removed.",
             output,
         )
         self.assertNotIn("Rule saved.", output)
@@ -127,7 +127,7 @@ class TestCcP303(unittest.TestCase):
 
     def test_webhook_review_title_is_english_and_translated(self):
         webhooks = CHECKER.ROOT / "apps/platform_core/platform_core/sdk/webhooks.py"
-        catalog = CHECKER.ROOT / "apps/platform_core/platform_core/translations/tr.csv"
+        catalog = CHECKER.ROOT / "apps/platform_core/platform_core/locale/tr.po"
         self.assertEqual(CHECKER.violations(webhooks), [])
         translated, _texts = CHECKER.python_texts(webhooks)
         self.assertIn("Review the webhook delivery", translated)

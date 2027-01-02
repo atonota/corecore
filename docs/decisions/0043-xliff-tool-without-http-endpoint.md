@@ -71,7 +71,7 @@ Komut bu denetimi XML okumasından önce yapar. Bu yüzden tanımdaki dosya hiç
 ## Kullanım
 
 ```sh
-python3.14 dev/translation_xliff.py export apps/platform_core/platform_core/translations/tr.csv tr.xlf
-python3.14 dev/translation_xliff.py import tr.xlf apps/platform_core/platform_core/translations/tr.csv
-python3.14 dev/translation_xliff.py check apps/platform_core/platform_core/translations/tr.csv
+python3.14 dev/translation_xliff.py export apps/platform_core/platform_core/locale/tr.po tr.xlf
+python3.14 dev/translation_xliff.py import tr.xlf apps/platform_core/platform_core/locale/tr.po
+python3.14 dev/translation_xliff.py check apps/platform_core/platform_core/locale/tr.po
 ```

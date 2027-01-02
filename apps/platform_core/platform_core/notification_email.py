@@ -76,7 +76,7 @@ MONTHS = {
 MONTH_FIRST_REGIONS = frozenset({"US"})
 TRANSLATION_CONTEXT = "platform_core.notification"
 
-# English source texts. The Turkish texts are in translations/tr.csv.
+# English source texts. The Turkish texts are in locale/tr.po.
 TASK_ASSIGNED = {
 	"subject": "New task: {title}",
 	"message": "You have a new task: {title}. Due date: {due_date}.",

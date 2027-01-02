@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Read the same site-local event in separate member sessions."""
 
-import csv
 import json
 import sys
 import unittest
@@ -10,6 +9,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
+from platform_core import translation_catalog
 from platform_core.audit_history import AuditEvent, append_audit_event
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -46,8 +46,8 @@ class ActivityFeedTest(unittest.TestCase):
 		return [row for row in self.rows if row["doctype"] == doctype][kwargs["start"] :][:100]
 
 	def translate(self, source, *, context):
-		with (PACKAGE / "translations" / f"{self.site.local.lang}.csv").open() as stream:
-			return next((tr for en, tr, ctx in csv.reader(stream) if (en, ctx) == (source, context)), source)
+		rows = translation_catalog.read_rows(translation_catalog.catalog_path(PACKAGE, self.site.local.lang))
+		return next((tr for en, tr, ctx in rows if (en, ctx) == (source, context)), source)
 
 	def read(self, language, start=0):
 		self.site.local.lang = language

@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: MIT
-"""Move a Frappe ``tr.csv`` catalog to XLIFF 2.1 and back (CC-P298).
+"""Move a Frappe ``tr.po`` catalog to XLIFF 2.1 and back (CC-P298).
 
-Frappe 16 keeps translations as CSV rows: source text, translation and an optional context.
+Frappe 16 keeps translations as PO entries: source text, translation and an optional context.
+The app catalogs moved from ``translations/tr.csv`` to ``locale/tr.po`` (CC-P425). A CSV catalog
+is still read and written in its own format.
 Translators and translation tools exchange XLIFF instead. This tool converts both ways.
 
 - The context column travels as ``<note category="context">``.
 - A side file next to the catalog holds the translator note and the character limit.
-  ``translations/tr.csv`` uses ``translations/tr.notes.json``. The side file is optional.
+  ``locale/tr.po`` uses ``translations/tr.notes.json``. The side file is optional.
 - The limit is written as ``slr:sizeRestriction`` with the ``xliff:codepoints`` profile.
   Import refuses a translation that is longer than the limit and names the row.
 - Import refuses a file with a DOCTYPE or an entity declaration before parsing it.
@@ -17,9 +19,9 @@ Decision note 0043 explains why it has no HTTP endpoint.
 
 Usage::
 
-    python3.14 dev/translation_xliff.py export apps/<app>/<app>/translations/tr.csv tr.xlf
-    python3.14 dev/translation_xliff.py import tr.xlf apps/<app>/<app>/translations/tr.csv
-    python3.14 dev/translation_xliff.py check apps/<app>/<app>/translations/tr.csv
+    python3.14 dev/translation_xliff.py export apps/<app>/<app>/locale/tr.po tr.xlf
+    python3.14 dev/translation_xliff.py import tr.xlf apps/<app>/<app>/locale/tr.po
+    python3.14 dev/translation_xliff.py check apps/<app>/<app>/locale/tr.po
 """
 
 from __future__ import annotations
@@ -33,6 +35,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 XLIFF_NS = "urn:oasis:names:tc:xliff:document:2.0"
 SLR_NS = "urn:oasis:names:tc:xliff:sizerestriction:2.0"
@@ -76,18 +81,23 @@ class UnitHint:
 
 
 def sidecar_path(catalog: Path) -> Path:
+    if catalog.suffix == ".po" and catalog.parent.name == translation_catalog.CATALOG_FOLDER:
+        # The side file stayed in translations/ when the catalog moved to locale/ (CC-P425).
+        return catalog.parent.parent / translation_catalog.LEGACY_FOLDER / f"{catalog.stem}.notes.json"
     return catalog.with_name(f"{catalog.stem}.notes.json")
 
 
 def read_catalog(path: Path) -> list[Row]:
     rows = []
-    with path.open(encoding="utf-8", newline="") as handle:
-        for number, fields in enumerate(csv.reader(handle), start=1):
-            if not fields:
-                continue
-            if len(fields) not in (2, 3):
-                raise TranslationExchangeError(f"{path}:{number}: a row needs 2 or 3 columns.")
-            rows.append(Row(fields[0], fields[1], fields[2] if len(fields) == 3 else ""))
+    if path.suffix == ".po":
+        try:
+            entries = translation_catalog.numbered_rows(path.read_text(encoding="utf-8"), path)
+        except ValueError as error:
+            raise TranslationExchangeError(str(error)) from None
+        rows = [Row(*fields) for _number, fields in entries]
+    else:
+        with path.open(encoding="utf-8", newline="") as handle:
+            rows = _csv_rows(path, handle)
     seen: set[tuple[str, str]] = set()
     for row in rows:
         if row.key in seen:
@@ -96,7 +106,21 @@ def read_catalog(path: Path) -> list[Row]:
     return rows
 
 
+def _csv_rows(path: Path, handle) -> list[Row]:
+    rows = []
+    for number, fields in enumerate(csv.reader(handle), start=1):
+        if not fields:
+            continue
+        if len(fields) not in (2, 3):
+            raise TranslationExchangeError(f"{path}:{number}: a row needs 2 or 3 columns.")
+        rows.append(Row(fields[0], fields[1], fields[2] if len(fields) == 3 else ""))
+    return rows
+
+
 def write_catalog(path: Path, rows: list[Row]) -> None:
+    if path.suffix == ".po":
+        translation_catalog.write_rows(path, [[row.source, row.translation, row.context] for row in rows], path.stem)
+        return
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     for row in rows:
@@ -360,7 +384,7 @@ def run_check(catalog: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Convert a Frappe tr.csv catalog to XLIFF 2.1 and back.")
+    parser = argparse.ArgumentParser(description="Convert a Frappe tr.po catalog to XLIFF 2.1 and back.")
     commands = parser.add_subparsers(dest="command", required=True)
     export = commands.add_parser("export", help="write the catalog as XLIFF 2.1")
     export.add_argument("catalog", type=Path)

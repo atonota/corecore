@@ -199,7 +199,7 @@ class TestWholeDefinitionFitsTheLimit(AiTestCase):
 
 class TestTranslationFileFormat(AiTestCase):
 	def test_translation_file_uses_lf_line_endings(self):
-		raw = (Path(platform_core.__file__).parent / "translations" / "tr.csv").read_bytes()
+		raw = (Path(platform_core.__file__).parent / "locale" / "tr.po").read_bytes()
 
 		self.assertNotIn(b"\r", raw)
 		self.assertTrue(raw.endswith(b"\n"))

@@ -209,9 +209,11 @@ class TestCCP180MembershipRule(unittest.TestCase):
 		source = (PACKAGE / "identity" / "sign_in.py").read_text(encoding="utf-8")
 		check = source.index("if not site_membership.may_open_session(user):")
 		self.assertLess(check, source.index("if site_membership.company_missing():"))
-		catalog = (PACKAGE / "translations" / "tr.csv").read_text(encoding="utf-8")
+		from platform_core import translation_catalog
+
+		catalog = translation_catalog.read_rows(PACKAGE / "locale" / "tr.po")
 		self.assertIn(
-			f"This site has no company identity. Sign-in is closed.,{TURKISH_REFUSAL},platform_core.identity",
+			["This site has no company identity. Sign-in is closed.", TURKISH_REFUSAL, "platform_core.identity"],
 			catalog,
 		)
 

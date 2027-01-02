@@ -1,0 +1,267 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "PLT AI API"
+msgstr "AI API"
+
+msgid "PLT AI Account"
+msgstr "AI Account"
+
+msgid "PLT AI Action Count"
+msgstr "AI Action Count"
+
+msgid "PLT AI Action Log"
+msgstr "AI Action Log"
+
+msgid "PLT AI Action Proposal"
+msgstr "AI Action Proposal"
+
+msgid "PLT AI File Chunk"
+msgstr "AI File Chunk"
+
+msgid "PLT AI File Job"
+msgstr "AI File Job"
+
+msgid "PLT AI Model"
+msgstr "AI Model"
+
+msgid "PLT AI Prompt Template"
+msgstr "AI Prompt Template"
+
+msgid "PLT AI Provider"
+msgstr "AI Provider"
+
+msgid "PLT AI Route"
+msgstr "AI Route"
+
+msgid "PLT AI Route Target"
+msgstr "AI Route Target"
+
+msgid "PLT AI Settings"
+msgstr "AI Settings"
+
+msgid "PLT AI Translation Job"
+msgstr "AI Translation Job"
+
+msgid "PLT AI Usage Log"
+msgstr "AI Usage Log"
+
+msgid "PLT Access Rule"
+msgstr "Access Rule"
+
+msgid "PLT Activity Event"
+msgstr "Activity Event"
+
+msgid "PLT Age Consent Status"
+msgstr "Age Consent Status"
+
+msgid "PLT Bulk Job"
+msgstr "Bulk Job"
+
+msgid "PLT Bulk Job Row"
+msgstr "Bulk Job Row"
+
+msgid "PLT Commercial Consent"
+msgstr "Commercial Consent"
+
+msgid "PLT Company Address"
+msgstr "Company Address"
+
+msgid "PLT Consent Preference"
+msgstr "Consent Preference"
+
+msgid "PLT Content Translation"
+msgstr "Content Translation"
+
+msgid "PLT Country Review"
+msgstr "Country Review"
+
+msgid "PLT Discovery State"
+msgstr "Discovery State"
+
+msgid "PLT Enterprise IdP Domain"
+msgstr "Enterprise IdP Domain"
+
+msgid "PLT Enterprise IdP Exception"
+msgstr "Enterprise IdP Exception"
+
+msgid "PLT Event Subscription"
+msgstr "Event Subscription"
+
+msgid "PLT Help Topic"
+msgstr "Help Topic"
+
+msgid "PLT Help Topic Role"
+msgstr "Help Topic Role"
+
+msgid "PLT Idempotency Key"
+msgstr "Idempotency Key"
+
+msgid "PLT Identity Deletion"
+msgstr "Identity Deletion"
+
+msgid "PLT Identity Link"
+msgstr "Identity Link"
+
+msgid "PLT Legal Hold"
+msgstr "Legal Hold"
+
+msgid "PLT MCP Call Budget"
+msgstr "MCP Call Budget"
+
+msgid "PLT Mobile Account State"
+msgstr "Mobile Account State"
+
+msgid "PLT Mobile Change"
+msgstr "Mobile Change"
+
+msgid "PLT Mobile Delivery"
+msgstr "Mobile Delivery"
+
+msgid "PLT Mobile Installation"
+msgstr "Mobile Installation"
+
+msgid "PLT Mobile Operation"
+msgstr "Mobile Operation"
+
+msgid "PLT Mobile Revoked Session"
+msgstr "Mobile Revoked Session"
+
+msgid "PLT Mobile Sequence"
+msgstr "Mobile Sequence"
+
+msgid "PLT Module Payment"
+msgstr "Module Payment"
+
+msgid "PLT Notification Delivery"
+msgstr "Notification Delivery"
+
+msgid "PLT Organization Membership"
+msgstr "Organization Membership"
+
+msgid "PLT Organization Sign-in Policy"
+msgstr "Organization Sign-in Policy"
+
+msgid "PLT Parental Consent"
+msgstr "Parental Consent"
+
+msgid "PLT Party Organization"
+msgstr "Party Organization"
+
+msgid "PLT Party Role"
+msgstr "Party Role"
+
+msgid "PLT Payment Start"
+msgstr "Payment Start"
+
+msgid "PLT Quota Counter"
+msgstr "Quota Counter"
+
+msgid "PLT Record Access Request"
+msgstr "Record Access Request"
+
+msgid "PLT Record Link"
+msgstr "Record Link"
+
+msgid "PLT Release Note"
+msgstr "Release Note"
+
+msgid "PLT Reseller Commission Entry"
+msgstr "Reseller Commission Entry"
+
+msgid "PLT Reseller Commission Rate"
+msgstr "Reseller Commission Rate"
+
+msgid "PLT Reseller Customer Link"
+msgstr "Reseller Customer Link"
+
+msgid "PLT Reseller Customer Request"
+msgstr "Reseller Customer Request"
+
+msgid "PLT Role Change"
+msgstr "Role Change"
+
+msgid "PLT SaaS Connection"
+msgstr "SaaS Connection"
+
+msgid "PLT Saved List View"
+msgstr "Saved List View"
+
+msgid "PLT Service Key"
+msgstr "Service Key"
+
+msgid "PLT Subprocessor List"
+msgstr "Subprocessor List"
+
+msgid "PLT Subscription Period"
+msgstr "Subscription Period"
+
+msgid "PLT Subscription Refund"
+msgstr "Subscription Refund"
+
+msgid "PLT Support Session"
+msgstr "Support Session"
+
+msgid "PLT Tax Invoice"
+msgstr "Tax Invoice"
+
+msgid "PLT Tax Refund"
+msgstr "Tax Refund"
+
+msgid "PLT Tenant Branding"
+msgstr "Tenant Branding"
+
+msgid "PLT Tenant Settings"
+msgstr "Tenant Settings"
+
+msgid "PLT Terms Acceptance"
+msgstr "Terms Acceptance"
+
+msgid "PLT Terms Version"
+msgstr "Terms Version"
+
+msgid "PLT Tour Progress"
+msgstr "Tour Progress"
+
+msgid "PLT Translation Error"
+msgstr "Translation Error"
+
+msgid "PLT Translation Job"
+msgstr "Translation Job"
+
+msgid "PLT Translation Report"
+msgstr "Translation Report"
+
+msgid "PLT Undelivered Event"
+msgstr "Undelivered Event"
+
+msgid "PLT Upload Incident"
+msgstr "Upload Incident"
+
+msgid "PLT Verification Case"
+msgstr "Verification Case"
+
+msgid "PLT Verification Notice"
+msgstr "Verification Notice"
+
+msgid "PLT Wall Clock Event"
+msgstr "Wall Clock Event"
+
+msgid "PLT Web Push Subscription"
+msgstr "Web Push Subscription"
+
+msgid "PLT Work Calendar"
+msgstr "Work Calendar"
+
+msgid "PLT Work Calendar Exception"
+msgstr "Work Calendar Exception"
+
+msgid "PLT AI Manager"
+msgstr "AI Manager"
+
+msgid "PLT Legal Hold Manager"
+msgstr "Legal Hold Manager"

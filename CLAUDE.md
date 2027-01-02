@@ -61,7 +61,7 @@ Ortak `hooks.py` dosyasında yalnız görevin gerektirdiği satırları değişt
 
 Her liste kancası dosyada yalnız bir kez atanır. Örneğin `auth_hooks` ya da `ai_write_closed_doctypes` böyledir. Kanca dosyada varsa kendi değerinizi o listeye ekleyin. Yeni bir atama satırı yazmayın. Python'da son atama öncekileri siler ve Git bunu çakışma saymaz. Birleştirme önizlemesi aynı adın iki kez atanmasını yakalar.
 
-`platform_core/translations/tr.csv` de ortak bir dosyadır. Kullanıcıya görünen metnin kaynağı İngilizcedir. Türkçesini bu dosyaya ekleyin. Yalnız kendi satırlarınızı ekleyin. Çakışma çıkarsa dalın geliştiricisi çözer. Dalınızı güncel `origin/main` ile birleştirip çakışmayı giderin.
+`platform_core/locale/tr.po` de ortak bir dosyadır. Kullanıcıya görünen metnin kaynağı İngilizcedir. Türkçesini bu PO dosyasına ekleyin. PO, çeviri araçlarının ortak dosya biçimidir. Bağlamı `msgctxt` satırına yazın. Yalnız kendi kayıtlarınızı ekleyin. Sunucu çevirisi için yeni CSV dosyası açmayın (CC-P425). Çakışma çıkarsa dalın geliştiricisi çözer. Dalınızı güncel `origin/main` ile birleştirip çakışmayı giderin.
 
 ## Zorunlu çalışma kuralları
 

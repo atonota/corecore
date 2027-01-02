@@ -1,9 +1,9 @@
 """Check that Press translations are scoped to their source."""
 
 import ast
-import csv
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -11,6 +11,8 @@ APP = Path(__file__).resolve().parents[1] / "press_tr"
 REPO_ROOT = APP.parents[2]
 CRITICAL_MESSAGES = REPO_ROOT / "contracts/critical_messages.json"
 LOCALES_CONTRACT = REPO_ROOT / "contracts/locales.json"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 HTML_TRANSLATION = re.compile(
 	r"""_\(\s*(["'])(?P<source>.*?)\1(?:\s*,\s*context\s*=\s*(["'])(?P<context>.*?)\3)?\s*\)""",
 	re.DOTALL,
@@ -20,8 +22,7 @@ NAMED_PLACEHOLDER = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
 
 class TranslationContractTest(unittest.TestCase):
 	def setUp(self):
-		with (APP / "translations/tr.csv").open(encoding="utf-8", newline="") as source:
-			self.rows = list(csv.reader(source))
+		self.rows = translation_catalog.read_rows(APP / "locale/tr.po")
 
 	def test_translations_have_unique_contextual_keys(self):
 		self.assertTrue(all(len(row) == 3 and all(row) for row in self.rows))
@@ -78,8 +79,7 @@ class TranslationContractTest(unittest.TestCase):
 				self.assertIn((source, "press_tr.openapi"), keys)
 
 	def test_html_templates_have_turkish_translations(self):
-		with (APP / "translations/tr.csv").open(encoding="utf-8", newline="") as stream:
-			catalog = {(row[0], row[2]): row[1] for row in csv.reader(stream) if len(row) == 3}
+		catalog = {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(APP / "locale/tr.po")}
 		for html_path in sorted(APP.rglob("*.html")):
 			for match in HTML_TRANSLATION.finditer(html_path.read_text(encoding="utf-8")):
 				source = match.group("source")
@@ -115,10 +115,9 @@ class TranslationContractTest(unittest.TestCase):
 				for language in languages:
 					if language == "en":
 						continue
-					csv_path = APP / "translations" / f"{language}.csv"
-					self.assertTrue(csv_path.is_file(), f"{csv_path} is missing")
-					with csv_path.open(encoding="utf-8", newline="") as stream:
-						catalog = {(row[0], row[2]): row[1] for row in csv.reader(stream) if len(row) == 3}
+					po_path = translation_catalog.catalog_path(APP, language)
+					self.assertTrue(po_path.is_file(), f"{po_path} is missing")
+					catalog = {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(po_path)}
 					for source, context in template_calls:
 						with self.subTest(key=message["key"], language=language, source=source):
 							self.assertIn((source, context), catalog)

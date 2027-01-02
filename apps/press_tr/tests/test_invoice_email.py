@@ -4,7 +4,6 @@ A small stand-in replaces `frappe`, so the test runs without a site. Values are 
 """
 # ruff: noqa: RUF001  # Expected Turkish text contains the dotless i on purpose.
 
-import csv
 import importlib
 import runpy
 import sys
@@ -14,6 +13,8 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 APP_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 sys.path.insert(0, str(APP_ROOT))
 
 MODULE = "press_tr.outbound_email.invoice"
@@ -47,8 +48,8 @@ def invoice(status, before_status=None, **values):
 
 class InvoiceEmailTest(unittest.TestCase):
 	def load(self, host="https://panel.example.test"):
-		with (APP_ROOT / "press_tr/translations/tr.csv").open(newline="") as source:
-			translations = {(row[0], row[2]): row[1] for row in csv.reader(source)}
+		rows = translation_catalog.read_rows(APP_ROOT / "press_tr/locale/tr.po")
+		translations = {(row[0], row[2]): row[1] for row in rows}
 		frappe = types.ModuleType("frappe")
 		frappe._ = lambda message, context=None: translations[(message, context)]
 		frappe.sendmail = Mock()

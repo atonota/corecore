@@ -64,7 +64,7 @@ Komut şu dosyaları üretir:
 - paket bilgisini, Frappe sürüm aralığını ve ruff ayarını taşıyan `pyproject.toml`
 - `hooks.py`, `modules.txt`, `patches.txt` ve modül klasörü
 - `install.py`: kurulum kancası (`after_install`)
-- `translations/tr.csv`: Türkçe çeviriler
+- `locale/tr.po`: Türkçe çeviriler
 - `tests/` klasörü ve kurulum testi
 - `CHANGELOG.md`, `.gitignore`, `.pre-commit-config.yaml` ve `.github/workflows/ci.yml`
 

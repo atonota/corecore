@@ -1,18 +1,20 @@
 """Resolve the shared files used by the backend merge preview."""
 
 import ast
-import csv
-import io
 import json
 import pprint
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 APP = "apps/platform_core"
 HOOKS = f"{APP}/platform_core/hooks.py"
-TRANSLATIONS = f"{APP}/platform_core/translations/tr.csv"
+TRANSLATIONS = f"{APP}/platform_core/locale/tr.po"
 MODULES = f"{APP}/platform_core/modules.txt"
 DEPENDENCIES = f"{APP}/pyproject.toml"
 MISSING = object()
@@ -133,13 +135,14 @@ def verify_hook_lists(source, merged, location="hooks"):
 
 
 def translation_rows(content):
+    """PO entries keyed by (source, context). The rows keep the file order."""
     rows = {}
-    for row in csv.reader(io.StringIO(content)):
-        if not row:
-            continue
-        if len(row) not in (2, 3):
-            raise MergeError("Unexpected translation row format.")
-        key = (row[0], row[2] if len(row) == 3 else "")
+    try:
+        entries = translation_catalog.parse_rows(content)
+    except ValueError as error:
+        raise MergeError("Unexpected translation row format.") from error
+    for row in entries:
+        key = (row[0], row[2])
         if key in rows and rows[key][1] != row[1]:
             raise MergeError("A translation source and context have different values.")
         rows[key] = row
@@ -148,8 +151,7 @@ def translation_rows(content):
 
 def merge_translations(base, left, right):
     base, left, right = map(translation_rows, (base, left, right))
-    merged = io.StringIO()
-    writer = csv.writer(merged, lineterminator="\n")
+    merged = []
     for key in ordered_union(left, right):
         ours, theirs, ancestor = left.get(key), right.get(key), base.get(key)
         if ours and theirs and ours[1] != theirs[1]:
@@ -157,8 +159,8 @@ def merge_translations(base, left, right):
                 ours = theirs
             elif not ancestor or theirs[1] != ancestor[1]:
                 raise MergeError("Both branches changed the same translation source and context.")
-        writer.writerow(ours or theirs)
-    return merged.getvalue()
+        merged.append(ours or theirs)
+    return translation_catalog.format_rows(merged, "tr")
 
 
 def merge_dependencies(base, left, right):

@@ -1,0 +1,152 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "The {0} value must be a JSON object."
+msgstr "{0} değeri bir JSON nesnesi olmalı."
+
+msgid "The {0} value has no {1}."
+msgstr "{0} değerinde {1} yok."
+
+msgid "No document type is chosen for credit top-ups. Choose one in {0}. Nothing was written for Press invoice {1}."
+msgstr "Kredi yüklemesi için belge türü seçilmedi. {0} içinde bir tür seçin. {1} Press faturası için hiçbir şey yazılmadı."
+
+msgid "Credit top-up document type missing"
+msgstr "Kredi yüklemesinin belge türü eksik"
+
+msgid "{0} is not a supported credit top-up document type."
+msgstr "{0} kredi yüklemesi için desteklenen bir belge türü değil."
+
+msgid "Press invoice type {0} has no document mapping."
+msgstr "{0} Press fatura türünün belge eşlemesi yok."
+
+msgid "Only a paid Press invoice can be received."
+msgstr "Yalnız ödenmiş Press faturası alınabilir."
+
+msgid "The invoice belongs to another Press team."
+msgstr "Fatura başka bir Press takımına ait."
+
+msgid "Choose the company in {0}."
+msgstr "{0} içinde şirketi seçin."
+
+msgid "Choose the sales item in {0}."
+msgstr "{0} içinde satış kalemini seçin."
+
+msgid "Choose the credit top-up account in {0}."
+msgstr "{0} içinde kredi yüklemesi hesabını seçin."
+
+msgid "The paid amount must be above zero."
+msgstr "Ödenen tutar sıfırdan büyük olmalı."
+
+msgid "An invoice amount is not a number."
+msgstr "Faturadaki bir tutar sayı değil."
+
+msgid "Press invoice {0}"
+msgstr "Press faturası {0}"
+
+msgid "Press credit top-up {0}"
+msgstr "Press kredi yüklemesi {0}"
+
+msgid "Press Team"
+msgstr "Press takımı"
+
+msgctxt "PTF Settings"
+msgid "Company"
+msgstr "Şirket"
+
+msgctxt "PTF Settings"
+msgid "Sales Item"
+msgstr "Satış kalemi"
+
+msgctxt "PTF Settings"
+msgid "Credit Top-up Document Type"
+msgstr "Kredi yüklemesinin belge türü"
+
+msgctxt "PTF Settings"
+msgid "Credit Top-up Account"
+msgstr "Kredi yüklemesi hesabı"
+
+msgctxt "PTF Press Invoice"
+msgid "Press Invoice"
+msgstr "Press faturası"
+
+msgctxt "PTF Press Invoice"
+msgid "Press Invoice Type"
+msgstr "Press fatura türü"
+
+msgctxt "PTF Press Invoice"
+msgid "Document Type"
+msgstr "Belge türü"
+
+msgctxt "PTF Press Invoice"
+msgid "Document Name"
+msgstr "Belge adı"
+
+msgid "You may not receive Press invoices on this site."
+msgstr "Bu sitede Press faturası alma izniniz yok."
+
+msgid "Registered for E-Invoice"
+msgstr "e-Fatura mükellefi"
+
+msgid "Electronic Document Type"
+msgstr "E-belge türü"
+
+msgid "Electronic Document Status"
+msgstr "E-belge durumu"
+
+msgid "Electronic Document XML"
+msgstr "E-belgenin XML dosyası"
+
+msgid "Electronic Document PDF"
+msgstr "E-belgenin PDF dosyası"
+
+msgid "Electronic Document Attempt"
+msgstr "E-belge deneme numarası"
+
+msgid "Electronic Document Last Try"
+msgstr "E-belgenin son deneme zamanı"
+
+msgid "E-Invoice"
+msgstr "e-Fatura"
+
+msgid "E-Archive"
+msgstr "e-Arşiv"
+
+msgid "Sent"
+msgstr "Gönderildi"
+
+msgid "Sign in to retry electronic documents."
+msgstr "E-belgeleri yeniden denemek için oturum açın."
+
+msgid "Pending"
+msgstr "Bekliyor"
+
+msgid "You may not retry electronic documents on this site."
+msgstr "Bu sitede e-belgeleri yeniden deneme izniniz yok."
+
+msgid "Sending"
+msgstr "Gönderiliyor"
+
+msgid "Dropped"
+msgstr "Gönderilmedi"
+
+msgid "The electronic document fields are set by the system. You can not change them."
+msgstr "E-belge alanlarını sistem doldurur. Bu alanları değiştiremezsiniz."
+
+msgid "The electronic document of this invoice is being sent or its result is not known yet. Retry the queue, resolve the electronic document, then cancel the invoice."
+msgstr "Bu faturanın e-belgesi gönderiliyor ya da gönderim sonucu henüz belli değil. Kuyruğu yeniden deneyin, e-belgeyi çözün, sonra faturayı iptal edin."
+
+msgid "The electronic document of this invoice was sent. Cancel or reject it at the provider first, then cancel the invoice."
+msgstr "Bu faturanın e-belgesi gönderildi. Önce e-belgeyi sağlayıcıda iptal edin ya da reddedin, sonra faturayı iptal edin."
+
+msgid "The electronic document send ended without a result."
+msgstr "E-belge gönderimi sonuçsuz kaldı."
+
+msgid "A return invoice can not be sent as an electronic document yet. Do not submit it."
+msgstr "İade faturası henüz e-belge olarak gönderilemez. Bu faturayı onaylamayın."
+
+msgid "The electronic document retry of this invoice failed."
+msgstr "Bu faturanın e-belge yeniden denemesi başarısız oldu."

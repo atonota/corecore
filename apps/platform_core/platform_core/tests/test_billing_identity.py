@@ -12,7 +12,7 @@ from pathlib import Path
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from platform_core import billing_identity
+from platform_core import billing_identity, translation_catalog
 from platform_core.billing_identity import (
 	BillingIdentityError,
 	TaxIdServiceUnavailableError,
@@ -211,8 +211,8 @@ class BillingIdentityTest(IntegrationTestCase):
 		)
 
 	def test_every_message_key_has_a_tr_translation(self):
-		csv = Path(billing_identity.__file__).parent / "translations" / "tr.csv"
-		sources = {line.split(",", 1)[0] for line in csv.read_text(encoding="utf-8").splitlines()}
+		catalog = translation_catalog.catalog_path(Path(billing_identity.__file__).parent, "tr")
+		sources = {row[0] for row in translation_catalog.read_rows(catalog)}
 		for key in billing_identity.MESSAGE_KEYS.values():
 			self.assertIn(key, sources)
 			self.assertNotIn("{", key)

@@ -18,7 +18,6 @@ web push provider (`FakeWebPushProvider`). No request leaves the process.
 from __future__ import annotations
 
 import base64
-import csv
 import html
 import importlib
 import inspect
@@ -34,7 +33,7 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
-TRANSLATION_CSV = APP_ROOT / "platform_core" / "translations" / "tr.csv"
+TRANSLATION_CATALOG = APP_ROOT / "platform_core" / "locale" / "tr.po"
 SAMPLE_ENDPOINT = "https://push.cc-p362.example.test/v1/subscriptions/browser-1"
 SECOND_ENDPOINT = "https://push.cc-p362.example.test/v1/subscriptions/browser-2"
 SAMPLE_P256DH = (
@@ -51,11 +50,10 @@ PRESS_BEARER = "cc-p362-sample-bearer"
 
 def _load_turkish_catalog() -> dict[tuple[str, str], str]:
 	catalog: dict[tuple[str, str], str] = {}
-	with TRANSLATION_CSV.open(encoding="utf-8-sig", newline="") as handle:
-		for row in csv.reader(handle):
-			if len(row) >= 3:
-				source_text, translated_text, context_name = row[0], row[1], row[2]
-				catalog[(source_text, context_name)] = translated_text
+	from platform_core import translation_catalog
+
+	for source_text, translated_text, context_name in translation_catalog.read_rows(TRANSLATION_CATALOG):
+		catalog[(source_text, context_name)] = translated_text
 	return catalog
 
 

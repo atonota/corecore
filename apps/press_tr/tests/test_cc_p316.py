@@ -20,7 +20,6 @@ Run: python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_cc_p316.
 from __future__ import annotations
 
 import copy
-import csv
 import hashlib
 import importlib
 import importlib.util
@@ -34,6 +33,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "apps" / "platform_core"))
+from platform_core import translation_catalog  # noqa: E402
 
 TESTS_DIR = Path(__file__).resolve().parent
 APP_ROOT = TESTS_DIR.parent
@@ -95,15 +96,13 @@ class CCP316TrialSite:
 		self.steps: list[str] = []
 		self.jobs: list[tuple[str, dict[str, object]]] = []
 		self.logged_errors: list[dict[str, str]] = []
-		self.translations = self._read_catalog(APP_DIR / "translations" / "tr.csv")
+		self.translations = self._read_catalog(APP_DIR / "locale" / "tr.po")
 
 	@staticmethod
-	def _read_catalog(csv_path: Path) -> dict[tuple[str, str | None], str]:
+	def _read_catalog(po_path: Path) -> dict[tuple[str, str | None], str]:
 		catalog: dict[tuple[str, str | None], str] = {}
-		with csv_path.open(encoding="utf-8", newline="") as stream:
-			for row in csv.reader(stream):
-				if len(row) == 3:
-					catalog[(row[0], row[2] or None)] = row[1]
+		for row in translation_catalog.read_rows(po_path):
+			catalog[(row[0], row[2] or None)] = row[1]
 		return catalog
 
 	def add_user(
@@ -281,17 +280,12 @@ class CCP316ContractTest(unittest.TestCase):
 				sandbox_app = sandbox_root / "apps" / "press_tr" / "press_tr"
 				shutil.copytree(APP_DIR / "templates", sandbox_app / "templates")
 				shutil.copy2(APP_DIR / "status_pages.py", sandbox_app / "status_pages.py")
-				(sandbox_app / "translations").mkdir(parents=True)
-
-				with (
-					(APP_DIR / "translations" / "tr.csv").open(encoding="utf-8", newline="") as original,
-					(sandbox_app / "translations" / "tr.csv").open("w", encoding="utf-8", newline="") as edited,
-				):
-					writer = csv.writer(edited, lineterminator="\n")
-					for row in csv.reader(original):
-						if row and row[0] == source_to_drop and row[2] == "press_tr.announcement":
-							continue
-						writer.writerow(row)
+				kept = [
+					row
+					for row in translation_catalog.read_rows(APP_DIR / "locale" / "tr.po")
+					if not (row[0] == source_to_drop and row[2] == "press_tr.announcement")
+				]
+				translation_catalog.write_rows(sandbox_app / "locale" / "tr.po", kept, "tr")
 
 				only_announcements = {
 					"info": {"title": "Critical message keys", "version": "0.1.0"},

@@ -1,6 +1,6 @@
-"""Visible text of the access rule engine is English in the source and Turkish in `tr.csv` (O-21).
+"""Visible text of the access rule engine is English in the source and Turkish in `tr.po` (O-21).
 
-The translation file is `platform_core/translations/tr.csv`. Its columns are source,
+The translation file is `platform_core/locale/tr.po`. Its entries hold source,
 translation and context (O-23). Field labels of the Access Rule document type carry the
 document type name as context, because short labels such as "Scope" mean other things elsewhere.
 """
@@ -8,19 +8,19 @@ document type name as context, because short labels such as "Scope" mean other t
 # The expected Turkish text below is test data. Ruff reads the Turkish dotless i as a typo.
 # ruff: noqa: RUF001
 import ast
-import csv
 import json
 from pathlib import Path
 
 import frappe
 
 import platform_core
+from platform_core import translation_catalog
 from platform_core.access import ai_tools
 from platform_core.access.tests.base import DOCTYPE, EMPLOYEE_1, EMPLOYEE_2, RULE_DOCTYPE, AccessRuleTestCase
 from platform_core.tests.translation_context import context_of
 
 ROOT = Path(platform_core.__file__).parent
-CSV_PATH = ROOT / "translations" / "tr.csv"
+CATALOG_PATH = translation_catalog.catalog_path(ROOT, "tr")
 # Words that Turkish writes the same way as English.
 SAME_IN_TURKISH = {"Site"}
 TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
@@ -70,16 +70,9 @@ def tool_strings() -> set[str]:
 	return {declaration["description"] for declaration in ai_tools.declare()}
 
 
-def csv_rows() -> dict[tuple[str, str], str]:
+def catalog_rows() -> dict[tuple[str, str], str]:
 	"""Rows of the translation file keyed by (source, context)."""
-	if not CSV_PATH.exists():
-		return {}
-	rows = {}
-	with CSV_PATH.open(newline="", encoding="utf-8") as handle:
-		for row in csv.reader(handle):
-			if len(row) >= 2:
-				rows[(row[0], row[2] if len(row) > 2 else "")] = row[1]
-	return rows
+	return {(row[0], row[2]): row[1] for row in translation_catalog.read_rows(CATALOG_PATH)}
 
 
 class TestTranslations(AccessRuleTestCase):
@@ -96,7 +89,7 @@ class TestTranslations(AccessRuleTestCase):
 				self.assertTrue(text.isascii(), text)
 
 	def test_every_visible_text_has_a_turkish_row(self):
-		rows = csv_rows()
+		rows = catalog_rows()
 		expected = message_keys() | {(text, "") for text in tool_strings()}
 		for doctype, (labels, descriptions) in doctype_strings().items():
 			expected |= {(text, doctype) for text in labels | descriptions}
@@ -108,7 +101,7 @@ class TestTranslations(AccessRuleTestCase):
 					self.assertNotEqual(translation, source)
 
 	def test_translations_keep_the_placeholders(self):
-		for (source, _context), translation in csv_rows().items():
+		for (source, _context), translation in catalog_rows().items():
 			for placeholder in ("{0}", "{1}"):
 				self.assertEqual(source.count(placeholder), translation.count(placeholder), source)
 
