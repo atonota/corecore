@@ -1645,6 +1645,15 @@
       "evidence": "CC-P618 (PUBLIC-01) serves only the sanitized published projection of a guest-public page from the company site's single selected source and open language. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.shell.get_public_page_listing",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "CC-P619 (PUBLIC-02) lists only sanitized summaries of published guest-public pages and their total for the Listing Page. Drafts and internal fields never count. Contract: contracts/platform_core-shell.openapi.yaml. No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.shell.get_public_page_source",
       "methods": [
         "GET"
