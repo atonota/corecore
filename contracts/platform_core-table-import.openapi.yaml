@@ -23,7 +23,9 @@ paths:
         Each cell is checked against the type of its field. The endpoint writes no record.
 
         Row numbers count data rows. The first row under the header is row 1. Header errors use row 0.
-        A column is accepted only if the caller may write its field. A number in Turkish format such as
+        A column is accepted only if the caller may write its field. The writable fields are the ones the
+        shell metadata marks writable for the caller (CC-P756). A field the metadata hides is never named
+        in an error, so a hidden required field does not ask for its column. A number in Turkish format such as
         `1.234,50` and a date such as `13.11.2026` are accepted when the session language is Turkish.
 
         Send either `content` (text) or `content_base64` (the file bytes in base64), not both (CC-P331).
