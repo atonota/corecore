@@ -2,6 +2,7 @@
 """LIMIT-CC: a code file has at most 999 lines. CI fails a file with 1000 lines.
 
 Tests and generated source count too. Data files and third-party sources do not count.
+An app hooks file may have 1999 lines: the gate forbids imports there, so it cannot be split.
 An old large file is listed in `dev/ai_readiness/file_length_baseline.json`. It may only shrink,
 and its exception must go once it is back under the limit.
 
@@ -77,6 +78,34 @@ class LimitExamples(unittest.TestCase):
 		self.assertEqual(code, 1)
 		self.assertIn("apps/demo/demo/module.py:1000 [file-length]", report)
 		self.assertIn("1000 lines", report)
+
+	def test_app_hooks_file_has_its_own_limit(self):
+		"""An app hooks file may not import anything, so it cannot be split. Its limit is 1999 lines."""
+		self.write("apps/demo/demo/hooks.py", _lines(1999))
+		self.write("apps/demo/src/demo/hooks.py", _lines(1999))
+		code, report = self.check()
+		self.assertEqual(code, 0, report)
+
+		self.write("apps/demo/demo/hooks.py", _lines(2000))
+		code, report = self.check()
+		self.assertEqual(code, 1)
+		self.assertIn("apps/demo/demo/hooks.py:2000 [file-length]", report)
+		self.assertIn("at most 1999 lines", report)
+
+	def test_other_hooks_files_keep_the_limit(self):
+		self.write("apps/demo/demo/billing/hooks.py", _lines(1000))
+		self.write("dev/hooks.py", _lines(1000))
+		code, report = self.check()
+		self.assertEqual(code, 1)
+		self.assertIn("apps/demo/demo/billing/hooks.py:1000 [file-length]", report)
+		self.assertIn("dev/hooks.py:1000 [file-length]", report)
+
+	def test_app_hooks_file_exception_goes_under_its_limit(self):
+		self.baseline({"apps/demo/demo/hooks.py": 1500})
+		self.write("apps/demo/demo/hooks.py", _lines(1500))
+		code, report = self.check()
+		self.assertEqual(code, 1)
+		self.assertIn("Remove its exception", report)
 
 	def test_tests_generated_and_scripts_count(self):
 		self.write("apps/demo/demo/tests/test_big.py", _lines(1000))
@@ -157,7 +186,7 @@ class LimitRules(unittest.TestCase):
 		findings = module.check(BACKEND)
 		self.assertEqual([finding.text() for finding in findings], [])
 		files = json.loads((BACKEND / BASELINE).read_text(encoding="utf-8"))["files"]
-		self.assertTrue(all(count > module.LIMIT for count in files.values()))
+		self.assertTrue(all(count > module.limit_of(name) for name, count in files.items()))
 
 
 if __name__ == "__main__":

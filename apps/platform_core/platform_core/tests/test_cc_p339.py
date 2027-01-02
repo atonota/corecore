@@ -109,6 +109,7 @@ class CCP339Sandbox:
 			get_doc=lambda doctype=None, **values: Doc(doctype=doctype, **values),
 			session=SimpleNamespace(user="bayi.yonetici@example.test"),
 			local=SimpleNamespace(site=SITE, response={}),
+			conf={},
 			utils=framework_utils,
 		)
 
@@ -174,14 +175,16 @@ class CCP339Test(unittest.TestCase):
 		self.assertEqual(warning["market"], "RU")
 		self.assertEqual(raised.exception.http_status_code, 422)
 
-	def test_shipped_region_list_covers_both_providers_and_has_no_russian_region(self):
+	def test_shipped_region_list_covers_both_providers_and_only_a_set_up_russian_region(self):
 		setting = json.loads((PACKAGE / "config" / "data_regions.json").read_text(encoding="utf-8"))
 		providers = {region["provider"] for region in setting["regions"]}
-		self.assertEqual(providers, {"hetzner", "aws"})
-		self.assertIn("hetzner:fsn1", {region["code"] for region in setting["regions"]})
-		self.assertIn("aws:eu-central-1", {region["code"] for region in setting["regions"]})
+		# CC-P345 adds the Yandex Cloud region for Russia. Its ID comes from a setting.
+		self.assertEqual(providers, {"hetzner", "aws", "yandex"})
+		self.assertIn("hetzner:fsn1", {region.get("code") for region in setting["regions"]})
+		self.assertIn("aws:eu-central-1", {region.get("code") for region in setting["regions"]})
 		for region in setting["regions"]:
-			self.assertNotIn("RU", region["markets"], region["code"])
+			if "RU" in region["markets"]:
+				self.assertEqual(region["provider_setting"], "russia_data_region")
 		with CCP339Sandbox(setting) as site:
 			placement = site.data_region.TenantPlacement()
 			self.assertEqual(placement.place("DE")["zone"], "EU")
