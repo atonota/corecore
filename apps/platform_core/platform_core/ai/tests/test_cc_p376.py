@@ -888,22 +888,31 @@ class SiteReportSourceTest(unittest.TestCase):
 
 	def test_leaf_rows_are_selected_before_company_narrowing(self):
 		entry = _declared(SALES, "Sales tree.", "grand_total", leaf_rows=True)
-		tree_rows = [
-			{"account": "Sales", "indent": 0, "company": "Demo TR", "grand_total": 30, "currency": "TRY"},
-			{"account": "Retail", "indent": 1, "company": "Demo TR", "grand_total": 10, "currency": "TRY"},
-			{"account": "Export", "indent": 1, "company": "Demo TR", "grand_total": 20, "currency": "TRY"},
-			{"account": "Foreign", "indent": 2, "company": "Other Co", "grand_total": 15, "currency": "TRY"},
-			{"account": "Direct", "indent": 2, "company": "Demo TR", "grand_total": 5, "currency": "TRY"},
+		base = {"company": "Demo TR", "currency": "TRY"}
+		tree = [
+			dict(base, account="Sales", indent=0, is_group=1, grand_total=30),
+			dict(base, account="Retail", indent=1, is_group=0, grand_total=10),
+			dict(base, account="Export", indent=1, is_group=True, grand_total=20),
+			dict(base, account="Foreign", indent=2, is_group=0, company="Other Co", grand_total=15),
+			dict(base, account="Direct", indent=2, is_group=False, grand_total=5),
 		]
-		only_other_child = tree_rows[:4]
-		for rows, expected in ((only_other_child, "10"), (tree_rows, "15")):
-			with self.subTest(expected=expected):
+		without_export = tree[:2] + tree[4:]  # Frappe can hide Export but keep Direct.
+		for rows, expected in ((tree[:3], "10"), (tree[:4], "10"), (tree, "15"), (without_export, "15")):
+			with self.subTest(rows=rows):
 				report_out = {"columns": [COMPANY_COLUMN, CURRENCY, AMOUNT], "result": rows}
 				source = site_source(REPORT, report_out, allowed_companies=("Demo TR",))
 				routed = rq.ReportQuestionRouter(
 					FakeModel(LAST_MONTH_SALES), [entry], source, lambda: TODAY, translate
 				).route(QUESTION)
 				self.assertEqual(expected, routed["report"]["value"])
+
+	def test_permission_filtered_tree_needs_an_unambiguous_leaf_marker(self):
+		entry = _declared(SALES, "Sales tree.", "grand_total", leaf_rows=True)
+		row = {"indent": 0, "grand_total": 30, "currency": "TRY"}
+		self.assertEqual([], site_source(REPORT, self.output([dict(row, is_group=1)])).run(entry, {})[1])
+		for last in (row, dict(row, is_group=None), dict(row, is_group="unknown")):
+			with self.subTest(last=last), self.assertRaises(rq.ReportRefusedError):
+				site_source(REPORT, self.output([last])).run(entry, {})
 
 
 class SiteEntryTest(unittest.TestCase):

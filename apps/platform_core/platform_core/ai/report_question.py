@@ -11,20 +11,14 @@ and company access before running the report, runs it on the user's normal repor
 leaf rows of a declared tree before company narrowing, adds up `value_field` itself and writes the
 answer from fixed text with the report name, period, filters and only the covered companies.
 
-Apps declare answerable reports in `hooks.py` as plain data:
+Apps declare answerable reports in `hooks.py` as plain data. A tree must expose `indent` and
+`is_group` because Frappe can remove children before returning the rows.
 
-	ai_report_answers = [
-		{
-			"report": "Sales Summary",
-			"description": "Total sales amount of submitted invoices.",
-			"value_field": "grand_total",
-			"from_filter": "from_date",
-			"to_filter": "to_date",
-			"filters": ["customer_group"],
-			"leaf_rows": False,
-			"no_total_row": True,
-		}
-	]
+	ai_report_answers = [{
+		"report": "Sales Summary", "description": "Total sales amount of submitted invoices.",
+		"value_field": "grand_total", "from_filter": "from_date", "to_filter": "to_date",
+		"filters": ["customer_group"], "leaf_rows": False, "no_total_row": True,
+	}]
 
 Mixed or unknown currencies, a report without `no_total_row: True`, a report-written total row, a
 non-empty `unmet_conditions` list, an undeclared tree, a Custom Report and an empty company scope
@@ -193,36 +187,39 @@ def _cell(row: Any, names: Sequence[str], fieldname: str) -> Any:
 
 
 def _tree_key(name: Any) -> bool:
-	return isinstance(name, str) and (name in ("indent", "parent") or name.startswith("parent_"))
+	return isinstance(name, str) and (name in ("indent", "parent", "is_group") or name.startswith("parent_"))
 
 
 class _SelectedLeaves(list):
 	"""Rows whose tree leaves were already chosen before company narrowing."""
 
 
-def leaf_rows(columns: Sequence[Any], rows: Sequence[Any], declared: bool) -> list:
-	"""The rows to add up. A tree output, with an indent or a parent field, would add a parent
-	and its children twice. It is refused unless the declaration says its leaf rows are added up.
-	A leaf is a row whose next row is not indented deeper.
-	"""
+def leaf_rows(columns: Sequence[Any], rows: Sequence[Any], declared: bool, *, filtered: bool = False) -> list:
+	"""Only infer ancestry before filtering. Frappe can hide a parent or its children independently."""
 	if isinstance(rows, _SelectedLeaves):
 		return list(rows)
 	names = [column_name(column) for column in columns]
 	tree = any(_tree_key(name) for name in names) or any(
 		isinstance(row, Mapping) and any(_tree_key(key) for key in row) for row in rows
 	)
-	if not tree:
+	if not tree and not (filtered and declared):
 		return _SelectedLeaves(rows)
 	indents = [_cell(row, names, "indent") for row in rows]
 	if not declared or any(
 		isinstance(indent, bool) or not isinstance(indent, int | float) for indent in indents
 	):
 		raise ReportRefusedError("The report gives a tree without declared leaf rows.")
-	return _SelectedLeaves(
-		row
-		for index, row in enumerate(rows)
-		if index + 1 == len(rows) or indents[index + 1] <= indents[index]
-	)
+	leaves = _SelectedLeaves()
+	for index, row in enumerate(rows):
+		if not filtered and index + 1 < len(rows) and indents[index + 1] > indents[index]:
+			continue
+		group = _cell(row, names, "is_group")
+		if group in (1, "1"):
+			continue
+		if group not in (0, "0") and (filtered or group is not None):
+			raise ReportRefusedError("The report does not identify its leaf rows.")
+		leaves.append(row)
+	return leaves
 
 
 def column_figure(
@@ -640,7 +637,7 @@ class SiteReportSource:
 					self._log_error(error)
 					raise ReportRefusedError(entry.report) from None
 				columns = list(output.get("columns") or [])
-				rows = leaf_rows(columns, self._report_rows(entry, output), entry.leaf_rows)
+				rows = leaf_rows(columns, self._report_rows(entry, output), entry.leaf_rows, filtered=True)
 				self._column_guard(report, columns, entry.value_field)
 				rows = self._runner.narrow(self._user, report, columns, rows)
 				companies = self._covered_companies(entry, columns, user_companies, filter_companies)
