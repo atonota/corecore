@@ -2633,3 +2633,7 @@ Measure {0} has no version {1}.,{0} ölçüsünün {1} sürümü yok.,platform_c
 Insights is not installed on this site.,Insights bu sitede kurulu değil.,platform_core.sdk
 The period has more than {0} rows. Choose a shorter period.,Dönemde {0} satırdan fazla kayıt var. Daha kısa bir dönem seçin.,platform_core.sdk
 Measure {0} {1} gives different totals in its views.,{0} ölçüsünün {1} sürümü görünümlerde farklı toplam veriyor.,platform_core.sdk
+Choose two different contacts.,İki farklı kişi seçin.,platform_core.party
+Contacts cannot be merged on this site.,Bu sitede kişiler birleştirilemez.,platform_core.party
+Review the merge preview and confirm it.,Birleştirme önizlemesini inceleyin ve onaylayın.,platform_core.party
+The contacts changed after the preview. Preview the merge again.,Kişiler önizlemeden sonra değişti. Birleştirmeyi yeniden önizleyin.,platform_core.party
