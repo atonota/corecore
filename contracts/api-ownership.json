@@ -4610,6 +4610,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/consolidation.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.journal.cancel_journal_entry",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/journal.py",

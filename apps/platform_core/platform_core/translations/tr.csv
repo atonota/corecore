@@ -1436,6 +1436,7 @@ This site is under maintenance. Try saving again after the maintenance window.,S
 Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai
 Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit
 The module did not answer within its time budget.,Modül süre sınırı içinde yanıt vermedi.,platform_core.shell
+The module is paused after late answers. Try again in a minute.,Modül art arda geç yanıt verdiği için durduruldu. Bir dakika sonra yeniden deneyin.,platform_core.shell
 Access from this network is not allowed for this company.,Bu şirkete bu ağdan erişilemez.,platform_core.identity.network_policy
 Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
 Enter a valid date in YYYY-MM-DD format.,YYYY-AA-GG biçiminde geçerli bir tarih girin.,platform_core.shell
@@ -1703,6 +1704,8 @@ Session bootstrap cache cleanup failed,Oturum açılış önbelleği silinemedi,
 Sign-in session cache cleanup failed,Giriş oturumu önbelleği silinemedi,platform_core.identity
 Module event quota failed: {0},Modül olayı kotası işlenemedi: {0},platform_core.shell
 Module event listener failed: {0},Modül olayı dinleyicisi hata verdi: {0},platform_core.shell
+Module event channel failed: {0},Modül olayı kanala iletilemedi: {0},platform_core.shell
+A {0} record changed.,Bir {0} kaydı değişti.,platform_core.sdk
 Panel cache generation update failed,Panel önbellek sürümü güncellenemedi,platform_core.shell
 Discovery rule of {0} is not valid: {1},{0} uygulamasının keşif kuralı geçersiz: {1},platform_core.shell
 Review the webhook delivery,Bildirim teslimini inceleyin,platform_core.sdk
@@ -2611,3 +2614,6 @@ The request changed after you opened it. Reload it and try again.,Talep siz açt
 The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
 The assignee is not a user of this site.,Atanan kişi bu sitenin kullanıcısı değil.,platform_core.sdk.field_request
 A second person must approve this work.,Bu işi ikinci bir kişi onaylamalıdır.,platform_core.sdk.field_request
+Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
+Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
+The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
