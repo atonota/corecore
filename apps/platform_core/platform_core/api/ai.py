@@ -15,6 +15,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import (
 	access,
 	agent_token,
+	memory,
 	oauth,
 	proposals,
 	registry,
@@ -139,3 +140,11 @@ def set_specialist_enabled(specialist: str, enabled: bool) -> dict:
 		target_name=specialist,
 		target_field="enabled" if enabled else "disabled",
 	)
+
+
+# Checked in `access.require_human`. The memory belongs to the session user and company.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+def manage_memory(action: str = "list", fact_id: str | None = None, text: str | None = None) -> dict:
+	"""List, turn on or off, save or delete the conductor's memory of the session user (CC-P393)."""
+	access.require_human("call", tool="ai_conductor_memory")
+	return memory.conductor_memory().run(action, fact_id, text)

@@ -8,7 +8,14 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from platform_core.sdk.grapheme import GraphemeSegmenter, grapheme_length, grapheme_truncate
-
+from platform_core.sdk.organization_party import (
+	OrganizationParty,
+	OrganizationProviderUnavailableError,
+	get_organization,
+	map_organization,
+	organization_party,
+	record_organization,
+)
 from platform_core.sdk.person_name import PersonName as PersonName
 
 # CC-P406: the SDK carries its own version, separate from the platform_core package version.
@@ -297,9 +304,6 @@ class DocumentSchemaService:
 		from platform_core.identity.api import may_process_personal_data
 
 		readable_names = set(self.field_rules.readable(meta))
-		masked_finder = getattr(meta, "get_masked_fields", None)
-		if callable(masked_finder):
-			readable_names -= {getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
 		allowed_ai_fields = _ai_fields(kind) if may_process_personal_data(session_user) else frozenset()
 		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), allowed_ai_fields)
 		option_factory = getattr(self.field_rules, "select_option_service", None)

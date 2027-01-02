@@ -236,8 +236,8 @@ class HumanPublishesPage(unittest.TestCase):
 		draft = service.draft_page("Kahve dükkanı sayfası", language="tr", slug="kahve")
 		self.assertFalse(pages.visitor_can_open("tr/kahve"))
 
-		route = service.publish(draft["page"], approved_by_human=True, can_publish=True)
-		self.assertEqual(route, "tr/kahve")
+		published = service.publish(draft["page"], approved_by_human=True, can_publish=True)
+		self.assertEqual(published["route"], "tr/kahve")
 		self.assertTrue(pages.visitor_can_open("tr/kahve"))
 		self.assertEqual(pages.get(draft["page"])["blocks"], pages.get(draft["page"])["draft_blocks"])
 
@@ -295,7 +295,7 @@ class SiteWiring(unittest.TestCase):
 			if isinstance(node, ast.FunctionDef)
 			and any("whitelist" in ast.unparse(decorator) for decorator in node.decorator_list)
 		}
-		self.assertEqual(whitelisted, {"draft_page", "probe_bob", "publish_page"})
+		self.assertEqual(whitelisted, {"draft_page", "probe_bob", "publish_page", "restore_page"})
 		for call in (
 			"assistant.is_bob_request",
 			"assistant.BuilderAssistant",

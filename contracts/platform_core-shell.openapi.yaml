@@ -624,6 +624,48 @@
         }
       }
     },
+    "/api/method/platform_core.api.shell.get_public_page_listing": {
+      "get": {
+        "operationId": "getPublicPageListing",
+        "summary": "List permitted published page summaries of the active company site",
+        "description": "CC-P619 (PUBLIC-02). Serves the Listing Page record set: sanitized summaries of published, guest-public pages from the company site's single selected source (web_page or builder_page) in the requested open language, and the total of that permitted set. It reuses the CC-P618 checks, so drafts, out-of-window scheduled pages, private records, template pages, other-company records and internal or secret fields enter neither the items nor the total. A closed language or a hooked source without listing support returns an empty set. Accepts guest requests and writes no record.",
+        "security": [],
+        "parameters": [
+          {"in": "query", "name": "prefix", "required": false, "description": "Optional parent route such as blog. Only its child pages are listed. The root route lists every page.", "schema": {"type": "string", "maxLength": 255}},
+          {"in": "query", "name": "language", "required": false, "description": "Optional open BCP 47 language tag. Defaults to the company site's default open language.", "schema": {"type": "string", "maxLength": 35}},
+          {"in": "query", "name": "start", "required": false, "description": "Zero-based index of the first summary.", "schema": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0}},
+          {"in": "query", "name": "page_length", "required": false, "description": "Number of summaries in the window.", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}}
+        ],
+        "responses": {
+          "200": {
+            "description": "One window of permitted published summaries and the total of the permitted set.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Public revalidating cache policy for guests. A signed-in caller gets private, no-store.",
+                "schema": {"type": "string", "enum": ["public, max-age=60, must-revalidate", "private, no-store"]}
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": {"message": {"$ref": "#/components/schemas/PublicPageListing"}}
+                }
+              }
+            }
+          },
+          "417": {
+            "description": "The request supplied an unsupported parameter, an invalid parent route or an invalid window.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "429": {
+            "description": "The caller exceeded the public listing request limit."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.shell.get_public_page_source": {
       "get": {
         "operationId": "getPublicPageSource",
@@ -1429,7 +1471,7 @@
       "get": {
         "operationId": "getSharedSchema",
         "summary": "Read the shared schema of a DocType",
-        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "description": "Uses the same DocType read, field permission and field read purpose checks as getDocType. Returns a fixed-key definition object: the DocType name, the schema version and its visible fields permitted for the requested purpose in DocType order. A form sends the schema version back with a save. Each field has exactly fieldname, fieldtype, label, reqd and read_only. A field the user may not read is left out with its name and its value (CC-P755). Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
         "parameters": [
           {
             "name": "doctype",
@@ -1524,7 +1566,9 @@
                             "required": [
                               "fieldname",
                               "fieldtype",
-                              "label"
+                              "label",
+                              "reqd",
+                              "read_only"
                             ],
                             "additionalProperties": false,
                             "properties": {
@@ -1539,6 +1583,14 @@
                               "label": {
                                 "type": "string",
                                 "description": "Translated label. Empty when the field has no label."
+                              },
+                              "reqd": {
+                                "type": "boolean",
+                                "description": "True when the DocType definition requires a value."
+                              },
+                              "read_only": {
+                                "type": "boolean",
+                                "description": "True when the field is read-only or the user may not write it."
                               }
                             }
                           }
@@ -1556,12 +1608,16 @@
                       {
                         "fieldname": "title",
                         "fieldtype": "Data",
-                        "label": "Title"
+                        "label": "Title",
+                        "reqd": true,
+                        "read_only": false
                       },
                       {
                         "fieldname": "amount",
                         "fieldtype": "Currency",
-                        "label": "Amount"
+                        "label": "Amount",
+                        "reqd": false,
+                        "read_only": false
                       }
                     ]
                   }
@@ -3957,6 +4013,31 @@
               }
             }
           }
+        }
+      },
+      "PublicPageSummary": {
+        "type": "object",
+        "description": "Sanitized summary of one published, guest-public page on a Listing Page (CC-P619).",
+        "required": ["route", "title", "summary", "image", "canonical_path"],
+        "additionalProperties": false,
+        "properties": {
+          "route": {"type": "string", "description": "Normalized public route slug of the published page."},
+          "title": {"type": "string", "description": "Plain text title of the page in the served language."},
+          "summary": {"type": ["string", "null"], "description": "Plain text public meta description, or null."},
+          "image": {"type": ["string", "null"], "description": "Safe public image address (/files/... or https://...), never a private file path."},
+          "canonical_path": {"type": "string", "description": "Canonical public path of the page, such as /blog/first-post."}
+        }
+      },
+      "PublicPageListing": {
+        "type": "object",
+        "description": "One window of permitted published page summaries and the total of the permitted set (CC-P619).",
+        "required": ["source", "language", "items", "total"],
+        "additionalProperties": false,
+        "properties": {
+          "source": {"type": "string", "description": "Single selected publication source of the company site."},
+          "language": {"type": ["string", "null"], "description": "Open base language served, or null for a closed language."},
+          "items": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/PublicPageSummary"}},
+          "total": {"type": "integer", "minimum": 0, "description": "Count of permitted published pages among the 1000 newest published records. Drafts and internal records never count."}
         }
       },
       "PublicPageSourceConfig": {

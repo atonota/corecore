@@ -39,6 +39,7 @@ from platform_core.shell.approved_extensions import ApprovedExtensions, approved
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
+from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
 
 
@@ -60,6 +61,11 @@ def market_gate() -> ModuleMarketGate:
 def manifest_service() -> AppManifestService:
 	"""Build the production manifest service with the real system clock and market gate."""
 	return AppManifestService(SystemClock(), market_gate())
+
+
+def title_service() -> ModuleTitleService:
+	"""Build the production title service. It reads the module translation files (CC-P417)."""
+	return ModuleTitleService()
 
 
 def write_idempotency_service() -> WriteIdempotencyService:
@@ -86,7 +92,7 @@ def get_manifest(version: str | int | None = None) -> dict:
 	"""
 	require_session()
 	required_manifest_version(version)
-	manifest = manifest_service().read(app_tool_references())
+	manifest = title_service().localize(manifest_service().read(app_tool_references()))
 	generated_at = manifest.pop("generated_at")
 	headers = getattr(frappe.local, "response_headers", None)
 	if headers is not None:
