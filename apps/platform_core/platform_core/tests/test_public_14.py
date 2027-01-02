@@ -78,7 +78,9 @@ class Public14AppSourceCase(unittest.TestCase):
 		self.closed_apps: list[str] = []
 		frappe_stub = sys.modules["frappe"]
 		frappe_stub.get_installed_apps = lambda *_args, **_kwargs: list(self.installed_apps)
-		frappe_stub.get_hooks = self._app_hooks
+		for app_name, source_key in APP_SOURCES.items():
+			factory = f"{__name__}.{app_name}_source"
+			self.harness.custom_hooks[(app_name, "public_page_providers")] = {source_key: [factory]}
 		original_activate = self.harness.activate
 
 		def activate_with_closed_modules(*args, **kwargs) -> None:
@@ -87,12 +89,6 @@ class Public14AppSourceCase(unittest.TestCase):
 
 		self.harness.activate = activate_with_closed_modules
 		self.schemas = json.loads(SCHEMA_SNAPSHOT.read_text(encoding="utf-8"))
-
-	def _app_hooks(self, hook_name: str, default=None, app_name: str | None = None):
-		if hook_name != "public_page_providers" or app_name not in APP_SOURCES:
-			return default if default is not None else []
-		factory = f"{__name__}.{app_name}_source"
-		return {APP_SOURCES[app_name]: [factory]}
 
 	def _serve(self, company_site, source_key: str) -> tuple[int, dict[str, object]]:
 		company_site.selected_source = source_key

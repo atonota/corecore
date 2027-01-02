@@ -575,8 +575,8 @@ class Public01RuntimeHarness:
 	def get_roles(self, user: str | None = None) -> list[str]:
 		return sorted(self.active_site.roles_by_user.get(user or self.session.user, set()))
 
-	def get_hooks(self, hook_name: str, **_kwargs):
-		return self.custom_hooks.get(hook_name, [])
+	def get_hooks(self, hook_name: str, default=None, app_name: str | None = None):
+		return self.custom_hooks.get((app_name, hook_name), self.custom_hooks.get(hook_name, default or []))
 
 	@staticmethod
 	def get_attr(dotted_path: str):
