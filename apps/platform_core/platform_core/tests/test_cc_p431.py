@@ -25,7 +25,7 @@ notification_sms = importlib.import_module("platform_core.notification_sms")
 sms_gateway = importlib.import_module("tr_localization.sms_gateway")
 HOOKS_FILE = Path(sms_gateway.__file__).with_name("hooks.py")
 
-TEST_KEY = "cc-p431-fictional-key"
+TEST_KEY = "fake-fake-fake-fake"  # Fictional; low entropy so secret scanners stay quiet.
 TEST_NUMBER = "+900000000431"
 COMPANY = "Trial Company A"
 
