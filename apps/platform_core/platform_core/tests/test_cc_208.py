@@ -114,6 +114,7 @@ class _Sandbox:
 			has_permission=self._has_permission,
 			DoesNotExistError=LookupError,
 			clear_messages=lambda: None,
+			cache=Mock(hget=Mock(return_value=None)),
 		)
 
 	def _has_permission(self, doctype, ptype="read", doc=None, **kwargs):

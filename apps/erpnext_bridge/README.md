@@ -72,3 +72,12 @@ Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc
 - `get_cash_flow`: Şirketin nakit akışını ERPNext yerleşik `Cash Flow` raporundan dönem dönem okur. Gerçekleşen tutarlar raporun bölüm toplamlarından ayrı hesap yapılmadan alınır ve `basis: realized` taşır.
 - Tahsil edilmemiş fatura gerçekleşen nakde girmez. Açık faturaların vadeleri ayrı `forecast` listesinde `basis: forecast` ile döner.
 - Kod `erpnext_bridge/cash_flow.py` dosyasında, test `platform_core/tests/test_cc_p680.py` dosyasındadır.
+
+## Kupon ve kampanya önceliği (CC-P702)
+
+Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.
+Köprü kodu ERPNext belgesinin `coupon_code` alanına yazar. İndirimi hesaplamaz.
+Kampanya (Promotional Scheme) ile kupon çakışırsa ERPNext fiyat kuralı önceliği geçerli olur.
+Süresi dolmuş kuponu ERPNext doğrulamada reddeder. Bu durumda belge ve işlem kaydı yazılmaz.
+Aynı işlem anahtarı ikinci belge ve ikinci indirim açmaz.
+Test `platform_core/tests/test_cc_p702.py` dosyasındadır.
