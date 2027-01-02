@@ -163,6 +163,7 @@ after_install = [
 	"platform_core.setup.audited_doctypes.ensure",
 	# G-132: the surrogate ID field of User, Contact and Employee, and the missing values.
 	"platform_core.record_identity.ensure",
+	"platform_core.party_affiliation.ensure",
 	# G-97: initial single records and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
@@ -195,6 +196,7 @@ after_migrate = [
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
 	"platform_core.record_identity.ensure",
+	"platform_core.party_affiliation.ensure",
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
 	"platform_core.config.pdf_settings.apply",
@@ -740,8 +742,8 @@ doc_events = {
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
 		"before_validate": ["platform_core.record_identity.protect"],
-		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
-		"validate": ["platform_core.party.check_contact_name"],
+		# PARTY-01 name rules. PARTY-03: an overlapping copy of the same dated organization link is joined.
+		"validate": ["platform_core.party.check_contact_name", "platform_core.party_affiliation.merge_contact_links"],
 	},
 	"Employee": {
 		"before_insert": ["platform_core.record_identity.assign"],

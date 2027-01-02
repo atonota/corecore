@@ -61,6 +61,7 @@ def _load():
 			hooks,
 			importlib.import_module("platform_core.party"),
 			importlib.import_module("platform_core.record_identity"),
+			importlib.import_module("platform_core.party_affiliation"),
 		)
 	except ImportError:
 		pass
@@ -77,12 +78,13 @@ def _load():
 	with patch.dict(sys.modules, stand_ins):
 		party = importlib.import_module("platform_core.party")
 		record_identity = importlib.import_module("platform_core.record_identity")
-	return hooks, party, record_identity
+		party_affiliation = importlib.import_module("platform_core.party_affiliation")
+	return hooks, party, record_identity, party_affiliation
 
 
-hooks, party, record_identity = _load()
+hooks, party, record_identity, party_affiliation = _load()
 # The hook paths of hooks.py resolve to the modules loaded above.
-MODULES = {module.__name__: module for module in (party, record_identity)}
+MODULES = {module.__name__: module for module in (party, record_identity, party_affiliation)}
 
 
 class FakeMeta:
@@ -197,7 +199,9 @@ class TestParty01(unittest.TestCase):
 		self.assertEqual(self.site.contacts, {})
 
 	def test_hook_is_registered_once_for_contact_validate(self):
-		self.assertEqual(hooks.doc_events["Contact"]["validate"], ["platform_core.party.check_contact_name"])
+		self.assertEqual(
+			hooks.doc_events["Contact"]["validate"].count("platform_core.party.check_contact_name"), 1
+		)
 
 
 if __name__ == "__main__":

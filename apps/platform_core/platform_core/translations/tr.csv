@@ -2606,6 +2606,7 @@ Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuru
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
 A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
+Check the organization and the dates of each link.,Her bağlantının kuruluşunu ve tarihlerini kontrol edin.,platform_core.party
 "Flow may use only Corecore tools. Built-in, Script and Server tools are not allowed.","Flow yalnız Corecore araçlarını kullanabilir. Yerleşik, Script ve Server araçlarına izin verilmez.",platform_core.ai
 The request changed after you opened it. Reload it and try again.,Talep siz açtıktan sonra değişti. Talebi yeniden yükleyip tekrar deneyin.,platform_core.sdk.field_request
 The suggestion is not one of the candidates.,Öneri adaylardan biri değil.,platform_core.sdk.field_request
