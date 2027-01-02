@@ -2958,7 +2958,7 @@
   },
   {
     "rule": "B404",
-    "file": "deploy/tests/test_remote.py",
+    "file": "deploy/tests/remote_harness.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
     "reason": "Test imports subprocess to run the deploy scripts it checks.",
@@ -2976,7 +2976,7 @@
   },
   {
     "rule": "B603",
-    "file": "deploy/tests/test_remote.py",
+    "file": "deploy/tests/remote_harness.py",
     "code": "probe = subprocess.run([\"mv\", \"--version\"], capture_output=True, text=True)",
     "statementSha256": "4350595a47a9ae707b680447c3396419e81d7c1aec66a8c11d1449fa608b1a77",
     "reason": "Test runs GNU mv --version with fixed arguments and no shell to decide whether the Linux only tests can run.",
@@ -2985,16 +2985,16 @@
   },
   {
     "rule": "B603",
-    "file": "deploy/tests/test_remote.py",
+    "file": "deploy/tests/remote_harness.py",
     "code": "return subprocess.run(",
-    "statementSha256": "8235bab1df48705a979ff35b7814a546725aa24b2da7e8655b749d2c84fe6bd9",
+    "statementSha256": "6ff5d74b5a21b896312da84a52efd95c8ab7f3a6cc82c4592f3491b55ad14dbf",
     "reason": "Test runs the repository's own deploy scripts with fixed arguments and no shell.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B607",
-    "file": "deploy/tests/test_remote.py",
+    "file": "deploy/tests/remote_harness.py",
     "code": "probe = subprocess.run([\"mv\", \"--version\"], capture_output=True, text=True)",
     "statementSha256": "4350595a47a9ae707b680447c3396419e81d7c1aec66a8c11d1449fa608b1a77",
     "reason": "Test probes GNU mv by name to decide whether the Linux only tests can run.",
