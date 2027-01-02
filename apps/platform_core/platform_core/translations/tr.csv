@@ -2628,3 +2628,4 @@ The suggested company is not in your permitted hierarchy.,Önerilen şirket izin
 Conflicting domain term in this bounded context.,Bu iş alanında çelişen terim kullanıldı.,platform_core.sdk
 Undefined business term in this bounded context.,Bu iş alanında tanımsız iş terimi kullanıldı.,platform_core.sdk
 The domain profile is not compatible with this site.,İş alanı profili bu siteyle uyumlu değil.,platform_core.sdk
+Unsubscribe from this list,Bu listeden ayrılın,platform_core.bulk_email_consent
