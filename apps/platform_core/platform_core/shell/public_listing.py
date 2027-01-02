@@ -59,6 +59,7 @@ class ListingSiteGateway(FrappePublicPageSiteGateway):
 		self._translations = {}
 		if not record_names or not self.doctype_exists(CONTENT_TRANSLATION_DOCTYPE):
 			return
+		# list-limit: the names, fields and languages of one source bound the rows. A cut would drop translations.
 		rows = frappe.get_all(
 			CONTENT_TRANSLATION_DOCTYPE,
 			filters={
