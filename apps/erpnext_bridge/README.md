@@ -52,6 +52,7 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 - `get_party_account_summary`: Müşteri veya tedarikçi cari hesap özetini ERPNext yerleşik `Accounts Receivable Summary` ve `Accounts Payable Summary` raporlarından ayrı hesap yapmadan okur; para birimini ve dönemi yanıta yazar.
 - `list_invoices`: Şirket, cari ve belge yetkisini denetleyerek onaylı satış ve alış faturası özetlerini okur.
 - `list_payments`: Şirket, cari ve ödeme kaydı yetkisini denetleyerek onaylı ödeme kayıtlarını ve eşleşen faturaları okur.
+- `match_bank_transaction` (CC-P683): Banka hareketini ERPNext banka mutabakat aracıyla tek ödeme kaydına bağlar. Aynı şirkette tek ödeme tutarı tutarsa hareket kapanır. Birden çok aday ya da başka şirketin hesabı hareketi açık bırakır. Tekrar çağrı aynı sonucu döndürür.
 
 ## Ekip doluluğu doğrulama ucu (CC-P443)
 

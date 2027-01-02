@@ -4610,6 +4610,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.accounting.match_bank_transaction",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/accounting.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.occupancy.verify_team_occupancy",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/occupancy.py",
