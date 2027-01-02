@@ -71,6 +71,7 @@ def _user_companies() -> list[str] | None:
 	user = frappe.session.user
 	if user == "Administrator":
 		return None
+	# list-limit: one user's own company permissions; a cut list could refuse an allowed employee.
 	companies = frappe.get_all("User Permission", filters={"user": user, "allow": "Company"}, pluck="for_value")
 	default = frappe.defaults.get_user_default("Company", user)
 	return [name for name in [*companies, default] if name]
