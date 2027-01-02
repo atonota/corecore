@@ -484,6 +484,25 @@ frappe.db.set_value("Contact", "demo", "first_name", "Deleted")""",
                 self.assertTrue(domain["term"] and domain["writer"] and domain["events"])
         self.assertEqual(CHECKER.domain_errors(policy, {}), [])
 
+    def test_ubiquitous_language_maps_terms_and_rejects_same_context_conflicts(self):
+        policy = json.loads((DEV / "module-boundaries.json").read_text())
+        domains = policy["domains"]
+        self.assertLessEqual(
+            {"identity", "tenant", "person", "workforce", "crm", "reseller", "collection", "accounting"},
+            set(domains),
+        )
+        self.assertEqual(CHECKER.ubiquitous_language_errors(DEV.parent, policy), [])
+
+        undefined_policy = json.loads(json.dumps(policy))
+        undefined_policy["domains"]["crm"]["terms"] = ["customer", "shadow_partner"]
+        undefined_errors = CHECKER.ubiquitous_language_errors(DEV.parent, undefined_policy)
+        self.assertTrue(any("DOMAIN crm undefined business term shadow_partner" in e for e in undefined_errors))
+
+        conflicting_policy = json.loads(json.dumps(policy))
+        conflicting_policy["domains"]["tenant"]["terms"] = ["tenant", "Company"]
+        conflicting_errors = CHECKER.ubiquitous_language_errors(DEV.parent, conflicting_policy)
+        self.assertTrue(any("DOMAIN tenant conflicting term Company" in e for e in conflicting_errors))
+
     def test_command_line_gate_fails_on_conflicting_writer_and_unowned_record_type(self):
         self.add_domains()
         policy_path = self.root / "policy.json"

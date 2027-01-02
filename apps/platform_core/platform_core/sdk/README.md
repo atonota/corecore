@@ -561,3 +561,16 @@ business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 Only one connection can be set up on a site. If there are two connections, the request is rejected with the `backend_ambiguous` reason. The details of the contract are in the `contracts/business-documents.md` file.
 
 Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p379`.
+
+<!-- section: domain-glossary -->
+## Ubiquitous Language for Business Domains
+
+`platform_core.sdk.domain_glossary` validates the shared terms of each business domain (CC-P688). The data is in the `config/domain_glossary.json` file.
+
+- `default_domain_glossary().resolve(context, term, locale="tr")` returns the approved term for the context, its meaning, its single data owner, its Frappe DocType and its public API counterpart.
+- `Tenant`, `Company`, `Organisation`, `Employee`, `Contact`, `Customer` and `Party Account` are defined separately in each context.
+- A conflicting name in the same context raises `ConflictingDomainTermError`. An undefined new business term raises `UndefinedDomainTermError`.
+- Differences in meaning between contexts are not forced together. For example, `Customer` is the buying party in the CRM context, but in the reseller context it is the referred tenant site.
+- `DomainGlossaryModule` and `DomainProfileInspector` check the version, compatibility range and open-source licence of installed applications.
+
+Run the test in the `apps/platform_core` folder. The command is `python3.14 -B -m unittest platform_core.tests.test_cc_p688`.

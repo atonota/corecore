@@ -92,7 +92,7 @@ class GettingStartedTest(TestCase):
 		blocks = _shell_blocks((SDK / "GETTING_STARTED.md").read_text(encoding="utf-8"))
 		self.assertGreaterEqual(len(blocks), 4)
 		env = {**os.environ, "PATH": f"{bench / 'bin'}{os.pathsep}{os.environ['PATH']}",
-			"PYTHONPATH": str(APP_ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
+			"PYTHONPATH": os.pathsep.join(filter(None, [str(APP_ROOT), os.environ.get("PYTHONPATH")])), "PYTHONDONTWRITEBYTECODE": "1"}
 		reports = []
 		for block in blocks:
 			done = subprocess.run(["/bin/bash", "-euo", "pipefail", "-c", block], cwd=bench, env=env,

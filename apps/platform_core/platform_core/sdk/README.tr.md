@@ -561,3 +561,16 @@ business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 Bir sitede yalnız bir bağlantı kurulabilir. İki bağlantı varsa istek `backend_ambiguous` nedeniyle reddedilir. Sözleşmenin ayrıntısı `contracts/business-documents.md` dosyasındadır.
 
 Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p379` şeklindedir.
+
+<!-- section: domain-glossary -->
+## İş alanlarının ortak dili (Ubiquitous Language)
+
+`platform_core.sdk.domain_glossary` her iş alanının ortak terimlerini doğrular (CC-P688). Veri `config/domain_glossary.json` dosyasındadır.
+
+- `default_domain_glossary().resolve(baglam, terim, locale="tr")` bağlamın onaylı terimini, anlamını, tek veri sahibini, Frappe kayıt türünü ve açık API karşılığını döndürür.
+- `Tenant`, `Company`, `Organisation` (kuruluş), `Employee` (çalışan), `Contact`, `Customer` (müşteri) ve `Party Account` (cari hesap) her bağlamda ayrı tanımlanır.
+- Aynı bağlamda çelişen ad `ConflictingDomainTermError` hatası verir. Tanımsız yeni iş terimi `UndefinedDomainTermError` hatası verir.
+- Farklı bağlamlardaki anlam farkları zorla birleştirilmez. Örneğin `Customer` CRM bağlamında alıcı taraf, bayi bağlamında ise yönlendirilen kiracı sitesidir.
+- `DomainGlossaryModule` ve `DomainProfileInspector` kurulu uygulamaların sürümünü, uyum aralığını ve açık kaynak lisansını denetler.
+
+Testi `apps/platform_core` klasöründe çalıştırın. Komut `python3.14 -B -m unittest platform_core.tests.test_cc_p688` şeklindedir.
