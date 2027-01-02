@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Request parsing shared by the service endpoints: body and query checks, request ids and the rate limit.
 
 The endpoints themselves are in `identity_sync.server`. Nothing here talks to Keycloak or the store.

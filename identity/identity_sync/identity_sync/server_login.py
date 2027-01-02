@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """`atonota_login` reads and the tenant checks behind them (AJA-459, AJA-473).
 
 Platform_core sites call these endpoints with their service token. The tenant always comes from the
