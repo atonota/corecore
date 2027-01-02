@@ -133,6 +133,7 @@ def shared_schema(payload: dict) -> dict:
 
 	Field order follows the DocType. Hidden fields, such as system fields, never appear.
 	`schema_version` names the stored field definition. The form sends it back with a save (CC-85).
+	`reqd` is the required flag, and `read_only` is true when the user may not write the field.
 	"""
 	schema = payload["schema"]
 	return {
@@ -143,6 +144,9 @@ def shared_schema(payload: dict) -> dict:
 				"fieldname": field["fieldname"],
 				"fieldtype": field["fieldtype"],
 				"label": field.get("label") or "",
+				# Validation and permission of the field for this user (CC-P755).
+				"reqd": bool(field.get("reqd")),
+				"read_only": bool(field.get("read_only")),
 			}
 			for field in schema["fields"]
 			if not field.get("hidden")
@@ -236,10 +240,7 @@ def visible_schema(
 		purpose_guard=guard,
 	)
 	restricted_doctype = meta.name in policy.restricted_doctypes
-	writable = permitted_fields(meta, user, "write", parenttype=parenttype)
-	writable -= {item.fieldname for item in meta.get_masked_fields(parenttype)}
-	writable -= IdentityViewMasker().masked_fields_for_view(meta.name, writable, user)
-	writable &= readable
+	writable = writable_fieldnames(meta, user, readable, parenttype=parenttype)
 	schema = project_meta(raw, readable, writable, parent_readable=parent_readable)
 	schema["sensitivity"] = "restricted" if restricted_doctype else "standard"
 	misses = Counter()
@@ -324,6 +325,25 @@ def user_shown_fieldnames(meta, user: str, *, parenttype: str | None = None) -> 
 		return set()
 	readable, _restricted = shown_fieldnames(meta, user, policy, parenttype=parenttype, limited=limited)
 	return readable
+
+
+def writable_fieldnames(meta, user: str, readable: set[str], *, parenttype: str | None = None) -> set[str]:
+	"""Return the shown fields the user may also write. A masked or read-only field is not written."""
+	writable = permitted_fields(meta, user, "write", parenttype=parenttype)
+	writable -= {field.fieldname for field in meta.fields if field.get("read_only") in (True, 1, "1")}
+	writable -= {item.fieldname for item in meta.get_masked_fields(parenttype)}
+	writable -= IdentityViewMasker().masked_fields_for_view(meta.name, writable, user)
+	return writable & readable
+
+
+def user_writable_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:
+	"""Return the fields that the web metadata marks writable for the user (CC-P756).
+
+	The table import and the bulk import read this set, so a field the metadata hides or
+	shows read-only is not imported either.
+	"""
+	shown = user_shown_fieldnames(meta, user, parenttype=parenttype)
+	return writable_fieldnames(meta, user, shown, parenttype=parenttype)
 
 
 def user_secret_fieldnames(meta, user: str, *, parenttype: str | None = None) -> set[str]:

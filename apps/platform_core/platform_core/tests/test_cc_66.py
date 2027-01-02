@@ -32,6 +32,28 @@ class _Clock:
 		self.now += seconds
 
 
+class _Cache:
+	"""The site cache of one test site, with expiry on the test clock. No state leaks between tests."""
+
+	def __init__(self, clock):
+		self.clock = clock
+		self.values = {}
+
+	def get_value(self, key):
+		stored, until = self.values.get(key, (None, None))
+		if until is not None and self.clock.seconds() >= until:
+			self.values.pop(key, None)
+			return None
+		return stored
+
+	def set_value(self, key, stored, expires_in_sec=None):
+		until = None if expires_in_sec is None else self.clock.seconds() + expires_in_sec
+		self.values[key] = (stored, until)
+
+	def delete_value(self, key):
+		self.values.pop(key, None)
+
+
 class _Site:
 	"""One isolated test site with two modules.
 
@@ -40,6 +62,7 @@ class _Site:
 
 	def __init__(self, budgets: dict[str, dict[str, int]] | None = None):
 		self.clock = _Clock()
+		self.cache = _Cache(self.clock)
 		self.budgets = budgets or {}
 		self.tags = [{"record": "NOTE-0001", "tag": "acil"}]
 		self.handler_calls: list[str] = []
@@ -78,6 +101,7 @@ class _Site:
 			enter = stack.enter_context
 			enter(patch("platform_core.api.app_modules.require_session"))
 			enter(patch.object(frappe.local, "conf", frappe._dict()))
+			enter(patch.object(frappe, "cache", self.cache, create=True))
 			enter(patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)))
 			enter(patch.object(frappe.local, "session", frappe._dict(user="member@example.com")))
 			enter(patch.object(frappe.local, "request", SimpleNamespace(method="POST"), create=True))
@@ -175,6 +199,7 @@ class TestModuleTimeBudget(TestCase):
 		with (
 			patch("platform_core.api.app_modules.require_session"),
 			patch.object(frappe.local, "conf", frappe._dict()),
+			patch.object(frappe, "cache", _Cache(clock), create=True),
 			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
 			patch("platform_core.api.app_modules.Registry.current", return_value=registry),
 			patch(

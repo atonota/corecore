@@ -16,7 +16,6 @@ Authentication rules:
 from __future__ import annotations
 
 import hashlib
-import contextvars
 import hmac
 import io
 import json
@@ -27,13 +26,12 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from identity_sync.app import App
 from identity_sync.auth import TokenRejected, Verifier
-from identity_sync.metrics import PROMETHEUS_CONTENT_TYPE, MetricsExporter
+from identity_sync.metrics import MetricsExporter
 from identity_sync.events import (
     ACCOUNT_DELETION,
     REQUEST_KIND,
@@ -48,10 +46,36 @@ from identity_sync.deadline import remaining
 from identity_sync.deletion_ledger import LedgerError, parse_utc_timestamp
 from identity_sync.httpjson import HttpError, TransportError, deadline
 from identity_sync.keycloak_admin import TRIAL_ACTIONS, InviteResult, PlanChanged
-from identity_sync.mapping import Tenant, service_client_id
 from identity_sync import login_reads, pipeline
 from identity_sync.pipeline import PreviewChanged, deletion_replay_report, replay_report
 from identity_sync.store import Busy
+from identity_sync.server_login import _LoginApi
+# The parsing limits and request-id names stay importable from this module as before.
+from identity_sync.server_requests import (  # noqa: F401
+    _CURRENT_REQUEST_ID,
+    DEFAULT_PAGE_SIZE,
+    MAX_OFFSET,
+    MAX_PAGE_SIZE,
+    MAX_TEAM_LENGTH,
+    REQUEST_ID_HEADER,
+    REQUEST_ID_LOG_KEY,
+    Query,
+    Reply,
+    _ApprovalUsed,
+    _BadRequest,
+    _DeadlineReader,
+    _event_mode,
+    _flag,
+    _Forbidden,
+    _json_object,
+    _page,
+    _paged,
+    _RateLimiter,
+    _team_query,
+    _text,
+    _TextPayload,
+    request_id,
+)
 
 __all__ = ["TokenRejected", "make_server"]
 
@@ -60,9 +84,6 @@ _MAX_DRAIN_BYTES = 1024 * 1024
 SIGNATURE_HEADER = "X-Identity-Sync-Signature"
 TIMESTAMP_HEADER = "X-Identity-Sync-Timestamp"
 SIGNATURE_WINDOW_SECONDS = 300
-DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_OFFSET = 100, 500, 1_000_000
-MAX_TEAM_LENGTH = 140
-_NUMBER = re.compile(r"^[0-9]{1,7}$")
 # docs/sozlesmeler.md, section 7: a re-authentication older than this is refused.
 REAUTHENTICATION_MAX_AGE_SECONDS = 300
 CLOCK_SKEW_SECONDS = 30
@@ -71,32 +92,6 @@ _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _TIMESTAMP = re.compile(r"^[0-9]{1,12}$")
 _CONTENT_LENGTH = re.compile(r"^[0-9]{1,12}$")
 _LOG = logging.getLogger("identity_sync")
-# CC-P196: the edge gives every request an id. The tenant site sends the same id here. Only
-# letters, digits and hyphens are taken; any other value is ignored.
-REQUEST_ID_HEADER = "X-Request-Id"
-REQUEST_ID_LOG_KEY = "x-request-id"
-_REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,128}")
-_CURRENT_REQUEST_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
-
-
-def request_id(header_value: object) -> str | None:
-    """Return the header value when it has only letters, digits and hyphens."""
-    return header_value if isinstance(header_value, str) and _REQUEST_ID.fullmatch(header_value) else None
-
-
-class _RequestIdFilter(logging.Filter):
-    """End each log line written during a request with the caller's request id."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        current = _CURRENT_REQUEST_ID.get()
-        if current and getattr(record, "request_id_logged", None) is None:
-            record.request_id_logged = current
-            # The id has no "%", so the line still formats its arguments as before.
-            record.msg = f"{record.msg} {REQUEST_ID_LOG_KEY}={current}"
-        return True
-
-
-_LOG.addFilter(_RequestIdFilter())
 RESOLUTIONS = ("completed", "abandoned")
 _RESOLVE_PATH = re.compile(r"^/v1/operations/([A-Za-z0-9_-]{1,128})/resolve$")
 RESOLVE_ROUTE = "/v1/operations/{operation_id}/resolve"
@@ -124,150 +119,8 @@ READ_ROUTES = frozenset(
     }
 )
 
-Reply = tuple[int, object]
-Query = Mapping[str, list[str]]
 
-
-class _BadRequest(Exception):
-    pass
-
-
-class _Forbidden(Exception):
-    pass
-
-
-class _ApprovalUsed(Exception):
-    pass
-
-
-@dataclass(frozen=True)
-class _TextPayload:
-    text: str
-    content_type: str = PROMETHEUS_CONTENT_TYPE
-
-
-class _DeadlineReader(io.RawIOBase):
-    """Read from the socket and bound the total request duration.
-
-    The socket timeout resets on each read. A client sending data slowly can avoid
-    that limit. This class recalculates the remaining time before every read.
-    """
-
-    def __init__(self, connection: socket.socket, deadline: float) -> None:
-        super().__init__()
-        self._connection = connection
-        self._deadline = deadline
-
-    def readable(self) -> bool:
-        return True
-
-    # RawIOBase declares a wider buffer type. This reader only ever gets these two.
-    def readinto(self, buffer: bytearray | memoryview) -> int:  # type: ignore[override]
-        remaining = self._deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError("request deadline exceeded")
-        self._connection.settimeout(remaining)
-        return self._connection.recv_into(buffer)
-
-
-def _json_object(body: bytes) -> dict[str, object]:
-    try:
-        payload = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
-        raise _BadRequest from None
-    if not isinstance(payload, dict):
-        raise _BadRequest
-    return payload
-
-
-def _flag(payload: Mapping[str, object], name: str, *, default: bool | None = None) -> bool:
-    value = payload.get(name, default)
-    if not isinstance(value, bool):
-        raise _BadRequest
-    return value
-
-
-def _text(payload: Mapping[str, object], name: str, *, required: bool = False, max_length: int = 150) -> str:
-    value = payload.get(name, None if required else "")
-    if not isinstance(value, str) or len(value) > max_length or (required and not value):
-        raise _BadRequest
-    return value
-
-
-def _event_mode(query: Query) -> str:
-    """Return the event request mode. An ambiguous `dry_run` value never enables execution."""
-    values = query.get("dry_run", ["false"])
-    if values == ["true"]:
-        return "preview"
-    if values == ["false"]:
-        return "execute"
-    raise _BadRequest
-
-
-def _page(query: Query) -> tuple[int, int]:
-    """Read `limit` and `offset` of a list request. A list that can grow always has a limit."""
-
-    def number(name: str, default: int, low: int, high: int) -> int:
-        values = query.get(name, [str(default)])
-        if len(values) != 1 or not _NUMBER.fullmatch(values[0]) or not low <= int(values[0]) <= high:
-            raise _BadRequest
-        return int(values[0])
-
-    if set(query) - {"limit", "offset"}:
-        raise _BadRequest
-    return number("limit", DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE), number("offset", 0, 0, MAX_OFFSET)
-
-
-def _paged(name: str, rows: list, limit: int, offset: int) -> dict[str, object]:
-    body: dict[str, object] = {name: rows[:limit]}
-    if len(rows) > limit:
-        body["next_offset"] = offset + limit
-    return body
-
-
-def _team_query(query: Query) -> str:
-    """Read the required `team` query parameter for deletion outcomes."""
-    if set(query) != {"team"}:
-        raise _BadRequest
-    team_values = query["team"]
-    if len(team_values) != 1:
-        raise _BadRequest
-    team_name = team_values[0]
-    if (
-        not team_name
-        or len(team_name) > MAX_TEAM_LENGTH
-        or team_name.strip() != team_name
-        or any(ord(character) < 32 or ord(character) == 127 for character in team_name)
-    ):
-        raise _BadRequest
-    return team_name
-
-
-class _RateLimiter:
-    """Counts requests per client address in one-minute windows.
-
-    The service has endpoints that need no token: the health check and the signed event
-    endpoint, which reads the body before it can check the signature. The limit keeps one
-    address from flooding them. Counts live in memory and are dropped when the minute ends.
-    """
-
-    def __init__(self, per_minute: int) -> None:
-        self._per_minute = per_minute
-        self._window = -1
-        self._counts: dict[str, int] = {}
-        # Request threads count at the same time.
-        self._lock = threading.Lock()
-
-    def allow(self, address: str, now: float) -> bool:
-        window = int(now // 60)
-        with self._lock:
-            if window != self._window:
-                self._window, self._counts = window, {}
-            self._counts[address] = self._counts.get(address, 0) + 1
-            return self._counts[address] <= self._per_minute
-
-
-class _Api:
+class _Api(_LoginApi):
     """Endpoint application logic, independent of HTTP details."""
 
     def __init__(self, app: App, *, metrics: MetricsExporter | None = None) -> None:
@@ -733,149 +586,6 @@ class _Api:
         # The session id is not a secret, but it is not needed in the log either.
         _LOG.info("execute operation=revoke_session azp=%s outcome=executed", azp)
         return 200, {"sid": sid, "revoked": True}
-
-    # --- `atonota_login` reads: called by platform_core sites (AJA-459) ---
-
-    def get_login_providers(self, body: bytes, azp: str) -> Reply:
-        """The sign-in platforms the calling tenant may show. The request names no person.
-
-        The tenant comes from the token's `azp`. General platforms and the platforms of the
-        tenant's own organization are listed. A platform of another tenant is never named.
-        """
-        if body:
-            raise _BadRequest
-        tenant = self._login_tenant("list_login_providers", azp)
-        try:
-            platforms = login_reads.visible_to(self._platforms.get(), tenant.organization)
-        except (HttpError, TransportError):
-            _LOG.warning("read operation=list_login_providers azp=%s outcome=upstream_failed", azp)
-            raise
-        _LOG.info("read operation=list_login_providers azp=%s outcome=executed", azp)
-        return 200, login_reads.provider_list(platforms)
-
-    def post_linked_accounts(self, body: bytes, azp: str) -> Reply:
-        """The tenant's platforms with a `linked` flag for one member, and the count of local sign-in ways.
-
-        The person must be a member of the calling tenant's organization. An unknown person and
-        a member of another tenant get the same 403. The reply is never kept.
-        """
-        payload = _json_object(body)
-        if set(payload) != {"subject"}:
-            raise _BadRequest
-        subject = _text(payload, "subject", required=True, max_length=128)
-        if not RESOURCE_ID.fullmatch(subject):
-            raise _BadRequest
-        tenant = self._login_tenant("list_linked_accounts", azp)
-        keycloak = self._app.keycloak
-        try:
-            if not self._is_member(subject, tenant.organization):
-                _LOG.warning("read operation=list_linked_accounts azp=%s outcome=forbidden", azp)
-                raise _Forbidden
-            platforms = login_reads.visible_to(self._platforms.get(), tenant.organization)
-            reply = login_reads.linked_accounts(
-                platforms, keycloak.list_federated_identities(subject), keycloak.list_credentials(subject)
-            )
-        except (HttpError, TransportError):
-            _LOG.warning("read operation=list_linked_accounts azp=%s outcome=upstream_failed", azp)
-            raise
-        # The log names the endpoint, the caller and the result, never the person.
-        _LOG.info("read operation=list_linked_accounts azp=%s outcome=executed", azp)
-        return 200, reply
-
-    def post_unlink_account(self, body: bytes, azp: str) -> Reply:
-        """Remove one platform link of a member (AJA-473). The reply is the new linked-account list.
-
-        The person must be a member of the calling tenant's organization. The platform must be in the
-        tenant's list; another tenant's platform and an unknown one get the same 400. A platform that
-        is not linked changes nothing. The last way to sign in is kept and the reply is 409.
-        """
-        payload = _json_object(body)
-        if set(payload) != {"subject", "provider"}:
-            raise _BadRequest
-        subject = _text(payload, "subject", required=True, max_length=128)
-        provider = payload.get("provider")
-        if not RESOURCE_ID.fullmatch(subject) or not isinstance(provider, str) or not login_reads.ALIAS.fullmatch(provider):
-            raise _BadRequest
-        operation = "unlink_account"
-        tenant = self._login_tenant(operation, azp)
-        keycloak = self._app.keycloak
-        try:
-            if not self._is_member(subject, tenant.organization):
-                _LOG.warning("write operation=%s azp=%s outcome=forbidden", operation, azp)
-                raise _Forbidden
-            platforms = login_reads.visible_to(self._platforms.get(), tenant.organization)
-            if provider not in {platform.alias for platform in platforms}:
-                _LOG.warning("write operation=%s azp=%s outcome=unknown_platform", operation, azp)
-                raise _BadRequest
-            federated = keycloak.list_federated_identities(subject)
-            credentials = keycloak.list_credentials(subject)
-            if any(row.get("identityProvider") == provider for row in federated):
-                if login_reads.remaining_ways_in(platforms, federated, credentials, provider) == 0:
-                    _LOG.warning("write operation=%s azp=%s outcome=last_sign_in_method", operation, azp)
-                    return 409, {"error": "last_sign_in_method"}
-                keycloak.delete_federated_identity(subject, provider)
-                federated = keycloak.list_federated_identities(subject)
-                outcome = "executed"
-            else:
-                outcome = "not_linked"
-            reply = login_reads.linked_accounts(platforms, federated, credentials)
-        except (HttpError, TransportError):
-            _LOG.warning("write operation=%s azp=%s outcome=upstream_failed", operation, azp)
-            raise
-        # The log names the endpoint, the caller and the result, never the person or the platform.
-        _LOG.info("write operation=%s azp=%s outcome=%s", operation, azp, outcome)
-        return 200, reply
-
-    def _login_tenant(self, operation: str, azp: str) -> Tenant:
-        tenant = self._tenant_of(azp)
-        if tenant is None:
-            _LOG.warning("read operation=%s azp=%s outcome=forbidden", operation, azp)
-            raise _Forbidden
-        return tenant
-
-    def _load_platforms(self) -> tuple[login_reads.Platform, ...]:
-        keycloak = self._app.keycloak
-        aliases: dict[str, str | None] = {}
-
-        def organization_alias(organization_id: str) -> str | None:
-            if organization_id not in aliases:
-                organization = keycloak.get_organization(organization_id)
-                aliases[organization_id] = organization.alias if organization is not None else None
-            return aliases[organization_id]
-
-        return login_reads.catalog(keycloak.list_identity_providers(), organization_alias)
-
-    def _tenant_of(self, azp: str) -> Tenant | None:
-        """The tenant whose service client is calling. The tenant comes from the token, never from the body.
-
-        Only `site-<tenant>-service` maps to a tenant. The browser client `site-<tenant>` does not.
-        """
-        return next((tenant for tenant in self._settings.tenants if service_client_id(tenant.name) == azp), None)
-
-    def _require_own_organization(self, azp: str, organization_id: str) -> None:
-        """A tenant site may only invite into its own organization.
-
-        The execute list holds the tenant site clients. Without this check the site of one
-        tenant could add users to the organization of another tenant. A caller that is not
-        a tenant site (a preview client) is not bound to a tenant.
-        """
-        tenant = self._tenant_of(azp)
-        if tenant is None:
-            if azp in self._settings.execute_azp:
-                # Listed to execute but bound to no tenant: nobody's organization is its own.
-                _LOG.warning("execute operation=invite_user azp=%s outcome=forbidden", azp)
-                raise _Forbidden
-            return  # a preview client reads for the whole platform
-        organization = self._app.keycloak.get_organization(organization_id)
-        if organization is None or organization.alias != tenant.organization:
-            _LOG.warning("execute operation=invite_user azp=%s outcome=forbidden", azp)
-            raise _Forbidden
-
-    def _is_member(self, subject: str, organization_alias: str) -> bool:
-        keycloak = self._app.keycloak
-        if keycloak.get_user(subject) is None:
-            return False
-        return any(org.alias == organization_alias for org in keycloak.list_user_organizations(subject))
 
     # --- unfinished multi-step work ---
 
