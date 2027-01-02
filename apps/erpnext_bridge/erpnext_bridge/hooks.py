@@ -33,6 +33,8 @@ app_module_actions = {
 	"get_pick_list_trace": "erpnext_bridge.api.pick_list.get_pick_list_trace",
 	"complete_pick_list": "erpnext_bridge.api.pick_list.complete_pick_list",
 	"verify_workstation_capacity": "erpnext_bridge.api.capacity.verify_workstation_capacity",
+	"submit_journal_entry": "erpnext_bridge.api.journal.submit_journal_entry",
+	"cancel_journal_entry": "erpnext_bridge.api.journal.cancel_journal_entry",
 }
 
 website_user_allowed_methods = [
@@ -52,6 +54,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.pick_list.get_pick_list_trace",
 	"erpnext_bridge.api.pick_list.complete_pick_list",
 	"erpnext_bridge.api.capacity.verify_workstation_capacity",
+	"erpnext_bridge.api.journal.submit_journal_entry",
+	"erpnext_bridge.api.journal.cancel_journal_entry",
 ]
 
 ai_tools = [
