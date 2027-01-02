@@ -85,3 +85,4 @@ Requested items are no longer open for receipt on this purchase order.,İstenen 
 The target warehouse does not belong to the purchase order company.,Hedef depo alış siparişinin şirketine ait değil.,
 Delivered quantity exceeds the remaining open quantity on the purchase order.,Teslim edilen miktar alış siparişindeki kalan açık miktarı aşıyor.,
 Propose recording a partial Purchase Receipt from a submitted Purchase Order into a company warehouse.,Onaylı bir alış siparişinden şirket deposuna kısmi mal kabul belgesi kaydetmeyi önerin.,
+You do not have permission to reconcile this bank transaction.,Bu banka hareketini eşleme izniniz yok.,

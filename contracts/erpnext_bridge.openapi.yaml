@@ -518,6 +518,50 @@ paths:
           description: Query parameters violate the accounting read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.match_bank_transaction:
+    post:
+      tags: [accounting]
+      operationId: matchBankTransaction
+      summary: Matches a Bank Transaction with one Payment Entry through the ERPNext Bank Reconciliation Tool.
+      description: >-
+        CC-P683. Requires write permission on the Bank Transaction. Candidates come from the ERPNext
+        `get_linked_payments` exact match, and the link is made by `reconcile_vouchers`, which checks
+        write permission on the Payment Entry. The transaction closes only when exactly one Payment
+        Entry of the same company has the unallocated amount. Several candidates give `ambiguous`.
+        A bank account or payment of another company gives `foreign_company`. Both leave the
+        transaction open. A repeated call on a reconciled transaction returns the same result with
+        `replayed` set to true.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bank_transaction]
+              properties:
+                bank_transaction:
+                  type: string
+                  description: Name of the submitted Bank Transaction.
+                from_date:
+                  type: string
+                  format: date
+                  description: First posting date of candidate payments. Defaults to 1 January of to_date.
+                to_date:
+                  type: string
+                  format: date
+                  description: Last posting date of candidate payments. Defaults to today.
+      responses:
+        "200":
+          description: Outcome matched, reconciled, ambiguous, foreign_company or no_match, with the transaction status.
+        "403":
+          description: Caller lacks write permission on the Bank Transaction or the Payment Entry.
+        "417":
+          description: Body parameters violate the contract.
+        "503":
+          description: ERPNext is not installed on this site.
   /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
     get:
       tags: [occupancy]
