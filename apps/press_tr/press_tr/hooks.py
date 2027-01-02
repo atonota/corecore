@@ -420,6 +420,8 @@ override_whitelisted_methods = {
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 	# CC-P357: Paddle sends its signed payment notice here.
 	"billing.paddle_notice": "press_tr.api.billing.paddle_webhook",
+	# CC-P344: YooKassa's signed payment notice comes here.
+	"billing.yookassa_notice": "press_tr.api.billing.yookassa_webhook",
 	# AJA-5545: the trial pages post to neutral names (G-79).
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
