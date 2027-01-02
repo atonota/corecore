@@ -4706,6 +4706,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.webshop.place_order",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/webshop.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.ai.builder_assistant_api.draft_page",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",

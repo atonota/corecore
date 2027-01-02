@@ -10,6 +10,10 @@ document API. It copies no Webshop code and writes no table itself.
 - Shipping: `get_shipping_rules` lists the Shipping Rules for the country of the cart's shipping
   address; `apply_shipping_rule` applies one and ERPNext computes the amount.
 - Webshop changes only the session user's open cart, so any other cart id is refused.
+- Order (CC-P787): Webshop's `place_order` submits the cart Quotation and the Sales Order, so
+  ERPNext deducts stock and the coupon once. One `ERB Operation` row per idempotency key is saved
+  with the order behind a savepoint; a repeated key returns that order and never calls Webshop.
+  An order whose total differs from the quotation is rolled back.
 - Without Webshop on the site the cart answers `CartBackendUnavailableError`.
 """
 
@@ -22,10 +26,17 @@ from platform_core.sdk.cart import (
 	CartAccessDeniedError,
 	CartBackendUnavailableError,
 	CartLine,
+	IdempotencyKeyReusedError,
+	OrderReceipt,
+	OrderTotalMismatchError,
 	ShippingOption,
 )
+from platform_core.sdk.business_documents import request_digest
+
+from erpnext_bridge.gateway import OPERATION_DOCTYPE, SAVEPOINT
 
 CART_ORDER_TYPE = "Shopping Cart"
+ORDER_KIND = "webshop_order"
 
 
 def _text_number(number: object) -> str:
@@ -54,7 +65,8 @@ class WebshopGateway:
 	def quotation(self, name: str):
 		import frappe
 
-		filters = {"name": name, "order_type": CART_ORDER_TYPE, "docstatus": 0}
+		# An ordered (submitted) cart stays readable so that a repeated order call finds it.
+		filters = {"name": name, "order_type": CART_ORDER_TYPE, "docstatus": ["<", 2]}
 		return frappe.get_doc("Quotation", name) if frappe.db.exists("Quotation", filters) else None
 
 	def update_cart(self, item_code: str, qty: str) -> None:
@@ -68,6 +80,37 @@ class WebshopGateway:
 
 	def apply_shipping_rule(self, rule: str) -> None:
 		self._cart().apply_shipping_rule(rule)
+
+	def order_total(self, order: str) -> str:
+		import frappe
+
+		return _text_number(frappe.db.get_value("Sales Order", order, "grand_total"))
+
+	def earlier_order(self, key: str) -> dict | None:
+		import frappe
+
+		fields = ["record_kind", "request_digest", "document_name"]
+		return frappe.db.get_value(OPERATION_DOCTYPE, key, fields, as_dict=True, for_update=True) or None
+
+	def place_order(self, key: str, digest: str, quoted_total: str) -> str | None:
+		"""Place the session cart's order once; None when a parallel call stored the key first."""
+		import frappe
+
+		frappe.db.savepoint(SAVEPOINT)
+		order = self._cart().place_order()
+		if self.order_total(order) != quoted_total:
+			frappe.db.rollback(save_point=SAVEPOINT)
+			raise OrderTotalMismatchError("The order total differs from the cart quotation. No order was kept.")
+		row = {"doctype": OPERATION_DOCTYPE, "operation_key": key, "record_kind": ORDER_KIND,
+			"module": "erpnext_bridge", "request_digest": digest, "document_type": "Sales Order",
+			"document_name": order}
+		try:
+			# ignore-permissions: internal key row; Webshop checked the session customer's cart.
+			frappe.get_doc(row).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+		except frappe.DuplicateEntryError:
+			frappe.db.rollback(save_point=SAVEPOINT)
+			return None
+		return order
 
 
 class WebshopCartProvider:
@@ -106,6 +149,16 @@ class WebshopCartProvider:
 		self._webshop.apply_shipping_rule(rule)
 		return self.get_cart(cart_id)
 
-	def place_order(self, cart_id: str, idempotency_key: str):
-		# Orders from the Webshop cart are not served by this adapter yet; the site keeps its answer.
-		raise CartBackendUnavailableError("This webshop adapter does not place orders yet.")
+	def place_order(self, cart_id: str, idempotency_key: str) -> OrderReceipt:
+		digest = request_digest(ORDER_KIND, {"cart_id": cart_id})
+		earlier = self._webshop.earlier_order(idempotency_key)
+		if earlier is None:
+			self._session_cart(cart_id)
+			order = self._webshop.place_order(idempotency_key, digest, self.get_cart(cart_id).grand_total)
+			if order is not None:
+				return OrderReceipt(order, cart_id, idempotency_key, False, self._webshop.order_total(order))
+			earlier = self._webshop.earlier_order(idempotency_key)
+		if earlier["record_kind"] != ORDER_KIND or earlier["request_digest"] != digest:
+			raise IdempotencyKeyReusedError("The idempotency key was used for another request.")
+		order = earlier["document_name"]
+		return OrderReceipt(order, cart_id, idempotency_key, True, self._webshop.order_total(order))
