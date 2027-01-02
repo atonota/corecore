@@ -55,8 +55,9 @@ class Meta:
 	def __init__(self, fields):
 		self.fields = fields
 
-	def get_permlevel_access(self, permission_type="read", parenttype=None, *, user=None):
-		return [0]
+	def writable_fieldnames(self, meta, user):
+		"""Stand-in for the shared field source `shell.metadata.user_writable_fieldnames` (CC-P756)."""
+		return {field.fieldname for field in meta.fields}
 
 
 def contact_meta():
@@ -101,6 +102,9 @@ class SiteStandIn:
 		set_local(test, "message_log", [])
 		stack.enter_context(patch("frappe.translate.get_all_translations", return_value={}))
 		stack.enter_context(patch.object(frappe, "get_meta", return_value=self.meta))
+		stack.enter_context(
+			patch.object(table_import, "user_writable_fieldnames", self.meta.writable_fieldnames)
+		)
 		stack.enter_context(patch.object(frappe, "has_permission", self.has_permission))
 		stack.enter_context(patch.object(frappe, "get_doc", self.get_doc))
 		stack.enter_context(patch.object(frappe, "new_doc", self.new_doc))

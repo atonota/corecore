@@ -7,6 +7,7 @@ from frappe import _
 
 from tr_localization.company import TaxTemplateInstaller
 from tr_localization.e_invoice_status import install_status_fields
+from tr_localization.financial_profile import apply_basic_financial_profile
 
 # ERPNext keeps Address level one for its own "is_your_company_address" field, with its own
 # roles. The identity number therefore owns level two (PO decision, AJA-6592).
@@ -143,21 +144,25 @@ class LocalizationInstaller:
         address_field_installer: Callable[..., None] | None = None,
         tax_installer: TaxTemplateInstaller | None = None,
         status_field_installer: Callable[[], None] | None = None,
+        profile_installer: Callable[[], None] | None = None,
     ) -> None:
         self._configure_currency = currency_installer or configure_currency
         self._install_address_fields = address_field_installer or install_address_fields
         self._tax_installer = tax_installer
         self._install_status_fields = status_field_installer or install_status_fields
+        self._apply_profile = profile_installer or apply_basic_financial_profile
 
     def after_migrate(self) -> None:
         self._configure_currency()
         self._install_address_fields()
         self._install_status_fields()
+        self._apply_profile()
 
     def after_install(self) -> None:
         self._configure_currency()
         self._install_address_fields(first_install=True)
         self._install_status_fields()
+        self._apply_profile()
         # Installation is an administrator operation. No caller-selected company is queried.
         active_tax_installer = self._tax_installer or TaxTemplateInstaller()
         active_tax_installer.install_for_existing_companies()
