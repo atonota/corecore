@@ -383,9 +383,9 @@ class WebhookSdkAndBoundaryTrialTest(unittest.TestCase):
 			stamp = int(captured[0]["headers"]["webhook-timestamp"])
 			with patch.object(webhooks.time, "time", return_value=stamp + delta), self.assertRaises(EventPermissionError):
 				webhooks.verify_webhook_delivery(secret, captured[0]["headers"], captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
-		for field, value in (("webhook-id", "ö"), ("webhook-timestamp", None), ("webhook-signature", 1)):
+		for field, invalid_header in (("webhook-id", "ö"), ("webhook-timestamp", None), ("webhook-signature", 1)):
 			with self.assertRaises(EventPermissionError):
-				webhooks.verify_webhook_delivery(secret, captured[0]["headers"] | {field: value}, captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
+				webhooks.verify_webhook_delivery(secret, captured[0]["headers"] | {field: invalid_header}, captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
 		for key in (b"", b"short", None):
 			with self.assertRaises(EventPermissionError):
 				webhooks.verify_webhook_delivery(key, captured[0]["headers"], captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)

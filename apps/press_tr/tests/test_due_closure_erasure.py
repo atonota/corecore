@@ -841,7 +841,7 @@ class ClosureDownloadTest(ClosureDownloadAccessTests, unittest.TestCase):
 		self.headers["X-Frappe-CSRF-Token"] = reply["csrf_token"]
 		self.assertEqual(self.download.get_backup_links("site-a")["backup"], "backup-site-a")
 
-	def test_newest_incomplete_backup_does_not_hide_older_complete_backup(self):
+	def test_latest_complete_backup_is_selected(self):
 		self.start("org-a")
 		complete = SimpleNamespace(name="full", remote_database_file="db", remote_private_file="a", remote_public_file="b")
 		partial = SimpleNamespace(name="new", remote_database_file="db", remote_private_file="", remote_public_file="c")

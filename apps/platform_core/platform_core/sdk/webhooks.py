@@ -682,7 +682,7 @@ def verify_webhook_delivery(
 	delivery_id = headers.get("webhook-id", "") if isinstance(headers, Mapping) else ""
 	timestamp = headers.get("webhook-timestamp", "") if isinstance(headers, Mapping) else ""
 	signature_header = headers.get("webhook-signature", "") if isinstance(headers, Mapping) else ""
-	if not all(isinstance(value, str) and value.isascii() for value in (delivery_id, timestamp, signature_header)):
+	if not all(isinstance(header, str) and header.isascii() for header in (delivery_id, timestamp, signature_header)):
 		raise EventPermissionError("Invalid webhook headers.")
 	if not timestamp.isdigit() or len(timestamp) > 12 or abs(int(time.time()) - int(timestamp)) > 300:
 		raise EventPermissionError("Invalid or expired webhook timestamp.")

@@ -277,10 +277,10 @@ class EventContractRegistry:
 
 	def projection_data(self, actor_module: str, target_table: str, fields: Mapping[str, object]) -> dict:
 		self.guard_table_write(actor_module, target_table)
-		data = dict(fields)
-		if data.keys() - self._projection_fields[actor_module, target_table]:
+		projection = dict(fields)
+		if projection.keys() - self._projection_fields[actor_module, target_table]:
 			raise EventPermissionError("Projection fields must belong to the registered contract.")
-		return data
+		return projection
 
 
 @runtime_checkable
