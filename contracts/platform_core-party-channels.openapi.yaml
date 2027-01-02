@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Platform Core party contact channels API
+  version: 0.1.0
+  description: >-
+    PARTY-04 (CC-P592). A party keeps several contact channels on its Frappe
+    Contact. Emails are Contact Email rows and phone numbers are Contact Phone
+    rows. Changing the primary channel never deletes another channel. An
+    invalid channel is refused and the Contact does not change. Each company
+    has its own site, so a Contact of another company is not reachable.
+x-implementation-status: implemented
+security:
+  - frappeSession: []
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.api.party_channels.add_contact_channel:
+    post:
+      operationId: addPartyContactChannel
+      summary: Add a contact channel to a Contact
+      description: >-
+        Adds an email, phone or mobile number to the Contact. When the same
+        value is already stored, no second row is added. With primary set, the
+        channel becomes the primary one of its kind and Frappe copies it to the
+        Contact field email_id, phone or mobile_no. Every other row stays. An
+        email follows the SDK address rules. A phone number holds 7 to 15
+        digits and may hold +, spaces, brackets, dots and hyphens. The caller
+        needs a session and the write permission on the Contact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact, kind, channel_value]
+              properties:
+                contact:
+                  type: string
+                  description: Name of the Contact record.
+                kind:
+                  type: string
+                  enum: [email, phone, mobile]
+                  description: Kind of the channel.
+                channel_value:
+                  type: string
+                  description: Email address or phone number.
+                primary:
+                  type: [integer, boolean, string]
+                  description: 1 or true makes the channel the primary one of its kind.
+                  default: 0
+      responses:
+        '200':
+          description: The channel is stored. The other channels did not change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/PrimaryChannels'
+        '403':
+          description: No session or no write permission on the Contact.
+        '417':
+          description: The kind is unknown or the value is not a valid email or phone number.
+components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+  schemas:
+    PrimaryChannels:
+      type: object
+      required: [email_id, phone, mobile_no]
+      properties:
+        email_id:
+          type: string
+          description: Primary email of the Contact after the save, or empty.
+        phone:
+          type: string
+          description: Primary phone of the Contact after the save, or empty.
+        mobile_no:
+          type: string
+          description: Primary mobile number of the Contact after the save, or empty.

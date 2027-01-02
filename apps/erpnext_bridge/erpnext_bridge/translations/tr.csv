@@ -55,3 +55,6 @@ Propose recording a partial Purchase Receipt from a submitted Purchase Order int
 "No {0}/{1} exchange rate for {2}. Add a Currency Exchange record first.","{2} için {0}/{1} kuru yok. Önce bir Currency Exchange kaydı ekleyin.",
 You do not have permission to read consolidated group financial statements.,Konsolide grup mali tablolarını okuma izniniz yok.,
 Read permitted group company totals from ERPNext Consolidated Financial Statement without mixing inaccessible companies.,Erişilmeyen şirketleri karıştırmadan ERPNext Consolidated Financial Statement raporundan izinli grup şirketi toplamlarını okuyun.,
+Work Order {0} cannot take {1} more finished units. Remaining: {2}.,"{0} iş emri {1} birim daha bitmiş ürün alamaz. Kalan: {2}.",
+The stock entry does not match Work Order {0}. Nothing was posted.,Stok hareketi {0} iş emriyle uyuşmuyor. Hiçbir kayıt işlenmedi.,
+You do not have permission to complete a work order.,İş emrini tamamlama izniniz yok.,

@@ -10,6 +10,7 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
 goods_receipt_gateway = "erpnext_bridge.goods_receipt.ErpnextGoodsReceiptGateway"
+slot_reservation_provider = "erpnext_bridge.appointments.ErpnextSlotReservationProvider"
 # CC-P786: platform_core.sdk.cart.current_cart reads this hook. Without Webshop the cart answers 503.
 cart_provider = "erpnext_bridge.webshop_cart.WebshopCartProvider"
 
@@ -30,6 +31,7 @@ app_module_actions = {
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"record_partial_purchase_receipt": "erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
+	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",
 }
 
 website_user_allowed_methods = [
@@ -45,6 +47,7 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
+	"erpnext_bridge.api.manufacturing.complete_work_order",
 ]
 
 ai_tools = [
