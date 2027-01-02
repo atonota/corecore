@@ -6,6 +6,7 @@ permission hook judges the stored page, so a write cannot open a foreign draft b
 A stand-in Frappe module replaces the site. No model provider and no Studio site is reached.
 """
 
+import ast
 import importlib
 import json
 import sys
@@ -69,6 +70,8 @@ class StudioDraftsApiCase(unittest.TestCase):
 		self.model = Mock(return_value={"text": json.dumps(ANSWER)})
 		gateway_api = ModuleType("platform_core.model_gateway.api")
 		gateway_api.complete = self.model
+		gateway_api.Denied = type("Denied", (Exception,), {})
+		self.refusal = gateway_api.Denied
 		modules = patch.dict(
 			sys.modules,
 			{
@@ -116,6 +119,56 @@ class DraftScreenEndpointTests(StudioDraftsApiCase):
 			(written["doctype"], written["studio_app"], written["published"], written["blocks"]),
 			("Studio Page", "corecore", 0, "[]"),
 		)
+
+	def test_draft_screen_title_is_unique_and_fits_a_folder_name(self):
+		self.site.session.user = OWNER
+		self.model.return_value = {"text": json.dumps(dict(ANSWER, title="Giriş/Çıkış \\ " + "x" * 120))}
+		titles = []
+		for _round in range(2):
+			self.api.draft_screen("A form to ask for leave")
+			written = self.site.get_doc.call_args.kwargs
+			titles.append(written["page_title"])
+			self.assertTrue(written["tab_title"].startswith("Giriş/Çıkış"))
+		self.assertNotEqual(titles[0], titles[1])
+		for title in titles:
+			self.assertTrue(title.startswith("Giriş Çıkış"), title)
+			self.assertNotRegex(title, r"[/\\\\]")
+			self.assertLessEqual(len(title), 140)
+
+	def test_draft_screen_gateway_refusal_is_a_plain_error_and_writes_nothing(self):
+		self.site.session.user = OWNER
+		self.model.side_effect = self.refusal("quota")
+		with self.assertRaisesRegex(PermissionError, "refused the draft"):
+			self.api.draft_screen("A form to ask for leave")
+		self.site.get_doc.assert_not_called()
+
+
+class StudioAppRenameHookTests(StudioDraftsApiCase):
+	"""Frappe moves every page of a renamed app without the page hook. The drafts would open."""
+
+	def test_the_corecore_app_keeps_its_name(self):
+		for old, new, merge in (
+			("corecore", "x", False),
+			("corecore", "sales", True),
+			("sales", "corecore", True),
+		):
+			with self.subTest(old=old, new=new), self.assertRaises(PermissionError):
+				self.api.keep_app_name({}, "before_rename", old, new, merge)
+
+	def test_another_app_may_be_renamed(self):
+		self.assertIsNone(self.api.keep_app_name({}, "before_rename", "sales", "shop", False))
+
+	def test_hooks_file_connects_every_hook(self):
+		tree = ast.parse((APP / "platform_core/hooks.py").read_text(encoding="utf-8"))
+		wanted = {"doc_events", "has_permission", "permission_query_conditions"}
+		hooks = {
+			node.targets[0].id: ast.literal_eval(node.value)
+			for node in tree.body
+			if isinstance(node, ast.Assign) and node.targets[0].id in wanted
+		}
+		self.assertEqual(hooks["doc_events"]["Studio App"], {"before_rename": [f"{MODULE}.keep_app_name"]})
+		self.assertEqual(hooks["has_permission"]["Studio Page"], f"{MODULE}.has_permission")
+		self.assertEqual(hooks["permission_query_conditions"]["Studio Page"], f"{MODULE}.query_conditions")
 
 
 class DraftPermissionHookTests(StudioDraftsApiCase):

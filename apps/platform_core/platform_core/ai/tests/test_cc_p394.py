@@ -54,7 +54,7 @@ class FakePages:
 ANSWER = {
 	"title": "Leave request",
 	"components": [
-		{"type": "TextBlock", "props": {"text": "<b>Ask for leave</b>"}},
+		{"type": "TextBlock", "props": {"text": "<b>İzin'i iste & gönder</b>"}},
 		{"type": "TextInput", "props": {"label": "Reason", "placeholder": "Why?"}},
 		{"type": "Button", "props": {"label": "Send"}},
 	],
@@ -76,7 +76,8 @@ class DraftScreenTest(unittest.TestCase):
 		root = json.loads(page["draft_blocks"])[0]
 		names = [block["componentName"] for block in root["children"]]
 		self.assertEqual(names, ["TextBlock", "TextInput", "Button"])
-		self.assertEqual(root["children"][0]["componentProps"]["text"], "&lt;b&gt;Ask for leave&lt;/b&gt;")
+		# Studio prints the props as text (Vue `{{ }}`), so escaping here would show `&#x27;` on the screen.
+		self.assertEqual(root["children"][0]["componentProps"]["text"], "<b>İzin'i iste & gönder</b>")
 		self.assertEqual(self.model.calls[0][1], drafts.DRAFT_SCHEMA)
 
 	def test_unregistered_component_or_prop_is_refused_and_nothing_is_written(self):

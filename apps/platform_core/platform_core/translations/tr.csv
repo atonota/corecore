@@ -2483,6 +2483,8 @@ The page draft is not valid.,Sayfa taslağı geçerli değil.,platform_core.ai
 You cannot create screens.,Ekran oluşturamazsınız.,platform_core.ai
 The screen assistant is waiting for a model. Build the screen in Studio by hand.,Ekran yardımcısı bir model bekliyor. Ekranı Studio'da elle kurun.,platform_core.ai
 The screen draft is not valid.,Ekran taslağı geçerli değil.,platform_core.ai
+The model gateway refused the draft. Build the screen in Studio by hand or try again later.,Model geçidi taslağı reddetti. Ekranı Studio'da elle kurun ya da daha sonra yeniden deneyin.,platform_core.ai
+You cannot rename this app.,Bu uygulamanın adını değiştiremezsiniz.,platform_core.ai
 You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
 You cannot change the AI settings.,Yapay zekâ ayarlarını değiştiremezsiniz.,platform_core.ai
 PLT Notification Delivery,Bildirim Teslimi,

@@ -3,7 +3,7 @@
 
 Studio ships inside Frappe. `draft_screen` sends the description to the model gateway. The model
 answers with a title and a list of components. The server keeps only registered components and
-props, escapes every text and builds Studio blocks from them. The blocks go to `draft_blocks` of an
+props, refuses template code and builds Studio blocks from them. The blocks go to `draft_blocks` of an
 unpublished Studio Page in the Corecore Studio App. Nothing is published here.
 
 `can_see_page` and `list_condition` keep such a draft to its owner and to users who may publish.
@@ -12,7 +12,6 @@ A Studio User sees it only after a human publishes it. Without a model only the 
 The module has no Frappe import. The site adapters are in `platform_core.ai.studio_drafts_api`.
 """
 
-import html
 import json
 import re
 
@@ -46,7 +45,10 @@ DRAFT_SCHEMA = {
 				"required": ["type", "props"],
 				"properties": {
 					"type": {"enum": sorted(COMPONENTS)},
-					"props": {"type": "object", "additionalProperties": {"type": "string", "maxLength": MAX_TEXT}},
+					"props": {
+						"type": "object",
+						"additionalProperties": {"type": "string", "maxLength": MAX_TEXT},
+					},
 				},
 			},
 		},
@@ -62,6 +64,10 @@ class ModelUnavailableError(Exception):
 	"""No model is set up. Only the AI step waits; manual work in Studio goes on."""
 
 
+class ModelRefusedError(Exception):
+	"""The model gateway refused or failed the call. No page is written."""
+
+
 class InvalidDraftError(ValueError):
 	"""The request or the model answer does not fit the draft schema. No page is written."""
 
@@ -71,7 +77,8 @@ def _text(candidate, limit):
 		raise InvalidDraftError("text")
 	if TEMPLATE_MARKER.search(candidate):
 		raise InvalidDraftError("template code")
-	return html.escape(candidate.strip(), quote=True)
+	# Plain text, not HTML: the Studio components print a prop with Vue `{{ }}`, which escapes it.
+	return candidate.strip()
 
 
 def draft_blocks(answer):
@@ -99,6 +106,16 @@ def draft_blocks(answer):
 		)
 	root = {"componentId": "root", "componentName": "container", "componentProps": {}, "children": children}
 	return _text(answer["title"], 140), [root]
+
+
+def page_title(title, suffix):
+	"""The record title of a draft. Studio makes one folder name from it, unique in the whole app.
+
+	The suffix keeps two drafts with the same title apart. Without it Studio refuses the second one
+	and names the hidden first one in its message.
+	"""
+	folder_safe = " ".join(re.sub(r"[/\\]", " ", title).split())
+	return f"{folder_safe[: 139 - len(suffix)].rstrip()} {suffix}"
 
 
 def can_see_page(page, user, *, roles):

@@ -4,6 +4,8 @@
 The service is `platform_core.ai.studio_drafts`. Studio is part of Frappe; no Frappe file changes.
 """
 
+from uuid import uuid4
+
 import frappe
 from frappe import _
 
@@ -30,7 +32,8 @@ class SitePages:
 			).insert()
 		page = frappe.get_doc(
 			doctype=PAGE_DOCTYPE,
-			page_title=title,
+			page_title=drafts.page_title(title, uuid4().hex[:6]),
+			tab_title=title,
 			studio_app=drafts.STUDIO_APP,
 			draft_blocks=draft_blocks,
 			blocks="[]",
@@ -45,7 +48,10 @@ def gateway_model(route):
 	from platform_core.model_gateway import api
 
 	def complete(messages, schema):
-		return api.complete(route, messages, schema=schema, limit=2048)
+		try:
+			return api.complete(route, messages, schema=schema, limit=2048)
+		except api.Denied:
+			raise drafts.ModelRefusedError() from None
 
 	return complete
 
@@ -69,6 +75,14 @@ def draft_screen(description):
 			),
 			frappe.PermissionError,
 		)
+	except drafts.ModelRefusedError:
+		frappe.throw(
+			_(
+				"The model gateway refused the draft. Build the screen in Studio by hand or try again later.",
+				context=CONTEXT,
+			),
+			frappe.PermissionError,
+		)
 	except drafts.InvalidDraftError:
 		frappe.throw(_("The screen draft is not valid.", context=CONTEXT), frappe.ValidationError)
 
@@ -86,6 +100,16 @@ def has_permission(doc, ptype=None, user=None, debug=False):
 	saved = store.stored_fields(PAGE_DOCTYPE, name, PAGE_FIELDS) if name else None
 	# A page that is not saved yet has no draft to protect. Frappe checks the create right itself.
 	return saved is None or drafts.can_see_page(saved, user, roles=frappe.get_roles(user))
+
+
+def keep_app_name(doc, method=None, old=None, new=None, merge=False):
+	"""`before_rename` hook on `Studio App`: the app of the drafts keeps its name, and no app takes it.
+
+	Frappe writes the new name straight into every page of the app and does not call the page hook.
+	The drafts would then belong to another app and open to every Studio user.
+	"""
+	if drafts.STUDIO_APP in (old, new):
+		frappe.throw(_("You cannot rename this app.", context=CONTEXT), frappe.PermissionError)
 
 
 def query_conditions(user=None, doctype=None):
