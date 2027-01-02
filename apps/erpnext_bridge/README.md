@@ -73,3 +73,12 @@ Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc
 - `record_shipment_tracking`: Taşıyıcı olayıyla gönderinin `tracking_status` alanını yazar. Miktara dokunmaz. Aynı olay yeniden gelirse kayıt değişmez, bu yüzden teslim iki kez sayılmaz.
 
 Kod `erpnext_bridge/fulfillment.py` dosyasında, test `platform_core/tests/test_cc_p699.py` dosyasındadır.
+
+## Kupon ve kampanya önceliği (CC-P702)
+
+Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.
+Köprü kodu ERPNext belgesinin `coupon_code` alanına yazar. İndirimi hesaplamaz.
+Kampanya (Promotional Scheme) ile kupon çakışırsa ERPNext fiyat kuralı önceliği geçerli olur.
+Süresi dolmuş kuponu ERPNext doğrulamada reddeder. Bu durumda belge ve işlem kaydı yazılmaz.
+Aynı işlem anahtarı ikinci belge ve ikinci indirim açmaz.
+Test `platform_core/tests/test_cc_p702.py` dosyasındadır.
