@@ -527,7 +527,8 @@ def _is_public_published_record(
 	if record.get("docstatus") == 2:
 		return False
 	record_org = record.get("organization")
-	if isinstance(record_org, str) and record_org.strip() and active_org and record_org.strip() != active_org:
+	# A company record opens only on the site bound to that company; an unbound site cannot prove ownership.
+	if isinstance(record_org, str) and record_org.strip() and record_org.strip() != (active_org or "").strip():
 		return False
 	if any(_truthy_flag(record.get(flag)) for flag in PRIVATE_RECORD_FLAGS):
 		return False
