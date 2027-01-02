@@ -95,3 +95,7 @@ Give one value for every attribute of the template item and no other.,Şablon ü
 {0} {1} has no Contact. The journey does not copy CRM records.,{0} {1} kaydının kişisi yok. Yolculuk CRM kayıtlarını kopyalamaz.,
 Propose starting the steps of an ERPNext Campaign for the existing Contact of a CRM record.,Bir CRM kaydının mevcut kişisi için ERPNext kampanya adımlarını başlatmayı önerin.,
 You do not have permission to start a campaign journey.,Kampanya yolculuğu başlatma izniniz yok.,
+You do not have permission to use this record.,Bu kaydı kullanma izniniz yok.,
+Unknown shipment tracking status.,Gönderi izleme durumu tanınmıyor.,
+A cancelled shipment cannot be tracked.,İptal edilen gönderi izlenemez.,
+Read delivered and returned quantities of a Sales Order and its linked ERPNext shipments.,Satış siparişinin teslim ve iade miktarlarını ve bağlı ERPNext gönderilerini okuyun.,

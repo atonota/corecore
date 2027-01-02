@@ -75,6 +75,13 @@ Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse 
 Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
 Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.
 
+## Kısmi sevk ve iade izleme (CC-P699)
+
+- `get_sales_order_fulfillment`: Satış siparişinin her satırı için teslim, iade ve açık miktarı okur. Miktarlar yalnız ERPNext `delivered_qty` ve `returned_qty` alanlarından gelir. İade irsaliyesi teslim miktarını ERPNext içinde düşürür. Bağlı gönderiler `Shipment Delivery Note` satırlarından bulunur. Her irsaliye bir kez listelenir.
+- `record_shipment_tracking`: Taşıyıcı olayıyla gönderinin `tracking_status` alanını yazar. Miktara dokunmaz. Aynı olay yeniden gelirse kayıt değişmez, bu yüzden teslim iki kez sayılmaz.
+
+Kod `erpnext_bridge/fulfillment.py` dosyasında, test `platform_core/tests/test_cc_p699.py` dosyasındadır.
+
 ## Kupon ve kampanya önceliği (CC-P702)
 
 Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.

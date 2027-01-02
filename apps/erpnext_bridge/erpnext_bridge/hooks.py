@@ -42,6 +42,8 @@ app_module_actions = {
 	"ensure_item_variant": "erpnext_bridge.api.item_variants.ensure_item_variant",
 	"get_item_variant_stock": "erpnext_bridge.api.item_variants.get_item_variant_stock",
 	"start_campaign_journey": "erpnext_bridge.api.campaign_journey.start_campaign_journey",
+	"get_sales_order_fulfillment": "erpnext_bridge.api.fulfillment.get_sales_order_fulfillment",
+	"record_shipment_tracking": "erpnext_bridge.api.fulfillment.record_shipment_tracking",
 }
 
 website_user_allowed_methods = [
@@ -66,6 +68,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
 	"erpnext_bridge.api.item_variants.ensure_item_variant",
 	"erpnext_bridge.api.item_variants.get_item_variant_stock",
+	"erpnext_bridge.api.fulfillment.get_sales_order_fulfillment",
+	"erpnext_bridge.api.fulfillment.record_shipment_tracking",
 ]
 
 ai_tools = [
@@ -78,6 +82,7 @@ ai_tools = [
 	"erpnext_bridge.capacity_ai_tools.declarations",
 	"erpnext_bridge.goods_receipt_ai_tools.declarations",
 	"erpnext_bridge.campaign_journey_ai_tools.declarations",
+	"erpnext_bridge.fulfillment_ai_tools.declarations",
 ]
 
 # CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
