@@ -2090,6 +2090,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.shell.get_public_page_listing",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.api.shell.get_public_page_source",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/shell.py",
@@ -3794,6 +3806,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "tr_localization.api.e_invoice.cancel_invoice",
+      "app": "tr_localization",
+      "file": "apps/tr_localization/tr_localization/api/e_invoice.py",
+      "owner_team": "tr-localization",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "tr_localization.api.exchange.import_rates",
       "app": "tr_localization",
       "file": "apps/tr_localization/tr_localization/api/exchange.py",
@@ -4695,6 +4719,18 @@
     },
     {
       "endpoint": "platform_core.ai.builder_assistant_api.publish_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.ai.builder_assistant_api.restore_page",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
       "owner_team": "platform-core-yz",
