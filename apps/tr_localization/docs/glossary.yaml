@@ -10,3 +10,7 @@
   code: trl_district
   doctype: TRL District
   definition_tr: Bu kayıt bir ilçeyi bağlı olduğu ille birlikte saklar.
+- term_tr: Nilvera hesabı
+  code: trl_nilvera_account
+  doctype: TRL Nilvera Account
+  definition_tr: Bu kayıt bir şirketin kendi Nilvera hesabını ve şifreli anahtarını saklar.

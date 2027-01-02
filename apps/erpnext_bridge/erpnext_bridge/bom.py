@@ -110,4 +110,3 @@ class ErpnextBomService:
 		else:
 			entry["inactive_bom"] = child_name
 		return entry
-
