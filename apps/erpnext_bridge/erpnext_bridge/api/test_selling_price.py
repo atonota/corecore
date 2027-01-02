@@ -121,14 +121,19 @@ class SellingPriceTest(unittest.TestCase):
 		self.assertEqual((reply["rate"], reply["amount"], reply["pricing_rules"]), ("100", "1200", []))
 		self.assertEqual(self.call(site, transaction_date="2026-06-01")["rate"], "50")
 
-	def test_role_without_permission_and_foreign_company_are_refused(self):
-		site = SellingPriceSite([FOREIGN])
+	def assert_refused(self, site, **params):
 		with self.assertRaises(PermissionError):
-			self.call(site, company=BETA)
-		site.user = VIEWER
-		with self.assertRaises(PermissionError):
-			self.call(site)
+			self.call(site, **params)
+		self.assertEqual(site.inserted, [])
 
+	def test_get_selling_price_guest_denied(self):
+		site = SellingPriceSite([])
+		for caller in ("Guest", VIEWER):
+			site.user = caller
+			self.assert_refused(site)
+
+	def test_get_selling_price_foreign_data_denied(self):
+		self.assert_refused(SellingPriceSite([FOREIGN]), company=BETA)
 
 if __name__ == "__main__":
 	unittest.main()
