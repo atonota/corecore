@@ -37,6 +37,9 @@ msgstr "Mevcut kur kaydı bültenle uyuşmuyor."
 msgid "Turkey Localization"
 msgstr "Türkiye Uyarlaması"
 
+msgid "TRL Nilvera Account"
+msgstr "Nilvera Hesabı"
+
 msgid "TRL District"
 msgstr "İlçe"
 
