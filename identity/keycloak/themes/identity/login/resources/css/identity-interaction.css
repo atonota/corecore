@@ -1,0 +1,94 @@
+/*
+ * Atonota sign-in theme: keyboard focus and motion.
+ * theme.properties loads this file after identity.css, so these rules keep their place in the cascade.
+ * The --at-* variables come from identity.css. identity-focus.js sets the data-at-focus and data-at-motion markers.
+ */
+
+/* ---------- Odak ---------- */
+
+/*
+ * There is no surrounding focus ring. The browser's and the base theme's ring are turned off.
+ * A single indicator replaces it: a straight line under the element that does not touch the corners.
+ * The indicator shows only while keyboard mode is on and the element is :focus-visible.
+ * If the script does not load (no data-at-js), the indicator still shows with :focus-visible.
+ */
+.at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus,
+.at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 0;
+}
+
+/* Box-shaped controls: button, option and standalone field */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  :is(button, [class*="c-button"], [role="button"], summary, [tabindex]:not(a, input, select, textarea)):focus-visible,
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not(.at-c-form-control > *):focus-visible {
+  box-shadow: var(--at-focus-bar);
+}
+
+/* Field inside a wrapper: the line goes under the wrapper. The rule is separate because not every browser supports :has(). */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  .at-c-form-control:has(> :is(input, select, textarea):focus-visible) {
+  box-shadow: var(--at-focus-bar);
+}
+
+/*
+ * Checkbox and radio button: a thick line under the label text.
+ * WebKit does not draw a shadow on a native checkbox, so the indicator is on the label.
+ * The first rule covers a label that wraps the box, the second a label that follows the box.
+ */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  label:has(input:is([type="checkbox"], [type="radio"]):focus-visible),
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  input:is([type="checkbox"], [type="radio"]):focus-visible + label {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-indicator-color);
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+/* Text links: thick underline */
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html a:not([class*="c-button"]):focus-visible {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-indicator-color);
+  text-underline-offset: var(--at-focus-underline-offset);
+}
+
+@media (forced-colors: active) {
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+    :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+
+/* ---------- Hareket ---------- */
+
+/* All transitions from the base theme also use the approved curve. */
+.at-html *,
+.at-html *::before,
+.at-html *::after {
+  transition-timing-function: var(--at-motion-easing-standard);
+  animation-timing-function: var(--at-motion-easing-standard);
+}
+
+/*
+ * No colour transition runs on page load (AJA-1293). The dark theme class may arrive after the first paint.
+ * identity-focus.js sets the data-at-motion marker on the html element once loading ends. Until then the duration is zero.
+ * With JavaScript off the marker never arrives. Colours then change without a transition; hover and focus stay visible.
+ */
+:root:not([data-at-motion]) *,
+:root:not([data-at-motion]) *::before,
+:root:not([data-at-motion]) *::after {
+  /* !important: the base theme's inline and component transitions must also stop on page load. */
+  transition-duration: var(--at-motion-duration-instant) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at-html *,
+  .at-html *::before,
+  .at-html *::after {
+    /* !important: reduced motion must win over every transition in the base theme. */
+    transition-duration: var(--at-motion-duration-instant) !important;
+    animation-duration: var(--at-motion-duration-instant) !important;
+  }
+}
