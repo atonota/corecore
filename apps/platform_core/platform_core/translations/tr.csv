@@ -1986,6 +1986,7 @@ Link {0} was revoked.,{0} bağlantısı iptal edildi.,platform_core.activity
 Access request {0} was submitted.,{0} erişim isteği gönderildi.,platform_core.activity
 Approval step {1} for record {0} was completed.,{0} kaydının {1}. onay adımı tamamlandı.,platform_core.activity
 "There is no data region for market {0}. The registration was stopped. The tenant's data may not be stored outside the allowed regions.","{0} pazarı için veri bölgesi yok. Kayıt durduruldu. Kiracının verisi izin verilen bölgelerin dışında saklanamaz.",platform_core.data_region
+"The data region for market {0} is not set up. The registration was stopped. Set {1} with the provider name and the region ID.","{0} pazarı için veri bölgesi kurulmamış. Kayıt durduruldu. {1} ayarına sağlayıcı adını ve bölge kimliğini yazın.",platform_core.data_region
 The data region list is not valid: {0},Veri bölgesi listesi geçerli değil: {0},platform_core.data_region
 Market,Pazar,
 Data Region,Veri Bölgesi,
@@ -2570,3 +2571,19 @@ The Assistant Core gate is closed.,Assistant Core kapısı kapalıdır.,platform
 Unknown contact channel: {0},Bilinmeyen iletişim kanalı: {0},platform_core.party
 Enter a valid email address.,Geçerli bir e-posta adresi girin.,platform_core.party
 Enter a valid phone number.,Geçerli bir telefon numarası girin.,platform_core.party
+PLT Party Organization,İş Ortağı Kuruluş,
+Organization ID,Kuruluş Kimliği,PLT Party Organization
+Provider Document Type,Sağlayıcı Belge Türü,PLT Party Organization
+CRM Organization,CRM Kuruluşu,PLT Party Organization
+Customer,Müşteri,PLT Party Organization
+Supplier,Tedarikçi,PLT Party Organization
+Provider Record,Sağlayıcı Kaydı,PLT Party Organization
+Enter the commercial name of the organization.,Kuruluşun ticari adını girin.,platform_core.party
+Only corporate counterparty providers are allowed.,Yalnız kurumsal karşı taraf sağlayıcılarına izin verilir.,platform_core.party
+The organization ID cannot be changed.,Kuruluş kimliği değiştirilemez.,platform_core.party
+Invalid organization ID.,Kuruluş kimliği geçersiz.,platform_core.party
+A mapped organization cannot be changed to an individual.,Eşlenmiş bir kuruluş birey kaydına çevrilemez.,platform_core.party
+Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuruluş birleştirilemez.,platform_core.party
+Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
+Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
+A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
