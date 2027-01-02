@@ -9,7 +9,8 @@ scheduled, template and other-company records enter neither the items nor the to
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import frappe
@@ -18,6 +19,7 @@ from platform_core.locale_chain import parse_language_tag
 from platform_core.shell.public_html import plain_public_text, sanitize_public_url
 from platform_core.shell.public_page import (
 	BUILDER_PAGE_SOURCE,
+	CONTENT_TRANSLATION_DOCTYPE,
 	INVALID_ROUTE_MESSAGE,
 	WEB_PAGE_SOURCE,
 	FrappePublicPageProvider,
@@ -26,6 +28,9 @@ from platform_core.shell.public_page import (
 	_is_builder_template_page,
 	_is_public_published_record,
 	_is_template_page,
+	_resolve_hooked_providers,
+	_source_digest,
+	_translation_key,
 	normalize_public_route,
 	strip_secret_document_fields,
 )
@@ -34,6 +39,53 @@ MAX_LISTING_CANDIDATES = 1000
 MAX_PAGE_LENGTH = 50
 DEFAULT_PAGE_LENGTH = 20
 INVALID_WINDOW_MESSAGE = "Enter a valid listing window."
+WINDOW_NUMBER = re.compile(r"[0-9]{1,4}")
+
+
+class ListingSiteGateway(FrappePublicPageSiteGateway):
+	"""Site gateway that reads the translations of all listed pages with one query.
+
+	The single page gateway asks the database once per field and language. A list of many pages would let
+	one guest request start thousands of queries.
+	"""
+
+	def __init__(self) -> None:
+		self._translations: dict[str, tuple[str, str]] = {}
+
+	def load_translations(
+		self, doctype: str, record_names: Sequence[str], fieldnames: Sequence[str], languages: Sequence[str]
+	) -> None:
+		"""Read the saved translations of `record_names` once. `read_translation` then uses only these."""
+		self._translations = {}
+		if not record_names or not self.doctype_exists(CONTENT_TRANSLATION_DOCTYPE):
+			return
+		rows = frappe.get_all(
+			CONTENT_TRANSLATION_DOCTYPE,
+			filters={
+				"source_doctype": doctype,
+				"source_name": ["in", list(record_names)],
+				"source_field": ["in", list(fieldnames)],
+				"language": ["in", list(languages)],
+			},
+			fields=["name", "translated_value", "source_hash"],
+		)
+		for row in rows or ():
+			key = str(row.get("name"))
+			self._translations[key] = (row.get("translated_value"), row.get("source_hash"))
+
+	def read_translation(
+		self, doctype: str, record_name: str, fieldname: str, language_candidates: Sequence[str], source_text: str
+	) -> str | None:
+		"""Return a non-stale loaded translation by the same rule as the single page gateway."""
+		for language_tag in dict.fromkeys(language_candidates):
+			if not language_tag:
+				continue
+			translated, digest = self._translations.get(
+				_translation_key(doctype, record_name, fieldname, language_tag), (None, None)
+			)
+			if isinstance(translated, str) and translated.strip() and digest == _source_digest(source_text):
+				return translated
+		return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +132,7 @@ def _window_number(raw_number: object, default: int, lowest: int, highest: int, 
 	if raw_number is None or raw_number == "":
 		return default
 	text = str(raw_number).strip()
-	if isinstance(raw_number, bool) or not text.isdigit() or not lowest <= int(text) <= highest:
+	if isinstance(raw_number, bool) or not WINDOW_NUMBER.fullmatch(text) or not lowest <= int(text) <= highest:
 		site_gateway.reject_input(INVALID_WINDOW_MESSAGE)
 	return int(text)
 
@@ -104,12 +156,17 @@ class PublicPageListingService(PublicPageService):
 		parent = normalize_public_route(prefix) if prefix not in (None, "") else ""
 		if parent is None:
 			gateway.reject_input(INVALID_ROUTE_MESSAGE)
+		if parent == "index":
+			parent = ""  # The root page is the parent of every page.
 		source_key = gateway.configured_source()
 		resolved_lang = self._resolve_requested_language(language)
 		empty = PublicPageListing(
 			source=source_key, language=resolved_lang and resolved_lang[1], items=(), total=0
 		)
 		if resolved_lang is None or source_key not in {WEB_PAGE_SOURCE, BUILDER_PAGE_SOURCE}:
+			return empty
+		if source_key in _resolve_hooked_providers():
+			# A hook serves the single pages of this source, and it has no listing support.
 			return empty
 		doctype = provider.doctype_for_source(source_key)
 		if not gateway.doctype_exists(doctype) or gateway.has_restrictive_access_rule(doctype):
@@ -133,6 +190,15 @@ class PublicPageListingService(PublicPageService):
 			):
 				groups.setdefault(route, []).append(strip_secret_document_fields(row, meta))
 
+		untagged = [
+			str(row["name"])
+			for rows_of_route in groups.values()
+			for row in rows_of_route
+			if row.get("name") and not str(row.get("language") or row.get("locale") or "").strip()
+		]
+		gateway.load_translations(
+			doctype, untagged, provider._translatable_fields(doctype), [tag for tag in resolved_lang if tag]
+		)
 		summaries: list[PublicPageSummary] = []
 		for route in sorted(groups):
 			summary = self._summarize(groups[route], doctype, source_key, route, resolved_lang, site_default)
@@ -166,7 +232,9 @@ class PublicPageListingService(PublicPageService):
 		is_template = _is_builder_template_page if source_key == BUILDER_PAGE_SOURCE else _is_template_page
 		if is_template(record):
 			return None
-		title = plain_public_text(record.get("page_title") or record.get("title")) or route
+		# `get_public_page` reads `page_title` only from a Builder page.
+		page_title = record.get("page_title") if source_key == BUILDER_PAGE_SOURCE else None
+		title = plain_public_text(page_title or record.get("title")) or route
 		return PublicPageSummary(
 			route=route,
 			title=title,
@@ -178,7 +246,7 @@ class PublicPageListingService(PublicPageService):
 def default_public_listing_service() -> PublicPageListingService:
 	"""Construct `PublicPageListingService` wired to Frappe 16's site gateway and page adapters."""
 	return PublicPageListingService(
-		site_gateway=FrappePublicPageSiteGateway(), provider=FrappePublicPageProvider()
+		site_gateway=ListingSiteGateway(), provider=FrappePublicPageProvider()
 	)
 
 

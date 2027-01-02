@@ -137,6 +137,64 @@ class Public02ListingCase(unittest.TestCase):
 			with self.subTest(query=bad_query), self.assertRaises(TrialValidationError):
 				self._call(self.harness.alpha, language="tr", **bad_query)
 
+	def test_malformed_window_numbers_are_refused_as_input_errors(self) -> None:
+		# `"\u00b2".isdigit()` is true, but `int` cannot read it. Python also refuses very long numbers.
+		for bad_number in ("\u00b2", "9" * 5000, "1.5", "\u0661"):
+			for parameter in ("start", "page_length"):
+				with self.subTest(parameter=parameter, size=len(bad_number)):
+					with self.assertRaises(TrialValidationError) as refused:
+						self._call(self.harness.alpha, language="tr", **{parameter: bad_number})
+					self.assertIn("listing window", str(refused.exception))
+
+	def test_many_pages_do_not_start_a_query_for_each_page(self) -> None:
+		for number in range(60):
+			self.harness.alpha.put_record(
+				"Web Page",
+				f"WP-MANY-{number:03}",
+				route=f"many/page-{number:03}",
+				title=f"Sayfa {number}",
+				published=1,
+				content_type="HTML",
+				main_section_html="<p>Metin</p>",
+			)
+		self.harness.alpha.put_translation(
+			"Web Page", "WP-MANY-007", "title", "en", "Page seven", source_text="Sayfa 7"
+		)
+		calls = []
+		database = self.harness.db
+		for name in ("exists", "get_value"):
+			original = getattr(database, name)
+			setattr(
+				database,
+				name,
+				lambda *args, _original=original, **options: (calls.append(args), _original(*args, **options))[1],
+			)
+		payload, _headers = self._call(self.harness.alpha, language="en", prefix="many", page_length=1)
+		self.assertEqual([item["title"] for item in payload["items"]], ["Page seven"])
+		self.assertEqual(payload["total"], 1)
+		self.assertLess(len(calls), 15)
+
+	def test_root_prefix_lists_every_page_and_private_title_fields_stay_out(self) -> None:
+		everything, _headers = self._call(self.harness.alpha, language="tr")
+		self.assertEqual(self._call(self.harness.alpha, language="tr", prefix="/")[0], everything)
+		self.harness.alpha.records["Web Page"]["WP-MANY-X"] = dict(
+			name="WP-MANY-X",
+			route="custom/title",
+			title="Genel",
+			page_title="Kurum ici",
+			language="tr",
+			published=1,
+		)
+		listed, _headers = self._call(self.harness.alpha, language="tr", prefix="custom")
+		self.assertEqual([item["title"] for item in listed["items"]], ["Genel"])
+
+	def test_a_hooked_source_is_not_listed_from_its_table(self) -> None:
+		self.harness.custom_hooks["public_page_providers"] = {
+			"web_page": "platform_core.tests.test_public_01.ExternalCatalogHookProviderStandIn"
+		}
+		payload, _headers = self._call(self.harness.alpha, language="tr")
+		self.assertEqual((payload["items"], payload["total"]), ([], 0))
+
 
 if __name__ == "__main__":
 	unittest.main()

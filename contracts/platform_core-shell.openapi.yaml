@@ -631,7 +631,7 @@
         "description": "CC-P619 (PUBLIC-02). Serves the Listing Page record set: sanitized summaries of published, guest-public pages from the company site's single selected source (web_page or builder_page) in the requested open language, and the total of that permitted set. It reuses the CC-P618 checks, so drafts, out-of-window scheduled pages, private records, template pages, other-company records and internal or secret fields enter neither the items nor the total. A closed language or a hooked source without listing support returns an empty set. Accepts guest requests and writes no record.",
         "security": [],
         "parameters": [
-          {"in": "query", "name": "prefix", "required": false, "description": "Optional parent route such as blog. Only its child pages are listed.", "schema": {"type": "string", "maxLength": 255}},
+          {"in": "query", "name": "prefix", "required": false, "description": "Optional parent route such as blog. Only its child pages are listed. The root route lists every page.", "schema": {"type": "string", "maxLength": 255}},
           {"in": "query", "name": "language", "required": false, "description": "Optional open BCP 47 language tag. Defaults to the company site's default open language.", "schema": {"type": "string", "maxLength": 35}},
           {"in": "query", "name": "start", "required": false, "description": "Zero-based index of the first summary.", "schema": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0}},
           {"in": "query", "name": "page_length", "required": false, "description": "Number of summaries in the window.", "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}}
@@ -4037,7 +4037,7 @@
           "source": {"type": "string", "description": "Single selected publication source of the company site."},
           "language": {"type": ["string", "null"], "description": "Open base language served, or null for a closed language."},
           "items": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/PublicPageSummary"}},
-          "total": {"type": "integer", "minimum": 0, "description": "Count of permitted published pages. Drafts and internal records never count."}
+          "total": {"type": "integer", "minimum": 0, "description": "Count of permitted published pages among the 1000 newest published records. Drafts and internal records never count."}
         }
       },
       "PublicPageSourceConfig": {
