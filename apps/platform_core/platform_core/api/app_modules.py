@@ -6,6 +6,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import sbool
 
 from platform_core.ai.registry import app_tool_references
+from platform_core.identity.site_membership import membership_ended
 from platform_core.idempotency.write_guard import (
 	WriteIdempotencyService,
 	has_idempotency_header,
@@ -37,10 +38,10 @@ from platform_core.shell.app_modules import (
 )
 from platform_core.shell.approved_extensions import ApprovedExtensions, approved_extensions
 from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
-from platform_core.shell.extension_slots import add_slot_parts
+from platform_core.shell.extension_slots import action_part, add_slot_parts
 from platform_core.shell.http import require_session
 from platform_core.shell.manifest_version import required_manifest_version
-from platform_core.shell.module_requirements import require_capabilities
+from platform_core.shell.module_requirements import dependent_capabilities, require_capabilities
 from platform_core.shell.module_titles import ModuleTitleService
 from platform_core.subscription import module_endpoints_open
 
@@ -188,6 +189,23 @@ def call(module: str, action: str, params: dict | str | None = None, version: st
 	return reply
 
 
+# CC-P779: an action menu part runs on one record. The server reads the part from the module's hooks
+# and checks the company membership, the roles and the record again. Access data from the panel is ignored.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def run_extension_action(module: str, extension: str, name: str, params: dict | str | None = None):
+	"""Run the action of an action menu part on one record of the current site."""
+	session_user = require_session()
+	if membership_ended(session_user, frappe.session.data):
+		raise frappe.PermissionError
+	part = action_part(module, extension, name)
+	# The record type and name come from the server, so the params cannot point the action elsewhere.
+	arguments = {**_params(params), "doctype": part["doctype"], "name": name}
+	command = ModuleCommand(module, part["action"], arguments)
+	dispatcher = module_dispatcher()
+	return dispatcher.run(dispatcher.check_permission(command), command)
+
+
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.
 @frappe.whitelist(methods=["POST"])
 def set_module_state(module: str, enabled: bool | int | str) -> dict:
@@ -280,7 +298,11 @@ def preview_module_removal(module: str) -> dict:
 	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only."""
 	require_session()
 	InstalledModule(module).check_permission("configure")
-	return removal_preview().preview(module)
+	preview = removal_preview().preview(module)
+	# MOD-07: the capabilities that open modules lose when this provider closes. Read only.
+	open_apps = set(frappe.get_installed_apps(_ensure_on_bench=True)) - closed_modules()
+	preview["dependent_capabilities"] = dependent_capabilities(module, open_apps)
+	return preview
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.

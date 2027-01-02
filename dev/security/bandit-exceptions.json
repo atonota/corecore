@@ -1658,7 +1658,7 @@
   },
   {
     "rule": "B110",
-    "file": "identity/identity_sync/tests/test_server.py",
+    "file": "identity/identity_sync/tests/test_server_accounts.py",
     "code": "except Exception:  # the dropped connection reaches the client as an error",
     "statementSha256": "717c42f8ad8c6bf5205ffe215d7dfd93cf37145e5e50546d583154a77f226517",
     "reason": "The crash simulation expects a dropped test connection and then verifies the saved dead letter.",
@@ -1667,7 +1667,7 @@
   },
   {
     "rule": "B110",
-    "file": "identity/identity_sync/tests/test_server.py",
+    "file": "identity/identity_sync/tests/test_server_approvals.py",
     "code": "except Exception:  # the dropped connection reaches the client as an error",
     "statementSha256": "7bb6722e447ca5e4d80a4c368a23c53781337407d8c5571366db2744cb86e6d6",
     "reason": "The crash simulation expects a dropped test connection and then verifies the saved operation state.",
@@ -3466,6 +3466,15 @@
     "code": "completed = subprocess.run(",
     "statementSha256": "c7babdd22505c5228b33f7ab573cb25007446d1241f79062d63badd1c7c2a60a",
     "reason": "Regression test invokes the current Python executable and the fixed local CLI; no shell or external network.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_backup_export.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "572ce20616d5ff3c0abd13643ee9fa5bdaaa11ce4c0945e35d299edc0a1e65b3",
+    "reason": "CC-P520 regression test runs the fixed local CLI with the current Python in isolated mode on synthetic data; no shell or external network.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-23"
   },

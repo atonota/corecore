@@ -52,6 +52,7 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 - `get_party_account_summary`: Müşteri veya tedarikçi cari hesap özetini ERPNext yerleşik `Accounts Receivable Summary` ve `Accounts Payable Summary` raporlarından ayrı hesap yapmadan okur; para birimini ve dönemi yanıta yazar.
 - `list_invoices`: Şirket, cari ve belge yetkisini denetleyerek onaylı satış ve alış faturası özetlerini okur.
 - `list_payments`: Şirket, cari ve ödeme kaydı yetkisini denetleyerek onaylı ödeme kayıtlarını ve eşleşen faturaları okur.
+- `get_consolidated_financial_statement`: ERPNext `Consolidated Financial Statement` raporunu grup şirketinde sütunları birleştirmeden (`accumulated_in_group_company = 0`) çalıştırır, yalnız izinli bağlı şirketlerin toplamını hesaplar ve eksik bağlı şirket yetkisinde yanıltıcı grup toplamı üretmez (CC-P677).
 
 ## Ekip doluluğu doğrulama ucu (CC-P443)
 
@@ -65,3 +66,12 @@ Köprü bu ayarı kurulumda ve güncellemede siteye bir kez yazar. İlk Won ve L
 Site ayarı sonra kapatırsa köprü ayarı yeniden açmaz. CRM kurulu değilse ya da ERPNext başka sitedeyse köprü ayara dokunmaz.
 Fırsata bağlı olmayan sipariş hiçbir fırsatı değiştirmez. İptal edilen teklif fırsatı kazanılmış yapmaz.
 Kod `erpnext_bridge/crm_deals.py` dosyasında, test `platform_core/tests/test_cc_p389.py` dosyasındadır.
+
+## Kupon ve kampanya önceliği (CC-P702)
+
+Teklif, satış siparişi ve satış faturası isteği `coupon_code` alanını taşıyabilir.
+Köprü kodu ERPNext belgesinin `coupon_code` alanına yazar. İndirimi hesaplamaz.
+Kampanya (Promotional Scheme) ile kupon çakışırsa ERPNext fiyat kuralı önceliği geçerli olur.
+Süresi dolmuş kuponu ERPNext doğrulamada reddeder. Bu durumda belge ve işlem kaydı yazılmaz.
+Aynı işlem anahtarı ikinci belge ve ikinci indirim açmaz.
+Test `platform_core/tests/test_cc_p702.py` dosyasındadır.

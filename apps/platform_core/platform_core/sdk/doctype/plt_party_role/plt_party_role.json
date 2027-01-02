@@ -2,7 +2,7 @@
  "actions": [],
  "autoname": "Prompt",
  "creation": "2027-01-02 06:00:00.000000",
- "description": "Role of a person (Contact) on this site. It is kept without the sales app and is never a second copy of the person (PARTY-06, CC-P594).",
+ "description": "Role of a person (Contact) on this site. Each role has its own row, is kept without the sales app and is never a second copy of the person (PARTY-06, CC-P594; PARTY-08, CC-P596).",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -29,13 +29,13 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Role",
-   "options": "Customer",
+   "options": "Customer\nSupplier",
    "read_only": 1,
    "reqd": 1
   }
  ],
  "links": [],
- "modified": "2027-01-02 06:00:00.000000",
+ "modified": "2027-01-02 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SDK",
  "name": "PLT Party Role",
