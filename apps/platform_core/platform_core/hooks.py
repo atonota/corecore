@@ -40,7 +40,11 @@ before_request = [
 	# CC-P231: a background job that a support session starts keeps that session.
 	"platform_core.identity.support_jobs.install",
 ]
-on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
+on_session_creation = [
+	"platform_core.identity.session_policy.on_session_creation",
+	# PARTY-09 (CC-P597): an invited customer's first IDPass sign-in links its Contact.
+	"platform_core.party_portal.accept_portal_invitation",
+]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
 persistent_cache_keys = [
@@ -146,6 +150,7 @@ after_app_install = [
 	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 ]
+before_app_uninstall = ["platform_core.party_reference.before_app_uninstall"]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -163,6 +168,7 @@ after_install = [
 	"platform_core.setup.audited_doctypes.ensure",
 	# G-132: the surrogate ID field of User, Contact and Employee, and the missing values.
 	"platform_core.record_identity.ensure",
+	"platform_core.party_affiliation.ensure",
 	# G-97: initial single records and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
@@ -195,6 +201,7 @@ after_migrate = [
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
 	"platform_core.record_identity.ensure",
+	"platform_core.party_affiliation.ensure",
 	"platform_core.shell.tenant_settings_setup.ensure",
 	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
 	"platform_core.config.pdf_settings.apply",
@@ -514,6 +521,8 @@ website_user_allowed_methods = [
 	"platform_core.api.ai.reject_proposal",
 	"platform_core.api.ai.resolve_proposal",
 	"platform_core.api.ai.propose_revert",
+	"platform_core.api.ai.propose_invoice_draft",
+	"platform_core.api.ai.approve_invoice_draft",
 	"platform_core.api.mobile.v1_activity",
 	"platform_core.api.mobile.v1_language_pack",
 	"platform_core.api.mobile.v1_list_installations",
@@ -607,6 +616,8 @@ ai_tools = [
 	"platform_core.ai.writer_ai_tools.declare",
 	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
 	"platform_core.ai.assistant_core_adapter.declare",
+	# CC-P374: knowledge base answers from readable documents only, with their source.
+	"platform_core.ai.knowledge_specialist.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -741,9 +752,9 @@ doc_events = {
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
-		"before_validate": ["platform_core.record_identity.protect"],
-		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
-		"validate": ["platform_core.party.check_contact_name"],
+		"before_validate": ["platform_core.record_identity.protect", "platform_core.party.clean_links"],
+		# PARTY-01 name rules. PARTY-03: an overlapping copy of the same dated organization link is joined.
+		"validate": ["platform_core.party.check_contact_name", "platform_core.party_affiliation.merge_contact_links"],
 	},
 	"Employee": {
 		"before_insert": ["platform_core.record_identity.assign"],

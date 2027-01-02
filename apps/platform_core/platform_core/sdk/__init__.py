@@ -16,13 +16,32 @@ from platform_core.sdk.organization_party import (
 	organization_party,
 	record_organization,
 )
-from platform_core.sdk.party_duplicates import DuplicateCandidate, find_possible_duplicates
+from platform_core.sdk.party_duplicates import (
+	DuplicateCandidate,
+	MergePreview,
+	find_possible_duplicates,
+	merge_parties,
+	preview_party_merge,
+)
+from platform_core.sdk.party_reference import (
+	PartyRecordReference,
+	link_party_reference,
+	parties_for_reference,
+	party_references,
+)
 from platform_core.sdk.party_role import (
 	CustomerRole,
+	PortalAccess,
 	SupplierRole,
+	invite_to_portal,
 	mark_as_customer,
 	mark_as_supplier,
 	remove_customer_role,
+)
+from platform_core.sdk.person_affiliation import (
+	PersonAffiliation,
+	person_affiliations,
+	record_affiliation,
 )
 from platform_core.sdk.person_name import PersonName as PersonName
 

@@ -311,6 +311,9 @@ EXPECTED = {
     "platform_core.api.ai.reject_proposal": PANEL,
     "platform_core.api.ai.resolve_proposal": PANEL,
     "platform_core.api.ai.propose_revert": PANEL,
+    # CC-P375: a signed-in panel user reads an uploaded invoice and approves the draft.
+    "platform_core.api.ai.propose_invoice_draft": PANEL,
+    "platform_core.api.ai.approve_invoice_draft": PANEL,
     "platform_core.api.ai.purge_logs": ADMIN,
     "platform_core.api.ai.set_specialist_enabled": ADMIN,
     # G-138 field help. A signed-in panel account reads the help of one field.
