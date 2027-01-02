@@ -1056,10 +1056,10 @@ def scan(root, commit_base=None, frappe_root=None, coverage=None):
             continue
 
         module = module_name(path, root)
-        if not test_module(module):
-            coverage.module(tree, module, path.relative_to(root / "apps").parts[0])
         package = module if path.stem == "__init__" else module.rpartition(".")[0]
         aliases = imported_aliases(ast.walk(tree), package)
+        if not test_module(module):
+            coverage.module(tree, module, path.relative_to(root / "apps").parts[0], aliases)
         bindings = dict(pair for item in tree.body for pair in assignments(item))
         local, exposed = whitelist_checks(tree, bindings, module, path, emit)
         endpoints.update(exposed)
@@ -1287,9 +1287,9 @@ def main():
             {key: value for key, value in asdict(finding).items() if value is not None}
             for finding in findings
         ]
-        inventory = coverage.inventory(lambda text: "redacted" if any(match_lines([text])) else text)
+        redact = lambda text: "redacted" if any(match_lines([text])) else text  # noqa: E731
         report = {"findings": records, "checks": checks, "coverage": coverage.report()}
-        print(json.dumps(report | {"inventory": inventory}))
+        print(json.dumps(report | {"inventory": coverage.inventory(redact), "classes": coverage.class_inventory(redact)}))
     else:
         if checks["naming"] == "not_run":
             print("naming: not_run (checker unavailable)", file=sys.stderr)
