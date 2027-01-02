@@ -1,9 +1,20 @@
 {
 	"providers": {
 		"hetzner": "Hetzner",
-		"aws": "Amazon Web Services"
+		"aws": "Amazon Web Services",
+		"yandex": "Yandex Cloud"
 	},
 	"regions": [
+		{
+			"provider": "yandex",
+			"provider_setting": "russia_data_region",
+			"location": "Russia",
+			"country": "RU",
+			"zone": "RU",
+			"markets": [
+				"RU"
+			]
+		},
 		{
 			"code": "hetzner:fsn1",
 			"provider": "hetzner",
