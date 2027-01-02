@@ -83,17 +83,10 @@ class ExtensionCatalog:
 		return extensions, rejected
 
 	def _field_readable(self, doctype: str, fieldname: str) -> bool:
-		"""CC-P748: a field above the session user's read levels is hidden from that user.
+		"""CC-P748: use the same read and display rules as the record form."""
+		from platform_core.shell.metadata import user_shown_fieldnames
 
-		Level 0 is covered by the record type's read check. Frappe's Meta.get_permlevel_access gives the
-		levels the user's roles may read.
-		"""
-		user = self._site.session.user
-		meta = self._site.get_meta(doctype)
-		permlevel = int(meta.get_field(fieldname).permlevel or 0)
-		if permlevel == 0 or user == "Administrator":
-			return True
-		return permlevel in meta.get_permlevel_access(permission_type="read", user=user)
+		return fieldname in user_shown_fieldnames(self._site.get_meta(doctype), self._site.session.user)
 
 	def _validated(self, app: str, entry_id: str, declaration: dict) -> dict:
 		title = declaration.get("title")

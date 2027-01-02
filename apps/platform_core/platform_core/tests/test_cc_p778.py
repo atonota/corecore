@@ -27,12 +27,20 @@ class _Meta:
 	def __init__(self, fields: dict[str, tuple[int, int]], levels: list[int]) -> None:
 		self._fields = fields
 		self._levels = levels
+		self.name = "Demo Order"
+		self.fields = [self.get_field(name) for name in fields]
 
 	def get_field(self, name):
 		if name not in self._fields:
 			return None
 		hidden, permlevel = self._fields[name]
-		return SimpleNamespace(hidden=hidden, permlevel=permlevel)
+		return SimpleNamespace(
+			fieldname=name, hidden=hidden, permlevel=permlevel,
+			fieldtype="Password" if name == "password" else "Data", mask=name == "masked",
+		)
+
+	def get_permitted_fieldnames(self, *, parenttype=None, user=None, permission_type="read"):
+		return [field.fieldname for field in self.fields if field.permlevel in self._levels]
 
 	def get_permlevel_access(self, permission_type="read", parenttype=None, *, user=None):
 		return list(self._levels) if permission_type == "read" else []
@@ -62,7 +70,10 @@ TENANTS = {
 	"tenant-b.test": {"installed": [APP], "roles": [], "readable": set()},
 }
 # CC-P748: `margin` is a visible field at permission level 1.
-METAS = {"Demo Order": {"customer": (0, 0), "cost_note": (1, 0), "margin": (0, 1)}}
+METAS = {"Demo Order": {
+	"customer": (0, 0), "cost_note": (1, 0), "margin": (0, 1),
+	"password": (0, 0), "masked": (0, 0), "restricted": (0, 0),
+}}
 
 
 def _meta(doctype, levels=(0,)):
@@ -72,7 +83,9 @@ def _meta(doctype, levels=(0,)):
 
 
 class SlotManifestCase(TestCase):
-	def manifest(self, site: str, parts: list[dict], request: dict | None = None, levels=(0,)) -> dict:
+	def manifest(self, site: str, parts: list[dict], request: dict | None = None, levels=(0,), *, system_user=True) -> dict:
+		from platform_core.shell.metadata_policy import MetadataPolicy
+
 		tenant = TENANTS[site]
 		hooks = {
 			"app_module_extensions": list(parts),
@@ -80,6 +93,9 @@ class SlotManifestCase(TestCase):
 		}
 		with (
 			patch("platform_core.api.app_modules.require_session"),
+			patch("platform_core.shell.metadata.is_system_user", return_value=system_user),
+			patch("platform_core.shell.metadata.load_metadata_policy",
+				return_value=MetadataPolicy(restricted_fields={"Demo Order": {"restricted"}})),
 			# A bench test run signs in as Administrator. The parts are built for a tenant member.
 			patch.object(frappe.local, "session", frappe._dict(user="member@example.test")),
 			patch("platform_core.api.app_modules.app_tool_references", return_value={}),
@@ -160,6 +176,11 @@ class TestNamedSlotsInManifest(SlotManifestCase):
 
 
 class TestRecordDetailFieldLevel(SlotManifestCase):
+	def test_limited_member_sees_only_fields_shown_in_record(self):
+		parts = [_part(id=name, field=name) for name in ("password", "masked", "restricted", "margin", "customer")]
+		app = self.app(self.manifest("tenant-a.test", parts, levels=(0, 1), system_user=False))
+		self.assertEqual([entry["field"] for entry in app["extensions"]], ["customer"])
+
 	def test_cc_p748_record_detail_part_needs_read_access_to_its_field_level(self):
 		"""CC-P748: a part on a field above the user's read levels is left out, whatever the panel sends."""
 		parts = [_part(id="margin", field="margin"), _part()]

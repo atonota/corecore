@@ -10,6 +10,8 @@
 - PARTY-06: the customer role of a person is one `PLT Party Role` row with a fixed name, so the
   Contact owned by Frappe gets no new field. When ERPNext is open, the Contact also links to one
   individual `Customer` through its Dynamic Link rows.
+- PARTY-08 (CC-P596): each role of a person (customer, supplier) has its own role row and
+  Dynamic Link, so ending one role keeps the others and the Contact.
 - PARTY-10: possible duplicate people are read from the Contacts the user may see
   (`frappe.get_list`) and compared with the existing `sdk.name_match` keys. Nothing is merged.
 """
@@ -25,6 +27,7 @@ from frappe import _
 
 from platform_core.sdk import PersonName
 from platform_core.sdk.homoglyph import invisible_characters, mixed_script_words
+from platform_core.sdk.name_match import NameMatchError, site_name_match_key
 from platform_core.sdk.organization_party import (
 	MAX_COMMERCIAL_NAME_LENGTH,
 	ORGANIZATION_ID_PATTERN,
@@ -33,9 +36,8 @@ from platform_core.sdk.organization_party import (
 	OrganizationProviderUnavailableError,
 	new_organization_id,
 )
-from platform_core.sdk.name_match import NameMatchError, site_name_match_key
 from platform_core.sdk.party_duplicates import DuplicateCandidate
-from platform_core.sdk.party_role import CustomerRole
+from platform_core.sdk.party_role import CustomerRole, SupplierRole
 
 NAME_FIELDS = ("salutation", "first_name", "middle_name", "last_name")
 PARTY_CONTEXT = "platform_core.party"
@@ -50,6 +52,7 @@ COMMERCIAL_NAME_FIELDS = {
 CORPORATE_TYPE_FIELDS = {"Customer": "customer_type", "Supplier": "supplier_type"}
 ROLE_DOCTYPE = "PLT Party Role"
 CUSTOMER_ROLE = "Customer"
+SUPPLIER_ROLE = "Supplier"
 DUPLICATE_FIELDS = ("name", *NAME_FIELDS[1:], "email_id", "mobile_no", "phone")
 DUPLICATE_SCAN_LIMIT = 2000
 MIN_PHONE_DIGITS = 7
@@ -419,43 +422,72 @@ def role_record_name(contact: str, role: str) -> str:
 	return "prl_" + hashlib.sha256(f"{role}\n{contact}".encode()).hexdigest()[:24]
 
 
-def mark_as_customer(contact: str) -> CustomerRole:
-	"""Give a Contact the customer role. A Contact that has it keeps its one role and Customer."""
+def _role_contact(contact: str):
 	_require_signed_in()
 	name = contact.strip() if isinstance(contact, str) else ""
 	if not name:
 		frappe.throw(_("Enter the contact.", context=PARTY_CONTEXT), frappe.ValidationError)
 	_require_permission("Contact", "write", doc=name)
-	doc = frappe.get_doc("Contact", name)
-	customer = None
-	if _provider_open("Customer"):
-		customer = next(
+	return name, frappe.get_doc("Contact", name)
+
+
+def _grant_role(contact: str, role: str) -> tuple[str, str | None]:
+	"""Give a Contact one role. A Contact that has it keeps its one role row and provider record."""
+	name, doc = _role_contact(contact)
+	provider = None
+	if _provider_open(role):
+		provider = next(
 			(
 				str(link.get("link_name"))
 				for link in doc.get("links") or []
-				if link.get("link_doctype") == "Customer" and link.get("link_name")
+				if link.get("link_doctype") == role and link.get("link_name")
 			),
 			None,
 		)
-		if customer is None:
-			_require_permission("Customer", "create")
+		if provider is None:
+			_require_permission(role, "create")
 			created = frappe.get_doc(
 				{
-					"doctype": "Customer",
-					"customer_name": person_name(doc).display_name() or name,
-					"customer_type": "Individual",
+					"doctype": role,
+					COMMERCIAL_NAME_FIELDS[role]: person_name(doc).display_name() or name,
+					CORPORATE_TYPE_FIELDS[role]: "Individual",
 				}
 			)
 			created.insert()
-			customer = str(created.name)
-			doc.append("links", {"link_doctype": "Customer", "link_name": customer})
+			provider = str(created.name)
+			doc.append("links", {"link_doctype": role, "link_name": provider})
 			doc.save()
-	role_name = role_record_name(name, CUSTOMER_ROLE)
+	role_name = role_record_name(name, role)
 	if not frappe.db.exists(ROLE_DOCTYPE, role_name):
 		frappe.get_doc(
-			{"doctype": ROLE_DOCTYPE, "name": role_name, "contact": name, "role": CUSTOMER_ROLE}
+			{"doctype": ROLE_DOCTYPE, "name": role_name, "contact": name, "role": role}
 		).db_insert()
-	return CustomerRole(name, "Customer" if customer else None, customer)
+	return name, provider
+
+
+def mark_as_customer(contact: str) -> CustomerRole:
+	"""Give a Contact the customer role. A Contact that has it keeps its one role and Customer."""
+	name, customer = _grant_role(contact, CUSTOMER_ROLE)
+	return CustomerRole(name, CUSTOMER_ROLE if customer else None, customer)
+
+
+def mark_as_supplier(contact: str) -> SupplierRole:
+	"""Give a Contact the supplier role next to its other roles. A second call adds no copy."""
+	name, supplier = _grant_role(contact, SUPPLIER_ROLE)
+	return SupplierRole(name, SUPPLIER_ROLE if supplier else None, supplier)
+
+
+def remove_customer_role(contact: str) -> None:
+	"""End the customer role of a Contact. Its other roles, the Contact and the Customer stay."""
+	name, doc = _role_contact(contact)
+	links = doc.get("links") or []
+	kept = [link for link in links if link.get("link_doctype") != CUSTOMER_ROLE]
+	if len(kept) != len(links):
+		doc.set("links", kept)
+		doc.save()
+	role_name = role_record_name(name, CUSTOMER_ROLE)
+	if frappe.db.exists(ROLE_DOCTYPE, role_name):
+		frappe.db.delete(ROLE_DOCTYPE, {"name": role_name})
 
 
 def _match_traits(matcher, row) -> dict[str, str]:

@@ -17,7 +17,7 @@ import secrets
 
 import frappe
 
-from press_tr import iyzico, plans, terms
+from press_tr import iyzico, plans, terms, yookassa
 from press_tr.billing_address import BillingAddress
 from press_tr.payment_providers import (
 	FAILED,
@@ -45,6 +45,11 @@ def require_test_site():
 
 class FakePaymentProvider(PaymentProvider):
 	methods = frozenset({"card", "installment"})
+
+	@property
+	def currency(self) -> str:
+		"""CC-P344: in the YooKassa slot of a test site the fake takes roubles, as YooKassa does."""
+		return yookassa.CURRENCY if self.name == yookassa.PROVIDER else iyzico.CURRENCY
 
 	def start_payment(self, request: PaymentRequest) -> dict:
 		require_test_site()
@@ -95,7 +100,7 @@ class FakePaymentProvider(PaymentProvider):
 					"team": request.team,
 					"idempotency_key": request.idempotency_key,
 					"amount": amount,
-					"currency": iyzico.CURRENCY,
+					"currency": self.currency,
 					"plan": request.plan,
 					"store_card": int(request.store_card),
 					"provider": self.name,
