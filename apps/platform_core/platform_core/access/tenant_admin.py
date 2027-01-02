@@ -319,8 +319,9 @@ CUSTOM_FIELD_TYPES = frozenset(
 # permission check: a new field could copy a level 1 field such as a birth date.
 CUSTOM_FIELD_EMPTY = ("fetch_from", "depends_on", "mandatory_depends_on", "read_only_depends_on")
 # These settings stay off. An application sets `is_system_generated`. A virtual field runs code.
-# `ignore_xss_filter` turns off the markup filter of the field.
-CUSTOM_FIELD_OFF = ("is_system_generated", "is_virtual", "ignore_xss_filter")
+# `ignore_xss_filter` turns off the markup filter of the field. `ignore_user_permissions` lets the
+# link search and the save of a Link field skip the user permissions of its target (CC-P720).
+CUSTOM_FIELD_OFF = ("is_system_generated", "is_virtual", "ignore_xss_filter", "ignore_user_permissions")
 # G-153 (AJA-7050): the most fields a tenant adds to one type. Every new field is a column of
 # the type's table, and the type is shared with the applications' upgrades.
 CUSTOM_FIELD_LIMIT = 50

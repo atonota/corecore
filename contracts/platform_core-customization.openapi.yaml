@@ -613,7 +613,7 @@ components:
           description: A required field or a field an application added. No property changes.
         hidden_locked:
           type: boolean
-          description: The hidden flag does not change. True for a system field and above level 0.
+          description: The hidden flag does not change. True for a system field, above level 0 and for a field that ignores user permissions.
     WorkspaceRow:
       type: object
       required: [name, title, module, hidden, sequence_id, locked]

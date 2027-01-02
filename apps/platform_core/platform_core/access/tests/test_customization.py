@@ -317,6 +317,7 @@ class TestCustomization(IntegrationTestCase):
 			"system generated": {"is_system_generated": 1},
 			"virtual": {"is_virtual": 1},
 			"no xss filter": {"ignore_xss_filter": 1},
+			"ignore user permissions": {"fieldtype": "Link", "options": PERSONAL_TYPE, "ignore_user_permissions": 1},
 			# Frappe adds the prefix only to a name it makes from the label.
 			"name without prefix": {"fieldname": "cz_not"},
 		}
