@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Nilvera as the Turkish `e_invoice` provider: send a Sales Invoice to the test environment (CC-P422).
 
-Each company uses its own Nilvera account. Its API key is a Password field on Company, so Frappe
-keeps it encrypted outside the record. The key is sent only in the `Authorization` header.
+Each company uses its own Nilvera account, a `TRL Nilvera Account` record named after the company.
+Its API key is a Password field, so Frappe keeps it encrypted outside the record. The key is sent only in the `Authorization` header.
 
 Only Nilvera's test environment is reachable from this code. Sending to the live one is out of scope.
 The invoice UUID is derived from the company and the invoice, so a repeat reaches the same document.
@@ -26,7 +26,8 @@ from tr_localization.e_invoice_status import (
 )
 
 BASE_URL = "https://apitest.nilvera.com/einvoice"
-KEY_FIELD = "custom_trl_nilvera_api_key"
+ACCOUNT_DOCTYPE = "TRL Nilvera Account"
+KEY_FIELD = "api_key"
 TIMEOUT_SECONDS = 30
 UUID_NAMESPACE = uuid.UUID("5b0f4d1e-6f0e-4c39-9c0a-2c2d1a6b7e42")
 UNKNOWN_GUIDANCE = "Nilvera gave no answer. Ask Nilvera for the invoice status before sending it again."
@@ -63,7 +64,7 @@ def http_request(method: str, url: str, *, headers: dict, body: bytes, timeout: 
 def company_api_key(company: str) -> str:
     from frappe.utils.password import get_decrypted_password
 
-    key = get_decrypted_password("Company", company, KEY_FIELD, raise_exception=False)
+    key = get_decrypted_password(ACCOUNT_DOCTYPE, company, KEY_FIELD, raise_exception=False)
     if not key:
         raise AccountMissingError(f"Company {company} has no Nilvera API key.")
     return key
@@ -151,13 +152,3 @@ def send_sales_invoice(invoice: str, model: dict, *, account_company: str | None
     store.write(invoice, {UUID_FIELD: answer["tracking_id"], TYPE_FIELD: "E-Invoice", STATUS_FIELD: "Pending"})
     return {"status": "Pending", "tracking_id": answer["tracking_id"], "sent": True, "guidance": ""}
 
-
-def account_field_definition() -> dict:
-    return {
-        "fieldname": KEY_FIELD,
-        "label": "Nilvera API Key",
-        "fieldtype": "Password",
-        "insert_after": "tax_id",
-        "no_copy": 1,
-        "description": "API key of this company's own Nilvera test account. Stored encrypted.",
-    }

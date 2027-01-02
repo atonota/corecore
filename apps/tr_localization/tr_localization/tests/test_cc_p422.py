@@ -26,7 +26,7 @@ from platform_core.sdk import locale_providers  # noqa: E402
 from tr_localization import e_invoice_status as status_module  # noqa: E402
 from tr_localization import hooks, nilvera  # noqa: E402
 
-# Test keys of the two trial companies. Frappe keeps Password fields encrypted outside the record.
+# Test keys of the two trial companies' Nilvera accounts. Frappe keeps Password fields encrypted.
 KEYS = {"Trial A": "test-key-a", "Trial B": "test-key-b"}
 MODEL = {"EInvoice": {"InvoiceInfo": {"InvoiceType": "SATIS"}, "InvoiceLines": []}}
 
@@ -81,7 +81,9 @@ class TrialSite:
 
 def trial_frappe():
     password = types.ModuleType("frappe.utils.password")
-    password.get_decrypted_password = lambda doctype, name, field, raise_exception=True: KEYS.get(name)
+    password.get_decrypted_password = lambda doctype, name, field, raise_exception=True: (
+        KEYS.get(name) if (doctype, field) == (nilvera.ACCOUNT_DOCTYPE, nilvera.KEY_FIELD) else None
+    )
     frappe_utils = types.SimpleNamespace(password=password)
     return {"frappe": TrialSite(), "frappe.utils": frappe_utils, "frappe.utils.password": password}
 
@@ -151,8 +153,10 @@ class CCP422SendTest(unittest.TestCase):
         self.assertEqual(provider.region, "TR")
         self.assertFalse(provider.supports("cancel"))
         self.assertNotIn("api.nilvera.com", nilvera.BASE_URL.replace("apitest.", ""))
-        field = nilvera.account_field_definition()
-        self.assertEqual(field["fieldtype"], "Password")
+        doctype = APP_ROOT / "tr_localization/turkey_localization/doctype/trl_nilvera_account/trl_nilvera_account.json"
+        fields = {field["fieldname"]: field for field in json.loads(doctype.read_text())["fields"]}
+        self.assertEqual(fields[nilvera.KEY_FIELD]["fieldtype"], "Password")
+        self.assertEqual(fields["company"]["unique"], 1)
 
 
 if __name__ == "__main__":

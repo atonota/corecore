@@ -193,8 +193,6 @@ def install_status_fields() -> None:
     import frappe
     from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-    from tr_localization.nilvera import account_field_definition
-
     # Same ERPNext check as the tax templates; ERPNext stays an optional app.
     if "erpnext" in set(frappe.get_installed_apps() or ()):
-        create_custom_fields({DOCTYPE: status_field_definitions(), "Company": [account_field_definition()]})
+        create_custom_fields({DOCTYPE: status_field_definitions()})
