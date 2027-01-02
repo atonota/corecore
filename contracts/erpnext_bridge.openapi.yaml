@@ -518,6 +518,32 @@ paths:
           description: Query parameters violate the accounting read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.order_trace.reconcile_sales_order:
+    get:
+      tags: [accounting]
+      operationId: reconcileSalesOrder
+      summary: Reconciles one sales order with its deliveries, invoices, payments, returns and ledgers.
+      description: >-
+        CC-P752. Follows the links ERPNext stores from a submitted Sales Order to Delivery Note,
+        Sales Invoice, Payment Entry and their returns. Checks that every voucher's GL Entry rows
+        balance, that the customer's ledger balance matches the documents and that no event left a
+        second payment or a second stock movement. Reads with the caller's permissions and writes nothing.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: sales_order
+          in: query
+          required: true
+          description: Sales Order name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Document trace, customer balance, stock quantities, issues and the matched flag.
+        "403":
+          description: Caller cannot read the sales order or GL entries, or the order is not on this site.
   /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
     get:
       tags: [occupancy]
