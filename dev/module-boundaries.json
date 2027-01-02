@@ -408,7 +408,10 @@
         "domain_event": {
           "evidence": [
             "dev/tests/test_platform_core_hooks.py::DocumentEventSignatureTests::test_every_handler_accepts_the_arguments_of_its_event",
-            "dev/tests/test_boundaries.py::BoundaryTests::test_domain_contract_needs_term_open_commands_and_events"
+            "dev/tests/test_boundaries.py::BoundaryTests::test_domain_contract_needs_term_open_commands_and_events",
+            "apps/platform_core/platform_core/tests/test_cc_p740.py::BusinessEventContractChecks::test_cc_p740_a_validates_envelope_and_old_consumer_reads_new_optional_field",
+            "apps/platform_core/platform_core/tests/test_cc_p740.py::BusinessEventContractChecks::test_cc_p740_b_rejects_incompatible_schema_ownership_violation_and_source_table_write",
+            "apps/platform_core/platform_core/tests/test_cc_p740.py::WebhookSdkAndBoundaryTrialTest::test_cc_p740_a_webhook_sdk_signs_and_verifies_versioned_payload_and_ai_fallback"
           ]
         },
         "anti_corruption_layer": {

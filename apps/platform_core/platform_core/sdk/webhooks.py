@@ -27,6 +27,14 @@ from uuid import uuid4
 
 from platform_core.net.safe_fetch import FetchError, check_url, resolve_addresses
 from platform_core.notification_email import choose_locale
+from platform_core.sdk.event_contracts import (
+	BusinessEventEnvelope,
+	EventConsumerContract,
+	EventPermissionError,
+	InvalidEventEnvelopeError,
+	TenantMismatchError,
+	validate_envelope_fields,
+)
 
 _MACHINE_CODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
@@ -75,6 +83,15 @@ def _active_tenant_language() -> str | None:
 	return getattr(local, "lang", None)
 
 
+def _check_active_site_tenant(tenant_name: str) -> None:
+	if not tenant_name:
+		return
+	frappe_module = sys.modules.get("frappe")
+	active_site = getattr(getattr(frappe_module, "local", None), "site", None) if frappe_module is not None else None
+	if isinstance(active_site, str) and active_site and tenant_name != active_site:
+		raise TenantMismatchError("Event tenant does not match the active Frappe site.")
+
+
 @dataclass(frozen=True, slots=True)
 class EventPayload:
 	"""Structured webhook event whose machine codes remain in English across locales."""
@@ -85,6 +102,10 @@ class EventPayload:
 	details: Mapping[str, object] = field(default_factory=dict)
 	message: str = ""
 	context: str | None = None
+	producer: str = ""
+	event_id: str = ""
+	version: str = ""
+	tenant: str = ""
 
 	def __post_init__(self) -> None:
 		_require_machine_code(self.event, "event")
@@ -94,10 +115,47 @@ class EventPayload:
 			_require_machine_code(self.code, "code")
 		if not isinstance(self.details, Mapping):
 			raise ValueError("Expected a mapping for event details")
+		if any((self.producer, self.event_id, self.version, self.tenant)):
+			validate_envelope_fields(
+				event=self.event,
+				producer=self.producer,
+				event_id=self.event_id,
+				version=self.version,
+				tenant=self.tenant,
+			)
+
+	@classmethod
+	def from_envelope(
+		cls,
+		envelope: BusinessEventEnvelope,
+		*,
+		status: str = "",
+		code: str = "",
+		message: str = "",
+		context: str | None = None,
+	) -> EventPayload:
+		"""Build a signed-delivery EventPayload from a validated BusinessEventEnvelope."""
+		return cls(
+			event=envelope.event,
+			status=status,
+			code=code,
+			details=envelope.fields,
+			message=message,
+			context=context,
+			producer=envelope.producer,
+			event_id=envelope.event_id,
+			version=envelope.version,
+			tenant=envelope.tenant,
+		)
 
 	def to_bytes(self, locale: str, *, translate=None) -> bytes:
 		"""Serialize the JSON event body without translating machine codes."""
 		envelope: dict[str, object] = {"type": self.event}
+		if self.producer:
+			envelope["producer"] = self.producer
+			envelope["event_id"] = self.event_id
+			envelope["version"] = self.version
+			envelope["tenant"] = self.tenant
 		if self.code:
 			envelope["code"] = self.code
 		if self.status:
@@ -256,8 +314,10 @@ class EventPublisher:
 	) -> list:
 		"""Send one signed delivery to each matching receiver and return the transport responses."""
 		matched = self.matching(event, company)
-		if isinstance(body, EventPayload) and body.event != event:
-			raise ValueError("The payload event must match the published event name")
+		if isinstance(body, EventPayload):
+			if body.event != event:
+				raise ValueError("The payload event must match the published event name")
+			_check_active_site_tenant(body.tenant)
 		responses = []
 		for subscription in matched:
 			sender = self._build_sender(subscription)
@@ -505,10 +565,15 @@ class EventDelivery:
 		name = self._store.add_subscription(event, company, url, secret)
 		return {"name": name, "event": event, "company": company, "url": url, "secret": secret}
 
-	def publish(self, event: str, company: str, body: bytes) -> list[str]:
+	def publish(self, event: str, company: str, body: bytes | EventPayload) -> list[str]:
 		"""Queue one delivery for each matching subscription and return the delivery ids."""
 		event = _required_name(event, "event name")
 		company = _required_name(company, "company")
+		if isinstance(body, EventPayload):
+			if body.event != event:
+				raise ValueError("The payload event must match the published event name")
+			_check_active_site_tenant(body.tenant)
+			body = body.to_bytes(choose_locale(None, _active_tenant_language()))
 		if not isinstance(body, bytes) or not body:
 			raise ValueError("Expected a non-empty JSON body as bytes")
 		text = body.decode("utf-8")
@@ -592,9 +657,39 @@ def for_current_site() -> EventDelivery:
 	return EventDelivery(FrappeEventStore())
 
 
-def publish_event(event: str, company: str, body: bytes) -> list[str]:
+def publish_event(event: str, company: str, body: bytes | EventPayload) -> list[str]:
 	"""Queue the event for every stored subscription of the event and company. See `EventDelivery`."""
 	return for_current_site().publish(event, company, body)
+
+
+def verify_webhook_delivery(
+	secret: str | bytes,
+	headers: Mapping[str, str],
+	raw_body: bytes,
+	consumer: EventConsumerContract,
+	*,
+	active_tenant: str,
+) -> dict[str, object]:
+	"""Verify Standard Webhooks HMAC-SHA256 headers and validate the event against `consumer`."""
+	try:
+		raw_key = secret if isinstance(secret, bytes) else secret_key(secret)
+	except (TypeError, ValueError) as key_err:
+		raise EventPermissionError("Invalid webhook signing secret.") from key_err
+	delivery_id = headers.get("webhook-id", "") if isinstance(headers, Mapping) else ""
+	timestamp = headers.get("webhook-timestamp", "") if isinstance(headers, Mapping) else ""
+	signature_header = headers.get("webhook-signature", "") if isinstance(headers, Mapping) else ""
+	scheme, separator, encoded_sig = signature_header.partition(",")
+	if not (delivery_id and timestamp and separator and scheme == "v1" and isinstance(raw_body, bytes) and raw_body):
+		raise EventPermissionError("Missing Standard Webhooks signature headers.")
+	signed_message = f"{delivery_id}.{timestamp}.".encode("ascii") + raw_body
+	expected_sig = base64.b64encode(hmac.digest(raw_key, signed_message, "sha256")).decode("ascii")
+	if not hmac.compare_digest(expected_sig, encoded_sig):
+		raise EventPermissionError("Webhook signature verification failed.")
+	try:
+		decoded = json.loads(raw_body.decode("utf-8"))
+	except (UnicodeDecodeError, json.JSONDecodeError) as parse_err:
+		raise InvalidEventEnvelopeError("Webhook body is not valid UTF-8 JSON.") from parse_err
+	return consumer.read_envelope(decoded, active_tenant=active_tenant)
 
 
 def run_delivery(subscription: str, delivery_id: str, body: str, attempt: int = 1) -> str:
