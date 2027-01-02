@@ -39,6 +39,9 @@ paths:
         A refused screen is left out of `screens` and appears in `rejected_screens` with a reason code.
         `permission` is a short name in the app's name space. The server returns the full name, for example `sample.read`.
         A screen with a permission is listed only when the user has the role of that full name.
+        A screen may name one optional capability as `capability: {<action>: <version range>}` (CC-P466).
+        The module opens and runs without it. The screen is listed only while `provider_for` chooses a provider of that action on this site.
+        The server does not return `capability`. A malformed capability appears in `rejected_screens` as `invalid_capability`.
         Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
         A list is empty when the app declares nothing.
 
@@ -1648,6 +1651,7 @@ components:
             `invalid_file`, `missing_file`, `file_too_large`: the file path is not a script, does not exist or is too large.
             `digest_mismatch`: the file content does not match `sha256`.
             `invalid_route`, `invalid_version`, `invalid_digest`, `invalid_permission`: the field is not valid.
+            `invalid_capability`: the optional capability is not one action with a valid version range.
           enum:
             - external_file
             - foreign_app_file
@@ -1660,6 +1664,7 @@ components:
             - invalid_version
             - invalid_digest
             - invalid_permission
+            - invalid_capability
     FrappeError:
       type: object
       description: Native Frappe error envelope.

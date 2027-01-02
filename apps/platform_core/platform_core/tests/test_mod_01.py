@@ -226,6 +226,7 @@ class Mod01CompanySite:
 		installed_apps: tuple[str, ...] = ("frappe", "platform_core", SAMPLE_APP),
 	) -> None:
 		self.site = site
+		self.cache: dict[str, int] = {}
 		self.organization_id = organization_id
 		self.installed_apps = list(installed_apps)
 		self.items = [dict(entry) for entry in items]
@@ -344,6 +345,11 @@ class Mod01CompanySite:
 			raise exc_type(message)
 
 		runtime_frappe = SimpleNamespace(
+			cache=SimpleNamespace(
+				get_value=self.cache.get,
+				set_value=lambda key, count, **_kw: self.cache.update({key: count}),
+				delete_value=lambda key: self.cache.pop(key, None),
+			),
 			conf=self.config,
 			local=local_ns,
 			session=local_ns.session,
