@@ -112,6 +112,9 @@ class TrialSiteDatabase:
             ],
             "Role": [TrialRecord(self, {"doctype": "Role", "name": "System Manager"})],
             "Custom DocPerm": [],
+            # Every Frappe site has these tables. The CC-P381 profile step reads them.
+            "DocType": [],
+            "Workspace": [],
         }
         if erpnext_enabled:
             self.records["Role"].append(TrialRecord(self, {"doctype": "Role", "name": "Accounts Manager"}))
