@@ -23,6 +23,11 @@ CC-P357: Paddle takes the payment in markets outside Turkey. Paddle is the merch
   An old panel request without market and method uses the team's market and the card method.
 - ``paddle_webhook`` takes Paddle's signed notification without a session.
 
+CC-P344: YooKassa takes the payment of a team in Russia (``press_tr.yookassa``).
+
+- ``start_plan_checkout`` takes the ``RU`` / ``RUB`` regional price of the "Site Plan" record.
+- ``yookassa_webhook`` takes the signed YooKassa notice without a session.
+
 iyzico's or Paddle's own page asks for the card. The server never receives or stores card data.
 
 CC-P209: ``get_installment_options`` shows the installment terms of a plan for a card. It takes only
@@ -44,9 +49,10 @@ from urllib.parse import urlsplit
 import frappe
 from frappe.rate_limiter import rate_limit
 
-from press_tr import e_invoice, iyzico, paddle, plans
+from press_tr import e_invoice, iyzico, paddle, plans, yookassa
 from press_tr.api import rate_limit_namespace
 from press_tr.payment_providers import PaymentRequest, PaymentService, require_team_market, team_market
+from press_tr.price_book import PriceBook
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 SITE_PLAN = "Site Plan"
@@ -74,6 +80,8 @@ CHECKOUT_LIMIT = 30
 CHECKOUT_LIMIT_SECONDS = 3600
 # CC-P357: the price field of each provider currency on the "Site Plan" record.
 PRICE_FIELDS = {iyzico.CURRENCY: "price_try", paddle.CURRENCY: "price_usd"}
+# CC-P344: a currency without its own field takes the regional price of its market.
+REGIONAL_MARKETS = {yookassa.CURRENCY: yookassa.MARKET}
 # The panel asks for the status until the payment ends.
 STATUS_LIMIT = 600
 STATUS_LIMIT_SECONDS = 3600
@@ -116,6 +124,21 @@ def paddle_webhook():
 	return paddle.handle_notification(
 		frappe.request.get_data(cache=True, as_text=False),
 		frappe.get_request_header(paddle.SIGNATURE_HEADER),
+	)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit_namespace("press_tr.api.billing.yookassa_webhook")
+@rate_limit(limit=600, seconds=60)
+def yookassa_webhook():
+	"""CC-P344: YooKassa's notice comes without a session. The signature over the raw body is the proof.
+
+	``handle_notification`` checks the ``X-YooKassa-Signature`` header before it reads or writes a
+	record. A wrong or old signature gets 401, a notice for another payment gets 422.
+	"""
+	return yookassa.handle_notification(
+		frappe.request.get_data(cache=True, as_text=False),
+		frappe.get_request_header(yookassa.SIGNATURE_HEADER),
 	)
 
 
@@ -256,14 +279,22 @@ def plan_price(plan, currency=iyzico.CURRENCY) -> Decimal:
 	"""The price of an open, paid self service plan, read from its "Site Plan" record.
 
 	CC-P357: the price is in the currency of the provider: Turkish lira or US dollars.
+	CC-P344: roubles come from the ``RU`` regional price of the plan.
 	"""
 	refused = iyzico.PaymentMismatchError(frappe._("This plan cannot be paid online.", context="press_tr"))
 	if not isinstance(plan, str) or plan not in plans.plan_names(self_service=True, trial=False):
 		raise refused
-	if not frappe.db.get_value(SITE_PLAN, plan, "enabled") or currency not in PRICE_FIELDS:
+	if not frappe.db.get_value(SITE_PLAN, plan, "enabled") or currency not in {*PRICE_FIELDS, *REGIONAL_MARKETS}:
 		raise refused
 	try:
-		price = iyzico.money(frappe.db.get_value(SITE_PLAN, plan, PRICE_FIELDS[currency]))
+		if currency in REGIONAL_MARKETS:
+			row = {"name": plan, "price_usd": frappe.db.get_value(SITE_PLAN, plan, "price_usd")}
+			(row,) = PriceBook(frappe.get_all).apply([row], REGIONAL_MARKETS[currency], currency)
+			if row["currency"] != currency:
+				raise refused
+			price = iyzico.money(row["price"])
+		else:
+			price = iyzico.money(frappe.db.get_value(SITE_PLAN, plan, PRICE_FIELDS[currency]))
 	except (iyzico.PaymentMismatchError, InvalidOperation):
 		raise refused from None
 	if price <= 0:

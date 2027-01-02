@@ -3121,6 +3121,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.billing.yookassa_webhook",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/billing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "press_tr.api.billing.list_payment_methods",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/billing.py",
@@ -5138,6 +5150,14 @@
     {
       "endpoint": "billing.paddle_notice",
       "target": "press_tr.api.billing.paddle_webhook",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.yookassa_notice",
+      "target": "press_tr.api.billing.yookassa_webhook",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
