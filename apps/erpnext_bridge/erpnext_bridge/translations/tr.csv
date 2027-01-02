@@ -51,3 +51,7 @@ Read permitted group company totals from ERPNext Consolidated Financial Statemen
 Work Order {0} cannot take {1} more finished units. Remaining: {2}.,"{0} iş emri {1} birim daha bitmiş ürün alamaz. Kalan: {2}.",
 The stock entry does not match Work Order {0}. Nothing was posted.,Stok hareketi {0} iş emriyle uyuşmuyor. Hiçbir kayıt işlenmedi.,
 You do not have permission to complete a work order.,İş emrini tamamlama izniniz yok.,
+You do not have permission to use item variants.,Ürün varyantlarını kullanma yetkiniz yok.,
+The attributes field must map each attribute to one value.,attributes alanı her özniteliğe bir değer vermelidir.,
+The template item does not allow variants.,Şablon ürün varyanta izin vermiyor.,
+Give one value for every attribute of the template item and no other.,Şablon ürünün her özniteliğine bir değer verin. Başka öznitelik eklemeyin.,

@@ -30,6 +30,8 @@ app_module_actions = {
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",
+	"ensure_item_variant": "erpnext_bridge.api.item_variants.ensure_item_variant",
+	"get_item_variant_stock": "erpnext_bridge.api.item_variants.get_item_variant_stock",
 }
 
 website_user_allowed_methods = [
@@ -45,6 +47,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"erpnext_bridge.api.manufacturing.complete_work_order",
+	"erpnext_bridge.api.item_variants.ensure_item_variant",
+	"erpnext_bridge.api.item_variants.get_item_variant_stock",
 ]
 
 ai_tools = [
