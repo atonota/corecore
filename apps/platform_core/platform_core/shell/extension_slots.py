@@ -11,7 +11,7 @@ import logging
 from types import ModuleType
 
 from platform_core.shell import app_modules
-from platform_core.shell.app_modules import _handler, normalize_entry_id, qualified_permission
+from platform_core.shell.app_modules import _deny, _handler, normalize_entry_id, qualified_permission
 
 logger = logging.getLogger(__name__)
 
@@ -144,3 +144,26 @@ def add_slot_parts(manifest: dict) -> dict:
 			entry["rejected_extensions"] = rejected
 	manifest["extension_slots"] = slot_catalog()
 	return manifest
+
+
+def action_part(app, part_id, record) -> dict:
+	"""Return the action menu part for one record, checked again for the session user (CC-P779).
+
+	The part comes from the module's hooks, never from the request. The user needs the part's role and
+	read access to its record type. The record must exist on the current site and be writable for the user.
+	"""
+	site = app_modules.frappe
+	if not all(isinstance(given, str) and given for given in (app, part_id, record)):
+		_deny()
+	# An app that this site does not install has no parts here, even when its code is importable.
+	if app not in site.get_installed_apps():
+		_deny()
+	entry_id = normalize_entry_id(part_id)
+	extensions, _rejected = ExtensionCatalog(site).read(app)
+	matches = (part for part in extensions if part["id"] == entry_id and part["slot"] == "action_menu")
+	part = next(matches, None)
+	if part is None or not site.db.exists(part["doctype"], record):
+		_deny()
+	if not site.has_permission(part["doctype"], "write", doc=record):
+		_deny()
+	return part

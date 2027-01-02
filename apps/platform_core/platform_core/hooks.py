@@ -429,6 +429,8 @@ website_user_allowed_methods = [
 	"platform_core.api.app_modules.install_marketplace_app",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",
+	# CC-P779: the panel's action menu part; the server checks membership, role and record again.
+	"platform_core.api.app_modules.run_extension_action",
 	"platform_core.api.collection.group_summary",
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
