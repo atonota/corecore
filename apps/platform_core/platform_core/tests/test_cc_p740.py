@@ -376,7 +376,12 @@ class WebhookSdkAndBoundaryTrialTest(unittest.TestCase):
 		payload = webhooks.EventPayload.from_envelope(envelope, status="dispatched", code="ok")
 		subscription = webhooks.EventSubscription(EVENT_NAME, COMPANY_A, "https://hooks.ddd04.example.invalid/events", webhooks.secret_key(secret))
 		publisher = webhooks.EventPublisher([subscription], tenant_language="en-GB", request=lambda method, url, *, body, headers: (captured.append({"body": body, "headers": headers}), SimpleNamespace(status_code=202))[1])
-		publisher.publish(EVENT_NAME, COMPANY_A, payload)
+		with patch.dict(sys.modules, {"frappe": SimpleNamespace(local=SimpleNamespace(site=TENANT_B))}):
+			with self.assertRaises(TenantMismatchError):
+				publisher.publish(EVENT_NAME, COMPANY_A, payload)
+		self.assertEqual(captured, [])
+		with patch.dict(sys.modules, {"frappe": SimpleNamespace(local=SimpleNamespace(site=TENANT_A))}):
+			publisher.publish(EVENT_NAME, COMPANY_A, payload)
 		self.assertEqual(len(captured), 1)
 
 		for delta in (-301, 301):
