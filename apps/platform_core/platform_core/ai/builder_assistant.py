@@ -14,6 +14,11 @@ to `draft_blocks` of an unpublished Builder Page. Builder serves only published 
 visitor cannot open the draft. Builder's own `publish` moves the draft blocks live.
 
 Every language gets its own page, with the route "<language>/<slug>". A human approves each one.
+CC-P438: pages with the same slug are the language versions of one page. Each version is published
+on its own. With a history, every publish and restore is recorded with the person, the time and the
+live blocks, so a human can bring back an earlier version. Live blocks that no release holds, such
+as a publish from the Builder screen, are recorded before they are replaced. Every published version
+then carries `hreflang` links to the published versions only. Drafts stay out of the links.
 
 The module has no Frappe import, so the tests run without a bench. The site adapters are in
 `platform_core.ai.builder_assistant_api`.
@@ -31,6 +36,12 @@ LANGUAGE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Builder renders a page as a template, so these markers in a model answer would run as code.
 TEMPLATE_MARKER = re.compile(r"\{[{%#]")
+# The page head part that holds the language links. Other head HTML of the page stays.
+HREFLANG_START = "<!-- platform_core:hreflang -->"
+HREFLANG_END = "<!-- /platform_core:hreflang -->"
+HREFLANG_BLOCK = re.compile(re.escape(HREFLANG_START) + ".*?" + re.escape(HREFLANG_END), re.S)
+# Live blocks of a page that never had content. There is nothing to keep.
+EMPTY_BLOCKS = (None, "", "[]")
 MAX_DESCRIPTION = 2000
 MAX_SECTIONS = 12
 MAX_TEXT = 2000
@@ -66,6 +77,30 @@ INSTRUCTION = (
 	"Answer only with JSON that matches the given schema: a page title and short sections, "
 	"each with a heading and plain text. Do not write HTML, scripts or links."
 )
+
+
+def slug_of(route):
+	"""Return the slug of a "<language>/<slug>" route, or None for another route."""
+	language, _sep, slug = (route or "").partition("/")
+	return slug if LANGUAGE.fullmatch(language) and SLUG.fullmatch(slug) else None
+
+
+def language_of(route):
+	"""Return the language of a "<language>/<slug>" route, or None for another route.
+
+	The `language` field of a page is free text. It may be empty or hold template code.
+	"""
+	return route.partition("/")[0] if slug_of(route) else None
+
+
+def with_language_links(head_html, links, base_url):
+	"""Put one `hreflang` link per published version into the page head, in place of older links."""
+	kept = HREFLANG_BLOCK.sub("", head_html or "")
+	tags = "".join(
+		f'<link rel="alternate" hreflang="{html.escape(language)}" href="{html.escape(f"{base_url}/{route}")}">'
+		for language, route in links
+	)
+	return f"{kept}{HREFLANG_START}{tags}{HREFLANG_END}" if tags else kept
 
 
 class AssistantDisabledError(Exception):
@@ -149,17 +184,22 @@ def is_bob_request(path, form):
 class BuilderAssistant:
 	"""Drafts pages through the gateway, keeps Bob closed without it and publishes after approval.
 
-	pages: Builder Page store (create_draft, get, publish).
+	pages: Builder Page store (create_draft, get, publish, versions, live_blocks, set_live_blocks,
+		set_language_links).
 	model: callable(messages, schema) -> gateway answer with "text".
 	ledger: gateway usage ledger (count).
 	switch: Bob switch of the site (is_enabled, set_enabled).
+	history: publish log (append -> id, entries), optional. With it, every release is recorded.
+	clock: callable() -> time of a release.
 	"""
 
-	def __init__(self, *, pages, model, ledger, switch):
+	def __init__(self, *, pages, model, ledger, switch, history=None, clock=None):
 		self.pages = pages
 		self.model = model
 		self.ledger = ledger
 		self.switch = switch
+		self.history = history
+		self.clock = clock
 
 	def draft_page(self, description, *, language, slug):
 		if not isinstance(language, str) or not LANGUAGE.match(language):
@@ -199,8 +239,64 @@ class BuilderAssistant:
 		reason = "gateway_recorded" if enabled else "not_in_gateway_ledger"
 		return {"enabled": enabled, "ledger_rows": rows, "reason": reason}
 
-	def publish(self, page, *, approved_by_human, can_publish):
-		"""Publish one language page. Works while Bob is closed."""
+	def publish(self, page, *, approved_by_human, can_publish, actor=None):
+		"""Publish one language page. Works while Bob is closed.
+
+		The answer has the route, the id of this release and the id of the release it replaced.
+		"""
+		self._require_publisher(page, approved_by_human, can_publish)
+		previous = self._keep_live_blocks(page, actor)
+		route = self.pages.publish(page)
+		version = self._record_release(page, "publish", actor)
+		return {"route": route, "version": version, "previous_version": previous}
+
+	def restore(self, page, version, *, approved_by_human, can_publish, actor=None):
+		"""Bring the live blocks of an earlier release back. The answer is like the one of `publish`."""
+		self._require_publisher(page, approved_by_human, can_publish)
+		entries = self.history.entries(page) if self.history is not None else []
+		entry = next((row for row in entries if row["id"] == version), None)
+		if entry is None:
+			raise InvalidDraftError("version")
+		previous = self._keep_live_blocks(page, actor)
+		route = self.pages.set_live_blocks(page, entry["blocks"])
+		restored = self._record_release(page, "restore", actor, restored_from=version)
+		return {"route": route, "version": restored, "previous_version": previous}
+
+	def language_links(self, page):
+		"""(language, route) of every published version of the page. Drafts stay out."""
+		rows = [row for row in self.pages.versions(page) if row["published"]]
+		return [(language_of(row["route"]), row["route"]) for row in rows if language_of(row["route"])]
+
+	def _require_publisher(self, page, approved_by_human, can_publish):
 		if not approved_by_human or not can_publish or self.pages.get(page) is None:
 			raise PublishDeniedError()
-		return self.pages.publish(page)
+
+	def _keep_live_blocks(self, page, actor):
+		"""Return the release id of the blocks that are about to be replaced, or None for an empty page.
+
+		Blocks that differ from the latest release went live outside this service. They get their own
+		row, where `actor` is the person whose publish or restore replaces them.
+		"""
+		if self.history is None:
+			return None
+		blocks = self.pages.live_blocks(page)
+		latest = next(iter(self.history.entries(page)), None)
+		if latest is not None and latest["blocks"] == blocks:
+			return latest["id"]
+		if blocks in EMPTY_BLOCKS:
+			return None
+		return self._append(page, "snapshot", actor, blocks)
+
+	def _append(self, page, action, actor, blocks, **details):
+		entry = {"action": action, "actor": actor, "at": self.clock(), "blocks": blocks}
+		return self.history.append(page, {**entry, **details})
+
+	def _record_release(self, page, action, actor, **details):
+		if self.history is None:
+			return None
+		version = self._append(page, action, actor, self.pages.live_blocks(page), **details)
+		links = self.language_links(page)
+		for language_page in self.pages.versions(page):
+			if language_page["published"]:
+				self.pages.set_language_links(language_page["name"], links)
+		return version

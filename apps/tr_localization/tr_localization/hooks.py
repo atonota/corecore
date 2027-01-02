@@ -12,6 +12,10 @@ after_migrate = "tr_localization.install.after_migrate"
 doc_events = {
     "Company": {"on_update": "tr_localization.company.install_tax_templates"},
     "Address": {"validate": "tr_localization.address.validate_address"},
+    "Sales Invoice": {
+        "validate": "tr_localization.e_invoice_status.protect_system_fields",
+        "before_cancel": "tr_localization.e_invoice_status.protect_system_fields",
+    },
 }
 
 user_data_fields = [

@@ -73,12 +73,25 @@ class CCP423StatusTest(unittest.TestCase):
         with self.assertRaises(LookupError):
             status_module.record_status_response("ACC-SINV-2026-09999", PENDING, store=self.store)
 
-    def test_installer_adds_the_three_fields_to_submitted_sales_invoices(self):
+    def test_late_answer_does_not_replace_a_cancel(self):
+        name = "ACC-SINV-2026-00001"
+        for held, answer, stored in (
+            ("Cancelled", ACCEPTED, "Cancelled"),
+            ("Cancel Pending", ACCEPTED, "Cancel Pending"),
+            ("Cancel Pending", {"Status": "Canceled"}, "Cancelled"),
+        ):
+            with self.subTest(held=held, answer=answer):
+                self.store.records[name][status_module.STATUS_FIELD] = held
+                changed = status_module.record_status_response(name, answer, store=self.store)
+                self.assertEqual(changed, held != stored)
+                self.assertEqual(self.store.records[name][status_module.STATUS_FIELD], stored)
+
+    def test_installer_adds_the_fields_to_sales_invoices(self):
         fields = status_module.status_field_definitions()
 
         self.assertEqual([row["fieldname"] for row in fields], list(status_module.STATUS_FIELDS))
         for row in fields:
-            self.assertEqual((row["allow_on_submit"], row["read_only"], row["no_copy"]), (1, 1, 1))
+            self.assertEqual((row["allow_on_submit"], row["read_only"], row["no_copy"]), (0, 1, 1))
             self.assertTrue(row["description"])
 
 
