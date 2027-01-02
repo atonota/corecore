@@ -9,6 +9,7 @@ import { BRAND, createUser, openLogin, screens, submitPassword } from './helpers
 
 const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
 const loginCss = readFileSync(`${themeRoot}login/resources/css/identity.css`, 'utf8');
+const interactionCss = readFileSync(`${themeRoot}login/resources/css/identity-interaction.css`, 'utf8');
 const repoRoot = fileURLToPath(new URL('../../../../../../', pathToFileURL(__filename)));
 
 const GENERIC = 'E-posta ya da parola yanlış.';
@@ -204,7 +205,7 @@ test('the shared design tokens are generated from the shared copy (AJA-4518)', (
     expect(value(dark, `--at-${name}`), `dark ${name}`).toBe(tokens.dark[name]);
   }
   // No rule outside the token block writes a fixed colour.
-  const rules = loginCss.slice(loginCss.indexOf('/* tokens:end */')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = (loginCss.slice(loginCss.indexOf('/* tokens:end */')) + interactionCss).replace(/\/\*[\s\S]*?\*\//g, '');
   expect(rules.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/g) ?? [], 'fixed colour in a rule').toEqual([]);
 });
 
