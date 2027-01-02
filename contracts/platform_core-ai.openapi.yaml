@@ -1172,6 +1172,7 @@ components:
         - specialist_timeout
         - specialist_cost_limit
         - invalid_specialist_output
+        - invalid_tool_output
         - unrecorded_model_call
 
     ConductorAnswer:

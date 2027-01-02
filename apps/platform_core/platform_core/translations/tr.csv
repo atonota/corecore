@@ -2592,3 +2592,4 @@ Two organizations with different IDs cannot be merged.,Farklı kimlikli iki kuru
 Enter the provider record name.,Sağlayıcı kayıt adını girin.,platform_core.party
 Only corporate counterparty records can be mapped.,Yalnız kurumsal karşı taraf kayıtları eşlenebilir.,platform_core.party
 A Flow session that approves its own actions is not allowed on this site.,Kendi işlemlerini kendisi onaylayan Flow oturumu bu sitede açılamaz.,platform_core.ai
+The tool returned an invalid output.,Araç geçersiz biçimde çıktı döndürdü.,platform_core.ai
