@@ -217,11 +217,11 @@ setup_wizard_complete = ["platform_core.config.turkey_setup.apply"]
 # and a Role Profile write leaves a lock (AJA-857). `platform_core.setup.panel_roles` opens them.
 # CC-P323: only the legal hold manager places or releases a legal hold.
 fixtures = [
-	{"dt": "Role", "filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]]},
 	{
-		"dt": "Custom DocPerm",
-		"filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]],
+		"dt": "Role",
+		"filters": [["name", "in", ["PLT AI Manager", "PLT Support Session", "PLT Legal Hold Manager"]]],
 	},
+	{"dt": "Custom DocPerm", "filters": [["parent", "=", "User"], ["role", "=", "PLT Support Session"]]},
 ]
 
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
@@ -333,11 +333,7 @@ user_data_fields = [
 		"redact_fields": ["pending_guardian_email"],
 		"clear_fields": ["pending_guardian_email"],
 	},
-	{
-		"doctype": "PLT Parental Consent",
-		"filter_by": "user",
-		"redact_fields": ["guardian_email"],
-	},
+	{"doctype": "PLT Parental Consent", "filter_by": "user", "redact_fields": ["guardian_email"]},
 ]
 # CC-P439, CC-P434: checks that allow a Website User more methods. Each gets the resolved method and returns a bool.
 website_user_method_checks = [
@@ -610,10 +606,7 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = [
-	"platform_core.shell.cache.clear_cache",
-	"platform_core.subscription.subscription_update_hook",
-]
+clear_cache = ["platform_core.shell.cache.clear_cache", "platform_core.subscription.subscription_update_hook"]
 
 # CC-P433: Frappe's Log Settings clean-up removes expired delivery results. This app adds no scheduled job.
 default_log_clearing_doctypes = {"PLT Notification Delivery": 90}
@@ -740,9 +733,7 @@ doc_events = {
 	},
 	# CC-P386: a ticket past its Helpdesk SLA time goes to the escalation contact once.
 	# Without Helpdesk the document type does not exist, so this entry never runs.
-	"HD Ticket": {
-		"on_update": ["platform_core.support_escalation.on_ticket_update"],
-	},
+	"HD Ticket": {"on_update": ["platform_core.support_escalation.on_ticket_update"]},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
@@ -806,10 +797,7 @@ doc_events = {
 			"platform_core.access.rules.clear_cache",
 			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": [
-			"platform_core.access.rules.clear_cache",
-			"platform_core.subscription.meta_changed",
-		],
+		"after_rename": ["platform_core.access.rules.clear_cache", "platform_core.subscription.meta_changed"],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
@@ -907,12 +895,8 @@ doc_events = {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
-	"System Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
-	"Domain Settings": {
-		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-	},
+	"System Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
+	"Domain Settings": {"on_change": ["platform_core.shell.cache.invalidate_permissions"]},
 	"Translation": {
 		# CC-P304: a critical message keeps its text on every path.
 		"validate": ["platform_core.access.term_overrides.guard_translation"],
@@ -920,9 +904,7 @@ doc_events = {
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	# CC-P399: a settings save cannot switch Suite Sheets' own model calls back on.
-	"Sheets AI Settings": {
-		"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"],
-	},
+	"Sheets AI Settings": {"validate": ["platform_core.setup.suite_model.keep_model_calls_closed"]},
 }
 
 after_request = [
@@ -1003,6 +985,4 @@ before_job = [
 ]
 
 # CC-P320: registered electronic signature verifiers. A site picks one with `signature_verifier`.
-signature_verifiers = {
-	"fake": "platform_core.signature_verification.FakeSignatureVerifier",
-}
+signature_verifiers = {"fake": "platform_core.signature_verification.FakeSignatureVerifier"}
