@@ -480,14 +480,14 @@ class TestSlotReservationHybRes01(unittest.TestCase):
 			lambda: current_slot_reservations().suggest_slot(
 				"slot_assistant",
 				candidates,
-				preference_note="Prefer morning for pat@example.test phone +90 555 123 4567",
+				preference_note="Prefer morning for pat@example.test phone +90 555 000 0000",
 			),
 		)
 		self.assertEqual((suggestion["slot"], suggestion["needs_human_approval"]), (candidates[1], True))
 		self.assertEqual(site.appointments, {})
 		sent_prompt = json.dumps(site.gateway_messages[-1])
 		self.assertNotIn("pat@example.test", sent_prompt)
-		self.assertNotIn("555 123 4567", sent_prompt)
+		self.assertNotIn("555 000 0000", sent_prompt)
 
 		with self.assertRaises(SlotPermissionError):
 			site.invoke(
