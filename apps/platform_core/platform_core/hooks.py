@@ -607,6 +607,8 @@ ai_tools = [
 	"platform_core.ai.writer_ai_tools.declare",
 	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
 	"platform_core.ai.assistant_core_adapter.declare",
+	# CC-P390: ERPNext, Helpdesk and CRM records for the conductor, only through Corecore tools.
+	"platform_core.ai.record_app_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
