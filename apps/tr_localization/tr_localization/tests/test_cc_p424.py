@@ -385,9 +385,7 @@ class TrialForm:
     def __init__(self, stored, **changes):
         self.stored = stored
         self.values = {**(stored or {}), **changes}
-
-    def is_new(self):
-        return self.stored is None
+        self.is_new = lambda: stored is None
 
     def get_doc_before_save(self):
         return self.stored
@@ -395,8 +393,8 @@ class TrialForm:
     def get(self, field):
         return self.values.get(field)
 
-    def set(self, field, value):
-        self.values[field] = value
+    def set(self, field, content):
+        self.values[field] = content
 
 
 class ProtectedFieldsTest(unittest.TestCase):
