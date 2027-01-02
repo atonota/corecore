@@ -136,7 +136,7 @@ Tema yalnız Keycloak'ın desteklediği ayarları kullanır. Bu ayarlar Keycloak
 
 | Ayar | Ne yapar |
 | --- | --- |
-| `styles` | `account/resources/css/identity-account.css` dosyasını yükler. |
+| `styles` | `account/resources/css/` altındaki `identity-account.css`, `identity-account-components.css` ve `identity-account-interaction.css` dosyalarını sırayla yükler. |
 | `scripts` | `account/resources/js/identity-focus.js` dosyasını yükler. Bu betik klavye odak kipini yönetir. |
 | `logo` | Başlıktaki marka işaretini verir. |
 | `favIcon` | Sayfa simgesini verir. |
