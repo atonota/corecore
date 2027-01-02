@@ -57,10 +57,12 @@ def _app_declarations(app: str) -> list[tuple[str, object]]:
 
 def registered_public_sources() -> dict[str, object]:
 	"""Return `source_key -> provider` for every open installed App. The first App to claim a key keeps it."""
+	from platform_core import subscription
+
 	closed = closed_apps()
 	registry: dict[str, object] = {}
 	for app in frappe.get_installed_apps():
-		if app in closed:
+		if app in closed or not subscription.module_endpoints_open(app):
 			continue
 		for source_key, provider in _app_declarations(app):
 			registry.setdefault(source_key, provider)

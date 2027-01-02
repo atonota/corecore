@@ -3793,6 +3793,19 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.press_identity.closure_download.get_backup_links",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/press_identity/closure_download.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.press_identity.organization_closure.reactivate_account",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/press_identity/organization_closure.py",
@@ -5198,6 +5211,14 @@
     {
       "endpoint": "site_setup.request",
       "target": "press_tr.api.site_setup.request_company_site",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.closure_backup",
+      "target": "press_tr.press_identity.closure_download.get_backup_links",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

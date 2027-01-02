@@ -1501,3 +1501,13 @@ The YooKassa payment id that Press stored when the payment started.,Press'in öd
 The notice does not match a YooKassa payment of Press.,Bildirim Press'in bir YooKassa ödemesiyle eşleşmiyor.,press_tr.openapi
 Notice request limit reached.,Bildirim istek sınırına ulaşıldı.,press_tr.openapi
 "YooKassa payment is not set up, the plan right could not be opened, or the YooKassa payment query is not available.",YooKassa ödemesi kurulmamış olabilir. Plan hakkı açılamamış olabilir. YooKassa ödeme sorgusu da kullanılamıyor olabilir.,press_tr.openapi
+This site has no complete offsite backup yet. Contact support.,Bu sitenin tam bir dış yedeği henüz yok. Destek ekibine yazın.,press_tr
+Give the owner of a closed company expiring links to a site backup.,Kapanan şirketin sahibine site yedeği için süreli bağlantılar verin.,press_tr.openapi
+"In the withdrawal period only the owner of the closed Press team signs in. That session reaches only this method and logout. Press checks that the site belongs to the owner's closed team and that the period runs, records the request on the closure record and returns links to the database, private and public files of the newest complete offsite backup. Press Settings remote_link_expiry limits each link. Members, other companies and late requests are refused.","Vazgeçme süresinde yalnız kapanan Press ekibinin sahibi oturum açar. Bu oturum yalnız bu yöntemi ve çıkışı kullanır. Press, sitenin sahibin kapanan ekibine ait olduğunu ve sürenin dolmadığını denetler. İsteği kapanış kaydına yazar. En yeni tam dış yedeğin veritabanı, özel ve genel dosyaları için bağlantı döndürür. Her bağlantının süresini Press Settings remote_link_expiry ayarı sınırlar. Üyelerin, başka şirketlerin ve süre sonrası gelen isteklerin hepsi reddedilir.",press_tr.openapi
+Name of a site of the closed team.,Kapanan ekibin bir sitesinin adı.,press_tr.openapi
+The expiring links of the backup.,Yedeğin süreli bağlantıları.,press_tr.openapi
+Name of the Site Backup.,Site yedeğinin adı.,press_tr.openapi
+"One expiring link for each of database, private and public.","Veritabanı, özel ve genel dosyaların her biri için bir süreli bağlantı.",press_tr.openapi
+The caller is not the owner of the site's closed team or the withdrawal period is over.,Çağıran kişi sitenin kapanan ekibinin sahibi değil ya da vazgeçme süresi bitti.,press_tr.openapi
+The site has no complete offsite backup yet.,Sitenin tam bir dış yedeği henüz yok.,press_tr.openapi
+Backup download: {0} ({1}),Yedek indirme: {0} ({1}),press_tr

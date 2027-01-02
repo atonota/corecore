@@ -646,6 +646,8 @@ doc_events = {
 			"platform_core.identity.impersonation.guard_impersonated_write",
 			# CC-P693: a child row changes only through its aggregate root.
 			"platform_core.sdk.aggregates.guard_document",
+			# CC-P740: an event consumer writes only its own projection, never the producer's source table.
+			"platform_core.sdk.frappe_events.guard_source_write",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -695,6 +697,7 @@ doc_events = {
 			"platform_core.ai.raven_conductor.guard_bot_write",  # CC-P398: Raven's AI bots write nothing
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.sdk.aggregates.guard_document",
+			"platform_core.sdk.frappe_events.guard_source_write",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
@@ -929,6 +932,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
 # White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
 page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
+# CC-P714: Frappe Builder reads permitted Corecore source data under `platform_core.<source_key>`.
+builder_page_data = ["platform_core.shell.builder_data.builder_page_data"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 

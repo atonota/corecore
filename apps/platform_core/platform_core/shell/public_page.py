@@ -522,7 +522,14 @@ def _is_public_published_record(
 	record: Mapping[str, object], *, normalized_route: str, now_utc: datetime, active_org: str
 ) -> bool:
 	"""Return True only when `record` matches `normalized_route`, is currently published and is public."""
-	if normalize_public_route(record.get("route")) != normalized_route or not _truthy_flag(record.get("published")):
+	return normalize_public_route(record.get("route")) == normalized_route and public_record_visible(
+		record, now_utc=now_utc, active_org=active_org
+	)
+
+
+def public_record_visible(record: Mapping[str, object], *, now_utc: datetime, active_org: str) -> bool:
+	"""Apply the same publication and tenant rules to pages and their data sources."""
+	if not _truthy_flag(record.get("published")):
 		return False
 	if record.get("docstatus") == 2:
 		return False
