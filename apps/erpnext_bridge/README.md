@@ -61,6 +61,9 @@ Uygulama şirketin kendi ERPNext muhasebesindeki fatura, ödeme ve cari hesap ö
 ## İş istasyonu kapasitesi doğrulama ucu (CC-P687)
 
 - `verify_workstation_capacity`: İş istasyonunun (`Workstation`) tatil listesini, açık çalışma saatlerini ve `production_capacity` değerini okur. İş emri operasyonlarını bu takvimle karşılaştırır. Aynı anda kapasiteden fazla operasyon varsa çakışan iş emirlerini yanıtta listeler. Proje personel doluluğunu okumaz.
+## Kısmi mal kabul ucu (CC-P691)
+
+- `record_partial_purchase_receipt`: Lojistik profilindeki (`trl_erpnext_profile = "logistics"`) ERPNext 16 sitesinde onaylı alış siparişinden `make_purchase_receipt` ile yalnız teslim edilen miktar için şirket deposuna tek `Purchase Receipt` açıp onaylar; tekrarlı bildirimi yeniden oynatır ve başka şirketin deposunu reddeder.
 
 ## CRM fırsatının kazanılması (CC-P389)
 
