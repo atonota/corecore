@@ -27,19 +27,27 @@ Sürüm aralık dışındaysa ya da lisans farklıysa kurulum durur.
 Köprü SDK modülünü `sdk_modules` kancasıyla bildirir:
 
 ```python
-sdk_modules = [{"name": "hr_profile", "version": "1.0.0", "actions": ["hr_capabilities", "payroll_summary"],
-	"module_class": "hrms_bridge.profile.HrProfileModule"}]
+sdk_modules = [
+	{
+		"name": "hr_profile",
+		"version": "1.0.0",
+		"actions": ["hr_capabilities", "payroll_summary", "employee_onboarding_steps", "start_employee_onboarding"],
+		"module_class": "hrms_bridge.profile.HrProfileModule",
+	}
+]
 ```
 
 Site, `hrms_bridge` uygulamasını `sdk_enabled_apps` listesine ekler.
 `platform_core.api.app_modules.call_action` ucu bugün yalnız oturum açmış masa kullanıcısına (`System User`) açıktır.
 Panel kullanıcısına (`Website User`) açma işi CW-P163 vardiya ekranının parçasıdır ve bu pakette açılmaz.
-Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profile`, `action` değerine `hr_capabilities` verir.
+Masa kullanıcısı ucu çağırırken `module` değerine `hrms_bridge.hr_profile`, `action` değerine `hr_capabilities`, `employee_onboarding_steps` ya da `start_employee_onboarding` verir.
 
 Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 `hrms` modülü ya da aboneliği sitede kapalıysa yetenek listelenmez.
-Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
-İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
+Uygulama açıksa, `Shift Assignment` ve `Employee Onboarding` kayıt türleri varsa ve kullanıcı bunları okuyabiliyorsa `shift_assignment` ve `employee_onboarding` yetenekleri listelenir.
+`start_employee_onboarding` şablondan çalışan görevlerini tek kez oluşturur ve mevcut IDPass bağlantısını korur.
+`Employee` kaydı tek başına giriş hesabı açmaz ve giriş yetkisi vermez (CC-P672).
+İzni olmayan kullanıcı boş liste alır ya da reddedilir. Misafir kullanıcı reddedilir.
 
 ## Bordro özeti
 
