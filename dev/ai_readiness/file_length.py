@@ -2,6 +2,8 @@
 """Fail a tracked code file that has more than 999 lines (LIMIT-CC).
 
 Tests and generated source count. Data files and third-party sources do not count.
+An app hooks file may have 1999 lines. The gate rule `hook-dynamic` forbids every import there,
+so the file cannot be split and grows with each hook.
 An old large file keeps an exception in file_length_baseline.json. Its ceiling may only go down,
 and the exception must go once the file is back under the limit.
 """
@@ -15,6 +17,7 @@ from pathlib import Path
 from forbidden_name import git_output
 
 LIMIT = 999
+HOOKS_LIMIT = 1999
 BASELINE = Path("dev/ai_readiness/file_length_baseline.json")
 CODE_SUFFIXES = {
     ".bash", ".cjs", ".css", ".ftl", ".go", ".groovy", ".htm", ".html", ".j2", ".java", ".jinja",
@@ -36,6 +39,18 @@ class Finding:
     def text(self):
         """Render the finding in the gate's `path:line [rule] message` form."""
         return f"{self.path}:{self.line} [file-length] {self.message}"
+
+
+def limit_of(name):
+    """Return the line limit of a file. The hooks module of an app has the higher limit.
+
+    Frappe loads only apps/<app>/<package>/hooks.py; the apps/<app>/src/<package> layout names the same file.
+    """
+    parts = name.split("/")
+    if len(parts) == 5 and parts[2] == "src":
+        del parts[2]
+    app_hooks = len(parts) == 4 and parts[0] == "apps" and parts[3] == "hooks.py"
+    return HOOKS_LIMIT if app_hooks else LIMIT
 
 
 def count_lines(content):
@@ -92,10 +107,12 @@ def check(root, counts=None, baseline=None):
     findings = []
     for name, count in counts.items():
         ceiling = baseline.get(name)
-        if count <= LIMIT:
+        limit = limit_of(name)
+        if count <= limit:
             continue
         if ceiling is None:
-            message = f"File has {count} lines. A code file may have at most {LIMIT} lines. Split it."
+            kind = "An app hooks file" if limit == HOOKS_LIMIT else "A code file"
+            message = f"File has {count} lines. {kind} may have at most {limit} lines. Split it."
         elif count > ceiling:
             message = f"Old large file grew from {ceiling} to {count} lines. It may only shrink."
         elif count < ceiling:
@@ -104,8 +121,9 @@ def check(root, counts=None, baseline=None):
             continue
         findings.append(Finding(name, count, message))
     for name, ceiling in baseline.items():
-        if counts.get(name, 0) <= LIMIT:
-            message = f"File is at or under {LIMIT} lines or gone. Remove its exception from {BASELINE}."
+        limit = limit_of(name)
+        if counts.get(name, 0) <= limit:
+            message = f"File is at or under {limit} lines or gone. Remove its exception from {BASELINE}."
             findings.append(Finding(name, 1, message))
     return sorted(findings)
 
@@ -115,7 +133,7 @@ def update(root, counts, baseline):
     lowered = {
         name: min(ceiling, counts[name])
         for name, ceiling in sorted(baseline.items())
-        if counts.get(name, 0) > LIMIT
+        if counts.get(name, 0) > limit_of(name)
     }
     text = json.dumps({"limit": LIMIT, "files": lowered}, indent=2) + "\n"
     (root / BASELINE).write_text(text, encoding="utf-8")

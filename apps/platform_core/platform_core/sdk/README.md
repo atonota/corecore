@@ -43,6 +43,18 @@ Sunucu başka bir sağlayıcıya sessizce geçmez. `choice.require()` kapalı ö
 
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_p664` çalıştırın.
 
+### Modülün zorunlu yetenekleri
+
+Modül, onsuz çalışamadığı işlemleri `app_module_required_capabilities` kancasına yazar:
+
+```python
+app_module_required_capabilities = {"sign_document": ">=1.2.0,<2.0.0"}
+```
+
+Site modülü açmadan önce her işlem için `provider_for` ile sağlayıcı seçer. Seçilemeyen işlem varsa modül kapalı kalır. Yanıt 422 ve `ModuleCapabilityError` olur. `module_capability_error.missing` eksik yeteneklerin adını verir. Kancası olmayan modül sağlayıcı olmadan açılır. İsteğe bağlı yetenek bu kancaya yazılmaz. Frappe `required_apps` yalnız kurulum gereksinimidir.
+
+Test için `python3.14 -B -m unittest platform_core.tests.test_mod_04` çalıştırın.
+
 ## SDK sürümü ve modülün istediği aralık
 
 SDK'nın kendi sürüm numarası vardır. Numara `platform_core.sdk.SDK_VERSION` sabitinde durur. Bugünkü sürüm `1.0.0` değeridir. Eski modülü bozabilecek bir değişiklik ana sayıyı artırır.

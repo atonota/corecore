@@ -42,6 +42,7 @@ You do not have permission to read company payments.,Şirket ödemelerini okuma 
 Read a customer or supplier current account summary from ERPNext built-in reports.,ERPNext yerleşik raporlarından müşteri veya tedarikçi cari hesap özetini okuyun.,
 Read submitted Sales Invoice or Purchase Invoice summaries of an authorized company.,Yetkili şirketin onaylı satış veya alış faturası özetlerini okuyun.,
 Read submitted Payment Entry summaries of an authorized company.,Yetkili şirketin onaylı ödeme kaydı özetlerini okuyun.,
+CRM Deal closure could not be turned on,CRM fırsat kapatma açılamadı,
 A task name is required.,Görev adı gereklidir.,
 This task is not available.,Bu görev kullanılamıyor.,
 This project is not available.,Bu proje kullanılamıyor.,

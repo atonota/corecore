@@ -76,6 +76,18 @@ Envanter hiçbir işlevi araca dönüştürmez. Araç yalnız `ai_tools` kancas�
 Tür ipucundaki metin ve sayı sabitleri yalnız tür adıyla yazılır. Belge metni çıktıya girmez.
 Metin çıktısı envanterdeki işlev ve araç sayısını `ai_inventory.function` satırında verir.
 
+## Sınıf envanteri
+
+Kapı, aynı taramada her sınıfı `--json` çıktısının `classes` anahtarına yazar. Test modülleri girmez.
+
+- `responsibility` sınıfın sorumluluğudur: belge metni var mı ve açık yöntemlerin adları.
+- `inherits` doğrudan üst sınıflardır. Bu kalıtım ilişkisidir.
+- `composes` sınıfın içerdiği sınıflardır. Bileşim, `self.part = Part()` ataması ya da sınıf alanı tür ipucudur.
+- `ancestors` bütün üst sınıflardır. Kalıtım döngüsü sonsuz tarama üretmez. Her sınıf bir kez ziyaret edilir.
+- `depends_on` ilişkili sınıfların modülleridir. Sınıfın kendi modülü girmez.
+
+Belge metni çıktıya girmez. Metin çıktısı sınıf sayısını `ai_inventory.class` satırında verir.
+
 `dev/bin/ai-readiness --list-interfaces` modül arayüzlerini listeler.
 İç işlev aktarımları listeye uyarı olarak girer.
 Testleri çalıştırmak için `dev/bin/ai-readiness --self-test` kullanın.
