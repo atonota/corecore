@@ -1572,6 +1572,18 @@ Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
 - Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
 - Açık bir modül zorunlu yeteneğini bu modülden alıyorsa yanıt bunu `dependent_capabilities` listesinde gösterir (MOD-07).
 - Yetenek başka açık sağlayıcıdan geliyorsa listede yer almaz. Önizleme sağlayıcı seçimini değiştirmez.
+- Yanıttaki `data_loss` alanı kaldırmanın sileceği kayıt sayısını ve uyarıyı taşır (CC-P475).
+
+Modülü kaldırmak ile kayıtlarını silmek ayrı iki adımdır (CC-P475).
+
+`POST /api/method/platform_core.api.app_modules.approve_module_data_deletion`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- `confirm_records` değeri önizlemedeki kayıt sayısına eşit olmalıdır.
+- Onay yalnız bu sitenin ayar dosyasına yazılır. Uç kendisi kayıt silmez.
+- Onay yoksa `bench remove-app` komutu silmeden önce durur. Kayıtlar korunur.
+- Bir kaldırma onayı bir kez kullanır. Onaydan sonra eklenen kayıt kaldırmayı yeniden durdurur.
+- Kaydı olmayan modül onaysız kaldırılır.
 
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 

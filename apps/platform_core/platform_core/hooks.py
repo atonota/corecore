@@ -134,6 +134,13 @@ before_app_install = [
 	"platform_core.shell.approved_extensions.refuse_unapproved_install",
 ]
 
+# CC-P475: a module removal deletes its records only after a separate deletion approval.
+# CC-P600: detach links only after the data loss check has allowed the removal.
+before_app_uninstall = [
+	"platform_core.shell.module_data_deletion.refuse_unapproved_removal",
+	"platform_core.party_reference.before_app_uninstall",
+]
+
 # CC-P439, CC-P434: the "Raven User" and Insights roles get no Desk access; Raven's model calls stay off.
 # CC-P399: the record link fields of the Suite Writer document, once Suite is on the site.
 # CC-P399: Suite Sheets' own model calls stay off; model calls go through the model gateway.
@@ -607,6 +614,8 @@ ai_tools = [
 	"platform_core.ai.writer_ai_tools.declare",
 	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
 	"platform_core.ai.assistant_core_adapter.declare",
+	# CC-P390: ERPNext, Helpdesk and CRM records for the conductor, only through Corecore tools.
+	"platform_core.ai.record_app_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -628,6 +637,11 @@ doc_events = {
 	"Web Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Builder Page": {"validate": "platform_core.shell.public_route.validate_unique_public_route"},
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
+	# CC-P662: only a publisher role publishes a Webshop Website Item; Stock User may only hide it.
+	"Website Item": {"validate": ["platform_core.access.webshop_publication.validate_website_item"]},
+	# CC-P711: a recipient who leaves after queueing is removed from the unsent Email Queue rows.
+	"Email Unsubscribe": {"after_insert": "platform_core.bulk_email_consent.drop_after_unsubscribe"},
+	"Email Group Member": {"on_update": "platform_core.bulk_email_consent.drop_after_member_leaves"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
@@ -741,7 +755,7 @@ doc_events = {
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
-		"before_validate": ["platform_core.record_identity.protect"],
+		"before_validate": ["platform_core.record_identity.protect", "platform_core.party.clean_links"],
 		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
 		"validate": ["platform_core.party.check_contact_name"],
 	},
@@ -944,6 +958,10 @@ has_permission = {
 	"*": "platform_core.access.hooks.has_permission",
 	"Writer Document": "platform_core.setup.writer_fields.has_permission",
 	"Studio Page": "platform_core.ai.studio_drafts_api.has_permission",
+}
+# CC-P662: an unpublished Website Item stays out of the shop, also behind a cached route.
+has_website_permission = {
+	"Website Item": ["platform_core.access.webshop_publication.has_website_permission"],
 }
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.

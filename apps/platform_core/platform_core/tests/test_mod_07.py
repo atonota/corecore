@@ -97,6 +97,7 @@ class Mod07Site:
 		)
 		with ExitStack() as stack:
 			stack.enter_context(patch.dict(sys.modules, {"frappe": runtime}))
+			stack.enter_context(patch.object(BASE_FRAPPE, "get_site_config", return_value=self.config, create=True))
 			for target in (shell_app_modules, api_app_modules):
 				stack.enter_context(patch.object(target, "frappe", runtime))
 				stack.enter_context(patch.object(target, "_", lambda message, **_kw: message))
@@ -126,6 +127,8 @@ class TestPreviewShowsDependentCapabilities(unittest.TestCase):
 			},
 		])
 		self.assertEqual((preview["record_count"], preview["read_only"]), (3, True))
+		self.assertEqual(preview["data_loss"]["records"], 3)
+		self.assertFalse(preview["data_loss"]["deletion_approved"])
 		# The company chose the stamp provider, so closing it breaks only stamp_document.
 		self.assertEqual(alpha.preview(OTHER_PROVIDER)["dependent_capabilities"], [
 			{

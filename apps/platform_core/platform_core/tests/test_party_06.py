@@ -234,7 +234,7 @@ class TestParty06(unittest.TestCase):
 				party.role_record_name("Ada Demir", "Customer"),
 				party.role_record_name("Bora Kaya", "Customer"),
 			)
-		self.assertEqual((meta["module"], meta["field_order"]), ("SDK", ["contact", "role"]))
+		self.assertEqual((meta["module"], meta["field_order"]), ("SDK", ["contact", "organization_id", "role"]))
 		fields = {field["fieldname"]: field for field in meta["fields"]}
 		self.assertEqual((fields["contact"]["fieldtype"], fields["contact"]["options"]), ("Link", "Contact"))
 		self.assertEqual(fields["role"]["options"].splitlines(), ["Customer", "Supplier"])

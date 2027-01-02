@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: platform_core notification delivery results
-  version: 0.1.0
-  summary: The result of each notification on each channel (CC-P433).
+  version: 0.2.0
+  summary: The result of each notification on each channel (CC-P433) and the email retry (CC-P712).
   description: |
     Every channel (`in_app`, `email`, `web_push`, `sms`) of a notification writes one
     `PLT Notification Delivery` record with the event key, the delivery id, the recipient, the
@@ -61,6 +61,59 @@ paths:
           description: The caller is not a company administrator of the site.
         "417":
           description: A filter or a page value is not valid.
+  /platform_core.api.notification_deliveries.retry_failed_notification_emails:
+    post:
+      operationId: retryFailedNotificationEmails
+      summary: Queue again only the failed email recipients of one notification event (CC-P712).
+      description: |
+        Only a user with the write right on Frappe's Email Queue may call the endpoint.
+        An email record of the event is retried only when its Email Queue row, found by the
+        Message-Id, is in "Error". Frappe's `retry_sending` opens that row again in the same queue.
+        A "Sent" row is never opened, so a recipient who got the message gets no second one.
+        Limit: 3 retries for one recipient. Backoff: retry n+1 waits 15 minutes times 2 to the
+        power n after the last try. Nothing is scheduled; the caller calls again at `retry_at`.
+        A queued retry sets the record to `Unknown` with `EMAIL_RETRY_QUEUED` and raises
+        `retry_count`. A waiting or exhausted recipient is `Failed` with `EMAIL_RETRY_BACKOFF`
+        or `EMAIL_RETRY_LIMIT`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_key]
+              properties:
+                event_key: {type: string, minLength: 1, maxLength: 140, description: Key of the notification event.}
+      responses:
+        "200":
+          description: The recipients by result in `message`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [retried, waiting, exhausted]
+                    properties:
+                      retried: {type: array, items: {type: string}, description: Recipients queued again.}
+                      waiting:
+                        type: array
+                        description: Recipients in backoff with the first allowed retry time.
+                        items:
+                          type: object
+                          required: [recipient, retry_at]
+                          properties:
+                            recipient: {type: string, description: Recipient in backoff.}
+                            retry_at: {type: string, description: "First allowed retry, such as 2027-01-02T09:15:00."}
+                      exhausted: {type: array, items: {type: string}, description: Recipients at the retry limit.}
+        "403":
+          description: The caller has no write right on the Email Queue.
+        "417":
+          description: The event key is empty or too long.
 components:
   securitySchemes:
     frappeSession:

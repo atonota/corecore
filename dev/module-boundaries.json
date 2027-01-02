@@ -213,6 +213,8 @@
       "platform_core.shell.extension_slots.add_slot_parts",
       "platform_core.shell.http.require_session",
       "platform_core.shell.manifest_version.required_manifest_version",
+      "platform_core.shell.module_data_deletion.approve_data_deletion",
+      "platform_core.shell.module_data_deletion.data_loss_notice",
       "platform_core.shell.module_requirements.dependent_capabilities",
       "platform_core.shell.module_requirements.require_capabilities",
       "platform_core.shell.module_titles.ModuleTitleService"

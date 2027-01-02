@@ -2295,6 +2295,15 @@
       "evidence": "System Manager only (CC-P271). Lists the open modules whose market rule no longer allows the tenant. Writes nothing. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.approve_module_data_deletion",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-P475). Approves that one removal deletes the previewed record count. Stores site config only. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.preview_module_removal",
       "methods": [
         "GET"
@@ -2608,6 +2617,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for CC-P433 (contracts/platform_core-notification-deliveries.openapi.yaml). Only the two manager roles read; rows are narrowed to the caller's companies. No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.notification_deliveries.retry_failed_notification_emails",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P712 email retry (contracts/platform_core-notification-deliveries.openapi.yaml). Only a user with the Email Queue write right calls it. No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.api.access.list_audit_records",
