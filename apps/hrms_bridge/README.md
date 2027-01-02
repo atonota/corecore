@@ -60,3 +60,9 @@ Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmı�
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
 Gerçek Frappe HR sitesi bu testte yoktur. Kurulum ayrı deneme sitesinde sınanmalıdır.
+
+## Ayrılış ve idpass iptal talebi
+
+Üyeliğin tek sahibi idpass'tir. `hrms_bridge.separation` onaylanan ayrılıştan iptal talebi türetir (CC-P673).
+Taslak, iptal edilmiş ya da gelecek tarihli ayrılış talep üretmez. Talep yalnız sitenin kuruluşundaki üyeliği adlandırır.
+Durum, üyelik açıkken `requested`, `identity-sync` kapatınca `completed` olur. Ucu yalnız `System Manager` çağırır.

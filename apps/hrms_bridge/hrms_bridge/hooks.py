@@ -26,4 +26,11 @@ sdk_modules = [
 		"actions": ["record_checkin", "mark_shift_attendance"],
 		"module_class": "hrms_bridge.attendance.AttendanceModule",
 	},
+	# CC-P673: approved separations list idpass revocation requests of the site's organisation.
+	{
+		"name": "separation",
+		"version": "1.0.0",
+		"actions": ["separation_revocations"],
+		"module_class": "hrms_bridge.separation.SeparationModule",
+	},
 ]
