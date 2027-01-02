@@ -227,6 +227,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.notification_deliveries.retry_failed_notification_emails",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/notification_deliveries.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.2.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.list_audit_records",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
