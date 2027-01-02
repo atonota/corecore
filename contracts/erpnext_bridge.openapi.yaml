@@ -518,6 +518,50 @@ paths:
           description: Query parameters violate the accounting read contract.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.accounting.match_bank_transaction:
+    post:
+      tags: [accounting]
+      operationId: matchBankTransaction
+      summary: Matches a Bank Transaction with one Payment Entry through the ERPNext Bank Reconciliation Tool.
+      description: >-
+        CC-P683. Requires write permission on the Bank Transaction. Candidates come from the ERPNext
+        `get_linked_payments` exact match, and the link is made by `reconcile_vouchers`, which checks
+        write permission on the Payment Entry. The transaction closes only when exactly one Payment
+        Entry of the same company has the unallocated amount. Several candidates give `ambiguous`.
+        A bank account or payment of another company gives `foreign_company`. Both leave the
+        transaction open. A repeated call on a reconciled transaction returns the same result with
+        `replayed` set to true.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bank_transaction]
+              properties:
+                bank_transaction:
+                  type: string
+                  description: Name of the submitted Bank Transaction.
+                from_date:
+                  type: string
+                  format: date
+                  description: First posting date of candidate payments. Defaults to 1 January of to_date.
+                to_date:
+                  type: string
+                  format: date
+                  description: Last posting date of candidate payments. Defaults to today.
+      responses:
+        "200":
+          description: Outcome matched, reconciled, ambiguous, foreign_company or no_match, with the transaction status.
+        "403":
+          description: Caller lacks write permission on the Bank Transaction or the Payment Entry.
+        "417":
+          description: Body parameters violate the contract.
+        "503":
+          description: ERPNext is not installed on this site.
   /api/method/erpnext_bridge.api.occupancy.verify_team_occupancy:
     get:
       tags: [occupancy]
@@ -578,6 +622,70 @@ paths:
           description: Caller is a guest, non-manager requesting another person, or lacks company or record permission.
         "417":
           description: Query parameters violate the occupancy verification contract or work calendar is missing.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.journal.submit_journal_entry:
+    post:
+      tags: [accounting]
+      operationId: submitJournalEntry
+      summary: Submits a balanced draft Journal Entry and checks its General Ledger rows.
+      description: >-
+        CC-P679. Requires a signed-in session with submit permission on the Journal Entry, read permission on its Company and read permission on GL Entry. An unbalanced entry is refused before ERPNext runs and the ledger stays untouched. After ERPNext submits the entry, the net GL Entry amount of each account must equal the entry lines. The bridge never writes a GL Entry row.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Journal Entry.
+      responses:
+        "200":
+          description: Journal Entry summary with the net General Ledger amount of each account.
+        "403":
+          description: Caller is a guest or lacks Journal Entry, Company or GL Entry permission.
+        "417":
+          description: Entry is unbalanced, in the wrong state, or the General Ledger does not match it.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.journal.cancel_journal_entry:
+    post:
+      tags: [accounting]
+      operationId: cancelJournalEntry
+      summary: Cancels a submitted Journal Entry and checks that the reverse General Ledger rows net to zero.
+      description: >-
+        CC-P679. Requires a signed-in session with cancel permission on the Journal Entry, read permission on its Company and read permission on GL Entry. ERPNext posts the reverse rows. The bridge then checks that every account of the voucher nets to zero.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the Journal Entry.
+      responses:
+        "200":
+          description: Journal Entry summary with the net General Ledger amount of each account.
+        "403":
+          description: Caller is a guest or lacks Journal Entry, Company or GL Entry permission.
+        "417":
+          description: Entry is unbalanced, in the wrong state, or the General Ledger does not match it.
         "503":
           description: ERPNext is not installed on this site.
   /api/method/erpnext_bridge.api.consolidation.get_consolidated_financial_statement:
@@ -690,6 +798,257 @@ paths:
           description: Quantity exceeds the remaining Work Order quantity or the entry differs from the Work Order.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.selling_price.get_selling_price:
+    get:
+      tags: [selling]
+      operationId: getSellingPrice
+      summary: Returns the quotation rate and amount of one item after ERPNext Price List and Pricing Rule.
+      description: >-
+        CC-P701. Runs ERPNext's own Quotation pricing steps on an unsaved quotation and writes
+        nothing. Always passes the company and the date, so expired rules and rules of another
+        company do not apply. Needs Quotation create permission and read permission on the Company
+        and the Customer.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: customer
+          in: query
+          required: true
+          description: Customer record name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: item_code
+          in: query
+          required: true
+          description: Item code to price.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: qty
+          in: query
+          required: true
+          description: Quantity above zero as a decimal text; selects quantity-based rules.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: price_list
+          in: query
+          required: true
+          description: Selling Price List name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: transaction_date
+          in: query
+          required: false
+          description: ISO quotation date. Defaults to today. Rules outside their validity window are skipped.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Rate, amount, price list rate and applied Pricing Rule names.
+        "403":
+          description: Caller lacks Quotation, Company or Customer permission.
+        "417":
+          description: Query parameters violate the contract.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.pick_list.get_pick_list_trace:
+    get:
+      tags: [logistics]
+      operationId: getPickListTrace
+      summary: Reads an ERPNext Pick List mapped to real Warehouse, Batch and Serial No records per row.
+      description: >-
+        CC-P698-A (HYB-LOG03). Reads one Pick List after checking session, Company, Pick List, Item,
+        Warehouse, Batch, Serial No and Serial and Batch Bundle read permissions, and maps every row
+        to its real Warehouse, Batch and Serial No trace records without raw table queries.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: pick_list
+          in: query
+          required: true
+          description: Name of the Pick List record on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Pick List with mapped Warehouse, Batch and Serial No trace rows.
+        "403":
+          description: Caller is a guest or lacks company or stock document read permission.
+        "417":
+          description: Request parameter or installed logistics profile is invalid.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.pick_list.complete_pick_list:
+    post:
+      tags: [logistics]
+      operationId: completePickList
+      summary: Completes a draft ERPNext Pick List after verifying that every serial belongs to its row warehouse.
+      description: >-
+        CC-P698-B (HYB-LOG03). Requires a signed-in human browser session with submit permission on
+        Pick List and read permission on its Company. Verifies expected_version and checks both
+        direct serial_no values and Serial and Batch Bundle entries against real Serial No and
+        Warehouse records before calling Pick List submit. Refuses completion when any serial or
+        bundle belongs to another warehouse.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pick_list, expected_version]
+              properties:
+                pick_list:
+                  type: string
+                  description: Name of the draft Pick List record.
+                expected_version:
+                  type: string
+                  description: Document modified timestamp observed when the Pick List was opened.
+      responses:
+        "200":
+          description: Completed Pick List with verified Warehouse, Batch and Serial No traces.
+        "403":
+          description: Caller is not a human session or lacks company or Pick List submit permission.
+        "409":
+          description: Pick List version changed since expected_version.
+        "417":
+          description: Serial number or bundle belongs to another warehouse or fails row validation.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.capacity.verify_workstation_capacity:
+    get:
+      tags: [capacity]
+      operationId: verifyWorkstationCapacity
+      summary: Verifies Work Order load against the holidays, working hours and production capacity of one ERPNext Workstation.
+      description: >-
+        CC-P687. Reads the Workstation Holiday List (or the company default holiday list that ERPNext
+        copies on insert), the enabled Workstation Working Hour rows and production_capacity, then
+        compares planned Work Order operations on that Workstation in the window. Operations on a
+        holiday or outside working hours are flagged. When more operations run at the same time than
+        production_capacity allows, the reply lists the conflicting Work Orders instead of silently
+        sharing the capacity. Project staff occupancy is not read or mixed into this result.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: company
+          in: query
+          required: true
+          description: Company name on the current tenant site.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: workstation
+          in: query
+          required: true
+          description: ERPNext Workstation record name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+        - name: from_date
+          in: query
+          required: true
+          description: ISO start date of the capacity window.
+          schema:
+            type: string
+            format: date
+        - name: to_date
+          in: query
+          required: true
+          description: ISO end date of the capacity window.
+          schema:
+            type: string
+            format: date
+        - name: production_plan
+          in: query
+          required: false
+          description: Optional Production Plan name to limit the Work Orders.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Workstation calendar, available and booked hours, calendar issues and capacity conflicts.
+        "403":
+          description: Caller is a guest or lacks Company, Workstation, Holiday List or Work Order read permission.
+        "417":
+          description: Query parameters violate the capacity verification contract.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt:
+    post:
+      tags: [logistics]
+      operationId: recordPartialPurchaseReceipt
+      summary: Records at most one partial Purchase Receipt per operation key for delivered Purchase Order items.
+      description: >-
+        CC-P691 (HYB-LOG02). Requires an authenticated human or authorized session on an ERPNext 16
+        logistics profile site (`trl_erpnext_profile = "logistics"`) with read permission on Purchase
+        Order, Company and Warehouse, and create plus submit permission on Purchase Receipt. Verifies
+        that the target leaf Warehouse belongs to the Purchase Order company, maps remaining open items
+        through ERPNext built-in `purchase_order.make_purchase_receipt`, restricts the receipt to
+        delivered quantities so only delivered stock enters the warehouse, and replays duplicate
+        notifications for the same operation key without opening a second Purchase Receipt.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [purchase_order, warehouse, items]
+              properties:
+                purchase_order:
+                  type: string
+                  description: Name of the submitted Purchase Order.
+                warehouse:
+                  type: string
+                  description: Target leaf Warehouse belonging to the Purchase Order company.
+                items:
+                  type: array
+                  description: Delivered item lines with item_code, decimal text qty and optional purchase_order_item.
+                posting_date:
+                  type: string
+                  format: date
+                  description: Optional ISO posting date of the goods receipt.
+                supplier_delivery_note:
+                  type: string
+                  description: Optional supplier delivery note reference.
+                operation_key:
+                  type: string
+                  description: Lowercase UUID 4 operation key when Idempotency-Key header is not used.
+      responses:
+        "200":
+          description: Submitted partial Purchase Receipt summary or replayed receipt for the operation key.
+        "403":
+          description: Caller is a guest, unapproved AI agent, or lacks company, warehouse or receipt permission.
+        "417":
+          description: Warehouse belongs to another company, quantity exceeds open balance, or profile is closed.
+        "422":
+          description: Operation key was reused with different values.
 components:
   securitySchemes:
     frappeSession:
