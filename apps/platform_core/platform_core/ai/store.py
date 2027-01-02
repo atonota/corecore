@@ -469,6 +469,7 @@ def insert_page_release(doctype: str, name: str, key: str, entry: dict) -> str:
 
 def page_releases(doctype: str, name: str, key: str) -> list[dict]:
 	"""Publish and restore rows of one page, newest first. Other "Version" rows are skipped."""
+	# list-limit: the release history of one page; restore must find any earlier release by its id.
 	rows = frappe.get_all(
 		"Version",
 		filters={"ref_doctype": doctype, "docname": name, "data": ("like", f'%"{key}"%')},

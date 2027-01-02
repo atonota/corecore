@@ -59,6 +59,7 @@ class SitePages:
 		slug = assistant.slug_of(frappe.get_doc(PAGE_DOCTYPE, name).route)
 		if slug is None:
 			return []
+		# list-limit: one row per language of one page; a partial list would drop hreflang links.
 		rows = frappe.get_list(
 			PAGE_DOCTYPE,
 			filters={"route": ["like", f"%/{slug}"]},
