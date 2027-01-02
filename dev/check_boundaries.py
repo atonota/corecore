@@ -122,6 +122,48 @@ def domain_errors(policy: dict, doctypes: dict) -> list[str]:
     return errors
 
 
+def _fold_term(text: str) -> str:
+    return text.strip().replace("I", "ı").replace("İ", "i").lower()
+
+
+def ubiquitous_language_errors(root: Path, policy: dict) -> list[str]:
+    """Check domain terms against the SDK ubiquitous language glossary (CC-P688)."""
+    glossary_path = root / "apps/platform_core/platform_core/config/domain_glossary.json"
+    if not glossary_path.is_file() or "domains" not in policy:
+        return []
+    entries = json.loads(glossary_path.read_text(encoding="utf-8")).get("terms", [])
+    by_context: dict[str, list[dict]] = {}
+    errors = []
+    for entry in entries:
+        context = str(entry.get("context", "")).strip()
+        by_context.setdefault(context, []).append(entry)
+    for name, domain in sorted(policy.get("domains", {}).items()):
+        declared_terms = domain.get("terms")
+        if not isinstance(declared_terms, list) or not declared_terms:
+            errors.append(f"dev/module-boundaries.json:1 DOMAIN {name} needs ubiquitous language terms")
+            continue
+        context_entries = by_context.get(name, [])
+        conflicting = {_fold_term(w) for row in context_entries for w in row.get("conflicting", [])}
+        known = {}
+        for row in context_entries:
+            for alias in (row["concept"], *row.get("labels", {}).values()):
+                known[_fold_term(alias)] = row
+        seen_in_domain = set()
+        for raw_term in declared_terms:
+            folded = _fold_term(str(raw_term))
+            if folded in conflicting or folded in seen_in_domain:
+                errors.append(f"dev/module-boundaries.json:1 DOMAIN {name} conflicting term {raw_term}")
+                continue
+            seen_in_domain.add(folded)
+            matched = known.get(folded)
+            if matched is None:
+                errors.append(f"dev/module-boundaries.json:1 DOMAIN {name} undefined business term {raw_term}")
+                continue
+            if matched.get("owner") != domain.get("writer") or matched.get("doctype") not in domain.get("doctypes", []):
+                errors.append(f"dev/module-boundaries.json:1 DOMAIN {name} term {raw_term} owner mismatch")
+    return errors
+
+
 def custom_field_targets(document: object) -> list[str]:
     """Record types that a Custom Field or Property Setter JSON file changes."""
     rows = document if isinstance(document, list) else []
@@ -645,6 +687,7 @@ def scan(root: Path, policy: dict) -> tuple[list[str], list[dict], list[dict]]:
                 f"fields to {target} owned by {'domain ' + domain['name'] if domain else writer}"
             )
     errors.extend(domain_errors(policy, doctypes))
+    errors.extend(ubiquitous_language_errors(root, policy))
     errors.extend(ddd_check(root, policy)[0])
     for doctype, domain in records.items():
         doctypes.setdefault(doctype, domain["writer"])
