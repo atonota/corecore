@@ -31,10 +31,21 @@ LANGUAGE_SCRIPTS = {
 	"yi": "Hebr",
 }
 
+# Scripts whose letters join each other. Letter spacing breaks the joins, so it is turned off.
+JOINING_SCRIPTS = frozenset({"Adlm", "Arab", "Mand", "Nkoo", "Rohg", "Syrc"})
+JOINING_STYLE = '<style data-cc-p427="joined-letters">*{letter-spacing:0 !important}</style>'
+# Unicode first strong isolate and pop directional isolate (UAX #9). A number or a code between
+# them keeps its own direction inside right-to-left text.
+FIRST_STRONG_ISOLATE = "\u2068"
+POP_DIRECTIONAL_ISOLATE = "\u2069"
+
 _LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9]{3}))?$")
 _HTML_START = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
 _DIR_ATTRIBUTE = re.compile(r"""\sdir\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
 _LANG_ATTRIBUTE = re.compile(r"\slang\s*=", re.IGNORECASE)
+_HEAD_END = re.compile(r"</head\s*>", re.IGNORECASE)
+# Name of an argument that a select reads, such as assigner_gender in {assigner_gender, select, ...}.
+_SELECT_ARGUMENT = re.compile(r"\{\s*([^\s,{}]+)\s*,\s*select\s*,")
 
 
 def clean_language_tag(raw_tag) -> str | None:
@@ -49,14 +60,59 @@ def clean_language_tag(raw_tag) -> str | None:
 	return tag if _LANGUAGE_TAG.match(tag) else None
 
 
-def text_direction(language_tag) -> str:
-	"""Return "rtl" when the language tag is written right to left, else "ltr"."""
+def language_script(language_tag) -> str | None:
+	"""ISO 15924 script of the tag, such as Arab for ar-EG. None for a left-to-right default."""
 	tag = clean_language_tag(language_tag)
 	if tag is None:
-		return LTR
+		return None
 	language, script, _region = _LANGUAGE_TAG.match(tag).groups()
-	script = script or LANGUAGE_SCRIPTS.get(language)
-	return RTL if script in RTL_SCRIPTS else LTR
+	return script or LANGUAGE_SCRIPTS.get(language)
+
+
+def text_direction(language_tag) -> str:
+	"""Return "rtl" when the language tag is written right to left, else "ltr"."""
+	return RTL if language_script(language_tag) in RTL_SCRIPTS else LTR
+
+
+def isolate(text: str, language_tag) -> str:
+	"""Keep a number or code in its own direction inside right-to-left text (CC-P427).
+
+	Left-to-right text is returned as it is.
+	"""
+	if text_direction(language_tag) != RTL or not text:
+		return text
+	return f"{FIRST_STRONG_ISOLATE}{text}{POP_DIRECTIONAL_ISOLATE}"
+
+
+def isolate_values(values, language_tag, *templates: str) -> dict:
+	"""Isolate the text values of ICU messages in right-to-left text (CC-P427).
+
+	A code such as INV-2027-0042 or a Latin name stays in its order in an Arabic email. A value
+	that a select form of a template reads is kept plain, so the select still finds its form. A
+	translation keeps the arguments of its English source, so the source templates are enough.
+	"""
+	sources = [template for template in templates if isinstance(template, str)]
+	selectors = {name for template in sources for name in _SELECT_ARGUMENT.findall(template)}
+	return {
+		key: (argument if key in selectors else isolate(argument, language_tag))
+		if isinstance(argument, str)
+		else argument
+		for key, argument in values.items()
+	}
+
+
+def with_joined_letters(html: str, language_tag) -> str:
+	"""Keep the letters of a joining script, such as Arabic, joined in a rendered document.
+
+	Letter spacing from a print style would split the letters. The style goes to the end of
+	<head>, else after the root element. Other scripts get the document as it is.
+	"""
+	if language_script(language_tag) not in JOINING_SCRIPTS or JOINING_STYLE in html:
+		return html
+	head_end = _HEAD_END.search(html)
+	root = _HTML_START.search(html)
+	position = head_end.start() if head_end else (root.end() if root else 0)
+	return html[:position] + JOINING_STYLE + html[position:]
 
 
 def with_root_direction(html: str, language_tag) -> str:

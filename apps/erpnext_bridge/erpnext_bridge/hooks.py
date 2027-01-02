@@ -9,6 +9,7 @@ required_apps = ["frappe", "erpnext", "platform_core"]
 
 # The core reads this hook in platform_core.sdk.business_documents.current_business_documents.
 business_document_gateway = "erpnext_bridge.gateway.ErpnextDocumentGateway"
+slot_reservation_provider = "erpnext_bridge.appointments.ErpnextSlotReservationProvider"
 # CC-P786: platform_core.sdk.cart.current_cart reads this hook. Without Webshop the cart answers 503.
 cart_provider = "erpnext_bridge.webshop_cart.WebshopCartProvider"
 
@@ -30,6 +31,7 @@ app_module_actions = {
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"get_pick_list_trace": "erpnext_bridge.api.pick_list.get_pick_list_trace",
 	"complete_pick_list": "erpnext_bridge.api.pick_list.complete_pick_list",
+	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",
 }
 
 website_user_allowed_methods = [
@@ -46,6 +48,7 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 	"erpnext_bridge.api.pick_list.get_pick_list_trace",
 	"erpnext_bridge.api.pick_list.complete_pick_list",
+	"erpnext_bridge.api.manufacturing.complete_work_order",
 ]
 
 ai_tools = [
