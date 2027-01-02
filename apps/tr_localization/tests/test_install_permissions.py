@@ -185,10 +185,12 @@ class AddressPermissionTest(FrappeFixture):
         with (
             patch.object(module, "configure_currency") as currency,
             patch.object(module, "install_address_fields") as fields,
+            patch.object(module, "apply_basic_financial_profile") as profile,
         ):
             module.after_migrate()
         currency.assert_called_once_with()
         fields.assert_called_once_with()
+        profile.assert_called_once_with()
 
     def test_exempt_category_translation_is_exact(self):
         catalogue = (APP / "tr_localization/locale/tr.po").read_text()
