@@ -2,8 +2,10 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
+import platform
 import re
 import subprocess
 from datetime import datetime
@@ -126,6 +128,16 @@ def app_version(app: str) -> str:
     return found.group(1)
 
 
+def check_suite_compat(apps: list[str]) -> None:
+    """Stop before any install when Frappe or Python does not fit the target and the app ranges (SU-02)."""
+    spec = importlib.util.spec_from_file_location("suite_compat", Path(__file__).with_name("suite_compat.py"))
+    suite_compat = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(suite_compat)
+    report = suite_compat.check(BENCH, apps, platform.python_version())
+    if report["problems"]:
+        raise SystemExit("Versions do not fit, nothing was installed: " + "; ".join(report["problems"]))
+
+
 # User creation limit per minute on throwaway test sites (AJA-7149).
 TEST_USER_LIMIT = 10000
 
@@ -138,6 +150,8 @@ def prepare(
     db_name = db_name or default_db_name(site)
     if not re.fullmatch(DB_NAME_PATTERN, db_name):
         raise SystemExit(f"Invalid database name {db_name!r}.")
+    if apps:
+        check_suite_compat(apps)
     import frappe
     from frappe.commands.site import new_site
 

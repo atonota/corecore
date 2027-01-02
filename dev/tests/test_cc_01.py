@@ -31,6 +31,10 @@ class TwoSitesOneAppTests(unittest.TestCase):
         self.bench = Path(trial_area.name)
         (self.bench / "sites").mkdir()
         (self.bench / "sites/apps.txt").write_text("frappe\n")
+        # A real bench always holds Frappe; the SU-02 check reads its version before the install.
+        frappe_package = self.bench / "apps/frappe/frappe"
+        frappe_package.mkdir(parents=True)
+        (frappe_package / "__init__.py").write_text('__version__ = "16.68.0"\n')
         package = self.bench / "apps/demo_app/demo_app"
         package.mkdir(parents=True)
         (package / "__init__.py").write_text('__version__ = "1.4.2"\n')
