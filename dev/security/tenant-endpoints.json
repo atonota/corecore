@@ -87,6 +87,15 @@
       "evidence": "CC-P395 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
     },
     {
+      "route": "/api/method/platform_core.ai.builder_assistant_api.restore_page",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-P438 Builder assistant (contracts/platform_core-ai.openapi.yaml). No panel caller yet."
+    },
+    {
       "route": "/api/method/platform_core.ai.studio_drafts_api.draft_screen",
       "methods": [
         "POST"

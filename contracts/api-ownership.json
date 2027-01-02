@@ -4718,6 +4718,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.ai.builder_assistant_api.restore_page",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/builder_assistant_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.ai.studio_drafts_api.draft_screen",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/ai/studio_drafts_api.py",
