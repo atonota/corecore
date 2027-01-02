@@ -7,6 +7,7 @@ the user are filtered here by the `user` field. A test checks that this exceptio
 spread to another file.
 """
 
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from time import time
@@ -452,3 +453,27 @@ def charge_mcp_call(name: str, expires_at: int, max_calls: int) -> str | None:
 def count_usage_logs(user: str) -> int:
 	"""How many model gateway calls of this user are recorded."""
 	return frappe.db.count("PLT AI Usage Log", {"user": user})
+
+
+def insert_page_release(doctype: str, name: str, key: str, entry: dict) -> str:
+	"""Record one publish or restore of a page as a Frappe "Version" row (CC-P438).
+
+	The caller has write rights on the page. The row is a system record: the user does not write
+	"Version" rows and cannot change them later.
+	"""
+	version = {"doctype": "Version", "ref_doctype": doctype, "docname": name, "data": json.dumps({key: entry})}
+	with _as_system(frappe.get_doc(version)) as doc:
+		doc.insert()
+	return doc.name
+
+
+def page_releases(doctype: str, name: str, key: str) -> list[dict]:
+	"""Publish and restore rows of one page, newest first. Other "Version" rows are skipped."""
+	rows = frappe.get_all(
+		"Version",
+		filters={"ref_doctype": doctype, "docname": name, "data": ("like", f'%"{key}"%')},
+		fields=["name", "data"],
+		order_by="creation desc",
+	)
+	releases = [(row.name, json.loads(row.data)) for row in rows]
+	return [{"id": name, **changes[key]} for name, changes in releases if key in changes]

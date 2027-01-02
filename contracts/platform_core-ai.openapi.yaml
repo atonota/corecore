@@ -535,7 +535,9 @@ paths:
       description: |
         Only a human session with write rights on the Builder Page may publish. Builder's own `publish`
         moves the draft blocks live, and visitors can open the page. Other language pages stay drafts.
-        Publishing works while Bob is closed.
+        Publishing works while Bob is closed. Pages with the same slug are language versions of one page
+        (CC-P438). A release row records the person and the time, and every published version gets
+        `hreflang` links to the published versions only.
       security: [{humanSession: []}]
       requestBody:
         required: true
@@ -563,6 +565,45 @@ paths:
                     properties:
                       route: {type: string}
         "403": {description: "Not a human session, no write right, or the page does not exist."}
+
+  /platform_core.ai.builder_assistant_api.restore_page:
+    post:
+      tags: [builder]
+      operationId: restoreBuilderPage
+      summary: Brings an earlier published version of one language page back live (CC-P438).
+      description: |
+        Only a human session with write rights on the Builder Page may restore. `version` is a release row
+        of this page. The live blocks of that release come back, and a new release row records the person,
+        the time and the restored row. The `hreflang` links of the published language versions are renewed.
+      security: [{humanSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [page, version]
+              properties:
+                page: {type: string, description: Name of the Builder Page.}
+                version: {type: string, description: Name of an earlier release row (Frappe Version) of this page.}
+      responses:
+        "401": {description: "The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login."}
+        "200":
+          description: The restored route.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [route]
+                    properties:
+                      route: {type: string}
+        "403": {description: "Not a human session, no write right, or the page does not exist."}
+        "417": {description: The version is not a release of this page. Nothing changes.}
 
   /platform_core.ai.writer_assistant_api.open_document:
     get:

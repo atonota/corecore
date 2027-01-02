@@ -295,7 +295,7 @@ class SiteWiring(unittest.TestCase):
 			if isinstance(node, ast.FunctionDef)
 			and any("whitelist" in ast.unparse(decorator) for decorator in node.decorator_list)
 		}
-		self.assertEqual(whitelisted, {"draft_page", "probe_bob", "publish_page"})
+		self.assertEqual(whitelisted, {"draft_page", "probe_bob", "publish_page", "restore_page"})
 		for call in (
 			"assistant.is_bob_request",
 			"assistant.BuilderAssistant",

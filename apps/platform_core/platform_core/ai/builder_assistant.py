@@ -14,6 +14,10 @@ to `draft_blocks` of an unpublished Builder Page. Builder serves only published 
 visitor cannot open the draft. Builder's own `publish` moves the draft blocks live.
 
 Every language gets its own page, with the route "<language>/<slug>". A human approves each one.
+CC-P438: pages with the same slug are the language versions of one page. Each version is published
+on its own. With a history, every publish and restore is recorded with the person, the time and the
+live blocks, so a human can bring back an earlier version. Every published version then carries
+`hreflang` links to the published versions only. Drafts stay out of the links.
 
 The module has no Frappe import, so the tests run without a bench. The site adapters are in
 `platform_core.ai.builder_assistant_api`.
@@ -31,6 +35,10 @@ LANGUAGE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Builder renders a page as a template, so these markers in a model answer would run as code.
 TEMPLATE_MARKER = re.compile(r"\{[{%#]")
+# The page head part that holds the language links. Other head HTML of the page stays.
+HREFLANG_START = "<!-- platform_core:hreflang -->"
+HREFLANG_END = "<!-- /platform_core:hreflang -->"
+HREFLANG_BLOCK = re.compile(re.escape(HREFLANG_START) + ".*?" + re.escape(HREFLANG_END), re.S)
 MAX_DESCRIPTION = 2000
 MAX_SECTIONS = 12
 MAX_TEXT = 2000
@@ -66,6 +74,22 @@ INSTRUCTION = (
 	"Answer only with JSON that matches the given schema: a page title and short sections, "
 	"each with a heading and plain text. Do not write HTML, scripts or links."
 )
+
+
+def slug_of(route):
+	"""Return the slug of a "<language>/<slug>" route, or None for another route."""
+	language, _sep, slug = (route or "").partition("/")
+	return slug if LANGUAGE.match(language) and SLUG.match(slug) else None
+
+
+def with_language_links(head_html, links, base_url):
+	"""Put one `hreflang` link per published version into the page head, in place of older links."""
+	kept = HREFLANG_BLOCK.sub("", head_html or "")
+	tags = "".join(
+		f'<link rel="alternate" hreflang="{html.escape(language)}" href="{html.escape(f"{base_url}/{route}")}">'
+		for language, route in links
+	)
+	return f"{kept}{HREFLANG_START}{tags}{HREFLANG_END}" if tags else kept
 
 
 class AssistantDisabledError(Exception):
@@ -149,17 +173,22 @@ def is_bob_request(path, form):
 class BuilderAssistant:
 	"""Drafts pages through the gateway, keeps Bob closed without it and publishes after approval.
 
-	pages: Builder Page store (create_draft, get, publish).
+	pages: Builder Page store (create_draft, get, publish, versions, live_blocks, set_live_blocks,
+		set_language_links).
 	model: callable(messages, schema) -> gateway answer with "text".
 	ledger: gateway usage ledger (count).
 	switch: Bob switch of the site (is_enabled, set_enabled).
+	history: publish log (append, entries), optional. With it, every release is recorded.
+	clock: callable() -> time of a release.
 	"""
 
-	def __init__(self, *, pages, model, ledger, switch):
+	def __init__(self, *, pages, model, ledger, switch, history=None, clock=None):
 		self.pages = pages
 		self.model = model
 		self.ledger = ledger
 		self.switch = switch
+		self.history = history
+		self.clock = clock
 
 	def draft_page(self, description, *, language, slug):
 		if not isinstance(language, str) or not LANGUAGE.match(language):
@@ -199,8 +228,38 @@ class BuilderAssistant:
 		reason = "gateway_recorded" if enabled else "not_in_gateway_ledger"
 		return {"enabled": enabled, "ledger_rows": rows, "reason": reason}
 
-	def publish(self, page, *, approved_by_human, can_publish):
+	def publish(self, page, *, approved_by_human, can_publish, actor=None):
 		"""Publish one language page. Works while Bob is closed."""
+		self._require_publisher(page, approved_by_human, can_publish)
+		route = self.pages.publish(page)
+		self._record_release(page, "publish", actor)
+		return route
+
+	def restore(self, page, version, *, approved_by_human, can_publish, actor=None):
+		"""Bring the live blocks of an earlier publish back. The restore is recorded too."""
+		self._require_publisher(page, approved_by_human, can_publish)
+		entries = self.history.entries(page) if self.history is not None else []
+		entry = next((row for row in entries if row["id"] == version), None)
+		if entry is None:
+			raise InvalidDraftError("version")
+		route = self.pages.set_live_blocks(page, entry["blocks"])
+		self._record_release(page, "restore", actor, restored_from=version)
+		return route
+
+	def language_links(self, page):
+		"""(language, route) of every published version of the page. Drafts stay out."""
+		return [(row["language"], row["route"]) for row in self.pages.versions(page) if row["published"]]
+
+	def _require_publisher(self, page, approved_by_human, can_publish):
 		if not approved_by_human or not can_publish or self.pages.get(page) is None:
 			raise PublishDeniedError()
-		return self.pages.publish(page)
+
+	def _record_release(self, page, action, actor, **details):
+		if self.history is None:
+			return
+		entry = {"action": action, "actor": actor, "at": self.clock(), "blocks": self.pages.live_blocks(page)}
+		self.history.append(page, {**entry, **details})
+		links = self.language_links(page)
+		for language_page in self.pages.versions(page):
+			if language_page["published"]:
+				self.pages.set_language_links(language_page["name"], links)
