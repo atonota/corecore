@@ -192,8 +192,8 @@ class Record(dict):
 
 	__getattr__ = dict.get
 
-	def __setattr__(self, field, value):
-		self[field] = value
+	def __setattr__(self, field, content):
+		self[field] = content
 
 	def check_permission(self, right):
 		if (self.name, right) in self.site.denied:
@@ -295,10 +295,10 @@ class BuilderPageReleaseTests(unittest.TestCase):
 		stand_in = endpoint_tests.BuilderAssistantRefusalTests("test_publish_page_guest_denied")
 		stand_in.setUp()
 		stand_in.site.session.user = "editor@cc-p438.test"
-		utils = stand_in.modules["frappe.utils"]
-		utils.__path__ = []
-		utils.now = Mock(return_value="2027-01-02 10:00:00")
-		utils.add_days = utils.now_datetime = Mock()
+		frappe_utils = stand_in.modules["frappe.utils"]
+		frappe_utils.__path__ = []
+		frappe_utils.now = Mock(return_value="2027-01-02 10:00:00")
+		frappe_utils.add_days = frappe_utils.now_datetime = Mock()
 		model, document = ModuleType("frappe.model"), ModuleType("frappe.model.document")
 		model.__path__, document.Document = [], object
 		password = ModuleType("frappe.utils.password")

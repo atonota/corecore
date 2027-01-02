@@ -81,7 +81,7 @@ class SitePages:
 	def set_language_links(self, name, links):
 		"""Renew the links of one page. A page that cannot be saved keeps its old links.
 
-		The user may have no write right on another language page, or someone may have just saved it.
+		The user may have no write right on another language page, or its validation may fail.
 		That must not undo the approved publish, so the error is logged and the publish goes on.
 		"""
 		messages = list(getattr(frappe.local, "message_log", None) or [])
