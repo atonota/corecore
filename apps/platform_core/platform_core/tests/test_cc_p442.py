@@ -30,7 +30,10 @@ for app_path in (REPO / "apps" / "platform_core", BRIDGE_APP):
 MANAGER = "manager@cc-p442.example.test"
 MEMBER = "member@cc-p442.example.test"
 OUTSIDER = "outsider@cc-p442.example.test"
+COMPANY = "Primary Co"
+OTHER_COMPANY = "Sibling Co"
 PROJECT = "PROJ-0001"
+OTHER_PROJECT = "PROJ-0002"
 
 
 class FakePermissionError(Exception):
@@ -47,6 +50,8 @@ class FakeTask(dict):
 		self.site = site
 
 	def __getattr__(self, key: str):
+		if key == "is_new":
+			return lambda: "name" not in self
 		return self.get(key)
 
 	def append(self, table: str, row: dict) -> None:
@@ -66,14 +71,32 @@ class TrialSite:
 
 	def __init__(self) -> None:
 		self.user = MANAGER
-		self.members = {PROJECT: [MANAGER, MEMBER]}
+		self.projects = {PROJECT: COMPANY, OTHER_PROJECT: OTHER_COMPANY}
+		self.user_companies = {MANAGER: {COMPANY}, MEMBER: {COMPANY}, OUTSIDER: {COMPANY}}
+		self.members = {PROJECT: [MANAGER, MEMBER], OTHER_PROJECT: [MEMBER]}
 		self.tasks = {
-			f"TASK-000{number}": {"name": f"TASK-000{number}", "project": PROJECT, "subject": f"Step {number}"}
+			f"TASK-000{number}": {
+				"name": f"TASK-000{number}",
+				"project": PROJECT,
+				"company": COMPANY,
+				"subject": f"Step {number}",
+			}
 			for number in (1, 2, 3)
 		}
 		self.notifications: list[dict] = []
 
+	def has_permission(self, doctype: str, _ptype: str = "read", doc=None, user: str | None = None, throw: bool = False, **_kwargs):
+		if doctype == "Company" and isinstance(doc, str):
+			allowed = doc in self.user_companies.get(user or self.user, set())
+			if not allowed and throw:
+				raise FakePermissionError("Company is not permitted.")
+			return allowed
+		return True
+
 	def get_all(self, doctype: str, filters: dict, fields=None, pluck=None, **_kwargs):
+		if doctype == "Project":
+			wanted = filters["name"][1] if isinstance(filters["name"], list) else [filters["name"]]
+			return [{"name": name, "company": self.projects[name]} for name in wanted if name in self.projects]
 		if doctype == "Project User" and "user" in filters:
 			return [project for project, users in self.members.items() if filters["user"] in users]
 		if doctype == "Project User":
@@ -98,7 +121,7 @@ class TrialSite:
 		runtime._ = lambda text: text
 		runtime.session = types.SimpleNamespace(user=self.user)
 		runtime.whitelist = lambda **_kwargs: (lambda function: function)
-		runtime.has_permission = lambda *_args, **_kwargs: True
+		runtime.has_permission = self.has_permission
 		runtime.get_all = self.get_all
 		runtime.get_doc = self.get_doc
 
@@ -123,7 +146,9 @@ class ProjectTaskTest(unittest.TestCase):
 			for node in tree.body
 			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
 		}
-		module_name, _dot, function_name = hooks["app_module_actions"][action].rpartition(".")
+		target = hooks["app_module_actions"][action]
+		self.assertIn(target, hooks["website_user_allowed_methods"])
+		module_name, _dot, function_name = target.rpartition(".")
 		with patch.dict(sys.modules, self.site.frappe()):
 			sys.modules.pop("erpnext_bridge.projects", None)
 			module = importlib.reload(importlib.import_module(module_name))
@@ -134,6 +159,7 @@ class ProjectTaskTest(unittest.TestCase):
 			MANAGER, "create_task", project=PROJECT, subject="Prepare offer", assign_to=MEMBER, due_date="2027-01-15"
 		)
 		self.assertEqual(self.site.tasks[created["name"]]["exp_end_date"], "2027-01-15")
+		self.assertEqual(self.site.tasks[created["name"]]["company"], COMPANY)
 		self.assertEqual(self.site.notifications[-1]["assign_to"], [MEMBER])
 		self.assertEqual(self.site.notifications[-1]["notify"], 1)
 		visible = self.call(MEMBER, "list_project_tasks", project=PROJECT)["tasks"]
@@ -153,9 +179,14 @@ class ProjectTaskTest(unittest.TestCase):
 
 			self.assertFalse(task_has_permission(FakeTask(self.site, self.site.tasks["TASK-0001"]), user=OUTSIDER))
 			self.assertTrue(task_has_permission(FakeTask(self.site, self.site.tasks["TASK-0001"]), user=MEMBER))
+			foreign_task = FakeTask(
+				self.site, {"name": "TASK-0099", "project": OTHER_PROJECT, "company": OTHER_COMPANY, "subject": "Other"}
+			)
+			self.assertFalse(task_has_permission(foreign_task, user=MEMBER))
 			sys.modules["frappe"].db = types.SimpleNamespace(escape=lambda text: f"'{text}'")
 			self.assertNotIn(PROJECT, task_query_conditions(OUTSIDER))
 			self.assertIn(f"'{PROJECT}'", task_query_conditions(MEMBER))
+			self.assertNotIn(OTHER_PROJECT, task_query_conditions(MEMBER))
 			fake_pydantic = types.ModuleType("pydantic")
 			fake_pydantic.BaseModel, fake_pydantic.ConfigDict, fake_pydantic.Field = object, dict, dict
 			sys.modules["pydantic"] = fake_pydantic
@@ -164,6 +195,16 @@ class ProjectTaskTest(unittest.TestCase):
 			sys.modules["frappe"].session.user = OUTSIDER
 			with self.assertRaises(FakePermissionError):
 				ai_tools.read_project_tasks(PROJECT)
+
+	def test_sibling_company_project_is_denied_without_company_permission(self):
+		with self.assertRaises(FakePermissionError):
+			self.call(MEMBER, "list_project_tasks", project=OTHER_PROJECT)
+		with self.assertRaises(FakePermissionError):
+			self.call(
+				MEMBER, "create_task", project=OTHER_PROJECT, subject="X", assign_to=MEMBER, due_date="2027-01-15"
+			)
+		with self.assertRaises(FakePermissionError):
+			self.call(MANAGER, "add_task_dependency", task="TASK-0001", depends_on="TASK-9999")
 
 	def test_cc_p442_c_tasks_waiting_for_each_other_are_refused_with_reason(self):
 		self.call(MANAGER, "add_task_dependency", task="TASK-0002", depends_on="TASK-0001")
@@ -174,6 +215,14 @@ class ProjectTaskTest(unittest.TestCase):
 		self.assertNotIn("depends_on", self.site.tasks["TASK-0001"])
 		with self.assertRaises(FakeValidationError):
 			self.call(MANAGER, "add_task_dependency", task="TASK-0001", depends_on="TASK-0001")
+		with patch.dict(sys.modules, self.site.frappe()):
+			sys.modules.pop("erpnext_bridge.projects", None)
+			from erpnext_bridge.projects import validate_task
+
+			draft = FakeTask(self.site, {**self.site.tasks["TASK-0001"], "depends_on": [{"task": "TASK-0003"}]})
+			with self.assertRaises(FakeValidationError) as desk_refusal:
+				validate_task(draft)
+			self.assertIn("TASK-0003 -> TASK-0002 -> TASK-0001", str(desk_refusal.exception))
 
 
 if __name__ == "__main__":

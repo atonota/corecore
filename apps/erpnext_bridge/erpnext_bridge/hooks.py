@@ -45,6 +45,9 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.get_party_account_summary",
 	"erpnext_bridge.api.accounting.list_invoices",
 	"erpnext_bridge.api.accounting.list_payments",
+	"erpnext_bridge.api.projects.create_task",
+	"erpnext_bridge.api.projects.list_project_tasks",
+	"erpnext_bridge.api.projects.add_task_dependency",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
 ]
 

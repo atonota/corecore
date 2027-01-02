@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import date
 from importlib import import_module
 
+PROJECT_DOCTYPE = "Project"
 TASK_DOCTYPE = "Task"
 PROJECT_MEMBER_DOCTYPE = "Project User"
 DEPENDENCY_DOCTYPE = "Task Depends On"
@@ -30,21 +31,49 @@ class ErpnextTaskService:
 		frappe = self._frappe
 		frappe.throw(frappe._(message).format(*values), exc or frappe.ValidationError)
 
+	def _company_allowed(self, company: str | None, user: str) -> bool:
+		if not company or user == "Administrator":
+			return True
+		return bool(self._frappe.has_permission("Company", "read", doc=company, user=user))
+
+	def _project_company(self, project: str) -> tuple[bool, str | None]:
+		rows = self._frappe.get_all(PROJECT_DOCTYPE, filters={"name": project}, fields=["name", "company"], limit=1)
+		return (True, rows[0].get("company")) if rows else (False, None)
+
+	def permitted_projects(self, projects: list[str], user: str) -> list[str]:
+		"""Keep only existing projects whose company the user may read."""
+		if not projects:
+			return []
+		rows = self._frappe.get_all(
+			PROJECT_DOCTYPE, filters={"name": ["in", projects]}, fields=["name", "company"], limit=len(projects)
+		)
+		companies = {row["name"]: row.get("company") for row in rows}
+		return [name for name in projects if name in companies and self._company_allowed(companies[name], user)]
+
 	def members(self, project: str) -> set[str]:
 		"""Return the users listed on the project's ERPNext member table."""
 		filters = {"parent": project, "parenttype": "Project"}
 		return set(self._frappe.get_all(PROJECT_MEMBER_DOCTYPE, filters=filters, pluck="user"))
 
-	def can_see(self, project: str | None, user: str) -> bool:
-		"""A task without a project follows role permissions only. A project task needs membership."""
-		return user == "Administrator" or not project or user in self.members(project)
+	def can_see(self, project: str | None, user: str, company: str | None = None) -> bool:
+		"""A task without a project follows role and company permissions. A project task also needs membership."""
+		if user == "Administrator":
+			return True
+		if not project:
+			return self._company_allowed(company, user)
+		exists, project_company = self._project_company(project)
+		return exists and self._company_allowed(company or project_company, user) and user in self.members(project)
 
 	def _visible_task(self, name: object, ptype: str):
 		frappe = self._frappe
 		if not isinstance(name, str) or not name.strip():
 			self._fail("A task name is required.")
-		task = frappe.get_doc(TASK_DOCTYPE, name.strip())
-		if not self.can_see(task.get("project"), frappe.session.user):
+		does_not_exist = getattr(frappe, "DoesNotExistError", KeyError)
+		try:
+			task = frappe.get_doc(TASK_DOCTYPE, name.strip())
+		except (KeyError, does_not_exist):
+			self._fail("This task is not available.", exc=frappe.PermissionError)
+		if not self.can_see(task.get("project"), frappe.session.user, task.get("company")):
 			self._fail("This task is not available.", exc=frappe.PermissionError)
 		frappe.has_permission(TASK_DOCTYPE, ptype, doc=task, throw=True)
 		return task
@@ -62,7 +91,10 @@ class ErpnextTaskService:
 			self._fail("This project is not available.", exc=frappe.PermissionError)
 		if assign_to not in self.members(project):
 			self._fail("{0} is not a member of project {1}. Add the person to the project first.", assign_to, project)
+		_exists, project_company = self._project_company(project)
 		values = {"doctype": TASK_DOCTYPE, "project": project, "subject": subject.strip(), "exp_end_date": due}
+		if project_company:
+			values["company"] = project_company
 		task = frappe.get_doc(values).insert()
 		import_module("frappe.desk.form.assign_to").add(
 			{"assign_to": [assign_to], "doctype": TASK_DOCTYPE, "name": task.name, "date": due, "notify": 1}
@@ -127,14 +159,16 @@ def validate_task(doc, method: str | None = None) -> None:
 		return
 	service = ErpnextTaskService(frappe)
 	for row in doc.get("depends_on") or []:
-		service.refuse_loop(doc.name, row.task)
+		waited = row.get("task") if hasattr(row, "get") else getattr(row, "task", None)
+		if waited:
+			service.refuse_loop(doc.name, waited)
 
 
 def task_has_permission(doc, ptype: str | None = None, user: str | None = None, debug: bool = False) -> bool:
-	"""`has_permission` hook: a project task opens only for a project member."""
+	"""`has_permission` hook: a project task opens only for an authorized company and project member."""
 	import frappe
 
-	return ErpnextTaskService(frappe).can_see(doc.get("project"), user or frappe.session.user)
+	return ErpnextTaskService(frappe).can_see(doc.get("project"), user or frappe.session.user, doc.get("company"))
 
 
 def task_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
@@ -146,6 +180,7 @@ def task_query_conditions(user: str | None = None, doctype: str | None = None) -
 		return ""
 	filters = {"user": user, "parenttype": "Project"}
 	# list-limit: every project of the user must be in the condition, or a member loses tasks.
-	projects = frappe.get_all(PROJECT_MEMBER_DOCTYPE, filters=filters, pluck="parent")
+	member_projects = frappe.get_all(PROJECT_MEMBER_DOCTYPE, filters=filters, pluck="parent")
+	projects = ErpnextTaskService(frappe).permitted_projects(list(member_projects), user)
 	allowed = ", ".join(frappe.db.escape(project) for project in projects) or "''"
 	return f"(ifnull(`tabTask`.`project`, '') = '' or `tabTask`.`project` in ({allowed}))"
