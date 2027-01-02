@@ -27,6 +27,7 @@ import frappe
 
 from platform_core.locale_chain import DEFAULT_LANGUAGE_TAG, OPEN_LANGUAGES, parse_language_tag
 from platform_core.shell.http import no_store, require_session
+from platform_core.shell.public_fields import is_secret_public_field, strip_secret_document_fields
 from platform_core.shell.public_html import (
 	holds_template_code,
 	is_safe_named_value,
@@ -36,6 +37,9 @@ from platform_core.shell.public_html import (
 	sanitize_public_url,
 	snake_name,
 )
+from platform_core.shell.public_sources import PUBLIC_PAGE_PROVIDER_HOOK as PUBLIC_PAGE_PROVIDER_HOOK
+from platform_core.shell.public_sources import SOURCE_KEY_SHAPE
+from platform_core.shell.public_sources import registered_public_sources as _resolve_hooked_providers
 from platform_core.site_guard import normalize_site_name, verify_current_request
 
 TRANSLATION_CONTEXT = "platform_core.shell.public_page"
@@ -51,7 +55,6 @@ SYSTEM_SETTINGS_DOCTYPE = "System Settings"
 WEBSITE_SETTINGS_DOCTYPE = "Website Settings"
 
 PUBLIC_PAGE_SOURCE_CONFIG_KEY = "public_page_source"
-PUBLIC_PAGE_PROVIDER_HOOK = "public_page_providers"
 SITE_ORGANIZATION_KEY = "keycloak_organization_id"
 KEYCLOAK_ONLY_KEY = "identity_keycloak_only"
 OTHER_ISSUER_KEY = "identity_oidc_issuer"
@@ -67,24 +70,12 @@ ALLOWED_BUILDER_TAGS: frozenset[str] = frozenset(
 # names cover custom fields of a site.
 PRIVATE_RECORD_FLAGS = ("authenticated_access", "is_private", "private", "login_required", "authenticated_only")
 
-# Only these record fields may reach the projection. New and custom fields stay out until they are listed.
-PROJECTED_RECORD_FIELDS = frozenset({
-	"name", "route", "language", "locale", "title", "page_title", "content_type", "dynamic_template", "page_blocks",
-	"main_section", "main_section_html", "main_section_md", "blocks", "meta_title", "meta_description", "meta_image",
-})
-
 MAX_ROUTE_LENGTH = 255
 MAX_BLOCK_ID_LENGTH = 140
 MAX_ROUTE_CANDIDATES = 50
 ROUTE_SEGMENT_SHAPE = re.compile(r"[A-Za-z0-9._~-]+")
-SOURCE_KEY_SHAPE = re.compile(r"[a-z][a-z0-9_]{1,63}")
 BLOCK_IDENTIFIER_SHAPE = re.compile(r"[A-Za-z0-9_.:-]{1,140}")
 BLOCK_PROPERTY_NAME_SHAPE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
-
-SECRET_FIELD_PATTERN = re.compile(
-	r"(^|_|-)(password|passwd|pwd|passphrase|secret|secrets|secretkey|clientsecret|token|accesstoken"
-	r"|key|keys|apikey|credential|credentials|authorization|otp|signature|salt|cookie|sid|pem)($|_|-)"
-)
 
 PUBLIC_PAGE_CACHE_HEADERS: dict[str, str] = {
 	"Cache-Control": "public, max-age=60, must-revalidate",
@@ -106,34 +97,6 @@ INVALID_SOURCE_MESSAGE = "The configured public page source is not valid."
 PublicScalar = str | int | float | bool | None
 URL_PROPERTY_SUFFIXES = ("_url", "_image", "_path", "_href", "_src")
 URL_PROPERTY_NAMES = frozenset({"url", "href", "src", "image"})
-
-
-def is_secret_public_field(fieldname: str, fieldtype: str | None = None) -> bool:
-	"""Return True when a field name or Frappe fieldtype carries credentials or internal secrets."""
-	if fieldtype == "Password":
-		return True
-	lowered = (fieldname or "").strip().lower()
-	return not lowered or lowered.startswith("_") or bool(SECRET_FIELD_PATTERN.search(lowered))
-
-
-def strip_secret_document_fields(raw_fields: Mapping[str, object], meta: object = None) -> dict[str, object]:
-	"""Return the listed fields of `raw_fields` without `Password`, hidden-level and secret keys."""
-	excluded_names: set[str] = set()
-	fieldtypes: dict[str, str] = {}
-	for field_meta in getattr(meta, "fields", None) or ():
-		fname = getattr(field_meta, "fieldname", None)
-		if isinstance(fname, str):
-			fieldtypes[fname] = str(getattr(field_meta, "fieldtype", "") or "")
-			permlevel = getattr(field_meta, "permlevel", 0) or 0
-			if isinstance(permlevel, int) and permlevel > 0:
-				excluded_names.add(fname)
-	return {
-		field_key: field_entry
-		for field_key, field_entry in raw_fields.items()
-		if field_key in PROJECTED_RECORD_FIELDS
-		and field_key not in excluded_names
-		and not is_secret_public_field(field_key, fieldtypes.get(field_key))
-	}
 
 
 def _is_url_property(prop_name: str) -> bool:
@@ -555,29 +518,6 @@ class FrappePublicPageSiteGateway:
 		frappe.throw(frappe._(message, context=TRANSLATION_CONTEXT), frappe.ValidationError)
 
 
-def _resolve_hooked_providers() -> dict[str, object]:
-	"""Load optional site-installed `public_page_providers` factories without mandatory app dependencies."""
-	configured = frappe.get_hooks(PUBLIC_PAGE_PROVIDER_HOOK)
-	resolved: dict[str, object] = {}
-	if isinstance(configured, Mapping):
-		for source_key, target_spec in configured.items():
-			if not isinstance(source_key, str) or not SOURCE_KEY_SHAPE.fullmatch(source_key):
-				continue
-			path_list = [target_spec] if isinstance(target_spec, str) else list(target_spec or ())
-			if path_list and isinstance(path_list[-1], str):
-				factory = frappe.get_attr(path_list[-1])
-				resolved[source_key] = factory() if callable(factory) else factory
-	elif isinstance(configured, list | tuple):
-		for dotted_path in configured:
-			if isinstance(dotted_path, str):
-				factory = frappe.get_attr(dotted_path)
-				provider = factory() if callable(factory) else factory
-				key = getattr(provider, "source_key", None)
-				if isinstance(key, str) and SOURCE_KEY_SHAPE.fullmatch(key):
-					resolved[key] = provider
-	return resolved
-
-
 def _is_public_published_record(
 	record: Mapping[str, object], *, normalized_route: str, now_utc: datetime, active_org: str
 ) -> bool:
@@ -768,8 +708,12 @@ class FrappePublicPageProvider:
 		default_parsed = parse_language_tag(site_gateway.default_language_tag())
 		site_default_lang = default_parsed[1] if default_parsed is not None else "en"
 		meta = site_gateway.doctype_meta(doctype)
+
+		def child_meta(child_doctype: str) -> object:
+			return site_gateway.doctype_meta(child_doctype) if site_gateway.doctype_exists(child_doctype) else None
+
 		candidates = [
-			strip_secret_document_fields(row, meta)
+			strip_secret_document_fields(row, meta, child_meta)
 			for row in site_gateway.list_records(doctype, route)
 			if _is_public_published_record(row, normalized_route=route, now_utc=now_utc, active_org=active_org)
 		]

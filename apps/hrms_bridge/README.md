@@ -49,10 +49,21 @@ Adaptör onaydan önce 1. düzey `status` yazma iznini, kendi iznini onaylama ya
 İptal edilen onaylı başvuru bakiyeyi geri getirir. Yetersiz bakiyede ve yetkisiz onayda kayıt değişmez.
 `suggest_leave_decision` modele kişisel veri göndermez ve kayıt yazmaz.
 
+## Giriş çıkıştan puantaj
+
+Puantajı HRMS hesaplar (CC-P670). Köprü `hrms_bridge.attendance` modülünü bildirir. Modülün iki eylemi vardır:
+
+- `record_checkin`, bir `Employee Checkin` kaydı yazar. Aynı kayıt yeniden gelirse eski kaydı döndürür.
+- `mark_shift_attendance`, vardiya türünün `process_auto_attendance` yöntemini çalıştırır.
+
+Vardiya türünde otomatik puantaj açık olmalıdır. Giriş ve çıkış yalnız kayıt türünden okunmalıdır.
+Sıralı giriş ayarında HRMS son kaydı çıkış sayar. Bu yüzden eksik çıkış tahmini mesai yazabilir. Köprü bu ayarı reddeder.
+Kaydı yazma ve puantaj izni Frappe rol izinlerinden gelir. Köprü zamanlanmış iş kurmaz.
+
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p671 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p670 platform_core.tests.test_cc_p671 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
