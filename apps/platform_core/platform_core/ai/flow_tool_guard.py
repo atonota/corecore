@@ -70,9 +70,8 @@ class CorecoreFlowAgent:
 		import frappe
 
 		policy = FlowToolPolicy()
-		fields = ["type", "import_path", "is_system_generated"]
 		for row in self.get("tools") or []:
-			if not policy.allows(frappe.db.get_value("Flow Tool", row.tool, fields, as_dict=True)):
+			if not policy.allows(frappe.get_doc("Flow Tool", row.tool)):
 				_refuse()
 		return saved
 

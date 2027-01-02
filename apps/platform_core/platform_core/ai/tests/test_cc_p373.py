@@ -41,7 +41,7 @@ def fake_frappe():
 
 	module.throw = throw
 	module.flags = types.SimpleNamespace(in_migrate=False, in_install=False, in_patch=False)
-	module.db = types.SimpleNamespace(get_value=lambda doctype, name, fields, as_dict=False: TOOL_ROWS.get(name))
+	module.get_doc = lambda doctype, name: TOOL_ROWS[name]
 	return module
 
 
