@@ -192,7 +192,7 @@ class FrappeSalesInvoiceCancelStore(FrappeSalesInvoiceStatusStore):
         import frappe
 
         self.write(invoice, values)
-        frappe.db.commit()  # nosemgrep
+        frappe.db.commit()  # nosemgrep: frappe-request-commit
 
     @contextmanager
     def reversal(self, invoice: str, *, docstatus: int):

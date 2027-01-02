@@ -120,7 +120,7 @@ def record_status_response(invoice: str, response: Mapping, *, store: StatusStor
 
 
 def protect_system_fields(doc, method=None) -> None:
-    """Keep the status fields out of reach of forms and the API (`validate` of Sales Invoice)."""
+    """Keep the status fields out of reach of forms and the API (save and cancel of Sales Invoice)."""
     import frappe
     from frappe import _
 

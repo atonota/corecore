@@ -429,10 +429,20 @@ class ProtectedFieldsTest(unittest.TestCase):
         self.assertEqual(form.get("remarks"), "x")
 
     def test_hook_runs_the_check_on_sales_invoices(self):
-        self.assertEqual(
-            hooks.doc_events["Sales Invoice"]["validate"],
-            "tr_localization.e_invoice_status.protect_system_fields",
-        )
+        # Frappe skips `validate` when a save sends docstatus 2, but it still writes every field.
+        for event in ("validate", "before_cancel"):
+            with self.subTest(event=event):
+                self.assertEqual(
+                    hooks.doc_events["Sales Invoice"].get(event),
+                    "tr_localization.e_invoice_status.protect_system_fields",
+                )
+
+    def test_a_cancel_by_hand_cannot_bring_another_uuid(self):
+        stored = {"docstatus": 1, "custom_trl_einvoice_uuid": "uuid-open"}
+        check = getattr(status_module, hooks.doc_events["Sales Invoice"]["before_cancel"].rpartition(".")[2])
+        with self.assertRaises(frappe.ValidationError):
+            check(TrialForm(stored, docstatus=2, custom_trl_einvoice_uuid="uuid-other-company"))
+        check(TrialForm(stored, docstatus=2))
 
 
 if __name__ == "__main__":
