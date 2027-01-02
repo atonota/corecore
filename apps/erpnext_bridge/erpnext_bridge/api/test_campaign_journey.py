@@ -38,7 +38,7 @@ class Doc(dict):
 		return self.get(key)
 
 	def check_permission(self, ptype):
-		if self.site.role != ALLOWED:
+		if self.site.role != ALLOWED or self.get("foreign"):
 			raise PermissionError_(f"{ptype} {self['doctype']}")
 
 	def insert(self):
@@ -68,9 +68,15 @@ class Site:
 	def __init__(self, name, role=ALLOWED):
 		self.name, self.role, self.today, self.sent = name, role, START, []
 		self.tables = {
-			"Contact": {"Ada Demo": {"email_id": f"ada@{name}.example.test", "unsubscribed": 0}},
+			"Contact": {
+				"Ada Demo": {"email_id": f"ada@{name}.example.test", "unsubscribed": 0},
+				"Bo Other": {"email_id": "bo@example.test", "unsubscribed": 0, "foreign": 1},
+			},
 			"Contact Email": [{"parent": "Ada Demo", "parenttype": "Contact", "email_id": f"ada@{name}.example.test"}],
-			"CRM Deal": {"CRM-DEAL-1": {"contacts": [{"contact": "Ada Demo", "is_primary": 1}]}},
+			"CRM Deal": {
+				"CRM-DEAL-1": {"contacts": [{"contact": "Ada Demo", "is_primary": 1}]},
+				"CRM-DEAL-2": {"contacts": [{"contact": "Ada Demo", "is_primary": 1}], "foreign": 1},
+			},
 			"CRM Lead": {"CRM-LEAD-1": {"email": f"ada@{name}.example.test"}, "CRM-LEAD-2": {"email": "new@example.test"}},
 			"Campaign": {"Spring": STEPS},
 			"Email Campaign": {},
@@ -149,7 +155,7 @@ class TestCampaignJourney(unittest.TestCase):
 		self.start(site, "CRM Lead", "CRM-LEAD-1")
 		self.run_days(site, revoke_after=0)
 		self.assertEqual(site.sent, [(START, "Welcome", "ada@mkt01-a.example.test")])
-		self.assertEqual((len(site.tables["Contact"]), site.tables["Lead"]), (1, {}))
+		self.assertEqual((len(site.tables["Contact"]), site.tables["Lead"]), (2, {}))
 		self.assertEqual([r["recipient"] for r in site.tables["Email Campaign"].values()], ["Ada Demo"])
 		with self.assertRaisesRegex(ValidationError, "unsubscribed"):
 			self.start(site, "Contact", "Ada Demo")
@@ -163,10 +169,25 @@ class TestCampaignJourney(unittest.TestCase):
 		with self.assertRaises(ValidationError):
 			self.start(site, "Lead", "LEAD-1")
 		for one in (denied, site):
-			self.assertEqual((one.tables["Email Campaign"], one.tables["Lead"], len(one.tables["Contact"])), ({}, {}, 1))
+			self.assertEqual((one.tables["Email Campaign"], one.tables["Lead"], len(one.tables["Contact"])), ({}, {}, 2))
 		self.start(site, "Contact", "Ada Demo")
 		with self.assertRaisesRegex(ValidationError, "already exists"):
 			self.start(site, "CRM Deal", "CRM-DEAL-1")
+
+	def test_start_campaign_journey_guest_denied(self):
+		guest = Site("mkt01-a", role="Guest")
+		for doctype, name in (("CRM Deal", "CRM-DEAL-1"), ("Contact", "Ada Demo")):
+			with self.assertRaises(PermissionError_):
+				self.start(guest, doctype, name)
+		self.assertEqual((guest.tables["Email Campaign"], guest.sent), ({}, []))
+
+	def test_start_campaign_journey_foreign_data_denied(self):
+		site = Site("mkt01-a")
+		for doctype, name in (("CRM Deal", "CRM-DEAL-2"), ("Contact", "Bo Other")):
+			with self.assertRaises(PermissionError_):
+				self.start(site, doctype, name)
+		self.run_days(site)
+		self.assertEqual((site.tables["Email Campaign"], site.sent), ({}, []))
 
 
 if __name__ == "__main__":
