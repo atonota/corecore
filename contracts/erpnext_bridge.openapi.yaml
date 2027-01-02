@@ -730,7 +730,7 @@ paths:
         "409":
           description: The order total differs from the cart quotation; no order was kept.
         "417":
-          description: The idempotency key is missing or is not a lowercase UUID 4.
+          description: The key is missing or not a lowercase UUID 4, or the request includes an unsupported field such as a price.
         "422":
           description: The idempotency key was used for another cart or request.
         "503":

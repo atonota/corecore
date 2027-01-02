@@ -84,7 +84,20 @@ class WebshopGateway:
 	def order_total(self, order: str) -> str:
 		import frappe
 
-		return _text_number(frappe.db.get_value("Sales Order", order, "grand_total"))
+		return _text_number(frappe.db.get_value("Sales Order", order, "grand_total", for_update=True))
+
+	def lock_quotation(self, name: str):
+		"""Serialize orders before loading the operation key, including the first use of a key."""
+		import frappe
+
+		doc = frappe.db.get_value(
+			"Quotation", name, ["party_name", "order_type", "docstatus", "grand_total"],
+			as_dict=True, for_update=True,
+		)
+		if (not doc or doc.order_type != CART_ORDER_TYPE or doc.docstatus not in (0, 1)
+				or not doc.party_name or doc.party_name != self.party(frappe.session.user)):
+			raise CartAccessDeniedError("The cart does not belong to the session customer.")
+		return doc
 
 	def earlier_order(self, key: str) -> dict | None:
 		import frappe
@@ -97,19 +110,26 @@ class WebshopGateway:
 		import frappe
 
 		frappe.db.savepoint(SAVEPOINT)
-		order = self._cart().place_order()
-		if self.order_total(order) != quoted_total:
-			frappe.db.rollback(save_point=SAVEPOINT)
-			raise OrderTotalMismatchError("The order total differs from the cart quotation. No order was kept.")
-		row = {"doctype": OPERATION_DOCTYPE, "operation_key": key, "record_kind": ORDER_KIND,
-			"module": "erpnext_bridge", "request_digest": digest, "document_type": "Sales Order",
-			"document_name": order}
 		try:
+			order = self._cart().place_order()
+			if Decimal(self.order_total(order)) != Decimal(quoted_total):
+				raise OrderTotalMismatchError("The order total differs from the cart quotation. No order was kept.")
+			row = {
+				"doctype": OPERATION_DOCTYPE,
+				"operation_key": key,
+				"record_kind": ORDER_KIND,
+				"module": "erpnext_bridge",
+				"request_digest": digest,
+				"document_type": "Sales Order",
+				"document_name": order,
+			}
 			# ignore-permissions: internal key row; Webshop checked the session customer's cart.
 			frappe.get_doc(row).insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
-		except frappe.DuplicateEntryError:
+		except Exception as failure:
 			frappe.db.rollback(save_point=SAVEPOINT)
-			return None
+			if isinstance(failure, frappe.DuplicateEntryError) and self.earlier_order(key):
+				return None
+			raise
 		return order
 
 
@@ -141,6 +161,7 @@ class WebshopCartProvider:
 		return self.get_cart(cart_id)
 
 	def shipping_options(self, cart_id: str) -> tuple[ShippingOption, ...]:
+		self._session_cart(cart_id)
 		rules = self._webshop.shipping_rules(self._webshop.quotation(cart_id))
 		return tuple(ShippingOption(rule, label) for rule, label in rules)
 
@@ -151,10 +172,13 @@ class WebshopCartProvider:
 
 	def place_order(self, cart_id: str, idempotency_key: str) -> OrderReceipt:
 		digest = request_digest(ORDER_KIND, {"cart_id": cart_id})
+		quotation = self._webshop.lock_quotation(cart_id)
 		earlier = self._webshop.earlier_order(idempotency_key)
 		if earlier is None:
+			if quotation.docstatus != 0:
+				raise CartAccessDeniedError("The cart has already been ordered.")
 			self._session_cart(cart_id)
-			order = self._webshop.place_order(idempotency_key, digest, self.get_cart(cart_id).grand_total)
+			order = self._webshop.place_order(idempotency_key, digest, _text_number(quotation.grand_total))
 			if order is not None:
 				return OrderReceipt(order, cart_id, idempotency_key, False, self._webshop.order_total(order))
 			earlier = self._webshop.earlier_order(idempotency_key)

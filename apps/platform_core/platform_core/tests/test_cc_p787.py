@@ -18,6 +18,8 @@ import sys
 import types
 import unittest
 from contextlib import contextmanager
+from copy import deepcopy
+from unittest.mock import patch
 
 from platform_core.sdk import cart
 from platform_core.tests.test_cc_p786 import ALICE, BOB, FakeWebshop
@@ -42,6 +44,10 @@ class OrderingWebshop(FakeWebshop):
 		self.order_drift = 0
 		self.race = None
 		self.headers = {}
+		self.on_lock = None
+		for quotation in self.quotations.values():
+			quotation.docstatus = 0
+			quotation.order_type = "Shopping Cart"
 
 	def place_order(self):
 		name = self.session[self.user]
@@ -55,9 +61,14 @@ class OrderingWebshop(FakeWebshop):
 			self.coupons[doc.coupon_code] += 1
 		# Webshop gives the customer a new empty cart after the order.
 		self.session[self.user] = f"{name}-NEXT"
+		doc.docstatus = 1
 		return order
 
 	def get_value(self, doctype, name, fields=None, as_dict=False, for_update=False):
+		if doctype == "Quotation":
+			if for_update and self.on_lock:
+				self.on_lock()
+			return self.quotations[name]
 		if doctype == "Sales Order":
 			return self.orders[name]
 		return self.operations.get(name)
@@ -76,17 +87,26 @@ class OrderingWebshop(FakeWebshop):
 
 		return types.SimpleNamespace(insert=insert)
 
+	def savepoint(self, name):
+		self.calls.append(("savepoint", name))
+		self.snapshot = deepcopy((self.orders, self.stock, self.coupons, self.session, self.quotations))
+
+	def rollback(self, save_point):
+		self.calls.append(("rollback", save_point))
+		self.orders, self.stock, self.coupons, self.session, self.quotations = self.snapshot
+
 	@contextmanager
 	def site(self, user):
 		with super().site(user):
 			frappe = sys.modules["frappe"]
 			sys.modules["webshop.webshop.shopping_cart.cart"].place_order = self.place_order
 			frappe.db.get_value = self.get_value
-			frappe.db.savepoint = lambda name: self.calls.append(("savepoint", name))
-			frappe.db.rollback = lambda save_point=None: self.calls.append(("rollback", save_point))
+			frappe.db.savepoint = self.savepoint
+			frappe.db.rollback = self.rollback
 			frappe.get_doc = self.get_doc
 			frappe.DuplicateEntryError = DuplicateEntryError
 			frappe.get_request_header = self.headers.get
+			frappe.form_dict = {}
 			frappe.whitelist = lambda **kwargs: lambda function: function
 			yield importlib.import_module("erpnext_bridge.api.webshop")
 
@@ -141,6 +161,76 @@ class WebshopOrderTest(unittest.TestCase):
 		self.assertEqual(caught.exception.http_status_code, 409)
 		self.assertEqual(self.webshop.calls[-1], ("rollback", "erb_operation"))
 		self.assertEqual(self.webshop.operations, {})
+		self.assertEqual((self.webshop.orders, self.webshop.stock, self.webshop.coupons),
+			({}, {"ITEM-1": 10}, {"WELCOME": 0}))
+		self.assertEqual(self.webshop.session[ALICE], "QTN-CART-2")
+		self.assertEqual(self.webshop.quotations["QTN-CART-2"].docstatus, 0)
+
+	def test_failed_webshop_submission_restores_cart_and_stock(self):
+		def submit_then_fail():
+			self.webshop.place_order()
+			raise ValueError("Missing address")
+
+		with self.webshop.site(ALICE) as api:
+			module = sys.modules["webshop.webshop.shopping_cart.cart"]
+			with patch.object(module, "place_order", submit_then_fail), self.assertRaises(ValueError):
+				api.place_order("QTN-CART-2", KEY)
+		self.assertEqual(self.webshop.orders, {})
+		self.assertEqual(self.webshop.stock, {"ITEM-1": 10})
+		self.assertEqual(self.webshop.session[ALICE], "QTN-CART-2")
+		self.assertEqual(self.webshop.quotations["QTN-CART-2"].docstatus, 0)
+
+	def test_equal_totals_allow_different_decimal_scales(self):
+		with self.webshop.site(ALICE) as api:
+			from erpnext_bridge.webshop_cart import WebshopGateway
+
+			with patch.object(WebshopGateway, "order_total", return_value="205.00"):
+				self.assertEqual(api.place_order("QTN-CART-2", KEY)["order"], "SO-1")
+		self.assert_deducted_once()
+
+	def test_ordered_cart_no_longer_offers_shipping(self):
+		self.webshop.order(ALICE, "QTN-CART-2", key=KEY)
+		with self.webshop.site(ALICE), self.assertRaises(cart.CartAccessDeniedError):
+			cart.current_cart().shipping_options("QTN-CART-2")
+
+	def test_parallel_order_committed_while_waiting_for_quotation(self):
+		from erpnext_bridge.webshop_cart import ORDER_KIND, request_digest
+
+		def other_request_commits():
+			self.webshop.operations[KEY] = {
+				"record_kind": ORDER_KIND,
+				"request_digest": request_digest(ORDER_KIND, {"cart_id": "QTN-CART-2"}),
+				"document_name": self.webshop.place_order(),
+			}
+
+		self.webshop.on_lock = other_request_commits
+		receipt = self.webshop.order(ALICE, "QTN-CART-2", key=KEY)
+		self.assertTrue(receipt["replayed"])
+		self.assertEqual(receipt["order"], "SO-1")
+		self.assert_deducted_once()
+
+	def test_stale_cart_cannot_be_ordered_with_another_key(self):
+		self.webshop.order(ALICE, "QTN-CART-2", key=KEY)
+		self.webshop.session[ALICE] = "QTN-CART-2"
+		with self.assertRaises(cart.CartAccessDeniedError):
+			self.webshop.order(ALICE, "QTN-CART-2", key=OTHER_KEY)
+		self.assert_deducted_once()
+
+	def test_ownership_is_checked_again_after_lock(self):
+		doc = self.webshop.quotations["QTN-CART-2"]
+		self.webshop.on_lock = lambda: setattr(doc, "party_name", "Demo Bob")
+		with self.assertRaises(cart.CartAccessDeniedError):
+			self.webshop.order(ALICE, "QTN-CART-2", key=KEY)
+		self.assertEqual(self.webshop.orders, {})
+
+	def test_unknown_fields_are_rejected_before_ordering(self):
+		with self.webshop.site(ALICE) as api:
+			for field in ("grand_total", "extra"):
+				sys.modules["frappe"].form_dict = {"cmd": api.__name__ + ".place_order", field: 1}
+				with self.assertRaises(cart.CartError) as caught:
+					api.place_order("QTN-CART-2", KEY)
+				self.assertEqual(caught.exception.http_status_code, 417)
+		self.assertEqual(self.webshop.orders, {})
 
 	def test_parallel_request_with_same_key_keeps_the_first_order(self):
 		self.webshop.race = {"record_kind": "webshop_order", "request_digest": None, "document_name": "SO-9"}
