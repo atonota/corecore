@@ -16,7 +16,15 @@ sdk_modules = [
 	{
 		"name": "hr_profile",
 		"version": "1.0.0",
-		"actions": ["hr_capabilities"],
+		"actions": ["hr_capabilities", "employee_onboarding_steps", "start_employee_onboarding"],
 		"module_class": "hrms_bridge.profile.HrProfileModule",
 	}
 ]
+
+# CC-P672: an Employee record never creates a User or grants sign-in access without IDPass.
+doc_events = {
+	"Employee": {
+		"before_insert": "hrms_bridge.onboarding_frappe.guard_employee_sign_in",
+		"validate": "hrms_bridge.onboarding_frappe.guard_employee_sign_in",
+	}
+}

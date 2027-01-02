@@ -1,1 +1,3 @@
 The HR profile cannot be installed on this site: {0},İK profili bu siteye kurulamaz: {0},
+An employee record cannot create a sign-in account. Provision sign-in access through IDPass.,Çalışan kaydı giriş hesabı açamaz. Giriş yetkisini IDPass üzerinden tanımlayın.,
+An employee record can link only to an existing IDPass user of this organisation.,Çalışan kaydı yalnız bu kuruluşun mevcut IDPass kullanıcısına bağlanabilir.,
