@@ -1049,6 +1049,77 @@ paths:
           description: Warehouse belongs to another company, quantity exceeds open balance, or profile is closed.
         "422":
           description: Operation key was reused with different values.
+  /api/method/erpnext_bridge.api.item_variants.ensure_item_variant:
+    post:
+      tags: [item_variants]
+      operationId: ensureItemVariant
+      summary: Returns the ERPNext Item variant for one attribute combination and creates it only when none matches.
+      description: >-
+        CC-P661. Uses ERPNext validate_item_variant_attributes, get_variant and create_variant.
+        Requires create permission on Item and read permission on the template. The attributes
+        must name every template attribute once with an allowed value; otherwise nothing is
+        created. A repeated combination returns the existing variant. A variant keeps the stock
+        flag of its template, so a service variant needs no stock.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template, attributes]
+              properties:
+                template:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Item code of the template item that has variants.
+                attributes:
+                  type: object
+                  description: Map of each template attribute name to one attribute value.
+                  additionalProperties:
+                    type: string
+                    minLength: 1
+      responses:
+        "200":
+          description: Item code, template, attributes, stock flag and whether the variant was created.
+        "403":
+          description: Caller is a guest or lacks Item create or template read permission.
+        "417":
+          description: The combination is incomplete, names an unknown attribute or uses a value that is not allowed.
+        "503":
+          description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.item_variants.get_item_variant_stock:
+    get:
+      tags: [item_variants]
+      operationId: getItemVariantStock
+      summary: Reads the warehouse stock of one item variant; a service variant needs no stock.
+      description: >-
+        CC-P661. Requires read permission on the Item. Reads the ERPNext Bin rows of this item
+        code only, with Bin read permission. A non-stock item returns stock_required false and
+        no warehouse rows.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: item_code
+          in: query
+          required: true
+          description: Item code of the variant.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+      responses:
+        "200":
+          description: Item code, attributes, stock flag, stock_required and warehouse rows of this variant.
+        "403":
+          description: Caller is a guest or lacks Item or Bin read permission.
+        "404":
+          description: The item does not exist on this site.
+        "503":
+          description: ERPNext is not installed on this site.
 components:
   securitySchemes:
     frappeSession:

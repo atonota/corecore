@@ -86,3 +86,7 @@ The target warehouse does not belong to the purchase order company.,Hedef depo a
 Delivered quantity exceeds the remaining open quantity on the purchase order.,Teslim edilen miktar alış siparişindeki kalan açık miktarı aşıyor.,
 Propose recording a partial Purchase Receipt from a submitted Purchase Order into a company warehouse.,Onaylı bir alış siparişinden şirket deposuna kısmi mal kabul belgesi kaydetmeyi önerin.,
 You do not have permission to reconcile this bank transaction.,Bu banka hareketini eşleme izniniz yok.,
+You do not have permission to use item variants.,Ürün varyantlarını kullanma yetkiniz yok.,
+The attributes field must map each attribute to one value.,attributes alanı her özniteliğe bir değer vermelidir.,
+The template item does not allow variants.,Şablon ürün varyanta izin vermiyor.,
+Give one value for every attribute of the template item and no other.,Şablon ürünün her özniteliğine bir değer verin. Başka öznitelik eklemeyin.,

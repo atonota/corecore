@@ -39,6 +39,8 @@ app_module_actions = {
 	"submit_journal_entry": "erpnext_bridge.api.journal.submit_journal_entry",
 	"cancel_journal_entry": "erpnext_bridge.api.journal.cancel_journal_entry",
 	"record_partial_purchase_receipt": "erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
+	"ensure_item_variant": "erpnext_bridge.api.item_variants.ensure_item_variant",
+	"get_item_variant_stock": "erpnext_bridge.api.item_variants.get_item_variant_stock",
 }
 
 website_user_allowed_methods = [
@@ -61,6 +63,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.journal.submit_journal_entry",
 	"erpnext_bridge.api.journal.cancel_journal_entry",
 	"erpnext_bridge.api.goods_receipt.record_partial_purchase_receipt",
+	"erpnext_bridge.api.item_variants.ensure_item_variant",
+	"erpnext_bridge.api.item_variants.get_item_variant_stock",
 ]
 
 ai_tools = [
