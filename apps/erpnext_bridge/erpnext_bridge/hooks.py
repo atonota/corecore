@@ -29,6 +29,8 @@ app_module_actions = {
 	"list_payments": "erpnext_bridge.api.accounting.list_payments",
 	"get_consolidated_financial_statement": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"verify_team_occupancy": "erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"get_pick_list_trace": "erpnext_bridge.api.pick_list.get_pick_list_trace",
+	"complete_pick_list": "erpnext_bridge.api.pick_list.complete_pick_list",
 	"complete_work_order": "erpnext_bridge.api.manufacturing.complete_work_order",
 }
 
@@ -44,6 +46,8 @@ website_user_allowed_methods = [
 	"erpnext_bridge.api.accounting.list_payments",
 	"erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
 	"erpnext_bridge.api.occupancy.verify_team_occupancy",
+	"erpnext_bridge.api.pick_list.get_pick_list_trace",
+	"erpnext_bridge.api.pick_list.complete_pick_list",
 	"erpnext_bridge.api.manufacturing.complete_work_order",
 ]
 
@@ -52,6 +56,7 @@ ai_tools = [
 	"erpnext_bridge.accounting_ai_tools.declarations",
 	"erpnext_bridge.consolidation_ai_tools.declarations",
 	"erpnext_bridge.occupancy_ai_tools.declarations",
+	"erpnext_bridge.pick_list_ai_tools.declarations",
 ]
 
 # CC-P681: refuse an Exchange Rate Revaluation row that ERPNext filled without a rate.
