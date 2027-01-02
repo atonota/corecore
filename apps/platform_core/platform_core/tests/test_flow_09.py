@@ -11,7 +11,7 @@ The tests call the doc_events hook `platform_core.sdk.automation.publish_record_
 on an isolated stand-in site. Each test builds its own site, so the cases share no state.
 """
 
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -71,10 +71,8 @@ class _Transaction:
 	def _run(self, callbacks):
 		"""Like `run_after_transaction_callbacks`: a failing callback is logged, the next one runs."""
 		while len(callbacks):
-			try:
+			with suppress(Exception):
 				callbacks.run()
-			except Exception:
-				pass
 
 	def end_request(self):
 		"""Commit, then close the connection. Rows still uncommitted are lost. Return the kept rows."""
