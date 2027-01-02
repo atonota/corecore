@@ -153,5 +153,56 @@ class DraftVisibilityTest(unittest.TestCase):
 			self.assertTrue(drafts.can_see_page(page, "other@example.test", roles=["Studio User"]))
 
 
+class FakeAudiences:
+	def __init__(self):
+		self.saved = {}
+
+	def save(self, page, roles):
+		self.saved[page] = roles
+
+
+class PublishScreenTest(unittest.TestCase):
+	"""CC-P394-B: a human publisher's explicit request publishes the draft to the chosen roles only."""
+
+	def setUp(self):
+		self.pages = FakePages()
+		self.pages.publish = lambda name: self.pages.pages[name].update(published=1)
+		self.pages.get = self.pages.pages.get
+		self.audiences = FakeAudiences()
+		self.service = drafts.StudioPublishService(
+			pages=self.pages, audiences=self.audiences, role_exists=lambda role: role != "Ghost"
+		)
+		drafts.StudioDraftService(pages=self.pages, model=FakeModel(ANSWER)).draft_screen("Leave form")
+
+	def view(self, user, roles):
+		page = self.pages.pages["page-1"]
+		return drafts.can_view_screen(page, user, roles=roles, audience=self.audiences.saved.get("page-1"))
+
+	def test_after_publishing_the_allowed_role_sees_the_screen_and_others_do_not(self):
+		answer = self.service.publish_screen("page-1", ["HR User"], confirm=True, user_roles=["System Manager"])
+		self.assertEqual(answer, {"page": "page-1", "status": "published", "published": 1, "roles": ["HR User"]})
+		self.assertTrue(self.view("hr@example.test", ["HR User"]))
+		for roles in ([], ["Studio User"], ["Sales User", "All"]):
+			self.assertFalse(self.view("other@example.test", roles))
+
+	def test_unauthorised_or_unconfirmed_publish_is_refused_and_nothing_changes(self):
+		for confirm, user_roles in ((True, ["Studio User"]), (False, ["System Manager"]), ("1", ["System Manager"])):
+			with self.subTest(confirm=confirm), self.assertRaises(drafts.PublishRefusedError):
+				self.service.publish_screen("page-1", ["HR User"], confirm=confirm, user_roles=user_roles)
+		for roles in ([], ["Ghost"], ["All"], ["Guest"], "HR User"):
+			with self.subTest(roles=roles), self.assertRaises(drafts.InvalidDraftError):
+				self.service.publish_screen("page-1", roles, confirm=True, user_roles=["System Manager"])
+		self.assertEqual((self.pages.pages["page-1"]["published"], self.audiences.saved), (0, {}))
+
+	def test_the_draft_is_not_published_by_itself(self):
+		self.assertEqual(self.pages.pages["page-1"]["published"], 0)
+		self.assertFalse(self.view("hr@example.test", ["HR User"]))
+		# A page that Studio publishes without this request has no saved roles, so it stays closed.
+		self.pages.publish("page-1")
+		self.assertFalse(self.view("hr@example.test", ["HR User"]))
+		self.assertTrue(self.view(OWNER, ["Studio User"]))
+		self.assertTrue(self.view("boss@example.test", ["System Manager"]))
+
+
 if __name__ == "__main__":
 	unittest.main()

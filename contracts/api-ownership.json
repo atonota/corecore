@@ -4814,6 +4814,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.ai.studio_drafts_api.publish_screen",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/ai/studio_drafts_api.py",
+      "owner_team": "platform-core-yz",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.setup.suite_mail.get_mail_dependencies",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/setup/suite_mail.py",

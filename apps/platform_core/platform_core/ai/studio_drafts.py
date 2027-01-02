@@ -7,7 +7,11 @@ props, refuses template code and builds Studio blocks from them. The blocks go t
 unpublished Studio Page in the Corecore Studio App. Nothing is published here.
 
 `can_see_page` and `list_condition` keep such a draft to its owner and to users who may publish.
-A Studio User sees it only after a human publishes it. Without a model only the AI step waits.
+Without a model only the AI step waits.
+
+CC-P394-B: `StudioPublishService` publishes a draft only on a publisher's explicit request. It saves
+the roles that may view the screen, then runs Studio `Page.publish`. `can_view_screen` opens the
+published screen only to those roles. A page that Studio publishes without this request stays closed.
 
 The module has no Frappe import. The site adapters are in `platform_core.ai.studio_drafts_api`.
 """
@@ -28,6 +32,9 @@ COMPONENTS = {
 MAX_DESCRIPTION = 2000
 MAX_COMPONENTS = 30
 MAX_TEXT = 500
+MAX_ROLES = 20
+# Every user, or every visitor, holds these roles. A screen for them is not limited to a role.
+OPEN_ROLES = frozenset({"All", "Guest"})
 # Studio evaluates {{ ... }} in props, so a model answer must not carry template code.
 TEMPLATE_MARKER = re.compile(r"\{[{%#]")
 
@@ -82,6 +89,10 @@ class ModelRefusedError(Exception):
 
 class InvalidDraftError(ValueError):
 	"""The request or the model answer does not fit the draft schema. No page is written."""
+
+
+class PublishRefusedError(Exception):
+	"""The caller may not publish, or did not ask for it explicitly. Nothing is saved or published."""
 
 
 def _text(candidate, limit):
@@ -145,6 +156,43 @@ def list_condition(user, *, roles, quote):
 		f"({PAGE_TABLE}.`studio_app` is null or {PAGE_TABLE}.`studio_app` != {quote(STUDIO_APP)}"
 		f" or {PAGE_TABLE}.`published` = 1 or {PAGE_TABLE}.`owner` = {quote(user)})"
 	)
+
+
+def can_view_screen(page, user, *, roles, audience):
+	"""Studio view rule for a Corecore screen. `audience` is the saved role list of the page, or None.
+
+	Publishers and the owner keep the preview. Anyone else needs a published page and a saved role.
+	"""
+	if page.get("studio_app") != STUDIO_APP or PUBLISH_ROLES & set(roles) or user == page.get("owner"):
+		return True
+	return bool(page.get("published")) and bool(set(audience or ()) & set(roles))
+
+
+class StudioPublishService:
+	"""pages: get(name) -> saved fields or None, publish(name). audiences: save(name, roles)."""
+
+	def __init__(self, *, pages, audiences, role_exists):
+		self.pages = pages
+		self.audiences = audiences
+		self.role_exists = role_exists
+
+	def publish_screen(self, name, roles, *, confirm, user_roles):
+		if confirm is not True or not PUBLISH_ROLES & set(user_roles):
+			raise PublishRefusedError()
+		page = self.pages.get(name) if isinstance(name, str) and name else None
+		if page is None or page.get("studio_app") != STUDIO_APP:
+			raise PublishRefusedError()
+		if not isinstance(roles, list) or not 0 < len(roles) <= MAX_ROLES:
+			raise InvalidDraftError("roles")
+		if not all(isinstance(role, str) and role not in OPEN_ROLES for role in roles):
+			raise InvalidDraftError("role")
+		audience = sorted(set(roles))
+		if not all(self.role_exists(role) for role in audience):
+			raise InvalidDraftError("role")
+		# The roles go first: the page is never published without its audience.
+		self.audiences.save(name, audience)
+		self.pages.publish(name)
+		return {"page": name, "status": "published", "published": 1, "roles": audience}
 
 
 class StudioDraftService:

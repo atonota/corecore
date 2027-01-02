@@ -27,6 +27,8 @@ before_request = [
 	"platform_core.shell.app_modules.guard_closed_module_request",
 	# CC-P395: Builder's assistant stays closed until its model call shows in the gateway ledger.
 	"platform_core.ai.builder_assistant_api.guard_bob_requests",
+	# CC-P394: a published Corecore Studio screen opens only to the roles chosen when it was published.
+	"platform_core.ai.studio_drafts_api.guard_screen_views",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# CC-P215: a linked user who has not accepted the current terms gets 403 on the panel and the API.
