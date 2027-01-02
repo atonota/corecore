@@ -4754,6 +4754,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.setup.suite_mail.get_mail_dependencies",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/setup/suite_mail.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.ai.writer_assistant_api.open_document",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/ai/writer_assistant_api.py",
