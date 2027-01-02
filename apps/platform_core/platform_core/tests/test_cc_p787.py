@@ -22,8 +22,8 @@ from contextlib import contextmanager
 from platform_core.sdk import cart
 from platform_core.tests.test_cc_p786 import ALICE, BOB, FakeWebshop
 
-KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
-OTHER_KEY = "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+KEY = "00000000-0000-4000-8000-000000000001"
+OTHER_KEY = "00000000-0000-4000-8000-000000000002"
 
 
 class DuplicateEntryError(Exception):
