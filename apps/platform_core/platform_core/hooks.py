@@ -146,6 +146,7 @@ after_app_install = [
 	"platform_core.ai.assistant_core_adapter.apply_settings",
 	"platform_core.access.insights_access.apply_settings",
 ]
+before_app_uninstall = ["platform_core.party_reference.before_app_uninstall"]
 
 after_install = [
 	"platform_core.setup.support.ensure_fields",
@@ -739,7 +740,7 @@ doc_events = {
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
 	"Contact": {
 		"before_insert": ["platform_core.record_identity.assign"],
-		"before_validate": ["platform_core.record_identity.protect"],
+		"before_validate": ["platform_core.record_identity.protect", "platform_core.party.clean_links"],
 		# PARTY-01: the SDK person name rules hold for a person saved as a Contact.
 		"validate": ["platform_core.party.check_contact_name"],
 	},

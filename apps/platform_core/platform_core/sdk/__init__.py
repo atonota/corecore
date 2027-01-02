@@ -16,6 +16,12 @@ from platform_core.sdk.organization_party import (
 	organization_party,
 	record_organization,
 )
+from platform_core.sdk.party_reference import (
+	PartyRecordReference,
+	link_party_reference,
+	parties_for_reference,
+	party_references,
+)
 from platform_core.sdk.party_role import CustomerRole, mark_as_customer
 from platform_core.sdk.person_name import PersonName as PersonName
 
