@@ -610,6 +610,8 @@ ai_tools = [
 	"platform_core.ai.writer_ai_tools.declare",
 	# CC-P400: the read tool of Frappe Assistant Core, only while its read gate is open.
 	"platform_core.ai.assistant_core_adapter.declare",
+	# CC-P390: ERPNext, Helpdesk and CRM records for the conductor, only through Corecore tools.
+	"platform_core.ai.record_app_tools.declare",
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
@@ -633,6 +635,9 @@ doc_events = {
 	"Raven Message": {"after_insert": "platform_core.ai.raven_conductor.on_message"},  # CC-P398
 	# CC-P662: only a publisher role publishes a Webshop Website Item; Stock User may only hide it.
 	"Website Item": {"validate": ["platform_core.access.webshop_publication.validate_website_item"]},
+	# CC-P711: a recipient who leaves after queueing is removed from the unsent Email Queue rows.
+	"Email Unsubscribe": {"after_insert": "platform_core.bulk_email_consent.drop_after_unsubscribe"},
+	"Email Group Member": {"on_update": "platform_core.bulk_email_consent.drop_after_member_leaves"},
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.

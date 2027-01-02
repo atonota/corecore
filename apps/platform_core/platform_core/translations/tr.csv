@@ -2515,6 +2515,8 @@ Expires On,Son Saklama Günü,PLT Notification Delivery
 Legal Basis,Hukuki Dayanak,PLT Notification Delivery
 Only a company administrator can read notification deliveries.,Bildirim teslimlerini yalnız şirket yöneticisi okuyabilir.,platform_core.notification
 The notification delivery filters are not valid.,Bildirim teslimi süzgeçleri geçerli değil.,platform_core.notification
+Only a user who manages the Email Queue can retry notification emails.,Bildirim e-postasını yalnız e-posta kuyruğunu yöneten kullanıcı yeniden deneyebilir.,platform_core.notification
+The event key is not valid.,Olay anahtarı geçerli değil.,platform_core.notification
 The preview names fields that {0} does not have: {1},Önizlemede {0} türünde olmayan alanlar var: {1},platform_core.ai
 The preview of specialist {0} must list each change with a field name and a new value.,{0} uzmanının önizlemesi her değişikliği alan adı ve yeni değerle göstermelidir.,platform_core.ai
 "The Ask ALYF trial record is missing or incomplete, so the specialist stays closed.",Ask ALYF deneme kaydı eksik. Bu yüzden uzman kapalı kalır.,platform_core.ai
@@ -2640,3 +2642,7 @@ Enter either a contact or an organization ID.,Kişiyi ya da kuruluş kimliğini 
 Removing this module deletes its {0} records. Close the module instead to keep them.,Bu modülü kaldırmak {0} kaydını siler. Kayıtları korumak için modülü kapatın.,platform_core.shell
 Confirm the record count from the removal preview to approve the deletion.,Silmeyi onaylamak için kaldırma önizlemesindeki kayıt sayısını doğrulayın.,platform_core.shell
 Removing {0} would delete {1} records. Approve the data deletion after the removal preview first.,{0} modülünü kaldırmak {1} kaydı siler. Önce kaldırma önizlemesinden sonra veri silmeyi onaylayın.,platform_core.shell
+Unsubscribe from this list,Bu listeden ayrılın,platform_core.bulk_email_consent
+This tool does not read DocType {0}.,Bu araç {0} belge türünü okumaz.,platform_core.ai
+Create a draft quotation for customer {0}. It stays a draft until a person submits it.,{0} müşterisi için taslak teklif oluşturun. Bir kişi kesinleştirene kadar teklif taslak kalır.,platform_core.ai
+Send this reply to the customer of ticket {0} after your approval.,Onayınızdan sonra bu yanıtı {0} talebinin müşterisine gönderin.,platform_core.ai
