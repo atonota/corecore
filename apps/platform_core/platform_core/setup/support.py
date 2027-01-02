@@ -90,6 +90,26 @@ SUPPORT_TICKET_CUSTOM_FIELDS: tuple[dict[str, object], ...] = (
 )
 
 
+HELPDESK_SETTINGS_DOCTYPE = "HD Settings"
+# CC-P707: Helpdesk v16.4.0 `hd_ticket.has_permission` and `permission_query` read these flags.
+# An agent then opens only the tickets of the teams they belong to, or the tickets assigned to them.
+TEAM_RESTRICTION_SETTINGS = {
+	"restrict_tickets_by_agent_group": 1,
+	"do_not_restrict_tickets_without_an_agent_group": 0,
+}
+
+
+def ensure_team_restriction() -> None:
+	"""Turn on Helpdesk's own team restriction of tickets when `HD Settings` exists."""
+	import frappe
+
+	if not frappe.db.exists("DocType", HELPDESK_SETTINGS_DOCTYPE):
+		return
+	for fieldname, required in TEAM_RESTRICTION_SETTINGS.items():
+		if int(frappe.db.get_single_value(HELPDESK_SETTINGS_DOCTYPE, fieldname) or 0) != required:
+			frappe.db.set_single_value(HELPDESK_SETTINGS_DOCTYPE, fieldname, required)
+
+
 def ensure_fields(app_name: str | None = None) -> None:
 	"""Create missing custom metadata fields on `HD Ticket` when Helpdesk is present."""
 	import frappe
@@ -105,3 +125,4 @@ def ensure_fields(app_name: str | None = None) -> None:
 		return
 	for field_definition in SUPPORT_TICKET_CUSTOM_FIELDS:
 		create_custom_field(SUPPORT_TICKET_DOCTYPE, dict(field_definition))
+	ensure_team_restriction()
