@@ -34,20 +34,17 @@ class FakePermissionError(Exception):
 
 
 def fake_frappe():
-	module = types.ModuleType("frappe")
-	module.PermissionError = FakePermissionError
-	module._ = lambda text, context=None: text
-
 	def throw(message, exc=Exception):
 		raise exc(message)
 
-	module.throw = throw
-	module.flags = types.SimpleNamespace(
-		in_migrate=False, in_install=False, in_patch=False, in_uninstall=False
+	return types.SimpleNamespace(
+		PermissionError=FakePermissionError,
+		_=lambda text, context=None: text,
+		throw=throw,
+		flags=types.SimpleNamespace(in_migrate=False, in_install=False, in_patch=False, in_uninstall=False),
+		get_hooks=lambda name: ["platform_core.ai.tools.read_record"] if name == "flow_tools" else [],
+		get_doc=lambda doctype, name: TOOL_ROWS[name],
 	)
-	module.get_hooks = lambda name: ["platform_core.ai.tools.read_record"] if name == "flow_tools" else []
-	module.get_doc = lambda doctype, name: TOOL_ROWS[name]
-	return module
 
 
 class Row(dict):
