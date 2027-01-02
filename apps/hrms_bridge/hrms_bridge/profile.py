@@ -21,6 +21,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from hrms_bridge.department_transfer import DepartmentTransfers, InvalidDateError, site_transfers
 from platform_core.sdk import Module
 from platform_core.sdk.capabilities import parse_range
 
@@ -222,11 +223,17 @@ def refuse_incompatible_profile() -> None:
 class HrProfileModule(Module):
 	"""SDK module `hrms_bridge.hr_profile`. A signed-in desk user reads the profile and its capabilities."""
 
-	actions = ("hr_capabilities",)
+	actions = ("hr_capabilities", "employee_department")
 
-	def __init__(self, profile: HrmsProfile | None = None, session_user: Callable[[], str] | None = None) -> None:
+	def __init__(
+		self,
+		profile: HrmsProfile | None = None,
+		session_user: Callable[[], str] | None = None,
+		transfers: DepartmentTransfers | None = None,
+	) -> None:
 		self._profile = profile
 		self._session_user = session_user
+		self._transfers = transfers
 
 	def _user(self) -> str:
 		if self._session_user is not None:
@@ -241,3 +248,12 @@ class HrProfileModule(Module):
 
 	def hr_capabilities(self) -> dict:
 		return (self._profile or site_profile()).hr_capabilities()
+
+	def employee_department(self, employee: str, on_date: str | None = None) -> dict:
+		"""CC-P675: the employee's department on `on_date` (today by default) and its history."""
+		try:
+			return (self._transfers or site_transfers()).employee_department(employee, on_date)
+		except InvalidDateError:
+			import frappe
+
+			frappe.throw(frappe._("The date must be an ISO date such as 2027-01-02."), frappe.ValidationError)

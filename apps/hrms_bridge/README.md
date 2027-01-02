@@ -41,10 +41,17 @@ Yanıt kurulu sürümleri, aralıkları ve lisansları verir.
 Uygulama açıksa, `Shift Assignment` kayıt türü varsa ve kullanıcı onu okuyabiliyorsa `shift_assignment` yeteneği listelenir.
 İzni olmayan kullanıcı boş liste alır. Misafir kullanıcı reddedilir.
 
+## Departman değişikliği
+
+`employee_department` eylemi çalışanın departmanını Employee Transfer kayıtlarından okur (CC-P675).
+`module.call` ucu `employee` ve isteğe bağlı `on_date` değerini alır. Tarih verilmezse bugün kullanılır.
+Yalnız onaylı ve tarihi gelmiş aktarım departmanı değiştirir. Taslak ya da ileri tarihli aktarım bugünkü yanıtı değiştirmez.
+Yanıttaki `history` eski atamaları korur. Kullanıcı Employee kaydını okuyamıyorsa istek reddedilir.
+
 ## Test
 
 ```bash
-(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 -v)
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.tests.test_cc_p660 platform_core.tests.test_cc_p675 -v)
 ```
 
 Test iki tenant kullanır. Biri HRMS profillidir, öteki yalnız CRM kurar.
