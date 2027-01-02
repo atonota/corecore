@@ -104,6 +104,8 @@ class FakeSite:
 		# Customer.customer_primary_address: the billing address that ERPNext prints on invoices.
 		self.primary_address = {}
 		self.addresses = {}
+		# Activity Log and PLT Activity Event rows that the audit history appends (PARTY-14).
+		self.rows = []
 		self.session_user = CLERK
 
 	def check(self, doctype, right):
@@ -154,7 +156,10 @@ class FakeSite:
 			]
 			return [row["name"] for row in rows][:limit]
 
-		def get_doc(doctype, name=None):
+		def get_doc(doctype=None, name=None, **audit_row):
+			if audit_row:
+				row = {"doctype": doctype, "name": name, **audit_row}
+				return types.SimpleNamespace(db_insert=lambda: site.rows.append(copy.deepcopy(row)))
 			if isinstance(doctype, dict):
 				fields = dict(doctype)
 				fields.pop("doctype")
@@ -176,7 +181,10 @@ class FakeSite:
 
 		return types.SimpleNamespace(
 			_=lambda text, context=None: text,
-			db=types.SimpleNamespace(get_value=get_value),
+			db=types.SimpleNamespace(
+				get_value=get_value,
+				exists=lambda doctype, name: any(row["name"] == name for row in site.rows),
+			),
 			session=types.SimpleNamespace(user=site.session_user),
 			get_list=get_list,
 			get_doc=get_doc,
