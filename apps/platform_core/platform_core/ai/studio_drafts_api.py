@@ -111,8 +111,12 @@ def keep_app_name(doc, method=None, old=None, new=None, merge=False):
 	Frappe writes the new name straight into every page of the app and does not call the page hook.
 	The drafts would then belong to another app and open to every Studio user.
 	"""
-	# `old` is the caller's spelling. The database also finds `Corecore`, so the loaded record decides.
-	if drafts.STUDIO_APP in (str(name).strip().casefold() for name in (doc.name, new)):
+	# Every name comes from the caller, `doc.name` too. The database ignores case and accents,
+	# so the saved record decides for both names.
+	for name in (doc.name, new):
+		saved = store.stored_fields(APP_DOCTYPE, name, ["name"]) if name else None
+		if drafts.STUDIO_APP not in (saved and saved["name"], str(name).strip().casefold()):
+			continue
 		frappe.throw(_("You cannot rename this app.", context=CONTEXT), frappe.PermissionError)
 
 

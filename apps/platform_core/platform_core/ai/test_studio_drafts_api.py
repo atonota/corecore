@@ -147,20 +147,32 @@ class DraftScreenEndpointTests(StudioDraftsApiCase):
 class StudioAppRenameHookTests(StudioDraftsApiCase):
 	"""Frappe moves every page of a renamed app without the page hook. The drafts would open."""
 
+	def rename(self, name, new, merge=False):
+		# `rename` can run on a document that the caller built, so `name` is the caller's spelling.
+		return self.api.keep_app_name(SimpleNamespace(name=name), "before_rename", name, new, merge)
+
 	def test_the_corecore_app_keeps_its_name(self):
-		# The database finds `Corecore` too, so only the name of the loaded record counts for the old name.
-		for saved, old, new, merge in (
-			("corecore", "corecore", "x", False),
-			("corecore", "Corecore", "x", False),
-			("corecore", "corecore ", "sales", True),
-			("sales", "sales", "corecore", True),
-			("sales", "sales", "CoreCore ", True),
+		for name, new, merge in (
+			("corecore", "x", False),
+			("Corecore", "x", False),
+			("corecore ", "sales", True),
+			("sales", "corecore", True),
+			("sales", "CoreCore ", True),
 		):
-			with self.subTest(old=old, new=new), self.assertRaises(PermissionError):
-				self.api.keep_app_name(SimpleNamespace(name=saved), "before_rename", old, new, merge)
+			with self.subTest(name=name, new=new), self.assertRaises(PermissionError):
+				self.rename(name, new, merge)
+
+	def test_the_saved_record_decides_and_not_the_spelling_of_the_caller(self):
+		# The database ignores accents and invisible characters when it compares two names.
+		for spelling in ("córecore", "core​core", "ｃorecore"):
+			self.stored[spelling] = {"name": "corecore"}
+			for name, new, merge in ((spelling, "x", False), ("sales", spelling, True)):
+				with self.subTest(name=ascii(name), new=ascii(new)), self.assertRaises(PermissionError):
+					self.rename(name, new, merge)
 
 	def test_another_app_may_be_renamed(self):
-		self.assertIsNone(self.api.keep_app_name(SimpleNamespace(name="sales"), "before_rename", "sales", "shop", False))
+		self.stored["sales"] = {"name": "sales"}
+		self.assertIsNone(self.rename("sales", "shop"))
 
 	def test_hooks_file_connects_every_hook(self):
 		tree = ast.parse((APP / "platform_core/hooks.py").read_text(encoding="utf-8"))
