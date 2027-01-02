@@ -639,6 +639,8 @@ doc_events = {
 			"platform_core.ai.assistant_core_adapter.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.identity.impersonation.guard_impersonated_write",
+			# CC-P693: a child row changes only through its aggregate root.
+			"platform_core.sdk.aggregates.guard_document",
 		],
 		"validate": [
 			# CC-P254: plain-text fields are normalized to NFC; code, password and JSON stay untouched.
@@ -679,6 +681,7 @@ doc_events = {
 		"on_trash": [
 			"platform_core.maintenance_window.guard_document",
 			"platform_core.ai.assistant_core_adapter.guard_document",
+			"platform_core.sdk.aggregates.guard_document",
 			# CC-P226: audit history records are append-only and refuse deletion on trash.
 			"platform_core.audit_history.enforce_append_only_audit",
 			# CC-P323: a record under legal hold is never deleted.
