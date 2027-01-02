@@ -53,9 +53,9 @@ def _settle(title: str, step, *args):
 	The user transaction is already committed, so no later code commits these writes.
 	"""
 	try:
-		result = step(*args)
+		answer = step(*args)
 		frappe.db.commit()
-		return result
+		return answer
 	except Exception:
 		frappe.db.rollback()
 		frappe.log_error(title=title)
