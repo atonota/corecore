@@ -12,12 +12,19 @@ names its provider class in its own `hooks.py`:
   and a cart of another customer give the same refusal, so cart ids cannot be probed.
 - An order needs an idempotency key: a lowercase UUID 4. The provider opens at most one order per
   key. The same key for another cart is refused with `IdempotencyKeyReusedError`.
+- A payment notification turns into an order only through `place_paid_order` (CC-P704). The status
+  is read again from the payment provider; the notification itself is not trusted. Only a paid
+  payment opens the order, so no delivery starts while the payment is open or failed. The order key
+  comes from the payment, so a repeated notification returns the same order and one payment never
+  pays for two carts.
 - Shipping (CC-P786): the provider lists the shipping rules for the region of the cart. A client
   picks one by name only; a rule outside that list and any client amount are refused.
 """
 
 from __future__ import annotations
 
+import hashlib
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
@@ -36,6 +43,7 @@ PRICE_FIELDS = frozenset({
 	"total", "grand_total", "currency", "pricing_rules", "shipping_amount",
 })
 LINE_FIELDS = frozenset({"item_code", "qty"})
+PAID = "paid"
 SHIPPING_FIELDS = frozenset({"shipping_rule"})
 
 
@@ -72,6 +80,11 @@ class ShippingRuleUnavailableError(CartError):
 class CartBackendUnavailableError(CartError):
 	http_status_code = 503
 	reason = "backend_not_installed"
+
+
+class PaymentNotSettledError(CartError):
+	http_status_code = 409
+	reason = "payment_not_settled"
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,9 +141,12 @@ def _checked(values: Mapping[str, object], allowed: frozenset[str]) -> Mapping[s
 class CartService:
 	"""The service a module uses for the session user's cart."""
 
-	def __init__(self, provider: CartProvider | None, user: str):
+	def __init__(
+		self, provider: CartProvider | None, user: str, payment_status: Callable[..., Mapping] | None = None
+	):
 		self._provider = provider
 		self._user = user
+		self._payment_status = payment_status
 
 	def _owned(self, cart_id: object) -> CartProvider:
 		if self._provider is None:
@@ -177,6 +193,24 @@ class CartService:
 			raise IdempotencyKeyReusedError("The idempotency key was used for another cart.")
 		return receipt
 
+	def place_paid_order(self, cart_id: str, *, module: str, payment: str) -> OrderReceipt:
+		"""Turn a payment notification into the cart's single order. See the module text."""
+		self._owned(cart_id)
+		if self._payment_status is None:
+			raise CartBackendUnavailableError("No payment service serves this site. No order was placed.")
+		answer = self._payment_status(module=module, payment=payment)
+		if not isinstance(answer, Mapping) or answer.get("status") != PAID:
+			raise PaymentNotSettledError("The payment is not paid. No order was placed, no delivery starts.")
+		return self.place_order(cart_id, order_key_for_payment(answer["payment"]))
+
+
+def order_key_for_payment(payment: str) -> str:
+	"""The order idempotency key of a payment: a lowercase UUID 4 that the payment always gives."""
+	raw = bytearray(hashlib.sha256(f"cart-order\n{payment}".encode()).digest()[:16])
+	raw[6] = (raw[6] & 0x0F) | 0x40
+	raw[8] = (raw[8] & 0x3F) | 0x80
+	return str(uuid.UUID(bytes=bytes(raw)))
+
 
 def resolve_provider(paths: list[str], loader: Callable[[str], object]) -> CartProvider | None:
 	unique = list(dict.fromkeys(path for path in paths if isinstance(path, str) and path))
@@ -189,5 +223,7 @@ def current_cart() -> CartService:
 	"""The cart service for the current site and session user."""
 	import frappe
 
+	from platform_core.sdk.payments import payment_status
+
 	provider = resolve_provider(frappe.get_hooks(PROVIDER_HOOK) or [], frappe.get_attr)
-	return CartService(provider, frappe.session.user)
+	return CartService(provider, frappe.session.user, payment_status)
