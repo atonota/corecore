@@ -31,10 +31,9 @@ SOURCE_DOCTYPE = "DDD04 Shipment"
 PROJECTION_DOCTYPE = "DDD04 Shipment Projection"
 PERMITTED_ROLE = DEFAULT_PERMITTED_ROLE
 UNPERMITTED_ROLE = "DDD04 Event Viewer"
-FRAPPE_RANGE = ">=16.0.0,<17.0.0"
+FRAPPE_RANGE = ">=16.56.0,<17.0.0"
 SDK_RANGE = ">=1.0.0,<2.0.0"
 ACCEPTED_LICENSES = frozenset({"mit"})
-CONTRACTS_HOOK = "business_event_contracts"
 MAPPING_SUGGESTION_SCHEMA = {
 	"type": "object",
 	"additionalProperties": False,
@@ -105,8 +104,7 @@ def ensure_ddd04_trial_schema(frappe_module=None) -> dict:
 	runtime = _frappe(frappe_module)
 	conf = getattr(runtime, "conf", None) or {}
 	site_env = str(conf.get("site_environment") or "").strip().lower()
-	in_test = bool(getattr(getattr(runtime, "flags", None), "in_test", False)) or bool(conf.get("allow_tests"))
-	if site_env in {"live", "prod", "production"} or (not site_env and not in_test):
+	if site_env not in {"trial", "test"}:
 		raise ProductionTrialRefusedError("ddd04 trial schema cannot be installed on a production site.")
 	profile = verify_ddd04_trial_profile(runtime, ensure_compatible=True)
 	for role_name in (PERMITTED_ROLE, UNPERMITTED_ROLE):
@@ -138,24 +136,26 @@ def guard_source_write(doc, method=None) -> None:
 	active_consumer = getattr(getattr(runtime, "flags", None), "active_event_consumer", None)
 	if not isinstance(active_consumer, str) or not active_consumer:
 		return
-	for declaration in runtime.get_hooks(CONTRACTS_HOOK) or []:
-		if isinstance(declaration, Mapping) and declaration.get("source_doctype") == getattr(doc, "doctype", None):
-			owner_module = declaration.get("producer")
-			if isinstance(owner_module, str) and owner_module != active_consumer:
-				raise SourceTableWriteError(f"Consumer {active_consumer!r} cannot modify source table {doc.doctype!r}.")
+	# The registry verified the destination before entering this scope. Nested writes stay there.
+	destination = getattr(runtime.flags, "active_event_projection", None)
+	if not destination or destination != getattr(doc, "doctype", None):
+		raise SourceTableWriteError(f"Consumer {active_consumer!r} cannot modify this table.")
 
 
 @contextmanager
-def _consumer_scope(runtime, consumer_module: str):
+def _consumer_scope(runtime, consumer_module: str, destination: str):
 	flags = getattr(runtime, "flags", None)
+	if flags is None:
+		raise EventPermissionError("No active Frappe request.")
 	previous = getattr(flags, "active_event_consumer", None)
-	if flags is not None:
-		flags.active_event_consumer = consumer_module
+	previous_target = getattr(flags, "active_event_projection", None)
+	flags.active_event_consumer = consumer_module
+	flags.active_event_projection = destination
 	try:
 		yield
 	finally:
-		if flags is not None:
-			flags.active_event_consumer = previous
+		flags.active_event_projection = previous_target
+		flags.active_event_consumer = previous
 
 
 def _authorized_site(runtime, tenant_id: str, doctype_name: str, action: str) -> str:
@@ -193,9 +193,9 @@ class FrappeProjectionStore:
 		with self._activate():
 			runtime = _frappe()
 			bound_site = _authorized_site(runtime, tenant_id, target_table, "write")
-			self._registry.guard_table_write(actor_module, target_table)
+			fields = self._registry.projection_data(actor_module, target_table, fields)
 			record_key = f"{bound_site}:{record_id}"
-			with _consumer_scope(runtime, actor_module):
+			with _consumer_scope(runtime, actor_module, target_table):
 				if runtime.db.exists(target_table, record_key):
 					doc = runtime.get_doc(target_table, record_key)
 					doc.check_permission("write")

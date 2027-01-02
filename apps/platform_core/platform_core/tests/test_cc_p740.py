@@ -102,6 +102,35 @@ def _registry() -> EventContractRegistry:
 
 
 class BusinessEventContractChecks:
+	def test_unregistered_event_or_producer_cannot_reuse_a_projection(self):
+		exchange = self.exchange_for(TENANT_A)
+		for event, owner in ((EVENT_NAME, "ddd04_intruder"), ("other.dispatched", PRODUCER_APP)):
+			producer = EventProducerContract(event, owner, SOURCE_DOCTYPE, "1.0.0", BASE_REQ)
+			envelope = producer.build_envelope(
+				tenant=TENANT_A, actor_module=owner, fields={"shipment_id": "SHP-1", "units": 2}
+			)
+			consumer = EventConsumerContract(
+				CONSUMER_APP, event, owner, ">=1.0.0,<2.0.0", BASE_REQ, projection_table=PROJECTION_DOCTYPE
+			)
+			with self.assertRaises(EventOwnershipError):
+				exchange.consume(consumer, envelope, active_tenant=TENANT_A, record_id="SHP-1")
+			self.assertIsNone(exchange.projections.read_projection(TENANT_A, PROJECTION_DOCTYPE, "SHP-1"))
+
+	def test_projection_rejects_system_fields_and_unregistered_targets(self):
+		store = self.exchange_for(TENANT_A).projections
+		values = {"shipment_id": "SHP-1", "units": 5}
+		for target in ("Unregistered", SOURCE_DOCTYPE):
+			with self.assertRaises(SourceTableWriteError):
+				store.write_projection(CONSUMER_APP, TENANT_A, target, "SHP-1", values)
+		for existing in (False, True):
+			if existing:
+				store.write_projection(CONSUMER_APP, TENANT_A, PROJECTION_DOCTYPE, "SHP-1", values)
+			before = store.read_projection(TENANT_A, PROJECTION_DOCTYPE, "SHP-1")
+			for key in ("doctype", "name", "tenant_id", "record_key", "flags", "owner", "docstatus"):
+				with self.subTest(key=key, existing=existing), self.assertRaises(EventPermissionError):
+					store.write_projection(CONSUMER_APP, TENANT_A, PROJECTION_DOCTYPE, "SHP-1", values | {key: "other"})
+			self.assertEqual(store.read_projection(TENANT_A, PROJECTION_DOCTYPE, "SHP-1"), before)
+
 	"""Shared contract suite executed against both the fake domain ports and the Frappe ddd04 trial profile."""
 
 	def exchange_for(self, tenant_id: str, *, permitted: bool = True) -> BusinessEventExchange:
@@ -243,8 +272,6 @@ class _TrialFrappeHost:
 	def get_hooks(self, hook_name: str, app_name: str | None = None):
 		if hook_name == "app_license" and app_name in self._licenses:
 			return [self._licenses[app_name]]
-		if hook_name == "business_event_contracts":
-			return [{"event": EVENT_NAME, "producer": PRODUCER_APP, "source_doctype": SOURCE_DOCTYPE}]
 		return []
 
 	def has_permission(self, doctype: str, ptype: str = "read") -> bool:
@@ -335,6 +362,13 @@ class FrappeTrialEventContractTest(BusinessEventContractChecks, unittest.TestCas
 
 
 class WebhookSdkAndBoundaryTrialTest(unittest.TestCase):
+	def test_missing_declarations_do_not_allow_consumer_writes(self):
+		host = _TrialFrappeHost()
+		host.flags.active_event_consumer = CONSUMER_APP
+		with patch.object(frappe_events, "_frappe", return_value=host), patch.object(host, "get_hooks", return_value=[]):
+			with self.assertRaises(SourceTableWriteError):
+				guard_source_write(SimpleNamespace(doctype=SOURCE_DOCTYPE))
+
 	def test_cc_p740_a_webhook_sdk_signs_and_verifies_versioned_payload_and_ai_fallback(self) -> None:
 		secret = webhooks.new_secret()
 		captured: list[dict] = []
@@ -344,6 +378,17 @@ class WebhookSdkAndBoundaryTrialTest(unittest.TestCase):
 		publisher = webhooks.EventPublisher([subscription], tenant_language="en-GB", request=lambda method, url, *, body, headers: (captured.append({"body": body, "headers": headers}), SimpleNamespace(status_code=202))[1])
 		publisher.publish(EVENT_NAME, COMPANY_A, payload)
 		self.assertEqual(len(captured), 1)
+
+		for delta in (-301, 301):
+			stamp = int(captured[0]["headers"]["webhook-timestamp"])
+			with patch.object(webhooks.time, "time", return_value=stamp + delta), self.assertRaises(EventPermissionError):
+				webhooks.verify_webhook_delivery(secret, captured[0]["headers"], captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
+		for field, value in (("webhook-id", "ö"), ("webhook-timestamp", None), ("webhook-signature", 1)):
+			with self.assertRaises(EventPermissionError):
+				webhooks.verify_webhook_delivery(secret, captured[0]["headers"] | {field: value}, captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
+		for key in (b"", b"short", None):
+			with self.assertRaises(EventPermissionError):
+				webhooks.verify_webhook_delivery(key, captured[0]["headers"], captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
 
 		verified = webhooks.verify_webhook_delivery(secret, captured[0]["headers"], captured[0]["body"], V1_0_CONSUMER, active_tenant=TENANT_A)
 		self.assertEqual((verified["producer"], verified["version"], verified["tenant"], verified["event_id"]), (PRODUCER_APP, "1.1.0", TENANT_A, envelope.event_id))
@@ -385,12 +430,14 @@ class WebhookSdkAndBoundaryTrialTest(unittest.TestCase):
 		self.assertIn("platform_core.sdk.frappe_events.guard_source_write", wildcard_hooks["on_trash"])
 
 		report = verify_ddd04_trial_profile(_TrialFrappeHost(frappe_version="16.68.0", frappe_license="MIT"))
-		self.assertEqual((report["compatible"], report["trial"], report["frappe_version"], report["frappe_range"], report["sdk_range"], report["license"]), (True, "ddd04", "16.68.0", ">=16.0.0,<17.0.0", ">=1.0.0,<2.0.0", "MIT"))
+		self.assertEqual((report["compatible"], report["trial"], report["frappe_version"], report["frappe_range"], report["sdk_range"], report["license"]), (True, "ddd04", "16.68.0", ">=16.56.0,<17.0.0", ">=1.0.0,<2.0.0", "MIT"))
+		with self.assertRaises(IncompatibleTrialProfileError):
+			verify_ddd04_trial_profile(_TrialFrappeHost(frappe_version="16.55.0"), ensure_compatible=True)
 		with self.assertRaises(IncompatibleTrialProfileError):
 			verify_ddd04_trial_profile(_TrialFrappeHost(frappe_version="15.40.0"), ensure_compatible=True)
 		with self.assertRaises(IncompatibleTrialProfileError):
 			verify_ddd04_trial_profile(_TrialFrappeHost(frappe_license="AGPL-3.0"), ensure_compatible=True)
-		for live_env in ("production", ""):
+		for live_env in ("production", "", "unconfirmed"):
 			production = _TrialFrappeHost(in_test=False, site_environment=live_env)
 			with self.assertRaises(ProductionTrialRefusedError):
 				ensure_ddd04_trial_schema(production)

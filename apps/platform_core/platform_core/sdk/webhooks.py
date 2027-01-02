@@ -671,13 +671,21 @@ def verify_webhook_delivery(
 	active_tenant: str,
 ) -> dict[str, object]:
 	"""Verify Standard Webhooks HMAC-SHA256 headers and validate the event against `consumer`."""
+	if not isinstance(secret, (str, bytes)):
+		raise EventPermissionError("Invalid webhook signing secret.")
 	try:
 		raw_key = secret if isinstance(secret, bytes) else secret_key(secret)
 	except (TypeError, ValueError) as key_err:
 		raise EventPermissionError("Invalid webhook signing secret.") from key_err
+	if len(raw_key) < 32:
+		raise EventPermissionError("Invalid webhook signing secret.")
 	delivery_id = headers.get("webhook-id", "") if isinstance(headers, Mapping) else ""
 	timestamp = headers.get("webhook-timestamp", "") if isinstance(headers, Mapping) else ""
 	signature_header = headers.get("webhook-signature", "") if isinstance(headers, Mapping) else ""
+	if not all(isinstance(value, str) and value.isascii() for value in (delivery_id, timestamp, signature_header)):
+		raise EventPermissionError("Invalid webhook headers.")
+	if not timestamp.isdigit() or len(timestamp) > 12 or abs(int(time.time()) - int(timestamp)) > 300:
+		raise EventPermissionError("Invalid or expired webhook timestamp.")
 	scheme, separator, encoded_sig = signature_header.partition(",")
 	if not (delivery_id and timestamp and separator and scheme == "v1" and isinstance(raw_body, bytes) and raw_body):
 		raise EventPermissionError("Missing Standard Webhooks signature headers.")

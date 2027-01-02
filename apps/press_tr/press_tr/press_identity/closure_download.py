@@ -69,6 +69,7 @@ def backup_to_download(site: str):
 			"offsite": 1,
 			"with_files": 1,
 			"files_availability": "Available",
+			**{f"remote_{file}_file": ["is", "set"] for file in BACKUP_FILES},
 		},
 		fields=["name", *(f"remote_{file}_file" for file in BACKUP_FILES)],
 		order_by="creation desc",
@@ -111,11 +112,27 @@ class ClosedSiteBackup:
 		return closure
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["GET", "POST"])
 def get_backup_links(site: str) -> dict:
-	"""Expiring links to the database, private and public files of one site of a closed company."""
+	"""GET starts a browser request. Only POST issues expiring backup links."""
+	from press_tr.press_identity.customer import signed_in_customer
+
+	prepare = frappe.request.method == "GET"
+	if prepare:
+		from press_tr.press_identity.deletion import human_identity
+
+		human_identity()
+		if set(frappe.form_dict) - {"cmd", "site"}:
+			deny()
+	else:
+		signed_in_customer({"site"})
 	closed_site = ClosedSiteBackup(site)
 	closure = closed_site.check_permission()
+	frappe.local.response_headers["Cache-Control"] = "private, no-store"
+	if prepare:
+		from frappe.sessions import get_csrf_token
+
+		return {"csrf_token": get_csrf_token()}
 	backup = backup_to_download(site)
 	if backup is None:
 		frappe.throw(

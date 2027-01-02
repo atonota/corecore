@@ -134,6 +134,36 @@ paths:
         "403":
           description: The caller is not signed in to Press.
   /api/method/press_tr.press_identity.closure_download.get_backup_links:
+    get:
+      x-frappe-original: [account.closure_backup]
+      operationId: prepareClosureBackup
+      summary: Start a backup request for the signed-in owner without issuing links.
+      description: Only an authenticated browser session for the closed team's owner can prepare a request during the withdrawal period. Use the returned token in the POST request.
+      security:
+        - pressSession: []
+      parameters:
+        - in: query
+          name: site
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A session token for this browser. This response cannot be cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [csrf_token]
+                    properties:
+                      csrf_token:
+                        type: string
+        "403":
+          description: The session, team, site or withdrawal period does not allow this request.
     post:
       x-frappe-original: [account.closure_backup]
       operationId: getClosureBackupLinks

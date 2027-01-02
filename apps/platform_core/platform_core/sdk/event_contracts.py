@@ -237,6 +237,8 @@ class EventContractRegistry:
 	def __init__(self) -> None:
 		self._event_owners: dict[str, str] = {}
 		self._table_owners: dict[str, str] = {}
+		self._projection_fields: dict[tuple[str, str], frozenset[str]] = {}
+		self._projection_sources: dict[tuple[str, str], tuple[str, str]] = {}
 
 	def register_producer(self, contract: EventProducerContract) -> None:
 		if self._event_owners.get(contract.event, contract.producer) != contract.producer:
@@ -248,13 +250,37 @@ class EventContractRegistry:
 
 	def register_consumer(self, contract: EventConsumerContract) -> None:
 		if contract.projection_table:
-			self.guard_table_write(contract.consumer, contract.projection_table)
+			if self._event_owners.get(contract.event) != contract.expected_producer:
+				raise EventOwnershipError("The event producer is not registered.")
+			if contract.projection_table in self._table_owners:
+				raise SourceTableWriteError("A source table cannot be used as a projection.")
+			key = (contract.consumer, contract.projection_table)
+			source = (contract.event, contract.expected_producer)
+			if self._projection_sources.get(key, source) != source:
+				raise EventOwnershipError("The projection has another event source.")
+			allowed = frozenset(contract.required_fields) | frozenset(contract.optional_fields)
+			if allowed & {"doctype", "name", "record_key", "tenant_id", "flags", "owner", "docstatus",
+					"creation", "modified", "modified_by", "parent", "parenttype", "parentfield", "idx"}:
+				raise EventPermissionError("Projection contracts cannot declare system fields.")
+			self._projection_fields[key] = allowed
+			self._projection_sources[key] = source
+
+	def require_registered_source(self, contract: EventConsumerContract) -> None:
+		key = (contract.consumer, contract.projection_table)
+		if self._projection_sources.get(key) != (contract.event, contract.expected_producer):
+			raise EventOwnershipError("This event source is not registered for the projection.")
 
 	def guard_table_write(self, actor_module: str, target_table: str) -> None:
 		"""Refuse a consumer or foreign module writing directly to a producer's source table."""
-		table_owner = self._table_owners.get(target_table)
-		if table_owner and table_owner != actor_module:
+		if target_table in self._table_owners or (actor_module, target_table) not in self._projection_fields:
 			raise SourceTableWriteError(f"Module {actor_module!r} cannot write directly to source table {target_table!r}.")
+
+	def projection_data(self, actor_module: str, target_table: str, fields: Mapping[str, object]) -> dict:
+		self.guard_table_write(actor_module, target_table)
+		data = dict(fields)
+		if data.keys() - self._projection_fields[actor_module, target_table]:
+			raise EventPermissionError("Projection fields must belong to the registered contract.")
+		return data
 
 
 @runtime_checkable
@@ -292,7 +318,11 @@ class BusinessEventExchange:
 
 	def consume(self, consumer: EventConsumerContract, raw_envelope: BusinessEventEnvelope | Mapping[str, object], *, active_tenant: str, record_id: str, target_table: str | None = None) -> dict[str, object]:
 		destination = target_table or consumer.projection_table
-		self._registry.guard_table_write(consumer.consumer, destination)
+		if destination and destination != consumer.projection_table:
+			raise SourceTableWriteError("The target does not match the consumer contract.")
+		if destination:
+			self._registry.guard_table_write(consumer.consumer, destination)
+			self._registry.require_registered_source(consumer)
 		verified = consumer.read_envelope(raw_envelope, active_tenant=active_tenant)
 		if destination:
 			self._projections.write_projection(consumer.consumer, active_tenant, destination, record_id, verified["fields"])
@@ -337,8 +367,7 @@ class FakeProjectionStore:
 
 	def write_projection(self, actor_module: str, tenant_id: str, target_table: str, record_id: str, fields: Mapping[str, object]) -> dict[str, object]:
 		self._check_access(tenant_id)
-		self._registry.guard_table_write(actor_module, target_table)
-		stored = dict(fields)
+		stored = self._registry.projection_data(actor_module, target_table, fields)
 		self._workspace.tables.setdefault(tenant_id, {}).setdefault(target_table, {})[record_id] = stored
 		return stored
 

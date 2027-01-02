@@ -234,9 +234,9 @@ paths:
       summary: Deletes the label or hidden record of a field.
       description: |
         **This endpoint changes the site settings.** The field shows its standard value again.
-        The callers are the same as in `set_field_property`. The endpoint checks only the type,
-        the property and the fixture record: a setting stays removable after its field changed.
-        For example a hidden field that became required later can be shown again.
+        The callers are the same as in `set_field_property`. Fixture settings remain locked.
+        A field that became required can be shown again unless it has a higher permission level
+        or ignores user permissions. These guarded fields keep their hidden setting.
         The operation can be undone with `set_field_property`.
       security:
         - frappeSession: []

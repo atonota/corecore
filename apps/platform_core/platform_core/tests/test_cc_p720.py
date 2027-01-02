@@ -129,6 +129,17 @@ class TestCustomFieldPermissionBoundary(unittest.TestCase):
 			frappe.get_doc(_link_field(ignore_user_permissions=1)).insert()
 		self.assertEqual(self.site_b.custom_fields[doc.name]["ignore_user_permissions"], 1)
 
+	def test_previous_hidden_setting_cannot_be_removed_after_field_becomes_guarded(self):
+		with self.site_a.enter(TENANT_ADMIN_USER):
+			access_api.set_field_property(DOCTYPE, "reference", "hidden", 1)
+			before = dict(self.site_a.property_setters)
+			self.assertTrue(before)
+			meta = frappe.get_meta(DOCTYPE)
+			meta.get_field("reference").ignore_user_permissions = 1
+			with patch.object(frappe, "get_meta", return_value=meta), self.assertRaises(frappe.PermissionError):
+				access_api.remove_field_property(DOCTYPE, "reference", "hidden")
+			self.assertEqual(self.site_a.property_setters, before)
+
 
 if __name__ == "__main__":
 	unittest.main()

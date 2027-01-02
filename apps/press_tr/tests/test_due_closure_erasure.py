@@ -754,6 +754,14 @@ class ClosureDownloadTest(ClosureDownloadAccessTests, unittest.TestCase):
 
 	def start(self, *organizations):
 		self.download = sys.modules["press_tr.press_identity.closure_download"]
+		self.framework.session.data = {"csrf_token": "trial-session"}
+		self.framework.request.method = "POST"
+		self.framework.local.response_headers = {}
+		self.framework.form_dict = {"site": "site-a"}
+		deletion = ModuleType("press_tr.press_identity.deletion")
+		deletion.human_identity = lambda: self.framework.session.user
+		sys.modules[deletion.__name__] = deletion
+		closure_base.load("press_tr.press_identity.customer", closure_base.APP / "press_identity" / "customer.py")
 		self.sites = {"site-a": "team-a", "site-b": "team-b"}
 		self.activities, self.links = [], []
 		press_value, press_doc = self.framework.db.get_value, self.framework.get_doc
@@ -797,7 +805,57 @@ class ClosureDownloadTest(ClosureDownloadAccessTests, unittest.TestCase):
 	def get_links_as(self, user, sid, site):
 		self.framework.request.path = self.DOWNLOAD
 		self.request_as(user, sid)
+		self.headers["X-Frappe-CSRF-Token"] = self.framework.session.data["csrf_token"]
+		self.framework.form_dict = {"site": site}
 		return self.download.get_backup_links(site)
+
+	def test_missing_or_wrong_csrf_and_extra_parameters_never_issue_links(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		self.framework.request.path = self.DOWNLOAD
+		self.request_as("owner-a@example.test", "sid-new-owner-a@example.test")
+		for token, extra in (("", {}), ("other", {}), ("trial-session", {"other": "value"})):
+			self.headers["X-Frappe-CSRF-Token"] = token
+			self.framework.form_dict = {"site": "site-a", **extra}
+			with self.assertRaises(closure_base.PermissionDenied):
+				self.download.get_backup_links("site-a")
+		self.assertEqual((self.activities, self.links), ([], []))
+
+	def test_signed_in_owner_can_start_a_download_without_access_to_other_pages(self):
+		self.start("org-a")
+		self.sign_in("owner-a@example.test")
+		self.framework.request.path = self.DOWNLOAD
+		self.request_as("owner-a@example.test", "sid-new-owner-a@example.test")
+		self.framework.request.method = "GET"
+		self.framework.session.data = {}
+		sessions = ModuleType("frappe.sessions")
+		sessions.get_csrf_token = lambda: self.framework.session.data.setdefault("csrf_token", "new-token")
+		with patch.dict(sys.modules, {"frappe.sessions": sessions}):
+			with self.assertRaises(closure_base.PermissionDenied):
+				self.download.get_backup_links("site-b")
+			reply = self.download.get_backup_links("site-a")
+		self.assertEqual(reply, {"csrf_token": "new-token"})
+		self.assertIn("no-store", self.framework.local.response_headers["Cache-Control"])
+		self.assertEqual((self.activities, self.links), ([], []))
+		self.framework.request.method = "POST"
+		self.headers["X-Frappe-CSRF-Token"] = reply["csrf_token"]
+		self.assertEqual(self.download.get_backup_links("site-a")["backup"], "backup-site-a")
+
+	def test_newest_incomplete_backup_does_not_hide_older_complete_backup(self):
+		self.start("org-a")
+		complete = SimpleNamespace(name="full", remote_database_file="db", remote_private_file="a", remote_public_file="b")
+		partial = SimpleNamespace(name="new", remote_database_file="db", remote_private_file="", remote_public_file="c")
+		rows = [partial, complete]
+
+		def select_rows(doctype, filters, limit, order_by, **kwargs):
+			self.assertEqual(order_by, "creation desc")
+			required = {key for key, test in filters.items() if test == ["is", "set"]}
+			return [row for row in rows if all(getattr(row, key) for key in required)][:limit]
+
+		with patch.object(self.framework, "get_all", side_effect=select_rows):
+			self.assertIs(self.download.backup_to_download("site-a"), complete)
+			rows.pop()
+			self.assertIsNone(self.download.backup_to_download("site-a"))
 
 	def test_b6_owner_downloads_the_backup_on_day_10_and_a_list_request_is_refused(self):
 		self.start("org-a")
