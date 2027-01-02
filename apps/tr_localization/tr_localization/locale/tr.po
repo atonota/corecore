@@ -180,3 +180,6 @@ msgstr "E-Arşiv"
 
 msgid "The invoice and its ledger entries were not changed. Create a return invoice (Credit Note) against this invoice to reverse it."
 msgstr "Fatura ve muhasebe kayıtları değişmedi. Faturayı tersine çevirmek için bu faturaya bağlı bir iade faturası (Credit Note) oluşturun."
+
+msgid "Stock is closed on this site. {0} cannot move stock."
+msgstr "Bu sitede stok kapalıdır. {0} stok hareketi yapamaz."

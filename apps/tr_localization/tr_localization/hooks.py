@@ -20,6 +20,12 @@ doc_events = {
         "before_cancel": "tr_localization.e_invoice_status.protect_system_fields",
     },
     "Purchase Invoice": {"before_validate": "tr_localization.financial_profile.keep_invoice_without_stock"},
+    # CC-P684: no path moves stock while the basic financial profile is active.
+    "Stock Entry": {"validate": "tr_localization.financial_profile.refuse_stock_movement"},
+    "Stock Reconciliation": {"validate": "tr_localization.financial_profile.refuse_stock_movement"},
+    "Stock Ledger Entry": {"validate": "tr_localization.financial_profile.refuse_stock_movement"},
+    "Delivery Note": {"validate": "tr_localization.financial_profile.refuse_stock_movement"},
+    "Purchase Receipt": {"validate": "tr_localization.financial_profile.refuse_stock_movement"},
 }
 
 user_data_fields = [
