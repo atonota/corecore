@@ -14,9 +14,11 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from platform_core.sdk import Registry
 from platform_core.sdk.doc_headings import compare, main
@@ -32,7 +34,7 @@ set -e
 site="sites/$2"
 [ -d "$site" ] || { echo "no site $2" >&2; exit 1; }
 case "$3" in
-install-app) [ -d "apps/$4/$4" ] || { echo "no app $4" >&2; exit 1; }; echo "$4" >> "$site/apps.txt";;
+install-app) [ -d "apps/$4/$4" ] && grep -Fxq "$4" sites/apps.txt || exit 1; echo "$4" >> "$site/apps.txt";;
 set-config) printf '%s\\t%s\\n' "$4" "$5" >> "$site/config.tsv";;
 list-apps) cat "$site/apps.txt";;
 *) echo "unsupported: $*" >&2; exit 2;;
@@ -49,6 +51,7 @@ class TrialSiteFrappe:
 
 	def __init__(self, site: Path) -> None:
 		self._site = site
+		self.logger = Mock()
 		self.conf = {}
 		for line in (site / "config.tsv").read_text(encoding="utf-8").splitlines():
 			key, setting = line.split("\t")
@@ -78,6 +81,7 @@ class GettingStartedTest(TestCase):
 		bench = Path(folder.name)
 		(bench / "bin").mkdir()
 		(bench / "sites" / "trial.localhost").mkdir(parents=True)
+		(bench / "sites" / "apps.txt").write_text("frappe\nplatform_core\n", encoding="utf-8")
 		(bench / "sites" / "trial.localhost" / "apps.txt").write_text("frappe\nplatform_core\n", encoding="utf-8")
 		(bench / "bin" / "bench").write_text(FAKE_BENCH, encoding="utf-8")
 		(bench / "bin" / "bench").chmod(0o755)
@@ -102,6 +106,10 @@ class GettingStartedTest(TestCase):
 		report = "".join(reports)
 		for check in ("manifest", "version", "permission", "company", "closing", "translation"):
 			self.assertIn(f"{check}: pass", report)
+		self.assertEqual(re.findall(r"^requirement (\d+) .*?: pass - ", report, re.MULTILINE), list("123456"))
+		project = tomllib.loads((bench / "apps/hello_notes/pyproject.toml").read_text(encoding="utf-8"))["project"]
+		self.assertTrue(project.get("description", "").strip(), "Flit needs the package description")
+		self.assertEqual((bench / "sites/apps.txt").read_text().splitlines(), ["frappe", "platform_core", "hello_notes"])
 		self.assertIn("scope: notes 1.0.0 (list_notes)", report)
 		self.assertTrue(report.rstrip().endswith("hello_notes"), report)
 
@@ -109,11 +117,26 @@ class GettingStartedTest(TestCase):
 		self.addCleanup(sys.path.remove, str(bench / "apps" / "hello_notes"))
 		self.addCleanup(lambda: [sys.modules.pop(name) for name in list(sys.modules) if name.startswith("hello_notes")])
 		frappe = TrialSiteFrappe(bench / "sites" / "trial.localhost")
-		with patch.dict(sys.modules, {"frappe": frappe}):
+		frappe.conf["hello_notes_company"] = "Example Company"
+		webhooks = SimpleNamespace(publish_event=Mock())
+		with patch.dict(sys.modules, {"frappe": frappe, "platform_core.sdk.webhooks": webhooks}):
 			registry = Registry.current()
 			self.assertEqual([f"{entry.app}.{entry.name}" for entry in registry.catalog()], ["hello_notes.notes"])
 			list_notes = registry.check_permission("hello_notes.notes", "list_notes")
 			self.assertEqual(list_notes(), [{"name": "TODO-1", "description": "First note"}])
+			frappe.logger.return_value.info.assert_called_once_with("list_notes")
+			webhooks.publish_event.assert_called_once_with("notes.listed", "Example Company", b"{}")
+			notes = importlib.import_module("hello_notes.notes")
+			endpoint = SimpleNamespace(call_action=Mock(return_value=[]))
+			with patch.dict(sys.modules, {"platform_core.api.app_modules": endpoint}):
+				self.assertEqual(notes.list_notes(), [])
+			endpoint.call_action.assert_called_once_with("hello_notes.notes", "list_notes")
+			with self.assertRaises(PermissionError):
+				notes.Notes().delete_expired(None)
+			with self.assertRaises(PermissionError):
+				registry.check_permission("hello_notes.notes", "delete_expired")
+			with patch.object(frappe, "has_permission", return_value=False), self.assertRaises(PermissionError):
+				registry.check_permission("hello_notes.notes", "list_notes")
 
 
 class HeadingCheckTest(TestCase):

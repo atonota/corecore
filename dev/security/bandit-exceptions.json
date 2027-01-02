@@ -3471,6 +3471,15 @@
   },
   {
     "rule": "B603",
+    "file": "deploy/tests/test_backup_export.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "572ce20616d5ff3c0abd13643ee9fa5bdaaa11ce4c0945e35d299edc0a1e65b3",
+    "reason": "CC-P520 regression test runs the fixed local CLI with the current Python in isolated mode on synthetic data; no shell or external network.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
     "file": "deploy/tests/test_backup_export_gpg.py",
     "code": "subprocess.run(",
     "statementSha256": "fd3e9bc59e3955ce3560f4b9b7953c2245b2e4deaf85c14cca44ea29bb926909",
