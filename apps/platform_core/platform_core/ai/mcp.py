@@ -258,6 +258,7 @@ def call_tool(params: dict) -> dict:
 		except frappe.PermissionError as denial:
 			access.record_denial("call", "ai_disabled", tool=known_name, started=started)
 			raise _logged(McpError(protocol.INVALID_REQUEST, str(denial), status=403)) from denial
+		_refuse_undeclared_arguments(tool, raw)
 		try:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:
@@ -323,6 +324,18 @@ def call_tool(params: dict) -> dict:
 		frappe.clear_messages()
 		access.record("call", decision="error", deny_reason="internal_error", **context)
 		return _error("internal_error", _("The tool failed. The error was recorded.", context=CONTEXT))
+
+
+def _refuse_undeclared_arguments(tool: Any, raw: Any) -> None:
+	"""AI-09: the published `inputSchema` forbids extra keys, so an undeclared argument is refused.
+
+	The argument model may ignore an extra key. The declared keys are the fields of that model.
+	"""
+	if not isinstance(raw, dict):
+		return
+	declared = {field.alias or name for name, field in tool.arguments.model_fields.items()}
+	if set(raw) - declared:
+		raise ToolDenied("invalid_arguments", _("The tool refused the input.", context=CONTEXT))
 
 
 def _require_output_schema(tool: Any, tool_output: Any) -> None:
