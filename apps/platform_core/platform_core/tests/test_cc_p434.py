@@ -146,6 +146,7 @@ class Harness:
 		frappe.throw = throw
 		frappe.session = SimpleNamespace(user="Guest")
 		frappe.local = SimpleNamespace(request=None)
+		frappe.flags = {}
 		frappe.form_dict = {}
 		frappe.get_roles = lambda user=None: ["Guest", *site.roles.get(user or frappe.session.user, [])]
 		frappe._ = lambda text, *args, **kwargs: text
