@@ -2486,6 +2486,7 @@ The screen assistant is waiting for a model. Build the screen in Studio by hand.
 The screen draft is not valid.,Ekran taslağı geçerli değil.,platform_core.ai
 The model gateway refused the draft. Build the screen in Studio by hand or try again later.,Model geçidi taslağı reddetti. Ekranı Studio'da elle kurun ya da daha sonra yeniden deneyin.,platform_core.ai
 You cannot rename this app.,Bu uygulamanın adını değiştiremezsiniz.,platform_core.ai
+Choose the roles that may view the screen.,Ekranı görebilecek rolleri seçin.,platform_core.ai
 You cannot publish this page.,Bu sayfayı yayımlayamazsınız.,platform_core.ai
 This page has no such published version.,Bu sayfanın böyle bir yayımlanmış sürümü yok.,platform_core.ai
 The language links of a page could not be renewed.,Bir sayfanın dil bağlantıları yenilenemedi.,platform_core.ai

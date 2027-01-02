@@ -50,6 +50,14 @@ class StudioDraftsApiCase(unittest.TestCase):
 			raise exc(message)
 
 		site.throw = throw
+		site.DoesNotExistError = LookupError
+		site.form_dict = {}
+		site.local = SimpleNamespace(request=SimpleNamespace(path="/"))
+		defaults = self.defaults = {}
+		site.db = SimpleNamespace(
+			set_default=lambda key, saved, parent: defaults.__setitem__((parent, key), saved),
+			get_default=lambda key, parent: defaults.get((parent, key)),
+		)
 		self.site = site
 		self.roles = {"boss@example.test": ["System Manager"]}
 		self.stored = {}
@@ -224,6 +232,62 @@ class DraftPermissionHookTests(StudioDraftsApiCase):
 	def test_new_page_has_no_stored_draft_to_protect(self):
 		self.assertTrue(self.allowed(OTHER, "create", name=None, owner=OTHER))
 		self.assertTrue(self.allowed(OTHER, "create", name="page-2", owner=OTHER))
+
+
+class PublishScreenEndpointTests(StudioDraftsApiCase):
+	"""CC-P394-B through the endpoint and the before_request guard of the Studio view methods."""
+
+	GET_PAGE = "/api/method/frappe.studio.doctype.studio_page.studio_page.get_page"
+
+	def setUp(self):
+		super().setUp()
+		self.stored["page-1"] = {"studio_app": "corecore", "published": 0, "owner": OWNER}
+		self.roles.update({"hr@example.test": ["HR User"], OTHER: ["Studio User", "Sales User"]})
+		self.page = self.site.get_doc.return_value
+		self.page.publish.side_effect = lambda: self.stored["page-1"].update(published=1)
+
+	def publish(self, user, roles='["HR User"]', confirm="true"):
+		self.site.session.user = user
+		return self.api.publish_screen("page-1", roles, confirm)
+
+	def view(self, user, path=GET_PAGE, **form):
+		self.site.session.user = user
+		self.site.local.request.path = path
+		self.site.form_dict = form or {"app_name": "corecore", "page_name": "page-1"}
+		self.api.guard_screen_views()
+
+	def test_publish_then_only_the_allowed_role_views_the_screen(self):
+		self.assertEqual(self.publish("boss@example.test")["roles"], ["HR User"])
+		self.site.get_doc.assert_called_once_with("Studio Page", "page-1")
+		self.page.publish.assert_called_once_with()
+		self.site.has_permission.assert_called_once_with("Studio Page", "write", "page-1")
+		self.view("hr@example.test")
+		self.view("hr@example.test", self.GET_PAGE.replace("/api/", "/api/v2/"))
+		for user in (OTHER, "Guest"):
+			with self.subTest(user=user), self.assertRaises(LookupError):
+				self.view(user)
+		with self.assertRaises(PermissionError):
+			self.view(OTHER, "/api/method/frappe.studio.api.get_island_app", app_name="corecore")
+		self.view(OTHER, "/api/method/frappe.client.get_list", doctype="ToDo")
+
+	def test_publish_by_guest_studio_user_or_without_explicit_request_is_refused(self):
+		for user, confirm in (("Guest", "true"), (OWNER, "true"), ("boss@example.test", None)):
+			with self.subTest(user=user, confirm=confirm), self.assertRaises(PermissionError):
+				self.publish(user, confirm=confirm)
+		with self.assertRaises(ValueError):
+			self.publish("boss@example.test", roles="HR User")
+		self.site.has_permission.return_value = False
+		with self.assertRaises(PermissionError):
+			self.publish("boss@example.test")
+		self.page.publish.assert_not_called()
+		self.assertEqual((self.stored["page-1"]["published"], self.defaults), (0, {}))
+		with self.assertRaises(LookupError):
+			self.view("hr@example.test")
+
+	def test_hooks_file_guards_the_studio_view_methods(self):
+		tree = ast.parse((APP / "platform_core/hooks.py").read_text(encoding="utf-8"))
+		hooks = [node for node in tree.body if isinstance(node, ast.Assign) and node.targets[0].id == "before_request"]
+		self.assertIn(f"{MODULE}.guard_screen_views", ast.literal_eval(hooks[0].value))
 
 
 if __name__ == "__main__":
