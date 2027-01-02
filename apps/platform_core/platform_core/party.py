@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""PARTY-01 (CC-P589), PARTY-02 (CC-P590) and PARTY-06 (CC-P594): counterparty people and organizations.
+"""PARTY-01 (CC-P589), PARTY-02 (CC-P590), PARTY-06 (CC-P594) and PARTY-07 (CC-P595): counterparties.
 
 - PARTY-01: a person is a Frappe Contact without a login account or a second person table
   (frappe/contacts/doctype/contact/contact.py:54-63).
@@ -10,6 +10,8 @@
 - PARTY-06: the customer role of a person is one `PLT Party Role` row with a fixed name, so the
   Contact owned by Frappe gets no new field. When ERPNext is open, the Contact also links to one
   individual `Customer` through its Dynamic Link rows.
+- PARTY-07: the supplier role of an organization is one `PLT Party Role` row keyed by its
+  organization ID. When ERPNext is open, one corporate `Supplier` shares that ID.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from platform_core.sdk.organization_party import (
 	OrganizationProviderUnavailableError,
 	new_organization_id,
 )
-from platform_core.sdk.party_role import CustomerRole
+from platform_core.sdk.party_role import CustomerRole, SupplierRole
 
 NAME_FIELDS = ("salutation", "first_name", "middle_name", "last_name")
 PARTY_CONTEXT = "platform_core.party"
@@ -46,6 +48,7 @@ COMMERCIAL_NAME_FIELDS = {
 CORPORATE_TYPE_FIELDS = {"Customer": "customer_type", "Supplier": "supplier_type"}
 ROLE_DOCTYPE = "PLT Party Role"
 CUSTOMER_ROLE = "Customer"
+SUPPLIER_ROLE = "Supplier"
 
 
 def person_name(doc) -> PersonName:
@@ -449,3 +452,67 @@ def mark_as_customer(contact: str) -> CustomerRole:
 			{"doctype": ROLE_DOCTYPE, "name": role_name, "contact": name, "role": CUSTOMER_ROLE}
 		).db_insert()
 	return CustomerRole(name, "Customer" if customer else None, customer)
+
+
+def _writable_organization(organization_id: str) -> list[dict]:
+	"""Open provider rows of the organization, once the user may write one of its records."""
+	_require_signed_in()
+	if not isinstance(organization_id, str) or not ORGANIZATION_ID_PATTERN.fullmatch(organization_id):
+		frappe.throw(_("Invalid organization ID.", context=PARTY_CONTEXT), frappe.ValidationError)
+	rows = frappe.get_all(
+		REFERENCE_DOCTYPE,
+		filters={"organization_id": organization_id},
+		fields=["provider_doctype", "provider_name"],
+		order_by="creation asc",
+		limit=10,
+	)
+	if not rows:
+		raise LookupError(organization_id)
+	open_rows = [row for row in rows if _provider_open(str(row["provider_doctype"]))]
+	if not open_rows:
+		raise OrganizationProviderUnavailableError("organization", "no_provider")
+	if not any(
+		frappe.has_permission(str(row["provider_doctype"]), "write", doc=str(row["provider_name"]))
+		for row in open_rows
+	):
+		frappe.throw(_("Not permitted.", context=PARTY_CONTEXT), frappe.PermissionError)
+	return open_rows
+
+
+def mark_as_supplier(organization_id: str) -> SupplierRole:
+	"""Give an organization the supplier role. It keeps its one role row and its one Supplier."""
+	rows = _writable_organization(organization_id)
+	supplier = next((str(row["provider_name"]) for row in rows if row["provider_doctype"] == "Supplier"), None)
+	if supplier is None and _provider_open("Supplier"):
+		_require_permission("Supplier", "create")
+		source = frappe.get_doc(str(rows[0]["provider_doctype"]), str(rows[0]["provider_name"]))
+		created = frappe.get_doc(
+			{
+				"doctype": "Supplier",
+				"supplier_name": source.get(COMMERCIAL_NAME_FIELDS[_doctype_of(source)]),
+				"supplier_type": "Company",
+			}
+		)
+		created.flags.plt_organization_id = organization_id
+		created.insert()
+		supplier = str(created.name)
+		_ensure_reference("Supplier", supplier, organization_id)
+	role_name = role_record_name(organization_id, SUPPLIER_ROLE)
+	if not frappe.db.exists(ROLE_DOCTYPE, role_name):
+		frappe.get_doc(
+			{
+				"doctype": ROLE_DOCTYPE,
+				"name": role_name,
+				"organization_id": organization_id,
+				"role": SUPPLIER_ROLE,
+			}
+		).db_insert()
+	return SupplierRole(organization_id, "Supplier" if supplier else None, supplier)
+
+
+def remove_supplier_role(organization_id: str) -> None:
+	"""Remove the supplier role row. The Supplier and its accounting history stay untouched."""
+	_writable_organization(organization_id)
+	role_name = role_record_name(organization_id, SUPPLIER_ROLE)
+	if frappe.db.exists(ROLE_DOCTYPE, role_name):
+		frappe.db.delete(ROLE_DOCTYPE, role_name)
