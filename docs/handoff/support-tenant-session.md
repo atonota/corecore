@@ -5,7 +5,7 @@ Gereksinim kimliği G-18 olur.
 Dal `pc/support-tenant-session` adını taşır.
 Kararlar O-65 ve O-66 olur.
 AJA-245 işi HTTP testlerini düzeltti.
-Son güncelleme 24 Kasım 2026 Salı günü yapıldı.
+Son güncelleme 31 Aralık 2026 Perşembe günü yapıldı.
 
 ## Ne yapıldı
 
@@ -64,6 +64,23 @@ Bu yüzden `frappe.realtime.get_user_info` isteği 403 alır.
 Press her istekteki denetimde satır kilidi almaz.
 Kilitsiz okuma, Press'in site kaydını meşgul etmez.
 Bilet verme ve bileti anahtara çevirme kilitle yapılır.
+
+## Müşteri ve destek çalışanı aynı kaydı değiştirirse
+
+Frappe aynı kaydın bekleyen değişikliklerini tek işlemde toplar.
+Otomasyon kaydın son halini okur.
+Destek çalışanı kaydı değiştirdiyse sistem destek oturumunun yazma kurallarını uygular.
+Müşteri son değişikliği yapsa bile bu kural geçerlidir.
+
+Örneğin otomasyon görev oluşturabilir ama rol oluşturamaz.
+Destek oturumu işlem başlamadan biterse otomasyon yeni kayıt oluşturamaz.
+
+Destek ekibi şu adımları izlesin.
+
+1. “Automation Trigger Queue” içinde kaydın bekleyen işlemini bulun.
+2. İşlem başladıysa “Automation Run” içindeki sonucu kontrol edin.
+3. İşlem başarısızsa kayıt üzerindeki son değişiklikleri müşteriyle inceleyin.
+4. İşlemi müşteri adına otomatik olarak tekrarlamayın.
 
 ## Yönetici oturumu
 
@@ -216,6 +233,7 @@ Komutlar depo kökünde çalışır:
 ```sh
 ~/.local/bin/python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_support_*.py'
 ~/.local/bin/python3.14 -B -m unittest discover -s apps/platform_core/platform_core/identity/tests -p 'test_support_session.py'
+~/.local/bin/python3.14 -B -m unittest discover -s dev/tests -p 'test_support_request_context.py'
 ```
 
 Bu belge canlı sunucuyu değiştirme yetkisi vermez.
