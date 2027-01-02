@@ -1120,6 +1120,52 @@ paths:
           description: The item does not exist on this site.
         "503":
           description: ERPNext is not installed on this site.
+  /api/method/erpnext_bridge.api.campaign_journey.start_campaign_journey:
+    post:
+      tags: [marketing]
+      operationId: startCampaignJourney
+      summary: Starts the ready ERPNext Campaign Email Schedule steps for one existing Contact.
+      description: >-
+        CC-P709. Opens one ERPNext Email Campaign for the Contact behind a Contact, a Frappe CRM
+        Deal (primary contact row) or a Frappe CRM Lead (Contact with the same e-mail address).
+        Creates no Lead, Contact or other CRM copy. ERPNext sends each step on its day and skips a
+        step after the Contact unsubscribes. Requires read permission on the source record and the
+        Contact and create permission on Email Campaign. Works while the CRM workspace is hidden.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [campaign, reference_doctype, reference_name, start_date]
+              properties:
+                campaign:
+                  type: string
+                  description: ERPNext Campaign whose Campaign Email Schedule rows are the journey steps.
+                reference_doctype:
+                  type: string
+                  enum: [Contact, CRM Deal, CRM Lead]
+                  description: Record type that names the person.
+                reference_name:
+                  type: string
+                  description: Record name of the Contact, CRM Deal or CRM Lead.
+                start_date:
+                  type: string
+                  format: date
+                  description: Day of the first step. It cannot be before today.
+                sender:
+                  type: string
+                  description: Optional User whose e-mail address sends the steps.
+      responses:
+        "200":
+          description: Email Campaign name, Contact, status and end date of the journey.
+        "403":
+          description: Caller lacks read permission on the record or create permission on Email Campaign.
+        "417":
+          description: No Contact exists, the Contact unsubscribed, or the journey already runs.
 components:
   securitySchemes:
     frappeSession:

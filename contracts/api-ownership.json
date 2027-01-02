@@ -4682,6 +4682,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "erpnext_bridge.api.campaign_journey.start_campaign_journey",
+      "app": "erpnext_bridge",
+      "file": "apps/erpnext_bridge/erpnext_bridge/api/campaign_journey.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "erpnext_bridge.api.consolidation.get_consolidated_financial_statement",
       "app": "erpnext_bridge",
       "file": "apps/erpnext_bridge/erpnext_bridge/api/consolidation.py",

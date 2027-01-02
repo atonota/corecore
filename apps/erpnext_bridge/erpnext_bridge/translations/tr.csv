@@ -91,3 +91,7 @@ The attributes field must map each attribute to one value.,attributes alanı her
 The template item does not allow variants.,Şablon ürün varyanta izin vermiyor.,
 Give one value for every attribute of the template item and no other.,Şablon ürünün her özniteliğine bir değer verin. Başka öznitelik eklemeyin.,
 "Only {0} of item {1} is free in warehouse {2}. Another order reserved it.","{2} deposunda {1} ürününden yalnız {0} adet boştadır. Başka bir sipariş onu ayırdı.",
+"A journey starts from a Contact, a CRM Deal or a CRM Lead.","Yolculuk bir kişi, CRM fırsatı ya da CRM adayı ile başlar.",
+{0} {1} has no Contact. The journey does not copy CRM records.,{0} {1} kaydının kişisi yok. Yolculuk CRM kayıtlarını kopyalamaz.,
+Propose starting the steps of an ERPNext Campaign for the existing Contact of a CRM record.,Bir CRM kaydının mevcut kişisi için ERPNext kampanya adımlarını başlatmayı önerin.,
+You do not have permission to start a campaign journey.,Kampanya yolculuğu başlatma izniniz yok.,
